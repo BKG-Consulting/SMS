@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "react-toastify";
 import OtpVerificationModal from "@/components/Auth/OtpVerificationModal";
 import { verifyOtpApi, resendOtpApi } from "@/api/authOtp";
-import { CircularProgress } from "@mui/material";
+
 
 const AuthContext = createContext();
 
