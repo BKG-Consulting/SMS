@@ -1,18 +1,17 @@
 "use client";
-import { setCookie } from "cookies-next";
-import { deleteCookie } from "cookies-next";
 import React, { createContext, useState, useEffect, useContext } from "react";
-import axios from "axios";
 import { useRouter } from "next/navigation";
 import { toast } from "react-toastify";
 import OtpVerificationModal from "@/components/Auth/OtpVerificationModal";
 import { verifyOtpApi, resendOtpApi } from "@/api/authOtp";
-
+import { loginApi, logoutApi, getMeApi } from "@/api/authService";
+import { setCookie } from "cookies-next";
+import { deleteCookie } from "cookies-next";
 
 const AuthContext = createContext();
 
 export const api = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api",
+  baseURL: process.env.NEXT_PUBLIC_API_URL || "https://auth-mfby.onrender.com/api",
   withCredentials: true,
   headers: {
     "Content-Type": "application/json",
@@ -80,11 +79,10 @@ export const AuthProvider = ({ children }) => {
 
   const checkUserLoggedIn = async () => {
     try {
-      const response = await api.get("/me", { withCredentials: true });
+      const response = await getMeApi();
       if (response.data) {
         const primaryRole = response.data.roles?.[0]?.name || "default";
         const accessToken = localStorage.getItem("accessToken") || sessionStorage.getItem("accessToken");
-        console.log("token", accessToken);
         setUser({ ...response.data, primaryRole, accessToken });
       }
     } catch (error) {
@@ -107,51 +105,50 @@ export const AuthProvider = ({ children }) => {
     }
   }, []);
 
-const login = async (email, password) => {
-  setLoading(true);
-  try {
-    const response = await api.post("/login", { email, password }, { withCredentials: true });
-    if (response.data.requiresVerification) {
-      setOtpEmail(email);
-      setShowOtpModal(true);
-      toast.info("Please verify your email with the OTP sent.");
-      return;
+  const login = async (email, password) => {
+    setLoading(true);
+    try {
+      const response = await loginApi(email, password);
+      if (response.data.requiresVerification) {
+        setOtpEmail(email);
+        setShowOtpModal(true);
+        toast.info("Please verify your email with the OTP sent.");
+        return;
+      }
+      const { accessToken, user: userData } = response.data;
+      const primaryRole = userData.roles?.[0]?.name || "default";
+      localStorage.setItem("accessToken", accessToken);
+      setCookie("accessToken", accessToken, { httpOnly: false, secure: true, sameSite: "strict" });
+      setUser({ ...userData, accessToken, primaryRole });
+      router.push(getRedirectRoute(primaryRole));
+    } catch (error) {
+      console.error("Login failed:", error);
+      toast.error(error.response?.data?.error?.message || "Login failed. Please check your credentials.");
+    } finally {
+      setLoading(false);
     }
-    const { accessToken, user: userData } = response.data;
-    const primaryRole = userData.roles?.[0]?.name || "default";
-    localStorage.setItem("accessToken", accessToken);
-    setCookie("accessToken", accessToken, { httpOnly: false, secure: true, sameSite: "strict" });
-    setUser({ ...userData, accessToken, primaryRole });
-    router.push(getRedirectRoute(primaryRole));
-  } catch (error) {
-    console.error("Login failed:", error);
-    toast.error(error.response?.data?.error?.message || "Login failed. Please check your credentials.");
-  } finally {
-    setLoading(false);
-  }
-};
+  };
 
-
-const logout = async () => {
-  setLoading(true);
-  try {
-    await api.post("/logout", {}, { withCredentials: true });
-    setUser(null);
-    localStorage.removeItem("accessToken");
-    sessionStorage.removeItem("accessToken");
-    deleteCookie("accessToken");
-    router.push("/sign-in");
-  } catch (error) {
-    console.error("Logout failed:", error);
-    setUser(null);
-    localStorage.removeItem("accessToken");
-    sessionStorage.removeItem("accessToken");
-    deleteCookie("accessToken");
-    router.push("/sign-in");
-  } finally {
-    setLoading(false);
-  }
-};
+  const logout = async () => {
+    setLoading(true);
+    try {
+      await logoutApi();
+      setUser(null);
+      localStorage.removeItem("accessToken");
+      sessionStorage.removeItem("accessToken");
+      deleteCookie("accessToken");
+      router.push("/sign-in");
+    } catch (error) {
+      console.error("Logout failed:", error);
+      setUser(null);
+      localStorage.removeItem("accessToken");
+      sessionStorage.removeItem("accessToken");
+      deleteCookie("accessToken");
+      router.push("/sign-in");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleOtpVerified = () => {
     setShowOtpModal(false);
