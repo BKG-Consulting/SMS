@@ -82,9 +82,7 @@ export default function SigninWithPassword() {
       role="form"
       aria-labelledby="signin-form"
     >
-      <h2 id="signin-form" className="text-2xl font-bold text-center text-gray-800 dark:text-white">
-        Sign In
-      </h2>
+    
            <InputGroup
         type="email"
         label="Email"
@@ -139,7 +137,7 @@ export default function SigninWithPassword() {
       )}
       <button
         type="submit"
-        className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary p-4 font-medium text-white transition hover:bg-opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
+        className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary p-4 font-medium text-primary transition hover:bg-opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
         disabled={loading}
         aria-disabled={loading}
       >

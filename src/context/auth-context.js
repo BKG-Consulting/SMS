@@ -1,4 +1,5 @@
 "use client";
+import axios from "axios";
 import React, { createContext, useState, useEffect, useContext } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "react-toastify";
@@ -7,6 +8,7 @@ import { verifyOtpApi, resendOtpApi } from "@/api/authOtp";
 import { loginApi, logoutApi, getMeApi } from "@/api/authService";
 import { setCookie } from "cookies-next";
 import { deleteCookie } from "cookies-next";
+
 
 const AuthContext = createContext();
 

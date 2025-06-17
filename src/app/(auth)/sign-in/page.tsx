@@ -18,9 +18,7 @@ export default function SignIn() {
           <div className="flex flex-col lg:flex-row">
             {/* Form Section */}
             <div className="w-full p-8 lg:w-1/2 lg:p-12">
-              <h2 className="mb-6 text-3xl font-bold text-gray-900 dark:text-white">
-                Sign In
-              </h2>
+           
               <Signin />
             </div>
 

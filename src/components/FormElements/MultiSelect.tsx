@@ -117,7 +117,7 @@ const MultiSelect: React.FC<DropdownProps> = ({ id }) => {
                     {selected.map((index) => (
                       <div
                         key={index}
-                        className="flex items-center justify-center rounded-[5px] border-[.5px] border-stroke bg-gray-2 px-2.5 py-[3px] text-body-sm font-medium dark:border-dark-3 dark:bg-dark"
+                        className="flex items-center justify-center rounded-[5px] border-[.5px] border-stroke bg-gray-200 px-2.5 py-[3px] text-body-sm font-medium dark:border-dark-3 dark:bg-dark"
                       >
                         <div className="max-w-full flex-initial">
                           {options[index].text}
