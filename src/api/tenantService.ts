@@ -32,7 +32,7 @@ export async function getInstitutions(token: string) {
 
 export async function getInstitutionById(tenantId: string, token: string) {
   const res = await fetch(
-    `http://localhost:4000/tenant/api/tenants/${tenantId}/details`,
+    `http://localhost:4000/api/tenants/${tenantId}/details`,
     {
       method: "GET",
       headers: {
@@ -48,7 +48,7 @@ export async function getInstitutionById(tenantId: string, token: string) {
 }
 
 export async function fetchInstitutionDetails(tenantId: string, token: string) {
-  const response = await fetch(`http://localhost:4000/tenant/api/${tenantId}/details`, {
+  const response = await fetch(`http://localhost:4000/api/tenants/${tenantId}/details`, {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!response.ok) {
@@ -59,7 +59,7 @@ export async function fetchInstitutionDetails(tenantId: string, token: string) {
 }
 
 export async function fetchUsers(tenantId: string, token: string) {
-  const response = await fetch(`http://localhost:4000/tenant/api/${tenantId}/users`, {
+  const response = await fetch(`http://localhost:4000/api/tenants/${tenantId}/users`, {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!response.ok) {
