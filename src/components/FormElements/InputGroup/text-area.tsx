@@ -3,16 +3,17 @@ interface TextAreaGroupProps {
   label: string;
   name: string;
   value: string;
-  handleChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => void;
+  onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => void;
   placeholder?: string;
   required?: boolean;
   error?: string;
-   className?: string;
-  disabled?: boolean; // Optional prop to disable the textarea
+  className?: string;
+  disabled?: boolean;
 }
 
-
-const TextAreaGroup: React.FC<TextAreaGroupProps> = ({ label, name, value, handleChange, placeholder, required }) => {
+const TextAreaGroup: React.FC<TextAreaGroupProps> = ({
+  label, name, value, onChange, placeholder, required, error, className, disabled
+}) => {
   return (
     <div className="flex flex-col gap-2">
       <label htmlFor={name} className="font-medium">
@@ -22,12 +23,13 @@ const TextAreaGroup: React.FC<TextAreaGroupProps> = ({ label, name, value, handl
         id={name}
         name={name}
         value={value}
-        onChange={handleChange}
+        onChange={onChange}
         placeholder={placeholder}
-        disabled={false} // You can set this to true if you want to disable the textarea
+        disabled={disabled}
         required={required}
-        className="border rounded-md p-2 resize-y min-h-[100px]"
+        className={`border rounded-md p-2 resize-y min-h-[100px] ${className || ''}`}
       />
+      {error && <span className="text-red-500 text-xs">{error}</span>}
     </div>
   );
 };

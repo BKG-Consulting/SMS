@@ -1,7 +1,7 @@
 import axios from "axios";
 
 export const api = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_API_URL || "https://auth-mfby.onrender.com/api",
+  baseURL: process.env.NEXT_PUBLIC_API_URL  || "http://localhost:4000/api",
   withCredentials: true,
   headers: {
     "Content-Type": "application/json",
@@ -27,7 +27,7 @@ api.interceptors.response.use(
     if (error.response?.status === 401 && !originalRequest._retry) {
       originalRequest._retry = true;
       try {
-        const response = await api.post("/refresh-token", {}, { withCredentials: true });
+        const response = await api.post("/auth/refresh-token", {}, { withCredentials: true });
         const { accessToken } = response.data;
         localStorage.setItem("accessToken", accessToken);
         originalRequest.headers.Authorization = `Bearer ${accessToken}`;
@@ -46,13 +46,13 @@ api.interceptors.response.use(
 );
 
 export const loginApi = async (email: string, password: string) => {
-  return api.post("/login", { email, password }, { withCredentials: true });
+  return api.post("/auth/login", { email, password }, { withCredentials: true });
 };
 
 export const logoutApi = async () => {
-  return api.post("/logout", {}, { withCredentials: true });
+  return api.post("/auth/logout", {}, { withCredentials: true });
 };
 
 export const getMeApi = async () => {
-  return api.get("/me", { withCredentials: true });
+  return api.get("/users/me", { withCredentials: true });
 };

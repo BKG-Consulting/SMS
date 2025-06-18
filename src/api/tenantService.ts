@@ -1,5 +1,5 @@
 export async function createInstitution(data: any, token: string) {
-  const res = await fetch("http://localhost:5001/tenant/api/tenants", {
+  const res = await fetch("http://localhost:4000/api/tenants", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -16,7 +16,7 @@ export async function createInstitution(data: any, token: string) {
 }
 
 export async function getInstitutions(token: string) {
-  const res = await fetch("http://localhost:5001/tenant/api/superadmin/tenant", {
+  const res = await fetch("http://localhost:4000/api/tenants", {
     method: "GET",
     headers: {
       Authorization: `Bearer ${token}`,
@@ -32,7 +32,7 @@ export async function getInstitutions(token: string) {
 
 export async function getInstitutionById(tenantId: string, token: string) {
   const res = await fetch(
-    `http://localhost:5001/tenant/api/tenants/${tenantId}/details`,
+    `http://localhost:4000/tenant/api/tenants/${tenantId}/details`,
     {
       method: "GET",
       headers: {
@@ -48,7 +48,7 @@ export async function getInstitutionById(tenantId: string, token: string) {
 }
 
 export async function fetchInstitutionDetails(tenantId: string, token: string) {
-  const response = await fetch(`http://localhost:5001/tenant/api/${tenantId}/details`, {
+  const response = await fetch(`http://localhost:4000/tenant/api/${tenantId}/details`, {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!response.ok) {
@@ -59,7 +59,7 @@ export async function fetchInstitutionDetails(tenantId: string, token: string) {
 }
 
 export async function fetchUsers(tenantId: string, token: string) {
-  const response = await fetch(`http://localhost:5001/tenant/api/${tenantId}/users`, {
+  const response = await fetch(`http://localhost:4000/tenant/api/${tenantId}/users`, {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!response.ok) {
@@ -181,4 +181,32 @@ export async function deleteUser(tenantId: string, id: string, token: string) {
     throw new Error(errorData.error || "Failed to delete user");
   }
   return response.json();
+}
+
+export async function suspendInstitution(tenantId: string, token: string) {
+  const res = await fetch(`http://localhost:4000/api/tenants/${tenantId}/suspend`, {
+    method: "PATCH",
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+  if (!res.ok) {
+    const error = await res.json();
+    throw new Error(error.error || "Failed to suspend institution");
+  }
+  return res.json();
+}
+
+export async function deleteInstitution(tenantId: string, token: string) {
+  const res = await fetch(`http://localhost:4000/api/tenants/${tenantId}`, {
+    method: "DELETE",
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+  if (!res.ok) {
+    const error = await res.json();
+    throw new Error(error.error || "Failed to delete institution");
+  }
+  return res.json();
 }

@@ -1,12 +1,8 @@
 "use client";
-import { EmailIcon, PasswordIcon } from "@/assets/icons";
 import Link from "next/link";
-import React, { useState } from "react";
-import InputGroup from "../FormElements/InputGroup";
-import { Checkbox } from "../FormElements/checkbox";
+import React, { useState, ChangeEvent, FormEvent } from "react";
 import { useAuth } from "@/context/auth-context";
 import { motion } from "framer-motion";
-import type { ChangeEvent, FormEvent } from "react";
 
 export default function SigninWithPassword() {
   const [data, setData] = useState({
@@ -65,7 +61,7 @@ export default function SigninWithPassword() {
           message = (err as any).message || message;
         }
       }
-      console.log("Signin error:", { message, email: data.email }); // Debug log
+      console.log("Signin error:", { message, email: data.email });
       setError(message);
     } finally {
       setLoading(false);
@@ -75,58 +71,70 @@ export default function SigninWithPassword() {
   return (
     <motion.form
       onSubmit={handleSubmit}
-      className="space-y-6"
+      className="space-y-6 max-w-md mx-auto p-6 bg-white dark:bg-gray-800 rounded-lg shadow-md"
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3 }}
       role="form"
       aria-labelledby="signin-form"
     >
-    
-           <InputGroup
-        type="email"
-        label="Email"
-        className="mb-4"
-        placeholder="Enter your email"
-        name="email"
-        onChange={handleChange} // <-- FIXED
-        value={data.email}
-        icon={<EmailIcon className="h-5 w-5 text-gray-400" />}
-        required
-        aria-required="true"
-      />
-      <InputGroup
-        type="password"
-        label="Password"
-        className="mb-5"
-        placeholder="Enter your password"
-        name="password"
-        onChange={handleChange} // <-- FIXED
-        value={data.password}
-        icon={<PasswordIcon className="h-5 w-5 text-gray-400" />}
-        required
-        aria-required="true"
-      />
-      <div className="flex items-center justify-between gap-4 py-2">
-        <Checkbox
-          label="Remember me"
-          name="remember"
-          withIcon="check"
-          minimal
-          radius="md"
-          onChange={(e) => setData({ ...data, remember: e.target.checked })}
-          aria-label="Remember me"
+      <div>
+        <label htmlFor="email" className="block text-sm font-medium text-gray-700 dark:text-gray-200">
+          Email
+        </label>
+        <input
+          type="email"
+          id="email"
+          name="email"
+          value={data.email}
+          onChange={handleChange}
+          placeholder="Enter your email"
+          className="mt-1 w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white"
+          required
+          aria-required="true"
         />
+      </div>
+      <div>
+        <label htmlFor="password" className="block text-sm font-medium text-gray-700 dark:text-gray-200">
+          Password
+        </label>
+        <input
+          type="password"
+          id="password"
+          name="password"
+          value={data.password}
+          onChange={handleChange}
+          placeholder="Enter your password"
+          className="mt-1 w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white"
+          required
+          aria-required="true"
+        />
+      </div>
+      <div className="flex items-center justify-between">
+        <div className="flex items-center">
+          <input
+            type="checkbox"
+            id="remember"
+            name="remember"
+            checked={data.remember}
+            onChange={handleChange}
+            className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded dark:bg-gray-700 dark:border-gray-600"
+            aria-label="Remember me"
+          />
+          <label htmlFor="remember" className="ml-2 block text-sm text-gray-700 dark:text-gray-200">
+            Remember me
+          </label>
+        </div>
         <Link
           href="/auth/forgot-password"
-          className="text-sm text-primary hover:underline dark:text-white dark:hover:text-primary"
+          className="text-sm text-blue-600 hover:underline dark:text-blue-400"
         >
           Forgot Password?
         </Link>
       </div>
       {error && (
         <motion.div
-          className="text-red-500 text-sm bg-red-50 p-3 rounded-md"
+          className="text-red-500 text-sm bg-red-50 dark:bg-red-900/50 p-3 rounded-md"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ duration: 0.2 }}
@@ -137,13 +145,13 @@ export default function SigninWithPassword() {
       )}
       <button
         type="submit"
-        className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary p-4 font-medium text-primary transition hover:bg-opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
+        className="w-full flex justify-center items-center gap-2 px-4 py-2 bg-blue-600 text-white font-medium rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
         disabled={loading}
         aria-disabled={loading}
       >
         Sign In
         {loading && (
-          <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-solid border-white border-t-transparent" />
+          <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
         )}
       </button>
     </motion.form>

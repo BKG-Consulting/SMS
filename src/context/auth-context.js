@@ -13,7 +13,7 @@ import { deleteCookie } from "cookies-next";
 const AuthContext = createContext();
 
 export const api = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_API_URL || "https://auth-mfby.onrender.com/api",
+  baseURL: process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api",
   withCredentials: true,
   headers: {
     "Content-Type": "application/json",
@@ -62,7 +62,7 @@ const roleRoutes = {
   SUPER_ADMIN: "/admin",
   STAFF: "/lecturer/dashboard",
   ADMIN: "/admin",
-  SYSTEM_ADMIN: "/admin",
+  SYSTEM_ADMIN: "/system_admin",
   TRAINER: "/lecturer/dashboard",
   TRAINEE: "/student/dashboard",
   AUDITOR: "/auditor-staff/dashboard",

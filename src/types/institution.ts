@@ -35,3 +35,28 @@ export interface User {
   departmentId?: string;
   password?: string;
 }
+
+export interface TenantFormData {
+  name: string;
+  domain: string;
+  email: string;
+  type: "UNIVERSITY" | "COLLEGE" | "SCHOOL" | "INSTITUTE" | "OTHER";
+  logoUrl?: string;
+  phone?: string;
+  accreditationNumber?: string;
+  establishedYear?: string;
+  timezone?: string;
+  currency?: string;
+  adminUser: {
+    email: string;
+    firstName: string;
+    lastName: string;
+    password: string;
+  };
+}
+
+export type TenantFormErrors = Omit<Partial<TenantFormData>, "type" | "adminUser"> & {
+  type?: string;
+  adminUser: Partial<TenantFormData["adminUser"]> & { form?: string };
+  form?: string;
+};

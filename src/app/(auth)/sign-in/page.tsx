@@ -1,66 +1,25 @@
 import Signin from "@/components/Auth/Signin";
-import Breadcrumb from "@/components/Breadcrumbs/Breadcrumb";
 import type { Metadata } from "next";
-import Image from "next/image";
-import Link from "next/link";
 
-export const metadata: Metadata = {
+export const metadata = {
   title: "Sign In",
 };
 
 export default function SignIn() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-100 px-4 py-12 dark:bg-gray-900 sm:px-6 lg:px-8">
-      <div className="w-full max-w-4xl">
-        <Breadcrumb pageName="Sign In" />
-
-        <div className="mt-8 overflow-hidden rounded-2xl bg-white shadow-xl dark:bg-gray-800">
-          <div className="flex flex-col lg:flex-row">
-            {/* Form Section */}
-            <div className="w-full p-8 lg:w-1/2 lg:p-12">
-           
-              <Signin />
-            </div>
-
-            {/* Decorative Section */}
-            <div className="hidden w-full bg-gradient-to-br from-indigo-500 to-purple-600 p-8 lg:block lg:w-1/2 lg:p-12">
-              <div className="flex h-full flex-col justify-between">
-                <div>
-                  <Link href="/" className="inline-block">
-                    <Image
-                      src="https://res.cloudinary.com/dws2bgxg4/image/upload/v1744498836/scott-graham-5fNmWej4tAA-unsplash_eubfex.jpg"
-                      alt="Dual Dimension Consulting Logo"
-                      width={176}
-                      height={32}
-                      className="dark:hidden"
-                    />
-                    <Image
-                      src="https://res.cloudinary.com/dws2bgxg4/image/upload/v1744498836/scott-graham-5fNmWej4tAA-unsplash_eubfex.jpg"
-                      alt="Dual Dimension Consulting Logo"
-                      width={176}
-                      height={32}
-                      className="hidden dark:block"
-                    />
-                  </Link>
-                  <h3 className="mt-8 text-2xl font-semibold text-white">
-                    Welcome Back!
-                  </h3>
-                  <p className="mt-2 max-w-sm text-sm text-gray-200">
-                    Sign in to access your Dual Dimension Consulting account and continue your journey with us.
-                  </p>
-                </div>
-                <div className="mt-8">
-                  <Image
-                    src="https://res.cloudinary.com/demo/image/upload/v1699461721/sign-in-graphic.svg"
-                    alt="Sign In Illustration"
-                    width={300}
-                    height={300}
-                    className="mx-auto opacity-90"
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
+    <div className="flex min-h-screen items-center justify-center bg-gray-50 dark:bg-gray-900 px-4 py-12 sm:px-6 lg:px-8">
+      <div className="w-full max-w-md">
+        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-md p-8">
+          <h2 className="text-2xl font-semibold text-gray-900 dark:text-white text-center mb-6">
+            Sign In
+          </h2>
+          <Signin />
+          <p className="mt-4 text-center text-sm text-gray-600 dark:text-gray-300">
+            Don't have an account?{' '}
+            <a href="/signup" className="text-blue-600 hover:underline dark:text-blue-400">
+              Sign up
+            </a>
+          </p>
         </div>
       </div>
     </div>

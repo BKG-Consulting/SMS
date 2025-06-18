@@ -4,6 +4,7 @@ import { SidebarProvider } from "@/components/Layouts/sidebar/sidebar-context";
 import { ThemeProvider } from "next-themes";
 import { AuthProvider } from "@/context/auth-context";
 import { AuditProgramProvider } from "@/context/audit-program-context";
+import { TooltipProvider } from "@/components/ui/tooltip";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
@@ -11,7 +12,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
       <AuthProvider>
         <AuditProgramProvider>
           <SidebarProvider>
-            {children}
+            <TooltipProvider>
+              {children}
+            </TooltipProvider>
           </SidebarProvider>
         </AuditProgramProvider>
       </AuthProvider>
