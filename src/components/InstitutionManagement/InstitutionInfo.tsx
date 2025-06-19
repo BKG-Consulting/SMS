@@ -5,7 +5,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { Edit } from 'lucide-react';
 
 interface InstitutionInfoProps {
-  institution: Institution;
+  readonly institution: Institution;
 }
 export interface Campus {
   id: string;
@@ -33,11 +33,10 @@ export function InstitutionInfo({ institution }: InstitutionInfoProps) {
   // Get main campus if available
    const mainCampus = institution.campuses?.find((c) => c.isMain) || institution.campuses?.[0];
   return (
-    <motion.div
+    <motion.section
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5, ease: 'easeOut' }}
-      role="region"
       aria-label="Institution Overview"
     >
       <Card className="bg-white/80 backdrop-blur-md border-none shadow-lg hover:shadow-xl transition-shadow duration-300">
@@ -88,10 +87,10 @@ export function InstitutionInfo({ institution }: InstitutionInfoProps) {
             </p>
             <p className="text-gray-600">
               <span className="font-medium">Address:</span>{" "}
-              {mainCampus?.address || "N/A"}, {mainCampus?.city || "N/A"}, {mainCampus?.country || "N/A"}
+              {mainCampus?.address ?? "N/A"}, {mainCampus?.city ?? "N/A"}, {mainCampus?.country ?? "N/A"}
             </p>
             <p className="text-gray-600">
-              <span className="font-medium">Phone:</span> {institution.phone || mainCampus?.phone || "N/A"}
+              <span className="font-medium">Phone:</span> {institution.phone ?? mainCampus?.phone ?? "N/A"}
             </p>
             <p className="text-gray-600 flex items-center">
               <span className="font-medium">Status:</span>
@@ -109,6 +108,6 @@ export function InstitutionInfo({ institution }: InstitutionInfoProps) {
           </div>
         </CardContent>
       </Card>
-    </motion.div>
+    </motion.section>
   );
 }
