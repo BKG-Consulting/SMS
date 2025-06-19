@@ -1,6 +1,6 @@
 export async function fetchAuditPrograms(token: string) {
   try {
-    const response = await fetch("http://localhost:5004/api/audit-programs", {
+    const response = await fetch("https://auth-mfby.onrender.com/api/audit-programs", {
       credentials: "include",
       headers: {
         Authorization: `Bearer ${token}`,
@@ -32,7 +32,7 @@ export async function createAuditForProgram(
   token: string // <-- Add token parameter
 ) {
   console.log("[createAuditForProgram] Token:", token); // Log the token being used
-  const response = await fetch(`http://localhost:5004/api/audits/${programId}/audits`, {
+  const response = await fetch(`https://auth-mfby.onrender.com/api/audits/${programId}/audits`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -49,7 +49,7 @@ export async function createAuditForProgram(
 }
 
 export async function getAuditProgramById(id: string, token: string) {
-  const response = await fetch(`http://localhost:5004/api/audit-programs/${id}`, {
+  const response = await fetch(`https://auth-mfby.onrender.com/api/audit-programs/${id}`, {
     credentials: 'include',
     headers: {
       Authorization: `Bearer ${token}`,
@@ -77,7 +77,7 @@ export async function saveAuditDates(
     dates, 
     token: token ? "present" : "missing" 
   }); // Debug log
-  const response = await fetch(`http://localhost:5004/api/audits/${auditId}/dates`, {
+  const response = await fetch(`https://auth-mfby.onrender.com/api/audits/${auditId}/dates`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -103,7 +103,7 @@ export async function saveTeamAppointments(
     teamMembers?: { appointmentDate: string; teamMemberIds: string[] };
   }
 ) {
-  const response = await fetch(`http://localhost:5004/api/audits/${auditId}/team-appointments`, {
+  const response = await fetch(`https://auth-mfby.onrender.com/api/audits/${auditId}/team-appointments`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     credentials: 'include',
@@ -121,7 +121,7 @@ export async function submitAuditProgram(programId: string, token: string) {
     throw new Error("Authentication token is required");
   }
 
-  const response = await fetch(`http://localhost:5004/api/audit-programs/${programId}/submit`, {
+  const response = await fetch(`https://auth-mfby.onrender.com/api/audit-programs/${programId}/submit`, {
     method: "PUT",
     credentials: 'include',
     headers: {
@@ -138,7 +138,7 @@ export async function submitAuditProgram(programId: string, token: string) {
 }
 
 export async function updateAuditProgram(id: string, updatedProgram: any) {
-  const response = await fetch(`http://localhost:5004/api/audit-programs/${id}`, {
+  const response = await fetch(`https://auth-mfby.onrender.com/api/audit-programs/${id}`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     credentials: 'include',
@@ -157,7 +157,7 @@ export async function updateAuditProgram(id: string, updatedProgram: any) {
 }
 
 export async function submitForApprovalAuditProgram(id: string) {
-  const response = await fetch(`http://localhost:5004/api/audit-programs/${id}/submit`, {
+  const response = await fetch(`https://auth-mfby.onrender.com/api/audit-programs/${id}/submit`, {
     method: "PUT",
     credentials: 'include',
   });
@@ -169,7 +169,7 @@ export async function submitForApprovalAuditProgram(id: string) {
 }
 
 export async function approveAuditProgram(id: string) {
-  const response = await fetch(`http://localhost:5004/api/audit-programs/${id}/approve`, {
+  const response = await fetch(`https://auth-mfby.onrender.com/api/audit-programs/${id}/approve`, {
     method: "PUT",
     credentials: 'include',
   });
@@ -181,7 +181,7 @@ export async function approveAuditProgram(id: string) {
 }
 
 export async function rejectAuditProgram(id: string) {
-  const response = await fetch(`http://localhost:5004/api/audit-programs/${id}/reject`, {
+  const response = await fetch(`https://auth-mfby.onrender.com/api/audit-programs/${id}/reject`, {
     method: "PUT",
     credentials: 'include',
   });
@@ -193,7 +193,7 @@ export async function rejectAuditProgram(id: string) {
 }
 
 export async function archiveAuditProgram(id: string) {
-  const response = await fetch(`http://localhost:5004/api/audit-programs/${id}/archive`, {
+  const response = await fetch(`https://auth-mfby.onrender.com/api/audit-programs/${id}/archive`, {
     method: "PUT",
     credentials: 'include',
   });
@@ -204,7 +204,7 @@ export async function archiveAuditProgram(id: string) {
   return response.json();
 }
 export async function createAuditProgram(newProgram: any, token: string) {
-  const programRes = await fetch("http://localhost:5004/api/audit-programs", {
+  const programRes = await fetch("https://auth-mfby.onrender.com/api/audit-programs", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -252,7 +252,7 @@ export async function createAuditProgram(newProgram: any, token: string) {
   return createdProgram;
 }
 export async function createAuditProgramWithAudits(newProgram: any) {
-  const programRes = await fetch("http://localhost:5004/api/audit-programs", {
+  const programRes = await fetch("https://auth-mfby.onrender.com/api/audit-programs", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     credentials: 'include',
@@ -275,7 +275,7 @@ export async function createAuditProgramWithAudits(newProgram: any) {
       criteria: audit.criteria,
     };
     const auditRes = await fetch(
-      `http://localhost:5004/api/audit-programs/${createdProgram.id}/audits`,
+      `https://auth-mfby.onrender.com/api/audit-programs/${createdProgram.id}/audits`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -289,7 +289,7 @@ export async function createAuditProgramWithAudits(newProgram: any) {
 }
 export async function getAuditByProgramAndNumber(programId: string, auditNumber: string, token: string) {
   console.log("getAuditByProgramAndNumber called", { programId, auditNumber, token: token ? "present" : "missing" }); // Debug log
-  const response = await fetch(`http://localhost:5004/api/audit-programs/${programId}/audits/${encodeURIComponent(auditNumber)}`, {
+  const response = await fetch(`https://auth-mfby.onrender.com/api/audit-programs/${programId}/audits/${encodeURIComponent(auditNumber)}`, {
     method: "GET", // Explicitly set to GET
     credentials: 'include',
     headers: {
@@ -312,7 +312,7 @@ export async function getAuditByProgramAndNumber(programId: string, auditNumber:
 }
 
 export async function updateAudit(auditId: string, data: any, token: string) {
-  const response = await fetch(`http://localhost:5004/api/audits/${auditId}`, {
+  const response = await fetch(`https://auth-mfby.onrender.com/api/audits/${auditId}`, {
     method: "PUT",
     headers: { 
       "Content-Type": "application/json",
