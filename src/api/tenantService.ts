@@ -70,7 +70,7 @@ export async function fetchUsers(tenantId: string, token: string) {
 }
 
 export async function addDepartment(tenantId: string, data: any, token: string) {
-  const response = await fetch(`http://localhost:5001/tenant/api/${tenantId}/departments`, {
+  const response = await fetch(`http://localhost:4000/api/departments/${tenantId}`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
     body: JSON.stringify(data),
@@ -83,7 +83,7 @@ export async function addDepartment(tenantId: string, data: any, token: string) 
 }
 
 export async function updateDepartment(tenantId: string, id: string, data: any, token: string) {
-  const response = await fetch(`http://localhost:5001/tenant/api/tenants/${tenantId}/departments/${id}`, {
+  const response = await fetch(`http://localhost:4000/tenant/api/tenants/${tenantId}/departments/${id}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
     body: JSON.stringify(data),
@@ -96,7 +96,7 @@ export async function updateDepartment(tenantId: string, id: string, data: any, 
 }
 
 export async function deleteDepartment(tenantId: string, id: string, token: string) {
-  const response = await fetch(`http://localhost:5001/tenant/api/tenants/${tenantId}/departments/${id}`, {
+  const response = await fetch(`http://localhost:4000/tenant/api/tenants/${tenantId}/departments/${id}`, {
     method: "DELETE",
     headers: { Authorization: `Bearer ${token}` },
   });
@@ -108,7 +108,7 @@ export async function deleteDepartment(tenantId: string, id: string, token: stri
 }
 
 export async function addRole(tenantId: string, data: any, token: string) {
-  const response = await fetch(`http://localhost:5001/tenant/api/${tenantId}/roles`, {
+  const response = await fetch(`http://localhost:4000/tenant/api/${tenantId}/roles`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
     body: JSON.stringify(data),
@@ -121,7 +121,7 @@ export async function addRole(tenantId: string, data: any, token: string) {
 }
 
 export async function updateRole(tenantId: string, id: string, data: any, token: string) {
-  const response = await fetch(`http://localhost:5001/tenant/api/tenants/${tenantId}/roles/${id}`, {
+  const response = await fetch(`http://localhost:4000/tenant/api/tenants/${tenantId}/roles/${id}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
     body: JSON.stringify(data),
@@ -134,7 +134,7 @@ export async function updateRole(tenantId: string, id: string, data: any, token:
 }
 
 export async function deleteRole(tenantId: string, id: string, token: string) {
-  const response = await fetch(`http://localhost:5001/tenant/api/tenants/${tenantId}/roles/${id}`, {
+  const response = await fetch(`http://localhost:4000/tenant/api/tenants/${tenantId}/roles/${id}`, {
     method: "DELETE",
     headers: { Authorization: `Bearer ${token}` },
   });
@@ -146,7 +146,7 @@ export async function deleteRole(tenantId: string, id: string, token: string) {
 }
 
 export async function addUser(tenantId: string, data: any, token: string) {
-  const response = await fetch(`http://localhost:5001/tenant/api/${tenantId}/users`, {
+  const response = await fetch(`http://localhost:4000/tenant/api/${tenantId}/users`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
     body: JSON.stringify(data),
@@ -159,7 +159,7 @@ export async function addUser(tenantId: string, data: any, token: string) {
 }
 
 export async function updateUser(tenantId: string, id: string, data: any, token: string) {
-  const response = await fetch(`http://localhost:5001/tenant/api/tenants/${tenantId}/users/${id}`, {
+  const response = await fetch(`http://localhost:4000/tenant/api/tenants/${tenantId}/users/${id}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
     body: JSON.stringify(data),
@@ -172,7 +172,7 @@ export async function updateUser(tenantId: string, id: string, data: any, token:
 }
 
 export async function deleteUser(tenantId: string, id: string, token: string) {
-  const response = await fetch(`http://localhost:5001/tenant/api/tenants/${tenantId}/users/${id}`, {
+  const response = await fetch(`http://localhost:4000/tenant/api/tenants/${tenantId}/users/${id}`, {
     method: "DELETE",
     headers: { Authorization: `Bearer ${token}` },
   });

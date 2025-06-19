@@ -80,12 +80,13 @@ export default function ManageInstitutionPage() {
     {
       key: 'roleIds',
       label: 'Role',
-      render: (user: User) => institution.roles.find((role) => role.id === user.roleIds?.[0])?.name || 'N/A',
+      render: (user: User) => (institution.roles ?? []).find((role) => role.id === user.roleIds?.[0])?.name || 'N/A',
     },
     {
       key: 'departmentId',
       label: 'Department',
-      render: (user: User) => institution.departments.find((dept) => dept.id === user.departmentId)?.name || 'None',
+      render: (user: User) =>
+        (institution.departments?.find((dept) => dept.id === user.departmentId)?.name) || 'None',
     },
   ];
 
@@ -95,10 +96,18 @@ export default function ManageInstitutionPage() {
         <motion.h1 initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.5 }} className="text-3xl md:text-4xl font-bold text-gray-900">
           Manage Institution
         </motion.h1>
-        <InstitutionInfo institution={{ ...institution, status: institution.status === 'Active' ? 'ACTIVE' : 'INACTIVE' }} />
+        <InstitutionInfo
+          institution={{
+            ...institution,
+            status: institution.status === 'Active' ? 'ACTIVE' : 'INACTIVE',
+            // Fix logoUrl type: convert null to undefined
+            logoUrl: institution.logoUrl ?? undefined,
+            phone: institution.phone ?? undefined,
+          }}
+        />
         <TableContainer
           title="Departments"
-          data={institution.departments}
+          data={institution.departments ?? []}
           columns={departmentColumns}
           onAdd={() => departmentModal.openModal()}
           onEdit={departmentModal.openModal}
@@ -107,7 +116,7 @@ export default function ManageInstitutionPage() {
         />
         <TableContainer
           title="Roles"
-          data={institution.roles}
+          data={institution.roles ?? []}
           columns={roleColumns}
           onAdd={() => roleModal.openModal()}
           onEdit={roleModal.openModal}
@@ -148,8 +157,8 @@ export default function ManageInstitutionPage() {
           onClose={userModal.closeModal}
           onSubmit={userModal.modalState.editingItem ? (data) => handleEditUser(userModal.modalState.editingItem!.id, data) : handleAddUser}
           user={userModal.modalState.editingItem}
-          roles={institution.roles}
-          departments={institution.departments}
+          roles={institution.roles ?? []}
+          departments={institution.departments ?? []}
         />
         <DeleteConfirmationModal
           isOpen={!!deleteModal.modalState.deleteInfo}

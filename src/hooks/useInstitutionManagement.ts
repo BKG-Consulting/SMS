@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { Institution, Department, Role, User } from '@/types/institution';
 import {
@@ -12,7 +12,8 @@ import {
   addUser,
   updateUser,
   deleteUser,
-} from '@/api/tenantService'; 
+} from '@/api/tenantService';
+import { useTenantsStore } from '@/store/tenantsStore';
 
 interface UseInstitutionManagementProps {
   tenantId?: string;
@@ -20,7 +21,12 @@ interface UseInstitutionManagementProps {
 }
 
 export function useInstitutionManagement({ tenantId, token }: UseInstitutionManagementProps) {
-  const [institution, setInstitution] = useState<Institution | null>(null);
+  const {
+    currentInstitution,
+    setCurrentInstitution,
+    updateTenantInStore,
+  } = useTenantsStore();
+
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -35,7 +41,14 @@ export function useInstitutionManagement({ tenantId, token }: UseInstitutionMana
       setLoading(true);
       try {
         const instData = await fetchInstitutionDetails(tenantId, token);
-        setInstitution(instData.details);
+        const mappedDepartments = (instData.details.departments ?? []).map((dept: any) => ({
+          ...dept,
+          head: dept.hod,
+        }));
+        setCurrentInstitution({
+          ...instData.details,
+          departments: mappedDepartments,
+        });
         setUsers(instData.details.users ?? []);
         setError(null);
       } catch (err: any) {
@@ -46,15 +59,21 @@ export function useInstitutionManagement({ tenantId, token }: UseInstitutionMana
       }
     };
     loadData();
-  }, [tenantId, token]);
+  }, [tenantId, token, setCurrentInstitution]);
 
   const handleAddDepartment = async (data: any) => {
     if (!tenantId || !token) throw new Error('Missing tenant ID or token');
     try {
       const newDept = await addDepartment(tenantId, data, token);
-      setInstitution((prev) => prev ? {
+      setCurrentInstitution((prev) => prev ? {
         ...prev,
-        departments: [...(prev.departments || []), newDept],
+        departments: [
+          ...(prev.departments || []),
+          {
+            ...newDept.department,
+            head: newDept.department.hod,
+          },
+        ],
       } : null);
       toast.success('Department added successfully');
     } catch (err: any) {
@@ -66,7 +85,7 @@ export function useInstitutionManagement({ tenantId, token }: UseInstitutionMana
     if (!tenantId || !token) throw new Error('Missing tenant ID or token');
     try {
       const updatedDept = await updateDepartment(tenantId, id, data, token);
-      setInstitution((prev) => prev ? {
+      setCurrentInstitution((prev) => prev ? {
         ...prev,
         departments: (prev.departments || []).map((dept) =>
           dept.id === id ? updatedDept : dept
@@ -82,7 +101,7 @@ export function useInstitutionManagement({ tenantId, token }: UseInstitutionMana
     if (!tenantId || !token) throw new Error('Missing tenant ID or token');
     try {
       await deleteDepartment(tenantId, id, token);
-      setInstitution((prev) => prev ? {
+      setCurrentInstitution((prev) => prev ? {
         ...prev,
         departments: (prev.departments || []).filter((dept) => dept.id !== id),
       } : null);
@@ -96,7 +115,7 @@ export function useInstitutionManagement({ tenantId, token }: UseInstitutionMana
     if (!tenantId || !token) throw new Error('Missing tenant ID or token');
     try {
       const newRole = await addRole(tenantId, data, token);
-      setInstitution((prev) => prev ? {
+      setCurrentInstitution((prev) => prev ? {
         ...prev,
         roles: [...(prev.roles || []), newRole],
       } : null);
@@ -110,7 +129,7 @@ export function useInstitutionManagement({ tenantId, token }: UseInstitutionMana
     if (!tenantId || !token) throw new Error('Missing tenant ID or token');
     try {
       const updatedRole = await updateRole(tenantId, id, data, token);
-      setInstitution((prev) => prev ? {
+      setCurrentInstitution((prev) => prev ? {
         ...prev,
         roles: (prev.roles || []).map((role) => (role.id === id ? updatedRole : role)),
       } : null);
@@ -124,7 +143,7 @@ export function useInstitutionManagement({ tenantId, token }: UseInstitutionMana
     if (!tenantId || !token) throw new Error('Missing tenant ID or token');
     try {
       await deleteRole(tenantId, id, token);
-      setInstitution((prev) => prev ? {
+      setCurrentInstitution((prev) => prev ? {
         ...prev,
         roles: (prev.roles || []).filter((role) => role.id !== id),
       } : null);
@@ -170,7 +189,7 @@ export function useInstitutionManagement({ tenantId, token }: UseInstitutionMana
   };
 
   return {
-    institution,
+    institution: currentInstitution,
     users,
     loading,
     error,
