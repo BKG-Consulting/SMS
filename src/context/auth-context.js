@@ -19,7 +19,7 @@ const roleRoutes = {
   TRAINER: "/lecturer/dashboard",
   TRAINEE: "/student/dashboard",
   AUDITOR: "/auditor-staff/dashboard",
-  MR: "/mr/dashboard",
+  MR: "/mr",
   default: "/dashboard",
 };
 

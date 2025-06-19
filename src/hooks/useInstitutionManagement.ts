@@ -84,7 +84,7 @@ export function useInstitutionManagement({ tenantId, token }: UseInstitutionMana
   const handleEditDepartment = async (id: string, data: any) => {
     if (!tenantId || !token) throw new Error('Missing tenant ID or token');
     try {
-      const updatedDept = await updateDepartment(tenantId, id, data, token);
+      const updatedDept = await updateDepartment(id, data, token);
       setCurrentInstitution((prev) => prev ? {
         ...prev,
         departments: (prev.departments || []).map((dept) =>
@@ -115,9 +115,10 @@ export function useInstitutionManagement({ tenantId, token }: UseInstitutionMana
     if (!tenantId || !token) throw new Error('Missing tenant ID or token');
     try {
       const newRole = await addRole(tenantId, data, token);
+      const roleObj = newRole.role ?? newRole;
       setCurrentInstitution((prev) => prev ? {
         ...prev,
-        roles: [...(prev.roles || []), newRole],
+        roles: [...(prev.roles || []), roleObj],
       } : null);
       toast.success('Role added successfully');
     } catch (err: any) {
@@ -156,8 +157,9 @@ export function useInstitutionManagement({ tenantId, token }: UseInstitutionMana
   const handleAddUser = async (data: any) => {
     if (!tenantId || !token) throw new Error('Missing tenant ID or token');
     try {
-      const newUser = await addUser(tenantId, data, token);
-      setUsers((prev) => [...prev, newUser]);
+      const user = await addUser(tenantId, data, token);
+      const userObj = user.user ?? user;
+      setUsers((prev) => [...prev, userObj]);
       toast.success('User added successfully');
     } catch (err: any) {
       throw new Error(err.message || 'Failed to add user');
