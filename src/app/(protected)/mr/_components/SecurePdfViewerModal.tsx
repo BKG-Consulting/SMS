@@ -1,4 +1,5 @@
 "use client";
+import React from "react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Document, Page, pdfjs } from "react-pdf";
 import { useEffect, useState } from "react";
@@ -27,17 +28,14 @@ export function SecurePdfViewerModal({
 
   useEffect(() => {
     if (!open || !documentId) return;
-    let url: string | null = null;
     fetch(`http://localhost:4000/api/documents/${documentId}/secure-view`, {
       headers: { Authorization: `Bearer ${token}` },
     })
-      .then((res) => res.blob())
-      .then((blob) => {
-        url = URL.createObjectURL(blob);
-        setFileUrl(url);
+      .then((res) => res.json())
+      .then((data) => {
+        setFileUrl(data.url);
       });
     return () => {
-      if (url) URL.revokeObjectURL(url);
       setFileUrl(null);
       setImages([]);
     };

@@ -119,9 +119,6 @@ export function MrDocumentTable() {
   if (loading) {
     return <div className="py-8 text-center text-gray-500 dark:text-gray-400">Loading documents...</div>;
   }
-  if (!documents.length) {
-    return <div className="py-8 text-center text-gray-500 dark:text-gray-400">No documents found.</div>;
-  }
 
   return (
     <TooltipProvider>
@@ -135,6 +132,128 @@ export function MrDocumentTable() {
             Upload Document
           </Button>
         </div>
+
+        {/* Conditional Rendering for Documents */}
+        {!documents.length ? (
+          <div className="py-8 text-center text-gray-500 dark:text-gray-400">No documents found.</div>
+        ) : (
+          <div className="rounded-lg border bg-white dark:bg-gray-900 shadow-sm overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow className="bg-gray-50 dark:bg-gray-800">
+                  <TableHead className="px-6 py-3 text-left text-sm font-medium text-gray-900 dark:text-gray-100">Title</TableHead>
+                  <TableHead className="px-6 py-3 text-left text-sm font-medium text-gray-900 dark:text-gray-100">Type</TableHead>
+                  <TableHead className="px-6 py-3 text-left text-sm font-medium text-gray-900 dark:text-gray-100">Status</TableHead>
+                  <TableHead className="px-6 py-3 text-left text-sm font-medium text-gray-900 dark:text-gray-100">Owner</TableHead>
+                  <TableHead className="px-6 py-3 text-left text-sm font-medium text-gray-900 dark:text-gray-100">Uploaded</TableHead>
+                  <TableHead className="px-6 py-3 text-left text-sm font-medium text-gray-900 dark:text-gray-100">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {documents.map((doc, index) => (
+                  <TableRow
+                    key={doc.id}
+                    className={`${
+                      index % 2 === 0 ? "bg-white dark:bg-gray-900" : "bg-gray-50 dark:bg-gray-800"
+                    } hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors`}
+                  >
+                    <TableCell className="px-6 py-4 text-sm text-gray-900 dark:text-gray-100">{doc.title}</TableCell>
+                    <TableCell className="px-6 py-4 text-sm text-gray-900 dark:text-gray-100">{doc.type}</TableCell>
+                    <TableCell className="px-6 py-4 text-sm">
+                      <span
+                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                          doc.status === "APPROVED"
+                            ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
+                            : doc.status === "DRAFT"
+                            ? "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200"
+                            : doc.status === "UNDER_REVIEW"
+                            ? "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200"
+                            : "bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200"
+                        }`}
+                      >
+                        {doc.status}
+                      </span>
+                    </TableCell>
+                    <TableCell className="px-6 py-4 text-sm text-gray-900 dark:text-gray-100">
+                      {doc.owner?.firstName} {doc.owner?.lastName}
+                    </TableCell>
+                    <TableCell className="px-6 py-4 text-sm text-gray-900 dark:text-gray-100">
+                      {new Date(doc.createdAt).toLocaleDateString()}
+                    </TableCell>
+                    <TableCell className="px-6 py-4 flex items-center gap-3">
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleView(doc.id)}
+                            className="text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300"
+                          >
+                            <Eye className="h-5 w-5" />
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent className="bg-gray-800 text-white dark:bg-gray-200 dark:text-gray-900">
+                          View Document
+                        </TooltipContent>
+                      </Tooltip>
+                      {doc.status === "DRAFT" && (
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleSubmitForApproval(doc.id)}
+                              className="text-yellow-600 hover:text-yellow-800 dark:text-yellow-400 dark:hover:text-yellow-300"
+                            >
+                              <Send className="h-5 w-5" />
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent className="bg-gray-800 text-white dark:bg-gray-200 dark:text-gray-900">
+                            Submit for Approval
+                          </TooltipContent>
+                        </Tooltip>
+                      )}
+                      {(doc.status === "DRAFT" || doc.status === "UNDER_REVIEW") && (
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handlePublish(doc.id)}
+                              className="text-green-600 hover:text-green-800 dark:text-green-400 dark:hover:text-green-300"
+                            >
+                              <CheckCircle className="h-5 w-5" />
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent className="bg-gray-800 text-white dark:bg-gray-200 dark:text-gray-900">
+                            Publish Document
+                          </TooltipContent>
+                        </Tooltip>
+                      )}
+                      {doc.status !== "OBSOLETE" && (
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => setConfirmArchive(doc.id)}
+                              className="text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200"
+                            >
+                              <Archive className="h-5 w-5" />
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent className="bg-gray-800 text-white dark:bg-gray-200 dark:text-gray-900">
+                            Archive Document
+                          </TooltipContent>
+                        </Tooltip>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        )}
 
         {/* Upload Modal */}
         <Dialog open={uploadOpen} onOpenChange={setUploadOpen}>
@@ -190,124 +309,6 @@ export function MrDocumentTable() {
             </form>
           </DialogContent>
         </Dialog>
-
-        {/* Table */}
-        <div className="rounded-lg border bg-white dark:bg-gray-900 shadow-sm overflow-x-auto">
-          <Table>
-            <TableHeader>
-              <TableRow className="bg-gray-50 dark:bg-gray-800">
-                <TableHead className="px-6 py-3 text-left text-sm font-medium text-gray-900 dark:text-gray-100">Title</TableHead>
-                <TableHead className="px-6 py-3 text-left text-sm font-medium text-gray-900 dark:text-gray-100">Type</TableHead>
-                <TableHead className="px-6 py-3 text-left text-sm font-medium text-gray-900 dark:text-gray-100">Status</TableHead>
-                <TableHead className="px-6 py-3 text-left text-sm font-medium text-gray-900 dark:text-gray-100">Owner</TableHead>
-                <TableHead className="px-6 py-3 text-left text-sm font-medium text-gray-900 dark:text-gray-100">Uploaded</TableHead>
-                <TableHead className="px-6 py-3 text-left text-sm font-medium text-gray-900 dark:text-gray-100">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {documents.map((doc, index) => (
-                <TableRow
-                  key={doc.id}
-                  className={`${
-                    index % 2 === 0 ? "bg-white dark:bg-gray-900" : "bg-gray-50 dark:bg-gray-800"
-                  } hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors`}
-                >
-                  <TableCell className="px-6 py-4 text-sm text-gray-900 dark:text-gray-100">{doc.title}</TableCell>
-                  <TableCell className="px-6 py-4 text-sm text-gray-900 dark:text-gray-100">{doc.type}</TableCell>
-                  <TableCell className="px-6 py-4 text-sm">
-                    <span
-                      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                        doc.status === "APPROVED"
-                          ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
-                          : doc.status === "DRAFT"
-                          ? "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200"
-                          : doc.status === "UNDER_REVIEW"
-                          ? "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200"
-                          : "bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200"
-                      }`}
-                    >
-                      {doc.status}
-                    </span>
-                  </TableCell>
-                  <TableCell className="px-6 py-4 text-sm text-gray-900 dark:text-gray-100">
-                    {doc.owner?.firstName} {doc.owner?.lastName}
-                  </TableCell>
-                  <TableCell className="px-6 py-4 text-sm text-gray-900 dark:text-gray-100">
-                    {new Date(doc.createdAt).toLocaleDateString()}
-                  </TableCell>
-                  <TableCell className="px-6 py-4 flex items-center gap-3">
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => handleView(doc.id)}
-                          className="text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300"
-                        >
-                          <Eye className="h-5 w-5" />
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent className="bg-gray-800 text-white dark:bg-gray-200 dark:text-gray-900">
-                        View Document
-                      </TooltipContent>
-                    </Tooltip>
-                    {doc.status === "DRAFT" && (
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleSubmitForApproval(doc.id)}
-                            className="text-yellow-600 hover:text-yellow-800 dark:text-yellow-400 dark:hover:text-yellow-300"
-                          >
-                            <Send className="h-5 w-5" />
-                          </Button>
-                        </TooltipTrigger>
-                        <TooltipContent className="bg-gray-800 text-white dark:bg-gray-200 dark:text-gray-900">
-                          Submit for Approval
-                        </TooltipContent>
-                      </Tooltip>
-                    )}
-                    {(doc.status === "DRAFT" || doc.status === "UNDER_REVIEW") && (
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handlePublish(doc.id)}
-                            className="text-green-600 hover:text-green-800 dark:text-green-400 dark:hover:text-green-300"
-                          >
-                            <CheckCircle className="h-5 w-5" />
-                          </Button>
-                        </TooltipTrigger>
-                        <TooltipContent className="bg-gray-800 text-white dark:bg-gray-200 dark:text-gray-900">
-                          Publish Document
-                        </TooltipContent>
-                      </Tooltip>
-                    )}
-                    {doc.status !== "OBSOLETE" && (
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => setConfirmArchive(doc.id)}
-                            className="text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200"
-                          >
-                            <Archive className="h-5 w-5" />
-                          </Button>
-                        </TooltipTrigger>
-                        <TooltipContent className="bg-gray-800 text-white dark:bg-gray-200 dark:text-gray-900">
-                          Archive Document
-                        </TooltipContent>
-                      </Tooltip>
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
 
         {/* Archive Confirmation Modal */}
         <Dialog open={!!confirmArchive} onOpenChange={() => setConfirmArchive(null)}>
