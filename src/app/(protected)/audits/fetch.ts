@@ -1,5 +1,5 @@
 export async function getOverviewData(token: string) {
-  const res = await fetch("http://localhost:4000/api/audit-programs", {
+  const res = await fetch("https://auth-mfby.onrender.com/api/audit-programs", {
     headers: { Authorization: `Bearer ${token}` },
     cache: "no-store",
   });
@@ -33,7 +33,7 @@ export async function getOverviewData(token: string) {
 }
 
 export async function getAuditProgramDetails(programId: string, token: string) {
-  const res = await fetch(`http://localhost:4000/api/audit-programs/audit-programs/${programId}`, {
+  const res = await fetch(`https://auth-mfby.onrender.com/api/audit-programs/audit-programs/${programId}`, {
     headers: { Authorization: `Bearer ${token}` },
     cache: "no-store",
   });
