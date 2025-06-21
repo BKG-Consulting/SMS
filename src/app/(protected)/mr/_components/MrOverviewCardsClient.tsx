@@ -10,7 +10,10 @@ export function MrOverviewCardsClient() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!token) return;
+    if (!token) {
+      setLoading(false); // Stop loading if no token
+      return;
+    }
     setLoading(true);
     getOverviewData(token)
       .then(setData)
@@ -18,7 +21,7 @@ export function MrOverviewCardsClient() {
   }, [token]);
 
   if (loading) return <div>Loading...</div>;
-  if (!data) return <div>No data available</div>;
 
-  return <OverviewCardsGroup data={data} />;
-} 
+  // Always render the cards, pass empty object if no data
+  return <OverviewCardsGroup data={data || {}} />;
+}

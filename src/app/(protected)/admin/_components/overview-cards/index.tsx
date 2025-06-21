@@ -9,7 +9,7 @@ export async function OverviewCardsGroup() {
   return (
     <div className="grid gap-4 sm:grid-cols-2 sm:gap-6 xl:grid-cols-4 2xl:gap-7.5">
       <OverviewCard
-        label="Total Institutions"
+        label="Total Clients"
         data={{
           ...views,
           value: compactFormat(views.value),
@@ -21,27 +21,27 @@ export async function OverviewCardsGroup() {
         label="New Clients"
         data={{
           ...profit,
-          value: "$" + compactFormat(profit.value),
+          value: compactFormat(profit.value),
         }}
         Icon={icons.NewClients}
       />
 
       <OverviewCard
-        label="Total Products"
+        label="Total Users"
         data={{
           ...products,
           value: compactFormat(products.value),
         }}
-        Icon={icons.Product}
+        Icon={icons.Users}
       />
 
       <OverviewCard
-        label="Total Users"
+        label="Active Users"
         data={{
           ...users,
           value: compactFormat(users.value),
         }}
-        Icon={icons.Users}
+        Icon={icons.Product}
       />
     </div>
   );
