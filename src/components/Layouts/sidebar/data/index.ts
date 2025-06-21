@@ -233,7 +233,7 @@ export const NAV_DATA: SidebarNavSection[] = [
         items: [
           {
             title: "Sign In",
-            url: "/auth/sign-in",
+            url: "/sign-in",
           },
         ],
       },
