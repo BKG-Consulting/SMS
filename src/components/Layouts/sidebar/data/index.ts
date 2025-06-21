@@ -12,7 +12,7 @@ export const NAV_DATA: SidebarNavSection[] = [
         items: [
           {
             title: "Analytics",
-            url: "/dashboard",
+            url: "", // Will be set dynamically in the sidebar component based on user role
             roles: ["SUPER_ADMIN", "SYSTEM_ADMIN", "MR", "USER"],
           },
         ],

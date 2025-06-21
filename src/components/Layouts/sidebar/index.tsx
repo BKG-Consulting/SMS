@@ -135,17 +135,28 @@ export function Sidebar() {
                                     .filter((subItem) =>
                                       hasRole(subItem.roles, userRoles),
                                     )
-                                    .map((subItem) => (
-                                      <li key={subItem.title} role="none">
-                                        <MenuItem
-                                          as="link"
-                                          href={subItem.url}
-                                          isActive={pathname === subItem.url}
-                                        >
-                                          <span>{subItem.title}</span>
-                                        </MenuItem>
-                                      </li>
-                                    ))}
+                                    .map((subItem) => {
+                                      let dynamicUrl = subItem.url;
+                                      if (
+                                        subItem.title === "Analytics" &&
+                                        ["SUPER_ADMIN", "SYSTEM_ADMIN", "MR"].some((role) => userRoles.includes(role))
+                                      ) {
+                                        if (userRoles.includes("MR")) dynamicUrl = "/mr";
+                                        else if (userRoles.includes("SUPER_ADMIN")) dynamicUrl = "/admin";
+                                        else if (userRoles.includes("SYSTEM_ADMIN")) dynamicUrl = "/system_admin";
+                                      }
+                                      return (
+                                        <li key={subItem.title} role="none">
+                                          <MenuItem
+                                            as="link"
+                                            href={dynamicUrl}
+                                            isActive={pathname === dynamicUrl}
+                                          >
+                                            <span>{subItem.title}</span>
+                                          </MenuItem>
+                                        </li>
+                                      );
+                                    })}
                                 </ul>
                               )}
                             </div>
