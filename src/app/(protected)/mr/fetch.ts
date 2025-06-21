@@ -1,31 +1,74 @@
 export async function getOverviewData(token: string) {
-  const res = await fetch("https://auth-mfby.onrender.com/api/documents", {
-    headers: { Authorization: `Bearer ${token}` },
-    cache: "no-store",
-  });
+  try {
+    const res = await fetch("http://localhost:4000/api/dashboard/mr", {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
 
-  // Defensive: check for a successful response
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(`Failed to fetch documents: ${res.status} ${text.slice(0, 200)}`);
+    // Defensive: check for a successful response
+    if (!res.ok) {
+      const text = await res.text();
+      console.error(`Failed to fetch MR dashboard data: ${res.status} ${text.slice(0, 200)}`);
+      // Return default values instead of throwing
+      return {
+        totalAuditPrograms: { value: 0, growthRate: 0 },
+        activeAuditPrograms: { value: 0, growthRate: 0 },
+        totalAudits: { value: 0, growthRate: 0 },
+        completedAudits: { value: 0, growthRate: 0 },
+        pendingAudits: { value: 0, growthRate: 0 },
+        totalDocuments: { value: 0, growthRate: 0 },
+        documentsUnderReview: { value: 0, growthRate: 0 },
+        changeRequests: { value: 0, growthRate: 0 },
+        pendingChangeRequests: { value: 0, growthRate: 0 },
+      };
+    }
+
+    const data = await res.json();
+    
+    if (!data.success || !data.data) {
+      console.error('Invalid response format from MR dashboard API');
+      return {
+        totalAuditPrograms: { value: 0, growthRate: 0 },
+        activeAuditPrograms: { value: 0, growthRate: 0 },
+        totalAudits: { value: 0, growthRate: 0 },
+        completedAudits: { value: 0, growthRate: 0 },
+        pendingAudits: { value: 0, growthRate: 0 },
+        totalDocuments: { value: 0, growthRate: 0 },
+        documentsUnderReview: { value: 0, growthRate: 0 },
+        changeRequests: { value: 0, growthRate: 0 },
+        pendingChangeRequests: { value: 0, growthRate: 0 },
+      };
+    }
+
+    const dashboardData = data.data;
+
+    // Return MR-specific metrics with proper structure
+    return {
+      totalAuditPrograms: { value: dashboardData.totalAuditPrograms || 0, growthRate: 0 },
+      activeAuditPrograms: { value: dashboardData.activeAuditPrograms || 0, growthRate: 0 },
+      totalAudits: { value: dashboardData.totalAudits || 0, growthRate: 0 },
+      completedAudits: { value: dashboardData.completedAudits || 0, growthRate: 0 },
+      pendingAudits: { value: dashboardData.pendingAudits || 0, growthRate: 0 },
+      totalDocuments: { value: dashboardData.totalDocuments || 0, growthRate: 0 },
+      documentsUnderReview: { value: dashboardData.documentsUnderReview || 0, growthRate: 0 },
+      changeRequests: { value: dashboardData.changeRequests || 0, growthRate: 0 },
+      pendingChangeRequests: { value: dashboardData.pendingChangeRequests || 0, growthRate: 0 },
+    };
+  } catch (error) {
+    console.error('Error fetching MR dashboard data:', error);
+    // Return default values on error
+    return {
+      totalAuditPrograms: { value: 0, growthRate: 0 },
+      activeAuditPrograms: { value: 0, growthRate: 0 },
+      totalAudits: { value: 0, growthRate: 0 },
+      completedAudits: { value: 0, growthRate: 0 },
+      pendingAudits: { value: 0, growthRate: 0 },
+      totalDocuments: { value: 0, growthRate: 0 },
+      documentsUnderReview: { value: 0, growthRate: 0 },
+      changeRequests: { value: 0, growthRate: 0 },
+      pendingChangeRequests: { value: 0, growthRate: 0 },
+    };
   }
-
-  // Defensive: fallback to empty array if documents is missing
-  const data = await res.json();
-  const documents = Array.isArray(data.documents) ? data.documents : [];
-
-  const total = documents.length;
-  const pending = documents.filter((d: any) => d.status === "UNDER_REVIEW").length;
-  const approved = documents.filter((d: any) => d.status === "APPROVED").length;
-  const obsolete = documents.filter((d: any) => d.status === "OBSOLETE").length;
-
-  // TODO: Calculate real growth rates if you have historical data
-  return {
-    total: { value: total, growthRate: 0 },
-    pending: { value: pending, growthRate: 0 },
-    approved: { value: approved, growthRate: 0 },
-    obsolete: { value: obsolete, growthRate: 0 },
-  };
 }
 
 export async function getChatsData() {

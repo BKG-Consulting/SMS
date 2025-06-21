@@ -91,11 +91,11 @@ export function PaymentsOverviewChart({ data }: PropsType) {
         options={options}
         series={[
           {
-            name: "Received",
+            name: "Total Users",
             data: data.received,
           },
           {
-            name: "Due",
+            name: "Active Users",
             data: data.due,
           },
         ]}

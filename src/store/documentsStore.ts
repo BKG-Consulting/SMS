@@ -10,6 +10,13 @@ export type DocumentVersion = {
   changeRequestId?: string | null;
 };
 
+export type DocumentOwner = {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+};
+
 export type Document = {
   id: string;
   title: string;
@@ -22,7 +29,7 @@ export type Document = {
   createdAt: string;
   updatedAt: string;
   currentVersion?: DocumentVersion;
-  owner?: any;
+  owner?: DocumentOwner;
 };
 
 type DocumentsStore = {
@@ -30,9 +37,10 @@ type DocumentsStore = {
   setDocuments: (docs: Document[]) => void;
   addDocument: (doc: Document) => void;
   updateDocument: (id: string, updatedFields: Partial<Document>) => void;
+  getDocument: (id: string) => Document | undefined;
 };
 
-export const useDocumentsStore = create<DocumentsStore>((set) => ({
+export const useDocumentsStore = create<DocumentsStore>((set, get) => ({
   documents: [],
   setDocuments: (docs) => set({ documents: docs }),
   addDocument: (doc) => set((state) => ({ documents: [doc, ...state.documents] })),
@@ -42,4 +50,5 @@ export const useDocumentsStore = create<DocumentsStore>((set) => ({
         doc.id === id ? { ...doc, ...updatedFields } : doc
       ),
     })),
+  getDocument: (id) => get().documents.find(doc => doc.id === id),
 }));

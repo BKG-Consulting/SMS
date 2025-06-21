@@ -1,7 +1,21 @@
 import axios from "axios";
+import { useAuthStore } from "@/store/authStore";
+
+const baseURL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api";
+console.log('API Base URL:', baseURL);
+
+// Separate API instance for login/logout without interceptors
+export const authApi = axios.create({
+  baseURL,
+  withCredentials: true,
+  headers: {
+    "Content-Type": "application/json",
+    Accept: "application/json",
+  },
+});
 
 export const api = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_API_URL  || "https://auth-mfby.onrender.com/api",
+  baseURL,
   withCredentials: true,
   headers: {
     "Content-Type": "application/json",
@@ -11,9 +25,13 @@ export const api = axios.create({
 
 api.interceptors.request.use(
   (config) => {
-    const accessToken = localStorage.getItem("accessToken") || sessionStorage.getItem("accessToken");
+    // Get token from Zustand store
+    const accessToken = useAuthStore.getState().accessToken;
     if (accessToken) {
       config.headers.Authorization = `Bearer ${accessToken}`;
+      console.log('API Request - Adding Authorization header:', accessToken.substring(0, 20) + '...');
+    } else {
+      console.log('API Request - No access token found');
     }
     return config;
   },
@@ -24,18 +42,28 @@ api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
+    console.log('API Response Error:', error.response?.status, error.response?.data);
+    
     if (error.response?.status === 401 && !originalRequest._retry) {
       originalRequest._retry = true;
+      console.log('API - Attempting token refresh...');
       try {
-        const response = await api.post("/auth/refresh-token", {}, { withCredentials: true });
+        const response = await authApi.post("/auth/refresh-token", {}, { withCredentials: true });
+        console.log('API - Token refresh successful:', response.data);
         const { accessToken } = response.data;
-        localStorage.setItem("accessToken", accessToken);
+        
+        // Update Zustand store
+        useAuthStore.getState().setAccessToken(accessToken);
+        
         originalRequest.headers.Authorization = `Bearer ${accessToken}`;
         return api(originalRequest);
-      } catch (refreshError) {
-        localStorage.removeItem("accessToken");
-        sessionStorage.removeItem("accessToken");
-        if (window.location.pathname !== "/sign-in") {
+      } catch (refreshError: any) {
+        console.error('API - Token refresh failed:', refreshError.response?.data);
+        // Clear auth state on refresh failure
+        useAuthStore.getState().logout();
+        
+        // Redirect to login if in browser
+        if (typeof window !== 'undefined' && window.location.pathname !== "/sign-in") {
           window.location.href = "/sign-in";
         }
         return Promise.reject(refreshError);
@@ -46,13 +74,16 @@ api.interceptors.response.use(
 );
 
 export const loginApi = async (email: string, password: string) => {
-  return api.post("/auth/login", { email, password }, { withCredentials: true });
+  console.log('Login API call to:', `${baseURL}/auth/login`);
+  return authApi.post("/auth/login", { email, password }, { withCredentials: true });
 };
 
 export const logoutApi = async () => {
-  return api.post("/auth/logout", {}, { withCredentials: true });
+  console.log('Logout API call to:', `${baseURL}/auth/logout`);
+  return authApi.post("/auth/logout", {}, { withCredentials: true });
 };
 
 export const getMeApi = async () => {
+  console.log('GetMe API call to:', `${baseURL}/users/me`);
   return api.get("/users/me", { withCredentials: true });
 };

@@ -1,3 +1,5 @@
+import { api } from './authService';
+
 export async function getDevicesUsedData(
   timeFrame?: "monthly" | "yearly" | (string & {}),
 ) {
@@ -37,12 +39,144 @@ export async function getDevicesUsedData(
   return data;
 }
 
+// New real data functions
 export async function getPaymentsOverviewData(
   timeFrame?: "monthly" | "yearly" | (string & {}),
 ) {
-  // Fake delay
-  await new Promise((resolve) => setTimeout(resolve, 1000));
+  try {
+    console.log('=== PAYMENTS OVERVIEW API CALL ===');
+    console.log('Fetching real user growth data for timeFrame:', timeFrame);
+    console.log('API URL:', `/dashboard/user-growth?timeFrame=${timeFrame || 'monthly'}`);
+    
+    const response = await api.get(`/dashboard/user-growth?timeFrame=${timeFrame || 'monthly'}`);
+    console.log('User growth data response:', response);
+    console.log('Response data:', response.data);
+    
+    // Transform the data to match the expected format
+    const { data } = response.data;
+    console.log('Transformed data:', {
+      received: data.totalUsers || [],
+      due: data.activeUsers || []
+    });
+    
+    return {
+      received: data.totalUsers || [],
+      due: data.activeUsers || []
+    };
+  } catch (error: any) {
+    console.error('=== PAYMENTS OVERVIEW API ERROR ===');
+    console.error('Error fetching user growth data:', error);
+    console.error('Error response:', error.response);
+    console.error('Error message:', error.message);
+    // Fallback to placeholder data
+    console.log('Falling back to placeholder data');
+    return getFallbackPaymentsData(timeFrame);
+  }
+}
 
+// New system admin chart data functions
+export async function getSystemAdminPaymentsOverviewData(
+  timeFrame?: "monthly" | "yearly" | (string & {}),
+) {
+  try {
+    console.log('=== SYSTEM ADMIN PAYMENTS OVERVIEW API CALL ===');
+    console.log('Fetching system admin user growth data for timeFrame:', timeFrame);
+    console.log('API URL:', `/dashboard/system-admin/user-growth?timeFrame=${timeFrame || 'monthly'}`);
+    
+    const response = await api.get(`/dashboard/system-admin/user-growth?timeFrame=${timeFrame || 'monthly'}`);
+    console.log('System admin user growth data response:', response);
+    console.log('Response data:', response.data);
+    
+    // Transform the data to match the expected format
+    const { data } = response.data;
+    console.log('Transformed data:', {
+      received: data.totalUsers || [],
+      due: data.activeUsers || []
+    });
+    
+    return {
+      received: data.totalUsers || [],
+      due: data.activeUsers || []
+    };
+  } catch (error: any) {
+    console.error('=== SYSTEM ADMIN PAYMENTS OVERVIEW API ERROR ===');
+    console.error('Error fetching system admin user growth data:', error);
+    console.error('Error response:', error.response);
+    console.error('Error message:', error.message);
+    // Fallback to placeholder data
+    console.log('Falling back to placeholder data');
+    return getFallbackPaymentsData(timeFrame);
+  }
+}
+
+export async function getWeeksProfitData(timeFrame?: string) {
+  try {
+    console.log('=== WEEKS PROFIT API CALL ===');
+    console.log('Fetching real tenant activity data for timeFrame:', timeFrame);
+    console.log('API URL:', `/dashboard/tenant-activity?timeFrame=${timeFrame || 'this week'}`);
+    
+    const response = await api.get(`/dashboard/tenant-activity?timeFrame=${timeFrame || 'this week'}`);
+    console.log('Tenant activity data response:', response);
+    console.log('Response data:', response.data);
+    
+    // Transform the data to match the expected format
+    const { data } = response.data;
+    console.log('Transformed data:', {
+      sales: data.newTenants || [],
+      revenue: data.activeTenants || []
+    });
+    
+    return {
+      sales: data.newTenants || [],
+      revenue: data.activeTenants || []
+    };
+  } catch (error: any) {
+    console.error('=== WEEKS PROFIT API ERROR ===');
+    console.error('Error fetching tenant activity data:', error);
+    console.error('Error response:', error.response);
+    console.error('Error message:', error.message);
+    // Fallback to placeholder data
+    console.log('Falling back to placeholder data');
+    return getFallbackWeeksProfitData(timeFrame);
+  }
+}
+
+export async function getSystemAdminWeeksProfitData(timeFrame?: string) {
+  try {
+    console.log('=== SYSTEM ADMIN WEEKS PROFIT API CALL ===');
+    console.log('Fetching system admin department activity data for timeFrame:', timeFrame);
+    console.log('API URL:', `/dashboard/system-admin/department-activity?timeFrame=${timeFrame || 'this week'}`);
+    
+    const response = await api.get(`/dashboard/system-admin/department-activity?timeFrame=${timeFrame || 'this week'}`);
+    console.log('System admin department activity data response:', response);
+    console.log('Response data:', response.data);
+    
+    // Transform the data to match the expected format
+    const { data } = response.data;
+    console.log('Transformed data:', {
+      sales: data.departments || [],
+      revenue: data.campuses || []
+    });
+    
+    return {
+      sales: data.departments || [],
+      revenue: data.campuses || []
+    };
+  } catch (error: any) {
+    console.error('=== SYSTEM ADMIN WEEKS PROFIT API ERROR ===');
+    console.error('Error fetching system admin department activity data:', error);
+    console.error('Error response:', error.response);
+    console.error('Error message:', error.message);
+    // Fallback to placeholder data
+    console.log('Falling back to placeholder data');
+    return getFallbackWeeksProfitData(timeFrame);
+  }
+}
+
+// Fallback functions for placeholder data
+function getFallbackPaymentsData(timeFrame?: "monthly" | "yearly" | (string & {})) {
+  console.log('Using fallback payments data for timeFrame:', timeFrame);
+  
   if (timeFrame === "yearly") {
     return {
       received: [
@@ -94,10 +228,9 @@ export async function getPaymentsOverviewData(
   };
 }
 
-export async function getWeeksProfitData(timeFrame?: string) {
-  // Fake delay
-  await new Promise((resolve) => setTimeout(resolve, 1000));
-
+function getFallbackWeeksProfitData(timeFrame?: string) {
+  console.log('Using fallback weeks profit data for timeFrame:', timeFrame);
+  
   if (timeFrame === "last week") {
     return {
       sales: [
@@ -181,34 +314,34 @@ export async function getCostsPerInteractionData() {
         name: "Google Ads",
         data: [
           { x: "Sep", y: 15 },
-          { x: "Oct", y: 12 },
-          { x: "Nov", y: 61 },
-          { x: "Dec", y: 118 },
-          { x: "Jan", y: 78 },
-          { x: "Feb", y: 125 },
-          { x: "Mar", y: 165 },
-          { x: "Apr", y: 61 },
-          { x: "May", y: 183 },
-          { x: "Jun", y: 238 },
-          { x: "Jul", y: 237 },
-          { x: "Aug", y: 235 },
+          { x: "Oct", y: 82 },
+          { x: "Nov", y: 131 },
+          { x: "Dec", y: 188 },
+          { x: "Jan", y: 138 },
+          { x: "Feb", y: 185 },
+          { x: "Mar", y: 225 },
+          { x: "Apr", y: 121 },
+          { x: "May", y: 243 },
+          { x: "Jun", y: 298 },
+          { x: "Jul", y: 297 },
+          { x: "Aug", y: 295 },
         ],
       },
       {
         name: "Facebook Ads",
         data: [
           { x: "Sep", y: 75 },
-          { x: "Oct", y: 77 },
-          { x: "Nov", y: 151 },
-          { x: "Dec", y: 72 },
-          { x: "Jan", y: 7 },
-          { x: "Feb", y: 58 },
-          { x: "Mar", y: 60 },
-          { x: "Apr", y: 185 },
-          { x: "May", y: 239 },
-          { x: "Jun", y: 135 },
-          { x: "Jul", y: 119 },
-          { x: "Aug", y: 124 },
+          { x: "Oct", y: 82 },
+          { x: "Nov", y: 131 },
+          { x: "Dec", y: 188 },
+          { x: "Jan", y: 138 },
+          { x: "Feb", y: 185 },
+          { x: "Mar", y: 225 },
+          { x: "Apr", y: 121 },
+          { x: "May", y: 243 },
+          { x: "Jun", y: 298 },
+          { x: "Jul", y: 297 },
+          { x: "Aug", y: 295 },
         ],
       },
     ],

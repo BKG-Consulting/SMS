@@ -1,12 +1,54 @@
+"use client";
+
 import { DotIcon } from "@/assets/icons";
 import { formatMessageTime } from "@/lib/format-message-time";
 import { cn } from "@/lib/utils";
 import Image from "next/image";
 import Link from "next/link";
-import { getChatsData } from "../fetch";
+import { useState, useEffect } from "react";
 
-export async function ChatsCard() {
-  const data = await getChatsData();
+export function ChatsCard() {
+  const [data, setData] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        // Import the fetch function dynamically to avoid server component issues
+        const { getChatsData } = await import("../fetch");
+        const chatsData = await getChatsData();
+        setData(chatsData);
+      } catch (error) {
+        console.error("Error fetching chats data:", error);
+        setData([]);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchData();
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="col-span-12 rounded-[10px] bg-white py-6 shadow-1 dark:bg-gray-dark dark:shadow-card xl:col-span-4">
+        <h2 className="mb-5.5 px-7.5 text-body-2xlg font-bold text-dark dark:text-white">
+          Chats
+        </h2>
+        <div className="animate-pulse space-y-4">
+          {[...Array(3)].map((_, i) => (
+            <div key={i} className="flex items-center gap-4.5 px-7.5 py-3">
+              <div className="h-14 w-14 rounded-full bg-gray-200"></div>
+              <div className="flex-1 space-y-2">
+                <div className="h-4 bg-gray-200 rounded w-3/4"></div>
+                <div className="h-3 bg-gray-200 rounded w-1/2"></div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="col-span-12 rounded-[10px] bg-white py-6 shadow-1 dark:bg-gray-dark dark:shadow-card xl:col-span-4">

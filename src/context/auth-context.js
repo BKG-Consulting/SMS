@@ -5,9 +5,9 @@ import { toast } from "react-toastify";
 import OtpVerificationModal from "@/components/Auth/OtpVerificationModal";
 import { verifyOtpApi, resendOtpApi } from "@/api/authOtp";
 import { loginApi, logoutApi, getMeApi } from "@/api/authService";
+import { useAuthStore } from "@/store/authStore";
 import { setCookie } from "cookies-next";
 import { deleteCookie } from "cookies-next";
-
 
 const AuthContext = createContext();
 
@@ -31,20 +31,35 @@ export const AuthProvider = ({ children }) => {
   const [showOtpModal, setShowOtpModal] = useState(false);
   const [otpEmail, setOtpEmail] = useState("");
   const router = useRouter();
+  
+  // Get Zustand store methods
+  const { accessToken, setAccessToken, setUser: setAuthUser, logout: logoutStore, isAuthenticated } = useAuthStore();
 
   const checkUserLoggedIn = async () => {
     try {
+      console.log('Auth check - accessToken from Zustand:', accessToken);
+      
+      // Use token from Zustand store
+      if (!accessToken) {
+        console.log('Auth check - no access token found');
+        setLoading(false);
+        return;
+      }
+
+      console.log('Auth check - calling getMeApi with token:', accessToken.substring(0, 20) + '...');
       const response = await getMeApi();
+      console.log('Auth check - getMeApi response:', response);
+      
       if (response.data) {
         const primaryRole = response.data.roles?.[0]?.name || "default";
-        const accessToken = localStorage.getItem("accessToken") || sessionStorage.getItem("accessToken");
-        setUser({ ...response.data, primaryRole, accessToken });
+        console.log('Auth check - user authenticated, role:', primaryRole);
+        setUser({ ...response.data, primaryRole });
+        setAuthUser(response.data);
       }
     } catch (error) {
       console.error("Auth check failed:", error);
       toast.error(error.response?.data?.error?.message || "Failed to verify session");
-      localStorage.removeItem("accessToken");
-      sessionStorage.removeItem("accessToken");
+      logoutStore();
     } finally {
       setLoading(false);
     }
@@ -58,23 +73,35 @@ export const AuthProvider = ({ children }) => {
     } else {
       setLoading(false);
     }
-  }, []);
+  }, [accessToken]);
 
   const login = async (email, password) => {
     setLoading(true);
     try {
+      console.log('Login attempt for:', email);
       const response = await loginApi(email, password);
+      console.log('Login response:', response);
+      
       if (response.data.requiresVerification) {
         setOtpEmail(email);
         setShowOtpModal(true);
         toast.info("Please verify your email with the OTP sent.");
         return;
       }
-      const { accessToken, user: userData } = response.data;
+      
+      const { accessToken: token, user: userData } = response.data;
       const primaryRole = userData.roles?.[0]?.name || "default";
-      localStorage.setItem("accessToken", accessToken);
-      setCookie("accessToken", accessToken, { httpOnly: false, secure: true, sameSite: "strict" });
-      setUser({ ...userData, accessToken, primaryRole });
+      
+      console.log('Login successful - token:', token.substring(0, 20) + '...', 'role:', primaryRole);
+      
+      // Store in Zustand
+      setAccessToken(token);
+      setAuthUser(userData);
+      
+      // Also set cookie for compatibility
+      setCookie("accessToken", token, { httpOnly: false, secure: true, sameSite: "strict" });
+      
+      setUser({ ...userData, primaryRole });
       router.push(getRedirectRoute(primaryRole));
     } catch (error) {
       console.error("Login failed:", error);
@@ -87,17 +114,16 @@ export const AuthProvider = ({ children }) => {
   const logout = async () => {
     setLoading(true);
     try {
+      console.log('Logout attempt');
       await logoutApi();
       setUser(null);
-      localStorage.removeItem("accessToken");
-      sessionStorage.removeItem("accessToken");
+      logoutStore();
       deleteCookie("accessToken");
       router.push("/sign-in");
     } catch (error) {
       console.error("Logout failed:", error);
       setUser(null);
-      localStorage.removeItem("accessToken");
-      sessionStorage.removeItem("accessToken");
+      logoutStore();
       deleteCookie("accessToken");
       router.push("/sign-in");
     } finally {
@@ -117,7 +143,16 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, checkUserLoggedIn, setUser, token: user?.accessToken }}>
+    <AuthContext.Provider value={{ 
+      user, 
+      loading, 
+      login, 
+      logout, 
+      checkUserLoggedIn, 
+      setUser, 
+      token: accessToken,
+      isAuthenticated 
+    }}>
       {children}
       {showOtpModal && (
         <OtpVerificationModal

@@ -1,7 +1,9 @@
+'use client';
+
 import { formatMessageTime } from "@/lib/format-message-time";
 import { cn } from "@/lib/utils";
-import { getRecentUsers } from "../fetch";
-import { CheckCircle, XCircle } from "lucide-react";
+import { useEffect, useState } from "react";
+import { dashboardService } from "@/api/dashboardService";
 
 interface RecentUser {
   id: string;
@@ -15,8 +17,66 @@ interface RecentUser {
   };
 }
 
-export async function RecentUsersCard() {
-  const users = await getRecentUsers();
+export function RecentUsersCard() {
+  const [users, setUsers] = useState<RecentUser[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const fetchUsers = async () => {
+      try {
+        console.log('RecentUsersCard - Starting to fetch users...');
+        const response = await dashboardService.getSystemAdminDashboard();
+        const { data } = response;
+        console.log('RecentUsersCard - Users data:', data.recentUsers);
+        
+        setUsers(data.recentUsers || []);
+        setLoading(false);
+      } catch (error) {
+        console.error('Error fetching recent users:', error);
+        setError(error instanceof Error ? error.message : 'Unknown error');
+        setLoading(false);
+      }
+    };
+
+    fetchUsers();
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="col-span-12 rounded-[10px] bg-white py-6 shadow-1 dark:bg-gray-dark dark:shadow-card xl:col-span-4">
+        <h2 className="mb-5.5 px-7.5 text-body-2xlg font-bold text-dark dark:text-white">
+          Recent Users
+        </h2>
+        <div className="px-7.5 py-8">
+          <div className="animate-pulse space-y-4">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="flex items-center gap-4.5">
+                <div className="size-14 rounded-full bg-gray-200"></div>
+                <div className="flex-1 space-y-2">
+                  <div className="h-4 bg-gray-200 rounded w-3/4"></div>
+                  <div className="h-3 bg-gray-200 rounded w-1/2"></div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="col-span-12 rounded-[10px] bg-white py-6 shadow-1 dark:bg-gray-dark dark:shadow-card xl:col-span-4">
+        <h2 className="mb-5.5 px-7.5 text-body-2xlg font-bold text-dark dark:text-white">
+          Recent Users
+        </h2>
+        <div className="px-7.5 py-8 text-center text-red-500">
+          Error loading recent users: {error}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="col-span-12 rounded-[10px] bg-white py-6 shadow-1 dark:bg-gray-dark dark:shadow-card xl:col-span-4">
@@ -59,11 +119,10 @@ export async function RecentUsersCard() {
                 </div>
 
                 <div className="flex items-center gap-2 mt-1">
-                  {user.verified ? (
-                    <CheckCircle className="size-4 text-green" />
-                  ) : (
-                    <XCircle className="size-4 text-orange-light" />
-                  )}
+                  <span className={cn(
+                    "size-4 rounded-full",
+                    user.verified ? "bg-green" : "bg-orange-light"
+                  )} />
                   <span className="text-xs text-dark-4 dark:text-dark-6">
                     {user.verified ? 'Verified' : 'Pending'}
                   </span>

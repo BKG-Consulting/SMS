@@ -24,15 +24,28 @@ export interface Audit {
   id?: string;
   auditNo: number;
   type: string | null;
-  objectiveScopeCriteriaMethods: string | null;
-  auditDateFrom: string | null;
-  auditDateTo: string | null;
-  teamLeaderAppointmentDate: string | null;
-  teamMemberAppointmentDate: string | null;
-  followUpDateFrom: string | null;
-  followUpDateTo: string | null;
-  managementReviewDateFrom: string | null;
-  managementReviewDateTo: string | null;
+  
+  // Audit Planning Fields (separated for better structure)
+  objectives: string | null;           // Specific audit objectives
+  scope: string | null;               // Auditable areas/departments
+  criteria: string | null;            // Standards/requirements to audit against
+  methods: string | null;             // Audit methodologies and approaches
+  
+  // Audit Dates
+  auditDateFrom: string | null;       // When the actual audit starts
+  auditDateTo: string | null;         // When the actual audit ends
+  
+  // Team Appointment Dates
+  teamLeaderAppointmentDate: string | null;  // When team leader is appointed
+  teamMemberAppointmentDate: string | null;  // When team members are appointed
+  
+  // Follow-up and Review Dates
+  followUpDateFrom: string | null;    // Follow-up audit start date
+  followUpDateTo: string | null;      // Follow-up audit end date
+  managementReviewDateFrom: string | null;  // Management review start date
+  managementReviewDateTo: string | null;    // Management review end date
+  
+  // Team Assignment
   teamLeaderId?: string | null;
   teamLeader?: { id: string; firstName?: string; lastName?: string; email?: string } | null;
   teamMemberIds?: string[];
@@ -96,12 +109,12 @@ export default function AuditTable({
     (audit: Audit, index: number) => (
       <TableCell align="center" key={audit.id || index}>
         <Button
-          variant={audit.objectiveScopeCriteriaMethods ? "outlined" : "contained"}
+          variant={audit.objectives && audit.scope && audit.criteria && audit.methods ? "outlined" : "contained"}
           onClick={() => onOpenAuditDetails(index, auditHeaders[index])}
           sx={{ minWidth: 100, textTransform: "none" }}
           disabled={readOnly}
         >
-          {audit.objectiveScopeCriteriaMethods ? "Edit" : "Open"}
+          {audit.objectives && audit.scope && audit.criteria && audit.methods ? "Edit" : "Open"}
         </Button>
       </TableCell>
     ),

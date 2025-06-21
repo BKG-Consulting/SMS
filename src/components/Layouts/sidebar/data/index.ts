@@ -46,7 +46,7 @@ export const NAV_DATA: SidebarNavSection[] = [
         items: [
           {
             title: "Document",
-            url: "/document",
+            url: "/documents",
             roles: ["SYSTEM_ADMIN", "MR"],
           },
         ],

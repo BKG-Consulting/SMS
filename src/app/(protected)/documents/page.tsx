@@ -1,0 +1,114 @@
+import { PaymentsOverview } from "@/components/Charts/payments-overview";
+import { UsedDevices } from "@/components/Charts/used-devices";
+import { WeeksProfit } from "@/components/Charts/weeks-profit";
+import { createTimeFrameExtractor } from "@/utils/timeframe-extractor";
+import { Suspense } from "react";
+import { ChatsCard } from "./_components/chats-card";
+import { MrOverviewCardsClient } from "./_components/MrOverviewCardsClient";
+import { MrDocumentTable } from "./_components/MrDocumentTable";
+import { OverviewCardsSkeleton } from "./_components/overview-cards/skeleton";
+import { RegionLabels } from "./_components/region-labels";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { FileText, Upload, Search, Filter } from "lucide-react";
+
+type PropsType = {
+  searchParams: Promise<{
+    selected_time_frame?: string;
+  }>;
+};
+
+export default async function DocumentsPage({ searchParams }: PropsType) {
+  const { selected_time_frame } = await searchParams;
+  const extractTimeFrame = createTimeFrameExtractor(selected_time_frame);
+
+  return (
+    <>
+      {/* Header */}
+      <div className="mb-8">
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
+              Document Management
+            </h1>
+            <p className="text-gray-600 dark:text-gray-400 mt-2">
+              Upload, review, and manage your institution's documents
+            </p>
+          </div>
+          <div className="flex gap-3">
+            <Button variant="outline" size="sm">
+              <Search className="mr-2 h-4 w-4" />
+              Search
+            </Button>
+            <Button variant="outline" size="sm">
+              <Filter className="mr-2 h-4 w-4" />
+              Filter
+            </Button>
+            <Button size="sm">
+              <Upload className="mr-2 h-4 w-4" />
+              Upload Document
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      {/* Document Overview Cards */}
+      <div className="mb-8">
+        <Suspense fallback={<OverviewCardsSkeleton />}>
+          <MrOverviewCardsClient />
+        </Suspense>
+      </div>
+
+      {/* Document Management Section */}
+      <div className="mb-8">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <FileText className="h-5 w-5 text-blue-600" />
+              Documents
+            </CardTitle>
+            <CardDescription>
+              View and manage all documents in your institution
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <MrDocumentTable />
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Document Analytics Charts */}
+      <div className="mt-4 grid grid-cols-12 gap-4 md:mt-6 md:gap-6 2xl:mt-9 2xl:gap-7.5">
+        <PaymentsOverview
+          className="col-span-12 xl:col-span-7"
+          key={extractTimeFrame("payments_overview")}
+          timeFrame={extractTimeFrame("payments_overview")?.split(":")[1]}
+        />
+
+        <WeeksProfit
+          key={extractTimeFrame("weeks_profit")}
+          timeFrame={extractTimeFrame("weeks_profit")?.split(":")[1]}
+          className="col-span-12 xl:col-span-5"
+        />
+
+        <UsedDevices
+          className="col-span-12 xl:col-span-5"
+          key={extractTimeFrame("used_devices")}
+          timeFrame={extractTimeFrame("used_devices")?.split(":")[1]}
+        />
+
+        <RegionLabels />
+
+        {/* <div className="col-span-12 grid xl:col-span-8">
+          <Suspense fallback={<TopChannelsSkeleton />}>
+            <TopChannels />
+          </Suspense>
+        </div> */}
+
+        <Suspense fallback={null}>
+          <ChatsCard />
+        </Suspense>
+      </div>
+    </>
+  );
+}

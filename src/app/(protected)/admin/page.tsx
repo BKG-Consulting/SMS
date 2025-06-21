@@ -3,12 +3,11 @@ import { UsedDevices } from "@/components/Charts/used-devices";
 import { WeeksProfit } from "@/components/Charts/weeks-profit";
 import { createTimeFrameExtractor } from "@/utils/timeframe-extractor";
 import { Suspense } from "react";
-import { RecentTenantsCard } from "./_components/recent-tenants-card";
 import { OverviewCardsGroup } from "./_components/overview-cards";
+import { RecentTenantsCard } from "./_components/recent-tenants-card";
 import { OverviewCardsSkeleton } from "./_components/overview-cards/skeleton";
-import { DashboardLoading } from "./_components/loading";
-import { ErrorBoundary } from "./_components/error-boundary";
 import { RegionLabels } from "./_components/region-labels";
+import { ErrorBoundary } from "./_components/error-boundary";
 
 type PropsType = {
   searchParams: Promise<{
@@ -22,32 +21,34 @@ export default async function Home({ searchParams }: PropsType) {
 
   return (
     <ErrorBoundary>
-      <Suspense fallback={<OverviewCardsSkeleton />}>
-        <OverviewCardsGroup />
-      </Suspense>
+      <div className="mb-8">
+        <Suspense fallback={<OverviewCardsSkeleton />}>
+          <OverviewCardsGroup />
+        </Suspense>
+      </div>
 
       <div className="mt-4 grid grid-cols-12 gap-4 md:mt-6 md:gap-6 2xl:mt-9 2xl:gap-7.5">
-        <Suspense fallback={<DashboardLoading />}>
-          <PaymentsOverview
-            className="col-span-12 xl:col-span-7"
-            key={extractTimeFrame("payments_overview")}
-            timeFrame={extractTimeFrame("payments_overview")?.split(":")[1]}
-          />
+        <PaymentsOverview
+          className="col-span-12 xl:col-span-7"
+          key={extractTimeFrame("payments_overview")}
+          timeFrame={extractTimeFrame("payments_overview")?.split(":")[1]}
+        />
 
-          <WeeksProfit
-            key={extractTimeFrame("weeks_profit")}
-            timeFrame={extractTimeFrame("weeks_profit")?.split(":")[1]}
-            className="col-span-12 xl:col-span-5"
-          />
+        <WeeksProfit
+          key={extractTimeFrame("weeks_profit")}
+          timeFrame={extractTimeFrame("weeks_profit")?.split(":")[1]}
+          className="col-span-12 xl:col-span-5"
+        />
 
-          <UsedDevices
-            className="col-span-12 xl:col-span-5"
-            key={extractTimeFrame("used_devices")}
-            timeFrame={extractTimeFrame("used_devices")?.split(":")[1]}
-          />
+        <UsedDevices
+          className="col-span-12 xl:col-span-5"
+          key={extractTimeFrame("used_devices")}
+          timeFrame={extractTimeFrame("used_devices")?.split(":")[1]}
+        />
 
-          <RegionLabels />
+        <RegionLabels />
 
+        <Suspense fallback={null}>
           <RecentTenantsCard />
         </Suspense>
       </div>

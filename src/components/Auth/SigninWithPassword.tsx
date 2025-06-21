@@ -42,16 +42,7 @@ export default function SigninWithPassword() {
     setError(null);
     try {
       await login(data.email, data.password);
-      if (data.remember) {
-        // Tokens are stored in localStorage by AuthContext
-      } else {
-        const accessToken = localStorage.getItem("accessToken");
-        const refreshToken = localStorage.getItem("refreshToken");
-        if (accessToken) sessionStorage.setItem("accessToken", accessToken);
-        if (refreshToken) sessionStorage.setItem("refreshToken", refreshToken);
-        localStorage.removeItem("accessToken");
-        localStorage.removeItem("refreshToken");
-      }
+      // Token storage is now handled by Zustand in the auth context
     } catch (err) {
       let message = "An error occurred";
       if (err && typeof err === "object") {

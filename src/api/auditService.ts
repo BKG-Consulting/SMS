@@ -1,11 +1,12 @@
+const API_BASE_URL = "http://localhost:4000/api";
+
 export interface UserOption {
   id: string;
   label: string;
 }
 
 export async function fetchAllUsers(token: string): Promise<UserOption[]> {
-  const url = process.env.NEXT_PUBLIC_AUTH_SERVICE_URL || "https://auth-mfby.onrender.com";
-  const response = await fetch(`${url}/api/users`, {
+  const response = await fetch(`${API_BASE_URL}/users`, {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!response.ok) throw new Error("Failed to fetch users");
@@ -17,7 +18,7 @@ export async function fetchAllUsers(token: string): Promise<UserOption[]> {
 }
 
 export async function fetchAuditPrograms(token: string) {
-  const res = await fetch("https://auth-mfby.onrender.com/api/audit-programs", {
+  const res = await fetch(`${API_BASE_URL}/audit-programs`, {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!res.ok) throw new Error("Failed to fetch audit programs");
@@ -25,7 +26,7 @@ export async function fetchAuditPrograms(token: string) {
 }
 
 export async function createAuditProgram(token: string, data: { title: string; objectives: string }) {
-  const res = await fetch("https://auth-mfby.onrender.com/api/audit-programs", {
+  const res = await fetch(`${API_BASE_URL}/audit-programs`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -41,7 +42,7 @@ export async function createAuditProgram(token: string, data: { title: string; o
 }
 
 export async function submitAuditProgramForApproval(token: string, id: string) {
-  const res = await fetch(`https://auth-mfby.onrender.com/api/audit-programs/${id}/commit`, {
+  const res = await fetch(`${API_BASE_URL}/audit-programs/${id}/commit`, {
     method: 'PATCH',
     headers: { Authorization: `Bearer ${token}` },
   });
@@ -53,7 +54,7 @@ export async function submitAuditProgramForApproval(token: string, id: string) {
 }
 
 export async function archiveAuditProgram(token: string, id: string) {
-  const res = await fetch(`http://auth-mfby.onrender.com:4000/api/audit-programs/${id}/archive`, {
+  const res = await fetch(`${API_BASE_URL}/audit-programs/${id}/archive`, {
     method: 'PATCH',
     headers: { Authorization: `Bearer ${token}` },
   });
@@ -65,7 +66,7 @@ export async function archiveAuditProgram(token: string, id: string) {
 }
 
 export async function getAuditProgramById(programId: string, token: string) {
-  const res = await fetch(`https://auth-mfby.onrender.com/api/audit-programs/${programId}`, {
+  const res = await fetch(`${API_BASE_URL}/audit-programs/${programId}`, {
     headers: { Authorization: `Bearer ${token}` },
     cache: "no-store",
   });

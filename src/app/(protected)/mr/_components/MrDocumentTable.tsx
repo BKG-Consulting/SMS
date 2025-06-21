@@ -1,7 +1,8 @@
 "use client";
 import { useAuth } from "@/context/auth-context";
 import { useEffect, useState } from "react";
-import { Eye, Send, CheckCircle, Archive } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Eye, Send, CheckCircle, Archive, Edit, MoreHorizontal, FileText } from "lucide-react";
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from "@/components/ui/tooltip";
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { SecurePdfViewerModal } from "./SecurePdfViewerModal";
@@ -13,11 +14,19 @@ import { toast } from "react-toastify";
 import { useDocumentsStore, Document as DocumentType } from "@/store/documentsStore";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { pdfjs } from "react-pdf";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
 
 export function MrDocumentTable() {
   const { token } = useAuth();
+  const router = useRouter();
   const { documents, setDocuments, addDocument, updateDocument } = useDocumentsStore();
   const [loading, setLoading] = useState(true);
   const [confirmArchive, setConfirmArchive] = useState<string | null>(null);
@@ -31,7 +40,7 @@ export function MrDocumentTable() {
   useEffect(() => {
     const fetchDocuments = async () => {
       try {
-        const res = await fetch("https://auth-mfby.onrender.com/api/documents", {
+        const res = await fetch("http://localhost:4000/api/documents", {
           headers: { Authorization: `Bearer ${token}` },
         });
         if (!res.ok) throw new Error("Failed to fetch documents");
@@ -62,7 +71,7 @@ export function MrDocumentTable() {
 
   const handleSubmitForApproval = async (id: string) => {
     try {
-      const res = await fetch(`https://auth-mfby.onrender.com/api/documents/${id}/submit-for-approval`, {
+      const res = await fetch(`http://localhost:4000/api/documents/${id}/submit-for-approval`, {
         method: 'PATCH',
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -76,6 +85,16 @@ export function MrDocumentTable() {
     } catch (err: any) {
       toast.error(err.message || 'Failed to submit for approval');
     }
+  };
+
+  const handleChangeRequest = (id: string) => {
+    // Navigate to change request page with document ID
+    router.push(`/change-request?documentId=${id}`);
+  };
+
+  const handleEdit = (id: string) => {
+    // TODO: Implement edit functionality
+    toast.info('Edit functionality coming soon');
   };
 
   const handleUpload = async (e: React.FormEvent) => {
@@ -95,7 +114,7 @@ export function MrDocumentTable() {
       formData.append("title", form.title);
       if (form.description) formData.append("description", form.description);
       formData.append("file", form.file);
-      const res = await fetch("https://auth-mfby.onrender.com/api/documents", {
+      const res = await fetch("http://localhost:4000/api/documents", {
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
         body: formData,
@@ -180,7 +199,8 @@ export function MrDocumentTable() {
                     <TableCell className="px-6 py-4 text-sm text-gray-900 dark:text-gray-100">
                       {new Date(doc.createdAt).toLocaleDateString()}
                     </TableCell>
-                    <TableCell className="px-6 py-4 flex items-center gap-3">
+                    <TableCell className="px-6 py-4 flex items-center gap-2">
+                      {/* Primary Actions - Always Visible */}
                       <Tooltip>
                         <TooltipTrigger asChild>
                           <Button
@@ -189,13 +209,15 @@ export function MrDocumentTable() {
                             onClick={() => handleView(doc.id)}
                             className="text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300"
                           >
-                            <Eye className="h-5 w-5" />
+                            <Eye className="h-4 w-4" />
                           </Button>
                         </TooltipTrigger>
                         <TooltipContent className="bg-gray-800 text-white dark:bg-gray-200 dark:text-gray-900">
                           View Document
                         </TooltipContent>
                       </Tooltip>
+
+                      {/* Status-based Actions */}
                       {doc.status === "DRAFT" && (
                         <Tooltip>
                           <TooltipTrigger asChild>
@@ -205,7 +227,7 @@ export function MrDocumentTable() {
                               onClick={() => handleSubmitForApproval(doc.id)}
                               className="text-yellow-600 hover:text-yellow-800 dark:text-yellow-400 dark:hover:text-yellow-300"
                             >
-                              <Send className="h-5 w-5" />
+                              <Send className="h-4 w-4" />
                             </Button>
                           </TooltipTrigger>
                           <TooltipContent className="bg-gray-800 text-white dark:bg-gray-200 dark:text-gray-900">
@@ -213,6 +235,7 @@ export function MrDocumentTable() {
                           </TooltipContent>
                         </Tooltip>
                       )}
+
                       {(doc.status === "DRAFT" || doc.status === "UNDER_REVIEW") && (
                         <Tooltip>
                           <TooltipTrigger asChild>
@@ -222,7 +245,7 @@ export function MrDocumentTable() {
                               onClick={() => handlePublish(doc.id)}
                               className="text-green-600 hover:text-green-800 dark:text-green-400 dark:hover:text-green-300"
                             >
-                              <CheckCircle className="h-5 w-5" />
+                              <CheckCircle className="h-4 w-4" />
                             </Button>
                           </TooltipTrigger>
                           <TooltipContent className="bg-gray-800 text-white dark:bg-gray-200 dark:text-gray-900">
@@ -230,23 +253,35 @@ export function MrDocumentTable() {
                           </TooltipContent>
                         </Tooltip>
                       )}
-                      {doc.status !== "OBSOLETE" && (
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <Button
-                              variant="ghost"
-                              size="icon"
+
+                      {/* Dropdown Menu for Additional Actions */}
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon" className="h-8 w-8">
+                            <MoreHorizontal className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-48">
+                          <DropdownMenuItem onClick={() => handleEdit(doc.id)}>
+                            <Edit className="mr-2 h-4 w-4" />
+                            Edit Document
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => handleChangeRequest(doc.id)}>
+                            <FileText className="mr-2 h-4 w-4" />
+                            Change Request
+                          </DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          {doc.status !== "OBSOLETE" && (
+                            <DropdownMenuItem 
                               onClick={() => setConfirmArchive(doc.id)}
-                              className="text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200"
+                              className="text-red-600 focus:text-red-600"
                             >
-                              <Archive className="h-5 w-5" />
-                            </Button>
-                          </TooltipTrigger>
-                          <TooltipContent className="bg-gray-800 text-white dark:bg-gray-200 dark:text-gray-900">
-                            Archive Document
-                          </TooltipContent>
-                        </Tooltip>
-                      )}
+                              <Archive className="mr-2 h-4 w-4" />
+                              Archive Document
+                            </DropdownMenuItem>
+                          )}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     </TableCell>
                   </TableRow>
                 ))}

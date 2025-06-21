@@ -1,62 +1,31 @@
-import { dashboardService } from "@/api/dashboardService";
+export async function getOverviewData(token: string) {
+  const res = await fetch("http://localhost:4000/api/documents", {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+  });
 
-export async function getOverviewData() {
-  try {
-    const response = await dashboardService.getSystemAdminDashboard();
-    const { data } = response;
-    
-    return {
-      totalUsers: {
-        value: data.totalUsers,
-        growthRate: 0, // We can calculate this later if needed
-      },
-      activeUsers: {
-        value: data.activeUsers,
-        growthRate: 0,
-      },
-      totalDepartments: {
-        value: data.totalDepartments,
-        growthRate: 0,
-      },
-      totalCampuses: {
-        value: data.totalCampuses,
-        growthRate: 0,
-      },
-    };
-  } catch (error) {
-    console.error('Error fetching system admin overview data:', error);
-    // Fallback to mock data if API fails
-    return {
-      totalUsers: {
-        value: 0,
-        growthRate: 0,
-      },
-      activeUsers: {
-        value: 0,
-        growthRate: 0,
-      },
-      totalDepartments: {
-        value: 0,
-        growthRate: 0,
-      },
-      totalCampuses: {
-        value: 0,
-        growthRate: 0,
-      },
-    };
+  // Defensive: check for a successful response
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`Failed to fetch documents: ${res.status} ${text.slice(0, 200)}`);
   }
-}
 
-export async function getRecentUsers() {
-  try {
-    const response = await dashboardService.getSystemAdminDashboard();
-    const { data } = response;
-    
-    return data.recentUsers || [];
-  } catch (error) {
-    console.error('Error fetching recent users:', error);
-    return [];
-  }
+  // Defensive: fallback to empty array if documents is missing
+  const data = await res.json();
+  const documents = Array.isArray(data.documents) ? data.documents : [];
+
+  const total = documents.length;
+  const pending = documents.filter((d: any) => d.status === "UNDER_REVIEW").length;
+  const approved = documents.filter((d: any) => d.status === "APPROVED").length;
+  const obsolete = documents.filter((d: any) => d.status === "OBSOLETE").length;
+
+  // TODO: Calculate real growth rates if you have historical data
+  return {
+    total: { value: total, growthRate: 0 },
+    pending: { value: pending, growthRate: 0 },
+    approved: { value: approved, growthRate: 0 },
+    obsolete: { value: obsolete, growthRate: 0 },
+  };
 }
 
 export async function getChatsData() {

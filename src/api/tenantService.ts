@@ -1,5 +1,7 @@
+const API_BASE_URL = "http://localhost:4000/api";
+
 export async function createInstitution(data: any, token: string) {
-  const res = await fetch("https://auth-mfby.onrender.com/api/tenants", {
+  const res = await fetch(`${API_BASE_URL}/tenants`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -16,7 +18,7 @@ export async function createInstitution(data: any, token: string) {
 }
 
 export async function getInstitutions(token: string) {
-  const res = await fetch("https://auth-mfby.onrender.com/api/tenants", {
+  const res = await fetch(`${API_BASE_URL}/tenants`, {
     method: "GET",
     headers: {
       Authorization: `Bearer ${token}`,
@@ -32,7 +34,7 @@ export async function getInstitutions(token: string) {
 
 export async function getInstitutionById(tenantId: string, token: string) {
   const res = await fetch(
-    `https://auth-mfby.onrender.com/api/tenants/${tenantId}/details`,
+    `${API_BASE_URL}/tenants/${tenantId}/details`,
     {
       method: "GET",
       headers: {
@@ -48,7 +50,7 @@ export async function getInstitutionById(tenantId: string, token: string) {
 }
 
 export async function fetchInstitutionDetails(tenantId: string, token: string) {
-  const response = await fetch(`https://auth-mfby.onrender.com/api/tenants/${tenantId}/details`, {
+  const response = await fetch(`${API_BASE_URL}/tenants/${tenantId}/details`, {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!response.ok) {
@@ -59,7 +61,7 @@ export async function fetchInstitutionDetails(tenantId: string, token: string) {
 }
 
 export async function fetchUsers(tenantId: string, token: string) {
-  const response = await fetch(`https://auth-mfby.onrender.com/api/tenants/${tenantId}/users`, {
+  const response = await fetch(`${API_BASE_URL}/tenants/${tenantId}/users`, {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!response.ok) {
@@ -70,7 +72,7 @@ export async function fetchUsers(tenantId: string, token: string) {
 }
 
 export async function addDepartment(tenantId: string, data: any, token: string) {
-  const response = await fetch(`https://auth-mfby.onrender.com/api/departments/${tenantId}`, {
+  const response = await fetch(`${API_BASE_URL}/departments/${tenantId}`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
     body: JSON.stringify(data),
@@ -83,7 +85,7 @@ export async function addDepartment(tenantId: string, data: any, token: string) 
 }
 
 export async function updateDepartment(departmentId: string, data: any, token: string) {
-  const response = await fetch(`https://auth-mfby.onrender.com/api/departments/${departmentId}`, {
+  const response = await fetch(`${API_BASE_URL}/departments/${departmentId}`, {
     method: "PUT",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
     body: JSON.stringify(data),
@@ -96,7 +98,7 @@ export async function updateDepartment(departmentId: string, data: any, token: s
 }
 
 export async function deleteDepartment(tenantId: string, id: string, token: string) {
-  const response = await fetch(`https://auth-mfby.onrender.com/tenant/api/tenants/${tenantId}/departments/${id}`, {
+  const response = await fetch(`${API_BASE_URL}/tenant/api/tenants/${tenantId}/departments/${id}`, {
     method: "DELETE",
     headers: { Authorization: `Bearer ${token}` },
   });
@@ -108,7 +110,7 @@ export async function deleteDepartment(tenantId: string, id: string, token: stri
 }
 
 export async function addRole(tenantId: string, data: any, token: string) {
-  const response = await fetch(`https://auth-mfby.onrender.com/api/roles/roles`, {
+  const response = await fetch(`${API_BASE_URL}/roles/roles`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
     body: JSON.stringify({ ...data, tenantId }),
@@ -121,7 +123,7 @@ export async function addRole(tenantId: string, data: any, token: string) {
 }
 
 export async function updateRole(tenantId: string, id: string, data: any, token: string) {
-  const response = await fetch(`https://auth-mfby.onrender.com/tenant/api/tenants/${tenantId}/roles/${id}`, {
+  const response = await fetch(`${API_BASE_URL}/tenant/api/tenants/${tenantId}/roles/${id}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
     body: JSON.stringify(data),
@@ -134,7 +136,7 @@ export async function updateRole(tenantId: string, id: string, data: any, token:
 }
 
 export async function deleteRole(tenantId: string, id: string, token: string) {
-  const response = await fetch(`https://auth-mfby.onrender.com/tenant/api/tenants/${tenantId}/roles/${id}`, {
+  const response = await fetch(`${API_BASE_URL}/tenant/api/tenants/${tenantId}/roles/${id}`, {
     method: "DELETE",
     headers: { Authorization: `Bearer ${token}` },
   });
@@ -146,7 +148,7 @@ export async function deleteRole(tenantId: string, id: string, token: string) {
 }
 
 export async function addUser(tenantId: string, data: any, token: string) {
-  const response = await fetch(`https://auth-mfby.onrender.com/api/tenants/${tenantId}/users`, {
+  const response = await fetch(`${API_BASE_URL}/tenants/${tenantId}/users`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
     body: JSON.stringify(data),
@@ -159,7 +161,7 @@ export async function addUser(tenantId: string, data: any, token: string) {
 }
 
 export async function updateUser(tenantId: string, id: string, data: any, token: string) {
-  const response = await fetch(`https://auth-mfby.onrender.com/tenant/api/tenants/${tenantId}/users/${id}`, {
+  const response = await fetch(`${API_BASE_URL}/tenant/api/tenants/${tenantId}/users/${id}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
     body: JSON.stringify(data),
@@ -172,7 +174,7 @@ export async function updateUser(tenantId: string, id: string, data: any, token:
 }
 
 export async function deleteUser(tenantId: string, id: string, token: string) {
-  const response = await fetch(`https://auth-mfby.onrender.com/tenant/api/tenants/${tenantId}/users/${id}`, {
+  const response = await fetch(`${API_BASE_URL}/tenant/api/tenants/${tenantId}/users/${id}`, {
     method: "DELETE",
     headers: { Authorization: `Bearer ${token}` },
   });
@@ -184,7 +186,7 @@ export async function deleteUser(tenantId: string, id: string, token: string) {
 }
 
 export async function suspendInstitution(tenantId: string, token: string) {
-  const res = await fetch(`https://auth-mfby.onrender.com/api/tenants/${tenantId}/suspend`, {
+  const res = await fetch(`${API_BASE_URL}/tenants/${tenantId}/suspend`, {
     method: "PATCH",
     headers: {
       Authorization: `Bearer ${token}`,
@@ -198,7 +200,7 @@ export async function suspendInstitution(tenantId: string, token: string) {
 }
 
 export async function deleteInstitution(tenantId: string, token: string) {
-  const res = await fetch(`https://auth-mfby.onrender.com/api/tenants/${tenantId}`, {
+  const res = await fetch(`${API_BASE_URL}/tenants/${tenantId}`, {
     method: "DELETE",
     headers: {
       Authorization: `Bearer ${token}`,

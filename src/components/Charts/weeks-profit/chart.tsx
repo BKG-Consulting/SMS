@@ -97,11 +97,11 @@ export function WeeksProfitChart({ data }: PropsType) {
         options={options}
         series={[
           {
-            name: "Sales",
+            name: "New Tenants",
             data: data.sales,
           },
           {
-            name: "Revenue",
+            name: "Active Tenants",
             data: data.revenue,
           },
         ]}

@@ -1,46 +1,84 @@
 export async function getOverviewData(token: string) {
-  const res = await fetch("https://auth-mfby.onrender.com/api/audit-programs", {
-    headers: { Authorization: `Bearer ${token}` },
-    cache: "no-store",
-  });
+  try {
+    const res = await fetch("http://localhost:4000/api/dashboard/mr", {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
 
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(`Failed to fetch audit programs: ${res.status} ${text.slice(0, 200)}`);
+    // Defensive: check for a successful response
+    if (!res.ok) {
+      const text = await res.text();
+      console.error(`Failed to fetch MR dashboard data: ${res.status} ${text.slice(0, 200)}`);
+      // Return default values instead of throwing
+      return {
+        totalAuditPrograms: { value: 0, growthRate: 0 },
+        activeAuditPrograms: { value: 0, growthRate: 0 },
+        totalAudits: { value: 0, growthRate: 0 },
+        completedAudits: { value: 0, growthRate: 0 },
+        pendingAudits: { value: 0, growthRate: 0 },
+        totalDocuments: { value: 0, growthRate: 0 },
+        documentsUnderReview: { value: 0, growthRate: 0 },
+        changeRequests: { value: 0, growthRate: 0 },
+        pendingChangeRequests: { value: 0, growthRate: 0 },
+      };
+    }
+
+    const data = await res.json();
+    
+    if (!data.success || !data.data) {
+      console.error('Invalid response format from MR dashboard API');
+      return {
+        totalAuditPrograms: { value: 0, growthRate: 0 },
+        activeAuditPrograms: { value: 0, growthRate: 0 },
+        totalAudits: { value: 0, growthRate: 0 },
+        completedAudits: { value: 0, growthRate: 0 },
+        pendingAudits: { value: 0, growthRate: 0 },
+        totalDocuments: { value: 0, growthRate: 0 },
+        documentsUnderReview: { value: 0, growthRate: 0 },
+        changeRequests: { value: 0, growthRate: 0 },
+        pendingChangeRequests: { value: 0, growthRate: 0 },
+      };
+    }
+
+    const dashboardData = data.data;
+
+    // Return MR-specific metrics with proper structure
+    return {
+      totalAuditPrograms: { value: dashboardData.totalAuditPrograms || 0, growthRate: 0 },
+      activeAuditPrograms: { value: dashboardData.activeAuditPrograms || 0, growthRate: 0 },
+      totalAudits: { value: dashboardData.totalAudits || 0, growthRate: 0 },
+      completedAudits: { value: dashboardData.completedAudits || 0, growthRate: 0 },
+      pendingAudits: { value: dashboardData.pendingAudits || 0, growthRate: 0 },
+      totalDocuments: { value: dashboardData.totalDocuments || 0, growthRate: 0 },
+      documentsUnderReview: { value: dashboardData.documentsUnderReview || 0, growthRate: 0 },
+      changeRequests: { value: dashboardData.changeRequests || 0, growthRate: 0 },
+      pendingChangeRequests: { value: dashboardData.pendingChangeRequests || 0, growthRate: 0 },
+    };
+  } catch (error) {
+    console.error('Error fetching MR dashboard data:', error);
+    // Return default values on error
+    return {
+      totalAuditPrograms: { value: 0, growthRate: 0 },
+      activeAuditPrograms: { value: 0, growthRate: 0 },
+      totalAudits: { value: 0, growthRate: 0 },
+      completedAudits: { value: 0, growthRate: 0 },
+      pendingAudits: { value: 0, growthRate: 0 },
+      totalDocuments: { value: 0, growthRate: 0 },
+      documentsUnderReview: { value: 0, growthRate: 0 },
+      changeRequests: { value: 0, growthRate: 0 },
+      pendingChangeRequests: { value: 0, growthRate: 0 },
+    };
   }
-
-  const data = await res.json();
-  const programs = Array.isArray(data.programs) ? data.programs : [];
-
-  const total = programs.length;
-  const pending = programs.filter((p: any) => p.status === "UNDER_REVIEW").length;
-  const approved = programs.filter((p: any) => p.status === "APPROVED").length;
-
-  // Define 'active' as programs that are currently ongoing (status APPROVED and committedAt in the past)
-  // Define 'upcoming' as programs that are APPROVED and committedAt in the future
-  // If no committedAt, treat all APPROVED as active
-  const now = new Date();
-  const active = programs.filter((p: any) => p.status === "APPROVED" && (!p.committedAt || new Date(p.committedAt) <= now)).length;
-  const upcoming = programs.filter((p: any) => p.status === "APPROVED" && p.committedAt && new Date(p.committedAt) > now).length;
-
-  return {
-    total: { value: total, growthRate: 0 },
-    pending: { value: pending, growthRate: 0 },
-    approved: { value: approved, growthRate: 0 },
-    active: { value: active, growthRate: 0 },
-    upcoming: { value: upcoming, growthRate: 0 },
-  };
 }
 
 export async function getAuditProgramDetails(programId: string, token: string) {
-  const res = await fetch(`https://auth-mfby.onrender.com/api/audit-programs/audit-programs/${programId}`, {
+  const res = await fetch(`http://localhost:4000/api/audit-programs/${programId}`, {
     headers: { Authorization: `Bearer ${token}` },
     cache: "no-store",
   });
   if (!res.ok) throw new Error("Failed to fetch audit program details");
   return res.json();
 }
-
 
 export async function getChatsData() {
   // Fake delay
