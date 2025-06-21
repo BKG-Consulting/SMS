@@ -12,9 +12,10 @@ import Image from "next/image";
 import { useAuth } from "@/context/auth-context";
 import { useEffect, useState } from "react";
 import { getInstitutions, suspendInstitution, deleteInstitution } from "@/api/tenantService";
+import { dashboardService } from "@/api/dashboardService";
 import { useTenantsStore } from "@/store/tenantsStore";
 import { useRouter } from "next/navigation";
-import { Eye, Pause, Trash2 } from "lucide-react";
+import { Eye, Pause, Trash2, Users, Building, Calendar, Globe } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Dialog, DialogContent, DialogHeader, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 
@@ -31,12 +32,28 @@ export function TopChannels({ className }: { className?: string }) {
 
   useEffect(() => {
     if (token) {
-      getInstitutions(token)
+      // Use the new enhanced API endpoint
+      dashboardService.getTenantsWithStats(1, 50)
         .then((res) => {
-          setData(res.tenants ?? []);
-          useTenantsStore.getState().setTenants(res.tenants ?? []);
+          const enhancedTenants = res.tenants.map((tenant: any) => ({
+            ...tenant,
+            // Ensure we have the basic fields for backward compatibility
+            status: tenant.status || "ACTIVE",
+            type: tenant.type || "UNIVERSITY",
+          }));
+          setData(enhancedTenants);
+          useTenantsStore.getState().setTenants(enhancedTenants);
         })
-        .catch(() => setData([]))
+        .catch((error) => {
+          console.error("Error fetching tenants:", error);
+          // Fallback to old API if new one fails
+          getInstitutions(token)
+            .then((res) => {
+              setData(res.tenants ?? []);
+              useTenantsStore.getState().setTenants(res.tenants ?? []);
+            })
+            .catch(() => setData([]));
+        })
         .finally(() => setLoading(false));
     }
   }, [token]);
@@ -68,8 +85,26 @@ export function TopChannels({ className }: { className?: string }) {
       setConfirmOpen(false);
     } catch (err: any) {
       // Optionally show error toast
+      console.error("Error performing action:", err);
     } finally {
       setPending(false);
+    }
+  };
+
+  const formatDate = (dateString: string) => {
+    try {
+      const date = new Date(dateString);
+      const now = new Date();
+      const diffInDays = Math.floor((now.getTime() - date.getTime()) / (1000 * 60 * 60 * 24));
+      
+      if (diffInDays === 0) return "Today";
+      if (diffInDays === 1) return "Yesterday";
+      if (diffInDays < 7) return `${diffInDays} days ago`;
+      if (diffInDays < 30) return `${Math.floor(diffInDays / 7)} weeks ago`;
+      if (diffInDays < 365) return `${Math.floor(diffInDays / 30)} months ago`;
+      return `${Math.floor(diffInDays / 365)} years ago`;
+    } catch {
+      return "Unknown";
     }
   };
 
@@ -96,16 +131,31 @@ export function TopChannels({ className }: { className?: string }) {
           <TableHeader>
             <TableRow className="border-b border-gray-200 dark:border-gray-700">
               <TableHead className="px-4 py-3 text-left text-sm font-semibold text-gray-700 uppercase tracking-wider dark:text-gray-200">
-                Profile
+                Institution
               </TableHead>
               <TableHead className="px-4 py-3 text-center text-sm font-semibold text-gray-700 uppercase tracking-wider dark:text-gray-200">
-                Domain
+                <div className="flex items-center justify-center gap-1">
+                  <Users size={16} />
+                  Users
+                </div>
               </TableHead>
               <TableHead className="px-4 py-3 text-center text-sm font-semibold text-gray-700 uppercase tracking-wider dark:text-gray-200">
-                Email
+                <div className="flex items-center justify-center gap-1">
+                  <Building size={16} />
+                  Departments
+                </div>
               </TableHead>
               <TableHead className="px-4 py-3 text-center text-sm font-semibold text-gray-700 uppercase tracking-wider dark:text-gray-200">
-                Phone
+                <div className="flex items-center justify-center gap-1">
+                  <Globe size={16} />
+                  Campuses
+                </div>
+              </TableHead>
+              <TableHead className="px-4 py-3 text-center text-sm font-semibold text-gray-700 uppercase tracking-wider dark:text-gray-200">
+                <div className="flex items-center justify-center gap-1">
+                  <Calendar size={16} />
+                  Created
+                </div>
               </TableHead>
               <TableHead className="px-4 py-3 text-center text-sm font-semibold text-gray-700 uppercase tracking-wider dark:text-gray-200">
                 Status
@@ -131,26 +181,67 @@ export function TopChannels({ className }: { className?: string }) {
                       alt={`${institution.name} Logo`}
                       role="presentation"
                     />
-                    <span className="text-sm font-medium text-gray-900 dark:text-gray-100">
-                      {institution.name}
+                    <div className="flex flex-col">
+                      <span className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                        {institution.name}
+                      </span>
+                      <span className="text-xs text-gray-500 dark:text-gray-400">
+                        {institution.domain}
+                      </span>
+                      <span className="text-xs text-gray-400 dark:text-gray-500">
+                        {institution.type}
+                      </span>
+                    </div>
+                  </div>
+                </TableCell>
+                <TableCell className="px-4 py-4 text-center">
+                  <div className="flex flex-col items-center">
+                    <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                      {institution._count?.users || 0}
+                    </span>
+                    <span className="text-xs text-gray-500 dark:text-gray-400">
+                      users
                     </span>
                   </div>
                 </TableCell>
-                <TableCell className="px-4 py-4 text-center text-sm text-gray-700 dark:text-gray-300">
-                  {institution.domain}
+                <TableCell className="px-4 py-4 text-center">
+                  <div className="flex flex-col items-center">
+                    <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                      {institution._count?.departments || 0}
+                    </span>
+                    <span className="text-xs text-gray-500 dark:text-gray-400">
+                      depts
+                    </span>
+                  </div>
                 </TableCell>
-                <TableCell className="px-4 py-4 text-center text-sm text-gray-700 dark:text-gray-300">
-                  {institution.email}
+                <TableCell className="px-4 py-4 text-center">
+                  <div className="flex flex-col items-center">
+                    <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                      {institution._count?.campuses || 0}
+                    </span>
+                    <span className="text-xs text-gray-500 dark:text-gray-400">
+                      campuses
+                    </span>
+                  </div>
                 </TableCell>
-                <TableCell className="px-4 py-4 text-center text-sm text-gray-700 dark:text-gray-300">
-                  {institution.phone}
+                <TableCell className="px-4 py-4 text-center">
+                  <div className="flex flex-col items-center">
+                    <span className="text-xs text-gray-700 dark:text-gray-300">
+                      {formatDate(institution.createdAt)}
+                    </span>
+                    <span className="text-xs text-gray-500 dark:text-gray-400">
+                      {new Date(institution.createdAt).toLocaleDateString()}
+                    </span>
+                  </div>
                 </TableCell>
                 <TableCell className="px-4 py-4 text-center">
                   <span
                     className={cn(
                       "inline-flex items-center rounded-full px-3 py-1 text-xs font-medium",
-                      institution.status === "Active"
+                      institution.status === "ACTIVE"
                         ? "bg-green-100 text-green-800 dark:bg-green-800 dark:text-green-100"
+                        : institution.status === "PENDING"
+                        ? "bg-yellow-100 text-yellow-800 dark:bg-yellow-800 dark:text-yellow-100"
                         : "bg-red-100 text-red-800 dark:bg-red-800 dark:text-red-100"
                     )}
                   >
@@ -168,7 +259,7 @@ export function TopChannels({ className }: { className?: string }) {
                         <Eye size={20} />
                       </button>
                     </TooltipTrigger>
-                    <TooltipContent>View</TooltipContent>
+                    <TooltipContent>View Details</TooltipContent>
                   </Tooltip>
                   <Tooltip>
                     <TooltipTrigger asChild>

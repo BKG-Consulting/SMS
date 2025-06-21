@@ -1,25 +1,62 @@
-export async function getOverviewData() {
-  // Fake delay
-  await new Promise((resolve) => setTimeout(resolve, 2000));
+import { dashboardService } from "@/api/dashboardService";
 
-  return {
-    views: {
-      value: 3456,
-      growthRate: 0.43,
-    },
-    profit: {
-      value: 4220,
-      growthRate: 4.35,
-    },
-    products: {
-      value: 3456,
-      growthRate: 2.59,
-    },
-    users: {
-      value: 3456,
-      growthRate: -0.95,
-    },
-  };
+export async function getOverviewData() {
+  try {
+    const response = await dashboardService.getSystemAdminDashboard();
+    const { data } = response;
+    
+    return {
+      totalUsers: {
+        value: data.totalUsers,
+        growthRate: 0, // We can calculate this later if needed
+      },
+      activeUsers: {
+        value: data.activeUsers,
+        growthRate: 0,
+      },
+      totalDepartments: {
+        value: data.totalDepartments,
+        growthRate: 0,
+      },
+      totalCampuses: {
+        value: data.totalCampuses,
+        growthRate: 0,
+      },
+    };
+  } catch (error) {
+    console.error('Error fetching system admin overview data:', error);
+    // Fallback to mock data if API fails
+    return {
+      totalUsers: {
+        value: 0,
+        growthRate: 0,
+      },
+      activeUsers: {
+        value: 0,
+        growthRate: 0,
+      },
+      totalDepartments: {
+        value: 0,
+        growthRate: 0,
+      },
+      totalCampuses: {
+        value: 0,
+        growthRate: 0,
+      },
+    };
+  }
+}
+
+export async function getRecentUsers() {
+  try {
+    const response = await dashboardService.getSystemAdminDashboard();
+    const { data } = response;
+    
+    return data.recentUsers || [];
+  } catch (error) {
+    console.error('Error fetching recent users:', error);
+    return [];
+  }
 }
 
 export async function getChatsData() {

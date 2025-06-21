@@ -18,6 +18,12 @@ export type Tenant = {
   updatedAt?: string;
   departments?: any[];
   roles?: any[];
+  // New fields from enhanced API
+  _count?: {
+    users: number;
+    departments: number;
+    campuses: number;
+  };
 };
 
 type TenantsStore = {

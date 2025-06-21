@@ -160,4 +160,14 @@ export const dashboardService = {
     const response = await api.get("/tenants");
     return response.data.tenants;
   },
+
+  getSystemAdminDashboard: async () => {
+    try {
+      const response = await api.get('/dashboard/system-admin');
+      return response.data;
+    } catch (error) {
+      console.error('Error fetching system admin dashboard:', error);
+      throw error;
+    }
+  },
 }; 

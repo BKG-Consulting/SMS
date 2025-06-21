@@ -4,44 +4,44 @@ import { OverviewCard } from "./card";
 import * as icons from "./icons";
 
 export async function OverviewCardsGroup() {
-  const { views, profit, products, users } = await getOverviewData();
+  const { totalUsers, activeUsers, totalDepartments, totalCampuses } = await getOverviewData();
 
   return (
     <div className="grid gap-4 sm:grid-cols-2 sm:gap-6 xl:grid-cols-4 2xl:gap-7.5">
       <OverviewCard
-        label="Total Institutions"
+        label="Total Users"
         data={{
-          ...views,
-          value: compactFormat(views.value),
+          ...totalUsers,
+          value: compactFormat(totalUsers.value),
+        }}
+        Icon={icons.Users}
+      />
+
+      <OverviewCard
+        label="Active Users"
+        data={{
+          ...activeUsers,
+          value: compactFormat(activeUsers.value),
         }}
         Icon={icons.Institution}
       />
 
       <OverviewCard
-        label="New Clients"
+        label="Total Departments"
         data={{
-          ...profit,
-          value: "$" + compactFormat(profit.value),
-        }}
-        Icon={icons.NewClients}
-      />
-
-      <OverviewCard
-        label="Total Products"
-        data={{
-          ...products,
-          value: compactFormat(products.value),
+          ...totalDepartments,
+          value: compactFormat(totalDepartments.value),
         }}
         Icon={icons.Product}
       />
 
       <OverviewCard
-        label="Total Users"
+        label="Total Campuses"
         data={{
-          ...users,
-          value: compactFormat(users.value),
+          ...totalCampuses,
+          value: compactFormat(totalCampuses.value),
         }}
-        Icon={icons.Users}
+        Icon={icons.NewClients}
       />
     </div>
   );

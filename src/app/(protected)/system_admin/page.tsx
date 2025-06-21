@@ -3,10 +3,10 @@ import { UsedDevices } from "@/components/Charts/used-devices";
 import { WeeksProfit } from "@/components/Charts/weeks-profit";
 import { createTimeFrameExtractor } from "@/utils/timeframe-extractor";
 import { Suspense } from "react";
-import { ChatsCard } from "./_components/chats-card";
 import { OverviewCardsGroup } from "./_components/overview-cards";
 import { OverviewCardsSkeleton } from "./_components/overview-cards/skeleton";
 import { RegionLabels } from "./_components/region-labels";
+import { RecentUsersCard } from "./_components/recent-users-card";
 
 type PropsType = {
   searchParams: Promise<{
@@ -52,7 +52,7 @@ export default async function Home({ searchParams }: PropsType) {
         </div> */}
 
         <Suspense fallback={null}>
-          <ChatsCard />
+          <RecentUsersCard />
         </Suspense>
       </div>
     </>
