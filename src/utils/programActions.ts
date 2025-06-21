@@ -4,7 +4,7 @@ import { AppRouterInstance } from "next/dist/shared/lib/app-router-context.share
 
 export async function submitForApproval(id: string, token: string) {
   try {
-    const res = await fetch(`http://localhost:4000/api/audit-programs/${id}/commit`, {
+    const res = await fetch(`https://auth-mfby.onrender.com/api/audit-programs/${id}/commit`, {
       method: "PATCH",
       headers: { Authorization: `Bearer ${token}` },
     });
@@ -22,7 +22,7 @@ export async function submitForApproval(id: string, token: string) {
 
 export async function archiveProgram(id: string, token: string) {
   try {
-    const res = await fetch(`http://localhost:4000/api/audit-programs/${id}/archive`, {
+    const res = await fetch(`https://auth-mfby.onrender.com/api/audit-programs/${id}/archive`, {
       method: "PATCH",
       headers: { Authorization: `Bearer ${token}` },
     });
@@ -44,7 +44,7 @@ export function handleView(id: string, router: AppRouterInstance) {
 
 export async function createProgram(title: string, objectives: string, token: string) {
   try {
-    const res = await fetch("http://localhost:4000/api/audit-programs", {
+    const res = await fetch("https://auth-mfby.onrender.com/api/audit-programs", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
