@@ -1,6 +1,6 @@
 import axios from "axios";
 
-const API_URL = "http://localhost:5000/api";
+const API_URL = "https://auth-mfby.onrender.com/api";
 
 export async function verifyOtpApi(email: string, otp: string) {
   const res = await axios.post(`${API_URL}/verifyOTP`, { email, otp });
