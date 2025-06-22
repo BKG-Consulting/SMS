@@ -9,19 +9,25 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { AlertCircle, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
+import { useAuditStore } from "@/store/auditStore";
 
 export default function AuditProgramDetailsPage() {
   const params = useParams();
   const programId = params.programId as string;
   const { accessToken } = useAuthStore();
-  
-  const [data, setData] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const {
+    program,
+    isLoading,
+    error,
+    setProgram,
+    setIsLoading,
+    setError,
+    clearAuditState
+  } = useAuditStore();
 
   useEffect(() => {
     if (!programId || !accessToken) {
-      setLoading(false);
+      setIsLoading(false);
       if (!accessToken) {
         setError("Authentication required");
       }
@@ -30,29 +36,23 @@ export default function AuditProgramDetailsPage() {
 
     const fetchProgramDetails = async () => {
       try {
-        setLoading(true);
+        setIsLoading(true);
         setError(null);
-        
-        console.log('Fetching program details for ID:', programId);
-        console.log('Token available:', !!accessToken);
-        
         const response = await auditProgramService.getAuditProgramById(programId);
-        console.log('API Response:', response);
-        
-        setData(response);
+        setProgram(response.auditProgram);
       } catch (e) {
-        console.error('Error fetching program details:', e);
         setError((e as any).message || 'Failed to fetch audit program details');
         toast.error('Failed to load audit program details');
       } finally {
-        setLoading(false);
+        setIsLoading(false);
       }
     };
 
     fetchProgramDetails();
-  }, [programId, accessToken]);
+    return () => clearAuditState();
+  }, [programId, accessToken, setProgram, setIsLoading, setError, clearAuditState]);
 
-  if (loading) {
+  if (isLoading) {
     return (
       <div className="container mx-auto py-6">
         <Card>
@@ -91,8 +91,8 @@ export default function AuditProgramDetailsPage() {
       </div>
     );
   }
-  
-  if (!data) {
+
+  if (!program) {
     return (
       <div className="container mx-auto py-6">
         <Card>
@@ -107,41 +107,12 @@ export default function AuditProgramDetailsPage() {
       </div>
     );
   }
-  
-  const { auditProgram } = data;
-
-  if (!auditProgram) {
-    console.error('No auditProgram in response:', data);
-    return (
-      <div className="container mx-auto py-6">
-        <Card>
-          <CardContent className="py-6">
-            <div className="flex items-center space-x-2 text-yellow-600 mb-4">
-              <AlertCircle className="h-5 w-5" />
-              <h2 className="text-lg font-semibold">Audit program not found</h2>
-            </div>
-            <p className="text-yellow-600 mb-4">The requested audit program could not be found.</p>
-            <p className="text-sm text-gray-600">Program ID: {programId}</p>
-            <Button 
-              onClick={() => window.history.back()} 
-              variant="outline"
-            >
-              Go Back
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
 
   // Defensive: Ensure audits is always an array
   const safeProgram = {
-    ...auditProgram,
-    audits: Array.isArray(auditProgram.audits) ? auditProgram.audits : [],
+    ...program,
+    audits: Array.isArray(program.audits) ? program.audits : [],
   };
-
-  // Log the fetched data for debugging
-  console.log('Fetched program details:', safeProgram);
 
   return <AuditProgramDetailsClient program={safeProgram} />;
 }

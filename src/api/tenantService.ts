@@ -1,3 +1,5 @@
+import { api } from "./authService";
+
 const API_BASE_URL = "http://localhost:4000/api";
 
 export async function createInstitution(data: any, token: string) {
@@ -211,4 +213,9 @@ export async function deleteInstitution(tenantId: string, token: string) {
     throw new Error(error.error || "Failed to delete institution");
   }
   return res.json();
+}
+
+export async function getTenantDistribution() {
+  const response = await api.get("/tenants/distribution");
+  return response.data;
 }

@@ -17,6 +17,9 @@ const initialState: TenantFormData = {
   logoUrl: "",
   phone: "",
   type: "UNIVERSITY",
+  county: "",
+  address: "",
+  city: "",
   timezone: "Africa/Nairobi",
   currency: "KES",
   accreditationNumber: "",
@@ -52,6 +55,7 @@ const AddInstitutionForm: React.FC = () => {
       if (!data.email) newErrors.email = "Institution email is required";
       else if (!validateEmail(data.email)) newErrors.email = "Valid institution email is required";
       if (!data.type) newErrors.type = "Type is required";
+      if (!data.county) newErrors.county = "County is required";
     } else if (step === 1) {
       if (!data.adminUser.email) newErrors.adminUser.email = "Admin email is required";
       else if (!validateEmail(data.adminUser.email)) newErrors.adminUser.email = "Valid admin email is required";

@@ -23,7 +23,9 @@ import {
 import { toast } from "sonner";
 import { auditProgramService } from "@/api/auditProgramService";
 import { useAuthStore } from "@/store/authStore";
+import { useAuditStore } from "@/store/auditStore";
 import { AddAuditModal } from "./_components/AddAuditModal";
+import { CreateAuditData } from "@/api/auditProgramService";
 
 interface AuditProgramDetailsClientProps {
   program: any;
@@ -32,41 +34,38 @@ interface AuditProgramDetailsClientProps {
 export default function AuditProgramDetailsClient({ program }: AuditProgramDetailsClientProps) {
   const router = useRouter();
   const { user } = useAuthStore();
+  const { setProgram } = useAuditStore();
   const [isAddAuditModalOpen, setIsAddAuditModalOpen] = useState(false);
   const [isCommitting, setIsCommitting] = useState(false);
-  const [programData, setProgramData] = useState(program);
-  const [audits, setAudits] = useState(program.audits || []);
 
   // Refresh program data
   const refreshProgramData = async () => {
     try {
       const response = await auditProgramService.getAuditProgramById(program.id);
-      setProgramData(response.auditProgram);
-      setAudits(response.auditProgram.audits || []);
+      setProgram(response.auditProgram);
     } catch (error) {
       console.error('Error refreshing program data:', error);
     }
   };
 
   // Handle audit addition
-  const handleAddAudit = async (auditData: any) => {
+  const handleAddAudit = async (auditData: CreateAuditData) => {
     try {
-      // TODO: Implement audit creation API call
+      await auditProgramService.createAudit(auditData);
       toast.success("Audit added successfully!");
       setIsAddAuditModalOpen(false);
       await refreshProgramData();
     } catch (error: any) {
-      toast.error(error.message || "Failed to add audit");
+      toast.error(error.response?.data?.message || "Failed to add audit");
     }
   };
 
   // Handle program commit
   const handleCommitProgram = async () => {
-    if (audits.length === 0) {
+    if (!program.audits || program.audits.length === 0) {
       toast.error("Cannot commit program without audits");
       return;
     }
-
     try {
       setIsCommitting(true);
       await auditProgramService.commitAuditProgram(program.id);
@@ -117,21 +116,21 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
           </Button>
           <div>
             <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-              {programData.title}
+              {program.title}
             </h1>
             <div className="flex items-center gap-2 mt-1">
-              <Badge variant={getStatusBadgeVariant(programData.status)}>
-                {programData.status.replace('_', ' ')}
+              <Badge variant={getStatusBadgeVariant(program.status)}>
+                {program.status.replace('_', ' ')}
               </Badge>
               <span className="text-sm text-gray-500">
-                Created by {programData.createdBy?.firstName} {programData.createdBy?.lastName}
+                Created by {program.createdBy?.firstName} {program.createdBy?.lastName}
               </span>
             </div>
           </div>
         </div>
         
         <div className="flex items-center gap-2">
-          {programData.status === 'DRAFT' && (
+          {program.status === 'DRAFT' && (
             <>
               <Button
                 variant="outline"
@@ -152,7 +151,7 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
               </Button>
             </>
           )}
-          {programData.status === 'DRAFT' && audits.length > 0 && (
+          {program.status === 'DRAFT' && program.audits.length > 0 && (
             <Button
               onClick={handleCommitProgram}
               disabled={isCommitting}
@@ -181,7 +180,7 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
             </CardHeader>
             <CardContent>
               <div className="prose prose-sm max-w-none">
-                <div dangerouslySetInnerHTML={{ __html: programData.objectives }} />
+                <div dangerouslySetInnerHTML={{ __html: program.objectives }} />
               </div>
             </CardContent>
           </Card>
@@ -191,14 +190,14 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Calendar className="h-5 w-5" />
-                Audits ({audits.length})
+                Audits ({program.audits.length})
               </CardTitle>
               <CardDescription>
                 Manage individual audits within this program
               </CardDescription>
             </CardHeader>
             <CardContent>
-              {audits.length === 0 ? (
+              {program.audits.length === 0 ? (
                 <div className="text-center py-12">
                   <Calendar className="h-12 w-12 text-gray-400 mx-auto mb-4" />
                   <h3 className="text-lg font-medium text-gray-900 mb-2">No Audits Yet</h3>
@@ -215,17 +214,30 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
                 </div>
               ) : (
                 <div className="space-y-4">
-                  {audits.map((audit: any, index: number) => (
-                    <div key={audit.id} className="border rounded-lg p-4">
+                  {program.audits.map((audit: any, index: number) => (
+                    <div 
+                      key={audit.id} 
+                      className={`border rounded-lg p-4 ${program.status === 'DRAFT' ? 'cursor-pointer hover:bg-gray-50 transition-colors' : ''}`}
+                      onClick={() => {
+                        if (program.status === 'DRAFT') {
+                          router.push(`/audits/${program.id}/${audit.id}`);
+                        }
+                      }}
+                    >
                       <div className="flex items-center justify-between mb-2">
                         <h4 className="font-medium">Audit #{audit.auditNo} - {audit.type.replace('_', ' ')}</h4>
                         <Badge variant="outline">{audit.status}</Badge>
                       </div>
-                      <p className="text-sm text-gray-600 mb-2">{audit.objectiveScopeCriteriaMethods}</p>
+                      <p className="text-sm text-gray-600 mb-2">{audit.objectives}</p>
                       <div className="flex items-center gap-4 text-sm text-gray-500">
                         <span>From: {audit.auditDateFrom ? new Date(audit.auditDateFrom).toLocaleDateString() : 'Not set'}</span>
                         <span>To: {audit.auditDateTo ? new Date(audit.auditDateTo).toLocaleDateString() : 'Not set'}</span>
                       </div>
+                      {program.status === 'DRAFT' && (
+                        <div className="mt-2 text-xs text-blue-600">
+                          Click to manage this audit
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -244,12 +256,12 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
             <CardContent className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div className="text-center">
-                  <div className="text-2xl font-bold text-blue-600">{audits.length}</div>
+                  <div className="text-2xl font-bold text-blue-600">{program.audits.length}</div>
                   <div className="text-sm text-gray-600">Total Audits</div>
                 </div>
                 <div className="text-center">
                   <div className="text-2xl font-bold text-green-600">
-                    {audits.filter((a: any) => a.status === 'COMPLETED').length}
+                    {program.audits.filter((a: any) => a.status === 'COMPLETED').length}
                   </div>
                   <div className="text-sm text-gray-600">Completed</div>
                 </div>
@@ -266,8 +278,8 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
               <div>
                 <label className="text-sm font-medium text-gray-600">Status</label>
                 <div className="mt-1">
-                  <Badge className={getStatusColor(programData.status)}>
-                    {programData.status.replace('_', ' ')}
+                  <Badge className={getStatusColor(program.status)}>
+                    {program.status.replace('_', ' ')}
                   </Badge>
                 </div>
               </div>
@@ -275,33 +287,33 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
               <div>
                 <label className="text-sm font-medium text-gray-600">Created</label>
                 <p className="text-sm text-gray-900 mt-1">
-                  {new Date(programData.createdAt).toLocaleDateString()}
+                  {new Date(program.createdAt).toLocaleDateString()}
                 </p>
               </div>
 
-              {programData.committedAt && (
+              {program.committedAt && (
                 <div>
                   <label className="text-sm font-medium text-gray-600">Committed</label>
                   <p className="text-sm text-gray-900 mt-1">
-                    {new Date(programData.committedAt).toLocaleDateString()}
+                    {new Date(program.committedAt).toLocaleDateString()}
                   </p>
                 </div>
               )}
 
-              {programData.approvedAt && (
+              {program.approvedAt && (
                 <div>
                   <label className="text-sm font-medium text-gray-600">Approved</label>
                   <p className="text-sm text-gray-900 mt-1">
-                    {new Date(programData.approvedAt).toLocaleDateString()}
+                    {new Date(program.approvedAt).toLocaleDateString()}
                   </p>
                 </div>
               )}
 
-              {programData.approvalComment && (
+              {program.approvalComment && (
                 <div>
                   <label className="text-sm font-medium text-gray-600">Approval Comment</label>
                   <p className="text-sm text-gray-900 mt-1">
-                    {programData.approvalComment}
+                    {program.approvalComment}
                   </p>
                 </div>
               )}
@@ -319,7 +331,7 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
                 size="sm"
                 className="w-full justify-start"
                 onClick={() => setIsAddAuditModalOpen(true)}
-                disabled={programData.status !== 'DRAFT'}
+                disabled={program.status !== 'DRAFT'}
               >
                 <Plus className="h-4 w-4 mr-2" />
                 Add New Audit
@@ -329,7 +341,7 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
                 variant="outline"
                 size="sm"
                 className="w-full justify-start"
-                disabled={programData.status !== 'DRAFT'}
+                disabled={program.status !== 'DRAFT'}
               >
                 <Edit className="h-4 w-4 mr-2" />
                 Edit Program
@@ -353,8 +365,8 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
         isOpen={isAddAuditModalOpen}
         onClose={() => setIsAddAuditModalOpen(false)}
         onSubmit={handleAddAudit}
-        programId={programData.id}
-        existingAudits={audits}
+        programId={program.id}
+        existingAudits={program.audits}
       />
     </div>
   );

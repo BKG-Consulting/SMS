@@ -101,13 +101,17 @@ export function AddAuditModal({ isOpen, onClose, onSubmit, programId, existingAu
     if (!formData.type || !formData.objectives || !formData.scope || !formData.criteria || !formData.methods) {
       return;
     }
-
+  
     try {
       setIsSubmitting(true);
       const auditData = {
         ...formData,
         auditNo: existingAudits.length + 1,
-        programId,
+        auditProgramId: programId,
+        objectives: formData.objectives.split('\n').map(s => s.trim()).filter(Boolean),
+        scope: formData.scope.split(',').map(s => s.trim()).filter(Boolean),
+        criteria: formData.criteria.split('\n').map(s => s.trim()).filter(Boolean),
+        methods: formData.methods.split('\n').map(s => s.trim()).filter(Boolean),
       };
       await onSubmit(auditData);
       setFormData({
@@ -133,7 +137,6 @@ export function AddAuditModal({ isOpen, onClose, onSubmit, programId, existingAu
       setIsSubmitting(false);
     }
   };
-
   const isStepValid = () => {
     switch (currentStep) {
       case 1:
@@ -209,10 +212,9 @@ export function AddAuditModal({ isOpen, onClose, onSubmit, programId, existingAu
               </div>
 
               <div>
-                <Label htmlFor="objectives" className="text-sm font-medium flex items-center gap-2">
-                  <Target className="h-4 w-4" />
-                  Audit Objectives *
-                </Label>
+              <Label htmlFor="objectives" className="text-sm font-medium">
+  Objectives <span className="text-xs text-gray-500">(one per line)</span>
+</Label>
                 <Textarea
                   id="objectives"
                   placeholder="Define the specific goals and objectives of this audit..."
@@ -286,10 +288,9 @@ export function AddAuditModal({ isOpen, onClose, onSubmit, programId, existingAu
               </div>
 
               <div>
-                <Label htmlFor="criteria" className="text-sm font-medium flex items-center gap-2">
-                  <Gavel className="h-4 w-4" />
-                  Audit Criteria *
-                </Label>
+              <Label htmlFor="criteria" className="text-sm font-medium">
+  Criteria <span className="text-xs text-gray-500">(one per line)</span>
+</Label>
                 <Textarea
                   id="criteria"
                   placeholder="Define the standards, requirements, or criteria against which the audit will be conducted..."
@@ -303,10 +304,9 @@ export function AddAuditModal({ isOpen, onClose, onSubmit, programId, existingAu
               </div>
 
               <div>
-                <Label htmlFor="methods" className="text-sm font-medium flex items-center gap-2">
-                  <Settings className="h-4 w-4" />
-                  Audit Methods *
-                </Label>
+              <Label htmlFor="methods" className="text-sm font-medium">
+  Methods <span className="text-xs text-gray-500">(one per line)</span>
+</Label>
                 <Textarea
                   id="methods"
                   placeholder="Define the methodologies, approaches, and techniques to be used during the audit..."

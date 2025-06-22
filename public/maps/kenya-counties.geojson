@@ -1,0 +1,522 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Mombasa",
+        "id": "MOMBASA"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[39.5, -4.2], [39.8, -4.2], [39.8, -3.9], [39.5, -3.9], [39.5, -4.2]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Kwale",
+        "id": "KWALE"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[38.8, -4.8], [39.5, -4.8], [39.5, -4.0], [38.8, -4.0], [38.8, -4.8]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Kilifi",
+        "id": "KILIFI"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[39.2, -4.0], [40.2, -4.0], [40.2, -2.8], [39.2, -2.8], [39.2, -4.0]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Tana River",
+        "id": "TANA_RIVER"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[38.5, -2.5], [40.5, -2.5], [40.5, -1.0], [38.5, -1.0], [38.5, -2.5]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Lamu",
+        "id": "LAMU"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[40.5, -2.5], [41.5, -2.5], [41.5, -1.8], [40.5, -1.8], [40.5, -2.5]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Taita-Taveta",
+        "id": "TAITA_TAVETA"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[37.5, -4.0], [38.8, -4.0], [38.8, -3.0], [37.5, -3.0], [37.5, -4.0]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Garissa",
+        "id": "GARISSA"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[38.5, -1.0], [41.0, -1.0], [41.0, 0.5], [38.5, 0.5], [38.5, -1.0]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Wajir",
+        "id": "WAJIR"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[39.0, 0.5], [41.5, 0.5], [41.5, 2.5], [39.0, 2.5], [39.0, 0.5]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Mandera",
+        "id": "MANDERA"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[40.0, 2.5], [42.0, 2.5], [42.0, 4.0], [40.0, 4.0], [40.0, 2.5]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Marsabit",
+        "id": "MARSABIT"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[36.5, 1.5], [39.0, 1.5], [39.0, 4.0], [36.5, 4.0], [36.5, 1.5]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Isiolo",
+        "id": "ISIOLO"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[37.0, 0.0], [38.5, 0.0], [38.5, 1.5], [37.0, 1.5], [37.0, 0.0]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Meru",
+        "id": "MERU"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[37.5, -0.5], [38.5, -0.5], [38.5, 0.5], [37.5, 0.5], [37.5, -0.5]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Tharaka-Nithi",
+        "id": "THARAKA_NITHI"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[37.8, -0.8], [38.2, -0.8], [38.2, -0.2], [37.8, -0.2], [37.8, -0.8]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Embu",
+        "id": "EMBU"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[37.3, -1.0], [37.8, -1.0], [37.8, -0.3], [37.3, -0.3], [37.3, -1.0]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Kitui",
+        "id": "KITUI"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[37.5, -2.0], [38.5, -2.0], [38.5, -0.8], [37.5, -0.8], [37.5, -2.0]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Machakos",
+        "id": "MACHAKOS"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[37.0, -2.0], [37.8, -2.0], [37.8, -1.0], [37.0, -1.0], [37.0, -2.0]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Makueni",
+        "id": "MAKUENI"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[37.0, -3.0], [38.0, -3.0], [38.0, -2.0], [37.0, -2.0], [37.0, -3.0]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Nyandarua",
+        "id": "NYANDARUA"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[36.0, -0.8], [36.8, -0.8], [36.8, 0.0], [36.0, 0.0], [36.0, -0.8]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Nyeri",
+        "id": "NYERI"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[36.5, -1.0], [37.2, -1.0], [37.2, -0.2], [36.5, -0.2], [36.5, -1.0]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Kirinyaga",
+        "id": "KIRINYAGA"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[37.0, -1.0], [37.5, -1.0], [37.5, -0.3], [37.0, -0.3], [37.0, -1.0]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Murang'a",
+        "id": "MURANGA"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[36.8, -1.2], [37.5, -1.2], [37.5, -0.5], [36.8, -0.5], [36.8, -1.2]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Kiambu",
+        "id": "KIAMBU"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[36.5, -1.5], [37.2, -1.5], [37.2, -0.8], [36.5, -0.8], [36.5, -1.5]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Nairobi",
+        "id": "NAIROBI"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[36.7, -1.4], [37.0, -1.4], [37.0, -1.1], [36.7, -1.1], [36.7, -1.4]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Turkana",
+        "id": "TURKANA"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[34.5, 1.5], [36.5, 1.5], [36.5, 4.5], [34.5, 4.5], [34.5, 1.5]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "West Pokot",
+        "id": "WEST_POKOT"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[34.5, 0.5], [35.5, 0.5], [35.5, 2.0], [34.5, 2.0], [34.5, 0.5]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Samburu",
+        "id": "SAMBURU"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[36.0, 0.5], [37.5, 0.5], [37.5, 2.0], [36.0, 2.0], [36.0, 0.5]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Trans Nzoia",
+        "id": "TRANS_NZOIA"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[34.5, 0.0], [35.5, 0.0], [35.5, 1.0], [34.5, 1.0], [34.5, 0.0]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Uasin Gishu",
+        "id": "UASIN_GISHU"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[35.0, 0.0], [35.8, 0.0], [35.8, 0.8], [35.0, 0.8], [35.0, 0.0]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Elgeyo-Marakwet",
+        "id": "ELGEYO_MARAKWET"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[35.0, 0.8], [35.8, 0.8], [35.8, 1.5], [35.0, 1.5], [35.0, 0.8]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Nandi",
+        "id": "NANDI"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[34.8, 0.0], [35.5, 0.0], [35.5, 0.8], [34.8, 0.8], [34.8, 0.0]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Baringo",
+        "id": "BARINGO"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[35.5, 0.0], [36.5, 0.0], [36.5, 1.0], [35.5, 1.0], [35.5, 0.0]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Laikipia",
+        "id": "LAIKIPIA"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[36.0, 0.0], [37.0, 0.0], [37.0, 1.0], [36.0, 1.0], [36.0, 0.0]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Nakuru",
+        "id": "NAKURU"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[35.5, -1.0], [36.5, -1.0], [36.5, 0.0], [35.5, 0.0], [35.5, -1.0]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Narok",
+        "id": "NAROK"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[35.0, -2.0], [36.0, -2.0], [36.0, -0.5], [35.0, -0.5], [35.0, -2.0]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Kajiado",
+        "id": "KAJIADO"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[36.0, -3.0], [37.0, -3.0], [37.0, -1.5], [36.0, -1.5], [36.0, -3.0]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Kericho",
+        "id": "KERICHO"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[35.0, -0.5], [35.8, -0.5], [35.8, 0.5], [35.0, 0.5], [35.0, -0.5]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Bomet",
+        "id": "BOMET"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[35.0, -1.0], [35.8, -1.0], [35.8, 0.0], [35.0, 0.0], [35.0, -1.0]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Kakamega",
+        "id": "KAKAMEGA"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[34.0, 0.0], [35.0, 0.0], [35.0, 0.8], [34.0, 0.8], [34.0, 0.0]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Vihiga",
+        "id": "VIHIGA"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[34.5, 0.0], [35.0, 0.0], [35.0, 0.5], [34.5, 0.5], [34.5, 0.0]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Bungoma",
+        "id": "BUNGOMA"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[34.0, 0.5], [35.0, 0.5], [35.0, 1.2], [34.0, 1.2], [34.0, 0.5]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Busia",
+        "id": "BUSIA"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[33.8, 0.0], [34.5, 0.0], [34.5, 0.8], [33.8, 0.8], [33.8, 0.0]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Siaya",
+        "id": "SIAYA"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[33.8, 0.0], [34.5, 0.0], [34.5, 0.5], [33.8, 0.5], [33.8, 0.0]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Kisumu",
+        "id": "KISUMU"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[34.5, -0.5], [35.0, -0.5], [35.0, 0.2], [34.5, 0.2], [34.5, -0.5]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Homa Bay",
+        "id": "HOMA_BAY"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[34.0, -1.0], [35.0, -1.0], [35.0, 0.0], [34.0, 0.0], [34.0, -1.0]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Migori",
+        "id": "MIGORI"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[34.0, -1.5], [35.0, -1.5], [35.0, -0.5], [34.0, -0.5], [34.0, -1.5]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Kisii",
+        "id": "KISII"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[34.5, -1.0], [35.2, -1.0], [35.2, -0.2], [34.5, -0.2], [34.5, -1.0]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Nyamira",
+        "id": "NYAMIRA"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[34.8, -1.0], [35.2, -1.0], [35.2, -0.5], [34.8, -0.5], [34.8, -1.0]]]
+      }
+    }
+  ]
+}

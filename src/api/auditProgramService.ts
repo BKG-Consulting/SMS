@@ -39,10 +39,10 @@ export interface Audit {
   type: 'FIRST_INTERNAL' | 'SECOND_INTERNAL' | 'FIRST_SURVEILLANCE' | 'SECOND_SURVEILLANCE' | 'THIRD_INTERNAL' | 'RECERTIFICATION';
   
   // Audit Planning Fields (separated for better structure)
-  objectives: string;           // Specific audit objectives
-  scope: string;               // Auditable areas/departments
-  criteria: string;            // Standards/requirements to audit against
-  methods: string;             // Audit methodologies and approaches
+  objectives: string[];           // Specific audit objectives
+  scope: string[];               // Auditable areas/departments
+  criteria: string[];            // Standards/requirements to audit against
+  methods: string[];             // Audit methodologies and approaches
   
   // Audit Dates
   auditDateFrom?: string;      // When the actual audit starts
@@ -83,20 +83,10 @@ export interface Audit {
   updatedAt: string;
 }
 
-export interface CreateAuditProgramData {
-  title: string;
-  objectives: string;
-}
-
-export interface UpdateAuditProgramData {
-  title?: string;
-  objectives?: string;
-}
-
 export interface CreateAuditData {
   auditProgramId: string;
   auditNo: number;
-  type: string;
+  type: 'FIRST_INTERNAL' | 'SECOND_INTERNAL' | 'FIRST_SURVEILLANCE' | 'SECOND_SURVEILLANCE' | 'THIRD_INTERNAL' | 'RECERTIFICATION';
   objectives: string;
   scope: string;
   criteria: string;
@@ -111,22 +101,19 @@ export interface CreateAuditData {
   managementReviewDateTo?: string;
 }
 
-export interface UpdateAuditData {
-  type?: string;
-  objectives?: string;
-  scope?: string;
-  criteria?: string;
-  methods?: string;
-  auditDateFrom?: string;
-  auditDateTo?: string;
-  teamLeaderAppointmentDate?: string;
-  teamMemberAppointmentDate?: string;
-  followUpDateFrom?: string;
-  followUpDateTo?: string;
-  managementReviewDateFrom?: string;
-  managementReviewDateTo?: string;
-  status?: string;
+export interface UpdateAuditData extends Partial<CreateAuditData> {
   teamLeaderId?: string;
+  status?: 'OPEN' | 'COMPLETED' | 'CANCELLED';
+}
+
+export interface CreateAuditProgramData {
+  title: string;
+  objectives: string;
+}
+
+export interface UpdateAuditProgramData {
+  title?: string;
+  objectives?: string;
 }
 
 export interface AuditProgramStats {
@@ -358,6 +345,28 @@ class AuditProgramService {
       throw error;
     }
   }
+
+  // Remove team member
+  async removeTeamMember(auditId: string, userId: string): Promise<{ message: string }> {
+    try {
+      const response = await api.delete(`/audits/${auditId}/team-members/${userId}`);
+      return response.data;
+    } catch (error) {
+      console.error('Error removing team member:', error);
+      throw error;
+    }
+  }
+
+  // Delete audit
+  async deleteAudit(auditId: string): Promise<{ message: string }> {
+    try {
+      const response = await api.delete(`/audits/${auditId}`);
+      return response.data;
+    } catch (error) {
+      console.error('Error deleting audit:', error);
+      throw error;
+    }
+  }
 }
 
-export const auditProgramService = new AuditProgramService(); 
+export const auditProgramService = new AuditProgramService();

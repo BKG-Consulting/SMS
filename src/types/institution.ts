@@ -47,6 +47,9 @@ export interface TenantFormData {
   establishedYear?: string;
   timezone?: string;
   currency?: string;
+  address?: string;
+  city?: string;
+  county: string;
   adminUser: {
     email: string;
     firstName: string;
@@ -55,8 +58,26 @@ export interface TenantFormData {
   };
 }
 
-export type TenantFormErrors = Omit<Partial<TenantFormData>, "type" | "adminUser"> & {
+export type TenantFormErrors = {
+  name?: string;
+  domain?: string;
+  email?: string;
   type?: string;
-  adminUser: Partial<TenantFormData["adminUser"]> & { form?: string };
+  logoUrl?: string;
+  phone?: string;
+  accreditationNumber?: string;
+  establishedYear?: string;
+  timezone?: string;
+  currency?: string;
+  address?: string;
+  city?: string;
+  county?: string;
+  adminUser?: {
+    email?: string;
+    firstName?: string;
+    lastName?: string;
+    password?: string;
+    form?: string;
+  };
   form?: string;
 };
