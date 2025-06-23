@@ -10,6 +10,7 @@ import { DateRange } from "react-day-picker";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { format, parseISO } from 'date-fns';
+import { useAuditStore } from "@/store/auditStore";
 
 interface DateSchedulingProps {
   audit: any;
@@ -22,6 +23,7 @@ export default function DateScheduling({ audit, onUpdate, canEdit }: DateSchedul
   const [followUpDates, setFollowUpDates] = useState<DateRange | undefined>();
   const [managementReviewDates, setManagementReviewDates] = useState<DateRange | undefined>();
   const [isSaving, setIsSaving] = useState(false);
+  const { setAudit } = useAuditStore();
 
   useEffect(() => {
     setAuditDates({
@@ -49,10 +51,9 @@ export default function DateScheduling({ audit, onUpdate, canEdit }: DateSchedul
         managementReviewDateFrom: managementReviewDates?.from?.toISOString(),
         managementReviewDateTo: managementReviewDates?.to?.toISOString(),
       };
-      
-      await auditProgramService.updateAudit(audit.id, updateData);
+      const response = await auditProgramService.updateAudit(audit.id, updateData);
       toast.success("Audit schedule updated successfully!");
-      await onUpdate();
+      setAudit(response.audit);
     } catch (error: any) {
         toast.error(error.response?.data?.message || "Failed to save schedule.");
     } finally {
@@ -64,10 +65,12 @@ export default function DateScheduling({ audit, onUpdate, canEdit }: DateSchedul
     title,
     date,
     setDate,
+    currentValue,
   }: {
     title: string;
     date: DateRange | undefined;
     setDate: (date: DateRange | undefined) => void;
+    currentValue?: DateRange | undefined;
   }) => (
     <div className="space-y-2">
       <h4 className="font-medium text-sm">{title}</h4>
@@ -102,9 +105,25 @@ export default function DateScheduling({ audit, onUpdate, canEdit }: DateSchedul
             selected={date}
             onSelect={setDate}
             numberOfMonths={2}
+            modifiers={{
+              current: currentValue?.from && currentValue?.to
+                ? { from: currentValue.from, to: currentValue.to }
+                : undefined,
+            }}
+            modifiersClassNames={{
+              current: "ring-2 ring-blue-400 ring-offset-2",
+            }}
           />
         </PopoverContent>
       </Popover>
+      {currentValue?.from && (
+        <div className="text-xs text-gray-500 mt-1">
+          <span className="font-semibold">Current:</span>{" "}
+          {currentValue.to
+            ? `${format(currentValue.from, "LLL dd, y")} - ${format(currentValue.to, "LLL dd, y")}`
+            : format(currentValue.from, "LLL dd, y")}
+        </div>
+      )}
     </div>
   );
 
@@ -118,9 +137,9 @@ export default function DateScheduling({ audit, onUpdate, canEdit }: DateSchedul
       </CardHeader>
       <CardContent className="space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <DateRangePicker title="Audit Execution Dates" date={auditDates} setDate={setAuditDates} />
-            <DateRangePicker title="Follow-up Dates" date={followUpDates} setDate={setFollowUpDates} />
-            <DateRangePicker title="Management Review Dates" date={managementReviewDates} setDate={setManagementReviewDates} />
+            <DateRangePicker title="Audit Execution Dates" date={auditDates} setDate={setAuditDates} currentValue={{ from: audit.auditDateFrom ? parseISO(audit.auditDateFrom) : undefined, to: audit.auditDateTo ? parseISO(audit.auditDateTo) : undefined }} />
+            <DateRangePicker title="Follow-up Dates" date={followUpDates} setDate={setFollowUpDates} currentValue={{ from: audit.followUpDateFrom ? parseISO(audit.followUpDateFrom) : undefined, to: audit.followUpDateTo ? parseISO(audit.followUpDateTo) : undefined }} />
+            <DateRangePicker title="Management Review Dates" date={managementReviewDates} setDate={setManagementReviewDates} currentValue={{ from: audit.managementReviewDateFrom ? parseISO(audit.managementReviewDateFrom) : undefined, to: audit.managementReviewDateTo ? parseISO(audit.managementReviewDateTo) : undefined }} />
         </div>
         
         {canEdit && (

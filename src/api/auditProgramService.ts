@@ -87,10 +87,10 @@ export interface CreateAuditData {
   auditProgramId: string;
   auditNo: number;
   type: 'FIRST_INTERNAL' | 'SECOND_INTERNAL' | 'FIRST_SURVEILLANCE' | 'SECOND_SURVEILLANCE' | 'THIRD_INTERNAL' | 'RECERTIFICATION';
-  objectives: string;
-  scope: string;
-  criteria: string;
-  methods: string;
+  objectives: string[];
+  scope: string[];
+  criteria: string[];
+  methods: string[];
   auditDateFrom?: string;
   auditDateTo?: string;
   teamLeaderAppointmentDate?: string;

@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "sonner";
 import { auditProgramService, UpdateAuditData } from "@/api/auditProgramService";
 import { Target, Gavel, Settings, Building2, Save, Loader2 } from "lucide-react";
+import { useAuditStore } from "@/store/auditStore";
 
 interface AuditDetailsFormProps {
   audit: any;
@@ -35,6 +36,7 @@ export default function AuditDetailsForm({ audit, onSave, canEdit }: AuditDetail
     methods: audit.methods || '',
   });
   const [isSaving, setIsSaving] = useState(false);
+  const { setAudit } = useAuditStore();
 
   useEffect(() => {
     setFormData({
@@ -53,10 +55,21 @@ export default function AuditDetailsForm({ audit, onSave, canEdit }: AuditDetail
   const handleSave = async () => {
     try {
       setIsSaving(true);
-      const updateData: UpdateAuditData = { ...formData };
-      await auditProgramService.updateAudit(audit.id, updateData);
+      // Normalize fields to arrays for backend
+      const normalizeToArray = (val: string) =>
+        val && typeof val === 'string'
+          ? val.split('\n').map(s => s.trim()).filter(Boolean)
+          : Array.isArray(val) ? val : [];
+      const updateData: UpdateAuditData = {
+        ...formData,
+        objectives: normalizeToArray(formData.objectives),
+        criteria: normalizeToArray(formData.criteria),
+        scope: normalizeToArray(formData.scope),
+        methods: normalizeToArray(formData.methods),
+      };
+      const response = await auditProgramService.updateAudit(audit.id, updateData);
       toast.success("Audit details saved successfully!");
-      await onSave();
+      setAudit(response.audit);
     } catch (error: any) {
       toast.error(error.response?.data?.message || "Failed to save audit details.");
     } finally {
