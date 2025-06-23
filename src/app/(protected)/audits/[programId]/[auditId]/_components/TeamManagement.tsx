@@ -1,55 +1,98 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { auditProgramService } from "@/api/auditProgramService";
-import { Users, UserPlus, Trash2, Crown, Loader2 } from "lucide-react";
+import { Users, Trash2, Crown, Loader2 } from "lucide-react";
 import { Combobox } from "@/components/ui/combobox";
 import { userService, User } from "@/api/userService";
+import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
+import { format } from "date-fns";
+import { useAuthStore } from "@/store/authStore";
 
 interface TeamManagementProps {
   audit: any;
+  program: any;
+  currentUser: any;
   onUpdate: () => Promise<void>;
-  canEdit: boolean;
 }
 
-export default function TeamManagement({ audit, onUpdate, canEdit }: TeamManagementProps) {
-  const [teamLeader, setTeamLeader] = useState<User | null>(null);
-  const [teamMembers, setTeamMembers] = useState<User[]>([]);
-  const [allUsers, setAllUsers] = useState<User[]>([]);
+export default function TeamManagement({ audit, program, currentUser, onUpdate }: TeamManagementProps) {
+  const [eligibleUsers, setEligibleUsers] = useState<{ members: User[]; leaders: User[] }>({ members: [], leaders: [] });
   const [isLoadingUsers, setIsLoadingUsers] = useState(true);
   const [isUpdating, setIsUpdating] = useState(false);
+  const [declineReason, setDeclineReason] = useState("");
+  const [responding, setResponding] = useState(false);
+  const [userError, setUserError] = useState<string | null>(null);
+
+  // Extract team leader and members from audit.teamMembers
+  const teamLeader = audit.teamMembers?.find((m: any) => m.role === "TEAM_LEADER");
+  const teamMembers = audit.teamMembers?.filter((m: any) => m.role === "TEAM_MEMBER") || [];
+
+  // Find current user's team membership
+  const myTeamMembership = audit.teamMembers?.find((m: any) => m.user.id === currentUser?.id);
 
   useEffect(() => {
-    const fetchUsersAndTeam = async () => {
+    const fetchEligibleUsers = async () => {
       try {
         setIsLoadingUsers(true);
-        const usersResponse = await userService.getUsers();
-        setAllUsers(usersResponse.users);
-
-        if (audit.teamLeader) {
-          setTeamLeader(audit.teamLeader);
-        }
-        if (audit.teamMembers) {
-          setTeamMembers(audit.teamMembers.map((tm: any) => tm.user));
-        }
-      } catch (error) {
-        console.error("Error fetching users:", error);
-        toast.error("Failed to load user data.");
+        setUserError(null);
+        const baseUrl = "http://localhost:4000/api";
+        const accessToken = useAuthStore.getState().accessToken;
+        const headers = {
+          'Authorization': `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+          'Accept': 'application/json'
+        };
+        // Fetch eligible team members and leaders from backend audit-contextual endpoints
+        const [membersRes, leadersRes] = await Promise.all([
+          fetch(`${baseUrl}/audits/${audit.id}/eligible-team-members`, { credentials: 'include', headers }).then(r => r.json()),
+          fetch(`${baseUrl}/audits/${audit.id}/eligible-team-leaders`, { credentials: 'include', headers }).then(r => r.json()),
+        ]);
+        setEligibleUsers({
+          members: membersRes.users || [],
+          leaders: leadersRes.users || [],
+        });
+      } catch (error: any) {
+        setUserError("Failed to load eligible users");
+        setEligibleUsers({ members: [], leaders: [] });
       } finally {
         setIsLoadingUsers(false);
       }
     };
+    fetchEligibleUsers();
+  }, [audit.id]);
 
-    fetchUsersAndTeam();
-  }, [audit]);
-  
-  const availableUsersForAdding = allUsers.filter(
-    u => u.id !== teamLeader?.id && !teamMembers.some(tm => tm.id === u.id)
-  );
+  // Enable/disable logic for appointing
+  const leaderEnabled = useMemo(() => {
+    if (program.status !== "APPROVED") return false;
+    if (!audit.teamLeaderAppointmentDate) return false;
+    return new Date() >= new Date(audit.teamLeaderAppointmentDate);
+  }, [program.status, audit.teamLeaderAppointmentDate]);
 
+  const memberEnabled = useMemo(() => {
+    if (program.status !== "APPROVED") return false;
+    if (!audit.teamMemberAppointmentDate) return false;
+    return new Date() >= new Date(audit.teamMemberAppointmentDate);
+  }, [program.status, audit.teamMemberAppointmentDate]);
+
+  // Tooltip messages
+  const leaderTooltip = !leaderEnabled
+    ? program.status !== "APPROVED"
+      ? "Program must be approved before appointing team leader."
+      : `Appointment can be made on or after ${audit.teamLeaderAppointmentDate ? format(new Date(audit.teamLeaderAppointmentDate), "PPP") : "-"}.`
+    : "";
+
+  const memberTooltip = !memberEnabled
+    ? program.status !== "APPROVED"
+      ? "Program must be approved before appointing team members."
+      : `Appointment can be made on or after ${audit.teamMemberAppointmentDate ? format(new Date(audit.teamMemberAppointmentDate), "PPP") : "-"}.`
+    : "";
+
+  // Assign/Remove handlers
   const handleAssignTeamLeader = async (userId: string) => {
     try {
       setIsUpdating(true);
@@ -62,32 +105,51 @@ export default function TeamManagement({ audit, onUpdate, canEdit }: TeamManagem
       setIsUpdating(false);
     }
   };
-  
+
   const handleAddTeamMember = async (userId: string) => {
     try {
-        setIsUpdating(true);
-        await auditProgramService.addTeamMember(audit.id, userId);
-        toast.success("Team member added successfully.");
-        await onUpdate();
-    } catch (error: any)        {
-        toast.error(error.response?.data?.message || "Failed to add team member.");
+      setIsUpdating(true);
+      await auditProgramService.addTeamMember(audit.id, userId);
+      toast.success("Team member added successfully.");
+      await onUpdate();
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || "Failed to add team member.");
     } finally {
-        setIsUpdating(false);
+      setIsUpdating(false);
     }
   };
-  
+
   const handleRemoveTeamMember = async (userId: string) => {
     try {
-        setIsUpdating(true);
-        await auditProgramService.removeTeamMember(audit.id, userId);
-        toast.success("Team member removed successfully.");
-        await onUpdate();
+      setIsUpdating(true);
+      await auditProgramService.removeTeamMember(audit.id, userId);
+      toast.success("Team member removed successfully.");
+      await onUpdate();
     } catch (error: any) {
-        toast.error(error.response?.data?.message || "Failed to remove team member.");
+      toast.error(error.response?.data?.message || "Failed to remove team member.");
     } finally {
-        setIsUpdating(false);
+      setIsUpdating(false);
     }
   };
+
+  // Respond to appointment
+  const handleRespond = async (status: "ACCEPTED" | "DECLINED") => {
+    try {
+      setResponding(true);
+      await auditProgramService.respondToTeamAppointment(audit.id, currentUser.id, status, status === "DECLINED" ? declineReason : undefined);
+      toast.success(`You have ${status === "ACCEPTED" ? "accepted" : "declined"} the appointment.`);
+      setDeclineReason("");
+      await onUpdate();
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || "Failed to respond to appointment.");
+    } finally {
+      setResponding(false);
+    }
+  };
+
+  // Available users for appointing
+  const availableLeaders = eligibleUsers.leaders || [];
+  const availableMembers = eligibleUsers.members || [];
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -100,23 +162,35 @@ export default function TeamManagement({ audit, onUpdate, canEdit }: TeamManagem
         <CardContent className="space-y-4">
           {isLoadingUsers ? (
             <Loader2 className="h-6 w-6 animate-spin" />
+          ) : userError ? (
+            <div className="text-red-500 text-sm">{userError}</div>
           ) : (
             <>
               {teamLeader ? (
-                <div className="flex items-center justify-between p-2 border rounded-md">
-                  <span>{teamLeader.firstName} {teamLeader.lastName}</span>
-                  {canEdit && <Button variant="ghost" size="sm" onClick={() => setTeamLeader(null)}><Trash2 className="h-4 w-4" /></Button>}
+                <div className="flex items-center gap-3 p-2 border rounded-md">
+                  <span>{teamLeader.user.firstName} {teamLeader.user.lastName}</span>
+                  <Badge variant={teamLeader.status === "ACCEPTED" ? "default" : teamLeader.status === "DECLINED" ? "destructive" : "secondary"}>
+                    {teamLeader.status}
+                  </Badge>
+                  {teamLeader.status === "DECLINED" && teamLeader.declineReason && (
+                    <span className="text-xs text-red-500 ml-2">Declined: {teamLeader.declineReason}</span>
+                  )}
                 </div>
               ) : (
-                 canEdit && (
-                    <Combobox
-                        options={allUsers.map(u => ({ value: u.id, label: `${u.firstName} ${u.lastName}` }))}
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <div>
+                      <Combobox
+                        options={availableLeaders.map(u => ({ value: u.id, label: `${u.firstName} ${u.lastName}` }))}
                         onSelect={handleAssignTeamLeader}
                         placeholder="Select a Team Leader..."
                         searchPlaceholder="Search users..."
-                        disabled={isUpdating}
-                    />
-                 )
+                        disabled={!leaderEnabled || isUpdating}
+                      />
+                    </div>
+                  </TooltipTrigger>
+                  {!leaderEnabled && <TooltipContent>{leaderTooltip}</TooltipContent>}
+                </Tooltip>
               )}
             </>
           )}
@@ -131,35 +205,88 @@ export default function TeamManagement({ audit, onUpdate, canEdit }: TeamManagem
         </CardHeader>
         <CardContent className="space-y-4">
           {isLoadingUsers ? (
-             <Loader2 className="h-6 w-6 animate-spin" />
+            <Loader2 className="h-6 w-6 animate-spin" />
+          ) : userError ? (
+            <div className="text-red-500 text-sm">{userError}</div>
           ) : (
             <div className="space-y-2">
-                {teamMembers.map(member => (
-                    <div key={member.id} className="flex items-center justify-between p-2 border rounded-md">
-                        <span>{member.firstName} {member.lastName}</span>
-                        {canEdit && (
-                            <Button variant="ghost" size="sm" onClick={() => handleRemoveTeamMember(member.id)} disabled={isUpdating}>
-                                <Trash2 className="h-4 w-4" />
-                            </Button>
-                        )}
-                    </div>
-                ))}
-                
-                {canEdit && (
-                    <div className="pt-2">
-                        <Combobox
-                            options={availableUsersForAdding.map(u => ({ value: u.id, label: `${u.firstName} ${u.lastName}` }))}
-                            onSelect={handleAddTeamMember}
-                            placeholder="Add a team member..."
-                            searchPlaceholder="Search users..."
-                            disabled={isUpdating}
-                        />
-                    </div>
-                )}
+              {teamMembers.map((member: any) => (
+                <div key={member.user.id} className="flex items-center gap-3 p-2 border rounded-md">
+                  <span>{member.user.firstName} {member.user.lastName}</span>
+                  <Badge variant={member.status === "ACCEPTED" ? "default" : member.status === "DECLINED" ? "destructive" : "secondary"}>
+                    {member.status}
+                  </Badge>
+                  {member.status === "DECLINED" && member.declineReason && (
+                    <span className="text-xs text-red-500 ml-2">Declined: {member.declineReason}</span>
+                  )}
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => handleRemoveTeamMember(member.user.id)}
+                    disabled={!memberEnabled || isUpdating}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+              ))}
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <div>
+                    <Combobox
+                      options={availableMembers.map(u => ({ value: u.id, label: `${u.firstName} ${u.lastName}` }))}
+                      onSelect={handleAddTeamMember}
+                      placeholder="Add a team member..."
+                      searchPlaceholder="Search users..."
+                      disabled={!memberEnabled || isUpdating}
+                    />
+                  </div>
+                </TooltipTrigger>
+                {!memberEnabled && <TooltipContent>{memberTooltip}</TooltipContent>}
+              </Tooltip>
             </div>
           )}
         </CardContent>
       </Card>
+
+      {/* Appointment Response for Current User */}
+      {myTeamMembership && myTeamMembership.status === "PENDING" && (
+        <Card className="col-span-1 md:col-span-2 mt-4">
+          <CardHeader>
+            <CardTitle>Your Appointment Response</CardTitle>
+            <CardDescription>
+              Please accept or decline your appointment. If declining, a reason is required.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="flex gap-2 mt-2">
+              <Button
+                size="sm"
+                variant="default"
+                onClick={() => handleRespond("ACCEPTED")}
+                disabled={responding}
+              >
+                Accept
+              </Button>
+              <Button
+                size="sm"
+                variant="destructive"
+                onClick={() => handleRespond("DECLINED")}
+                disabled={responding || !declineReason}
+              >
+                Decline
+              </Button>
+              <input
+                type="text"
+                placeholder="Reason (required if declining)"
+                className="ml-2 border rounded px-2 py-1 text-sm"
+                value={declineReason}
+                onChange={e => setDeclineReason(e.target.value)}
+                disabled={responding}
+              />
+            </div>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 } 

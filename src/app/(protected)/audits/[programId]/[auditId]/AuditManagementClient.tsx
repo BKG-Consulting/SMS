@@ -23,6 +23,7 @@ import AuditDetailsForm from "./_components/AuditDetailsForm";
 import TeamManagement from "./_components/TeamManagement";
 import DateScheduling from "./_components/DateScheduling";
 import { useAuditStore } from "@/store/auditStore";
+import { useAuthStore } from "@/store/authStore";
 
 
 interface AuditManagementClientProps {
@@ -47,6 +48,7 @@ export default function AuditManagementClient({ params, initialAudit, initialPro
     setError,
     clearAuditState
   } = useAuditStore();
+  const { user: currentUser } = useAuthStore();
   const [isDeleting, setIsDeleting] = useState(false);
   const [hasFetched, setHasFetched] = useState(false);
 
@@ -252,8 +254,9 @@ export default function AuditManagementClient({ params, initialAudit, initialPro
         <TabsContent value="team" className="mt-6">
           <TeamManagement 
             audit={audit}
+            program={program}
+            currentUser={currentUser}
             onUpdate={refreshData}
-            canEdit={canEdit || canAppoint}
           />
         </TabsContent>
         <TabsContent value="schedule" className="mt-6">

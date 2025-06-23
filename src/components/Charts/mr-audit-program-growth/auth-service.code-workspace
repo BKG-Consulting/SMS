@@ -1,0 +1,11 @@
+{
+	"folders": [
+		{
+			"path": "../../../../../auth-deployed/auth-service"
+		},
+		{
+			"path": "../../../.."
+		}
+	],
+	"settings": {}
+}

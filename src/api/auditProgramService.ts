@@ -367,6 +367,31 @@ class AuditProgramService {
       throw error;
     }
   }
+
+  // Respond to team appointment (accept/decline)
+  async respondToTeamAppointment(auditId: string, userId: string, status: "ACCEPTED" | "DECLINED", declineReason?: string) {
+    try {
+      const response = await api.patch(`/audits/${auditId}/team/${userId}/respond`, {
+        status,
+        declineReason,
+      });
+      return response.data;
+    } catch (error) {
+      console.error("Error responding to team appointment:", error);
+      throw error;
+    }
+  }
+
+  // Fetch all roles
+  async getAllRoles() {
+    try {
+      const response = await api.get('/roles');
+      return response.data;
+    } catch (error) {
+      console.error('Error fetching roles:', error);
+      throw error;
+    }
+  }
 }
 
 export const auditProgramService = new AuditProgramService();
