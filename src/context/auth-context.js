@@ -15,6 +15,7 @@ const roleRoutes = {
   SUPER_ADMIN: "/admin",
   STAFF: "/lecturer/dashboard",
   ADMIN: "/admin",
+  Principal: "/system_admin",
   SYSTEM_ADMIN: "/system_admin",
   TRAINER: "/lecturer/dashboard",
   TRAINEE: "/student/dashboard",

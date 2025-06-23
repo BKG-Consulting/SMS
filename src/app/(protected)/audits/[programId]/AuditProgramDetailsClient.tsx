@@ -26,8 +26,9 @@ import { useAuthStore } from "@/store/authStore";
 import { useAuditStore } from "@/store/auditStore";
 import { AddAuditModal } from "./_components/AddAuditModal";
 import { CreateAuditData } from "@/api/auditProgramService";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogClose } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription, DialogClose } from "@/components/ui/dialog";
 import { Timeline, TimelineItem } from "@/components/ui/timeline";
+import { Textarea } from "@/components/ui/textarea";
 
 interface AuditProgramDetailsClientProps {
   program: any;
@@ -116,6 +117,13 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
   const [isAddAuditModalOpen, setIsAddAuditModalOpen] = useState(false);
   const [isCommitting, setIsCommitting] = useState(false);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const [isApproveModalOpen, setIsApproveModalOpen] = useState(false);
+  const [approvalComment, setApprovalComment] = useState("");
+  const [isApproving, setIsApproving] = useState(false);
+
+  const userRoles = user?.roles?.map((r: any) => r.name) || [];
+  const isMR = userRoles.includes('MR');
+  const isPrincipal = userRoles.includes('Principal');
 
   // Refresh program data
   const refreshProgramData = async () => {
@@ -154,6 +162,22 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
       toast.error(error.response?.data?.message || "Failed to commit program");
     } finally {
       setIsCommitting(false);
+    }
+  };
+
+  // Approve handler
+  const handleApprove = async () => {
+    setIsApproving(true);
+    try {
+      await auditProgramService.approveAuditProgram(program.id, approvalComment);
+      toast.success("Program approved successfully!");
+      setIsApproveModalOpen(false);
+      setApprovalComment("");
+      await refreshProgramData();
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || "Failed to approve program");
+    } finally {
+      setIsApproving(false);
     }
   };
 
@@ -207,9 +231,9 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
             </div>
           </div>
         </div>
-        
         <div className="flex items-center gap-2">
-          {program.status === 'DRAFT' && (
+          {/* MR actions for DRAFT */}
+          {isMR && program.status === 'DRAFT' && (
             <>
               <Button
                 variant="outline"
@@ -228,17 +252,40 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
                 <Edit className="h-4 w-4" />
                 Edit Program
               </Button>
+              {program.audits.length > 0 && (
+                <Button
+                  onClick={handleCommitProgram}
+                  disabled={isCommitting}
+                  className="flex items-center gap-2 bg-green-600 hover:bg-green-700"
+                >
+                  <Send className="h-4 w-4" />
+                  {isCommitting ? "Committing..." : "Commit for Approval"}
+                </Button>
+              )}
             </>
           )}
-          {program.status === 'DRAFT' && program.audits.length > 0 && (
-            <Button
-              onClick={handleCommitProgram}
-              disabled={isCommitting}
-              className="flex items-center gap-2 bg-green-600 hover:bg-green-700"
-            >
-              <Send className="h-4 w-4" />
-              {isCommitting ? "Committing..." : "Commit for Approval"}
-            </Button>
+          {/* Principal actions for UNDER_REVIEW */}
+          {isPrincipal && program.status === 'UNDER_REVIEW' && (
+            <>
+              <Button
+                variant="default"
+                size="sm"
+                className="flex items-center gap-2"
+                onClick={() => setIsApproveModalOpen(true)}
+              >
+                <CheckCircle className="h-4 w-4" />
+                Approve
+              </Button>
+              <Button
+                variant="destructive"
+                size="sm"
+                className="flex items-center gap-2"
+                onClick={/* TODO: openDeclineModal */() => {}}
+              >
+                <AlertCircle className="h-4 w-4" />
+                Decline
+              </Button>
+            </>
           )}
         </div>
       </div>
@@ -296,9 +343,13 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
                   {program.audits.map((audit: any, index: number) => (
                     <div 
                       key={audit.id} 
-                      className={`border rounded-lg p-4 ${program.status === 'DRAFT' ? 'cursor-pointer hover:bg-gray-50 transition-colors' : ''}`}
+                      className={`border rounded-lg p-4 ${
+                        (isMR && (program.status === 'DRAFT' || program.status === 'APPROVED'))
+                          ? 'cursor-pointer hover:bg-gray-50 transition-colors'
+                          : ''
+                      }`}
                       onClick={() => {
-                        if (program.status === 'DRAFT') {
+                        if (isMR && (program.status === 'DRAFT' || program.status === 'APPROVED')) {
                           router.push(`/audits/${program.id}/${audit.id}`);
                         }
                       }}
@@ -410,7 +461,7 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
                 size="sm"
                 className="w-full justify-start"
                 onClick={() => setIsAddAuditModalOpen(true)}
-                disabled={program.status !== 'DRAFT'}
+                disabled={!(isMR && program.status === 'DRAFT')}
               >
                 <Plus className="h-4 w-4 mr-2" />
                 Add New Audit
@@ -420,7 +471,7 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
                 variant="outline"
                 size="sm"
                 className="w-full justify-start"
-                disabled={program.status !== 'DRAFT'}
+                disabled={!(isMR && program.status === 'DRAFT')}
               >
                 <Edit className="h-4 w-4 mr-2" />
                 Edit Program
@@ -449,6 +500,42 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
         existingAudits={program.audits}
       />
       <ProgramHistoryModal open={isHistoryOpen} onOpenChange={setIsHistoryOpen} programId={program.id} />
+      {/* Always mount the Approve Modal */}
+      <Dialog open={isApproveModalOpen} onOpenChange={setIsApproveModalOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Approve Audit Program</DialogTitle>
+            <DialogDescription>
+              Please provide an approval comment (optional).
+            </DialogDescription>
+          </DialogHeader>
+          <Textarea
+            value={approvalComment}
+            onChange={e => setApprovalComment(e.target.value)}
+            placeholder="Enter approval comment (optional)"
+            className="min-h-[80px]"
+            disabled={isApproving}
+          />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsApproveModalOpen(false)} disabled={isApproving}>
+              Cancel
+            </Button>
+            <Button onClick={handleApprove} disabled={isApproving}>
+              {isApproving ? (
+                <>
+                  <CheckCircle className="mr-2 h-4 w-4 animate-spin" />
+                  Approving...
+                </>
+              ) : (
+                <>
+                  <CheckCircle className="mr-2 h-4 w-4" />
+                  Approve
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 } 

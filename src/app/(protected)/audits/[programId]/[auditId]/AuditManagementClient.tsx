@@ -24,6 +24,8 @@ import TeamManagement from "./_components/TeamManagement";
 import DateScheduling from "./_components/DateScheduling";
 import { useAuditStore } from "@/store/auditStore";
 import { useAuthStore } from "@/store/authStore";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription, DialogClose } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 
 
 interface AuditManagementClientProps {
@@ -51,6 +53,15 @@ export default function AuditManagementClient({ params, initialAudit, initialPro
   const { user: currentUser } = useAuthStore();
   const [isDeleting, setIsDeleting] = useState(false);
   const [hasFetched, setHasFetched] = useState(false);
+  const [isApproveModalOpen, setIsApproveModalOpen] = useState(false);
+  const [approvalComment, setApprovalComment] = useState("");
+  const [isApproving, setIsApproving] = useState(false);
+
+  const userRoles = currentUser?.roles?.map((r: any) => r.name) || [];
+  const isMR = userRoles.includes('MR');
+  const isPrincipal = userRoles.includes('Principal');
+  const canEdit = isMR && program?.status === 'DRAFT';
+  const isUnderReview = program?.status === 'UNDER_REVIEW';
 
   // Hydrate zustand store on mount
   useEffect(() => {
@@ -111,6 +122,22 @@ export default function AuditManagementClient({ params, initialAudit, initialPro
     }
   };
   
+  // Approve handler
+  const handleApprove = async () => {
+    setIsApproving(true);
+    try {
+      await auditProgramService.approveAuditProgram(program.id, approvalComment);
+      toast.success("Program approved successfully!");
+      setIsApproveModalOpen(false);
+      setApprovalComment("");
+      await refreshData();
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || "Failed to approve program");
+    } finally {
+      setIsApproving(false);
+    }
+  };
+
   if (isLoading || !hasFetched) {
     return (
       <div className="flex items-center justify-center h-[calc(100vh-200px)]">
@@ -167,9 +194,6 @@ export default function AuditManagementClient({ params, initialAudit, initialPro
     );
   }
 
-  const canEdit = program?.status === 'DRAFT';
-  const canAppoint = program?.status === 'APPROVED';
-
   return (
     <div className="container mx-auto py-6 space-y-6">
       <div className="flex items-center justify-between">
@@ -212,7 +236,7 @@ export default function AuditManagementClient({ params, initialAudit, initialPro
         )}
       </div>
 
-       {!canEdit && !canAppoint && (
+      {!canEdit && !isPrincipal && (
         <Card className="border-orange-200 bg-orange-50">
           <CardContent className="pt-6">
             <div className="flex items-center gap-2 text-orange-800">
@@ -224,16 +248,17 @@ export default function AuditManagementClient({ params, initialAudit, initialPro
           </CardContent>
         </Card>
       )}
-      
-      {canAppoint && (
-        <Card className="border-green-200 bg-green-50">
-          <CardContent className="pt-6">
-            <div className="flex items-center gap-2 text-green-800">
+      {isPrincipal && isUnderReview && (
+        <Card className="border-blue-200 bg-blue-50">
+          <CardContent className="pt-6 flex gap-4 items-center">
+            <Button variant="default" className="flex items-center gap-2" onClick={() => setIsApproveModalOpen(true)}>
               <CheckCircle className="h-4 w-4" />
-              <span className="text-sm font-medium">
-                This program has been approved. You can now appoint team leaders and members.
-              </span>
-            </div>
+              Approve Program
+            </Button>
+            <Button variant="destructive" className="flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4" />
+              Decline Program
+            </Button>
           </CardContent>
         </Card>
       )}
@@ -257,6 +282,7 @@ export default function AuditManagementClient({ params, initialAudit, initialPro
             program={program}
             currentUser={currentUser}
             onUpdate={refreshData}
+            canEdit={canEdit}
           />
         </TabsContent>
         <TabsContent value="schedule" className="mt-6">
@@ -267,6 +293,43 @@ export default function AuditManagementClient({ params, initialAudit, initialPro
           />
         </TabsContent>
       </Tabs>
+
+      {/* Always mount the Approve Modal */}
+      <Dialog open={isApproveModalOpen} onOpenChange={setIsApproveModalOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Approve Audit Program</DialogTitle>
+            <DialogDescription>
+              Please provide an approval comment (optional).
+            </DialogDescription>
+          </DialogHeader>
+          <Textarea
+            value={approvalComment}
+            onChange={e => setApprovalComment(e.target.value)}
+            placeholder="Enter approval comment (optional)"
+            className="min-h-[80px]"
+            disabled={isApproving}
+          />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsApproveModalOpen(false)} disabled={isApproving}>
+              Cancel
+            </Button>
+            <Button onClick={handleApprove} disabled={isApproving}>
+              {isApproving ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Approving...
+                </>
+              ) : (
+                <>
+                  <CheckCircle className="mr-2 h-4 w-4" />
+                  Approve
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

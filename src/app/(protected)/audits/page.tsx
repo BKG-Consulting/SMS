@@ -83,13 +83,15 @@ export default function AuditsPage({ searchParams }: PropsType) {
               <BarChart3 className="mr-2 h-4 w-4" />
               Audit Reports
             </Button>
-            <Button 
-              size="sm"
-              onClick={() => setIsCreateModalOpen(true)}
-            >
-              <Plus className="mr-2 h-4 w-4" />
-              New Audit Program
-            </Button>
+            {user?.roles?.some((role: any) => role.name === 'MR') && (
+              <Button 
+                size="sm"
+                onClick={() => setIsCreateModalOpen(true)}
+              >
+                <Plus className="mr-2 h-4 w-4" />
+                New Audit Program
+              </Button>
+            )}
           </div>
         </div>
       </div>

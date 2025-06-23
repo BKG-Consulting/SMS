@@ -29,7 +29,7 @@ export function CreateAuditProgramModal({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent className="!max-w-full sm:!max-w-full w-full">
         <DialogTitle>Create New Audit Program</DialogTitle>
         <form onSubmit={onSubmit} className="space-y-4">
           <div>

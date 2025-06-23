@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState, useRef } from "react";
-import { useAuth } from "@/context/auth-context";
+import { useAuthStore } from '@/store/authStore';
 import {
   Dropdown,
   DropdownContent,
@@ -27,7 +27,8 @@ export function Notification() {
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(false);
-  const { token, user } = useAuth();
+  const accessToken = useAuthStore((s) => s.accessToken);
+  const user = useAuthStore((s) => s.user);
   const socketRef = useRef<Socket | null>(null);
   const hasFetched = useRef(false);
   const isMobile = useIsMobile();
@@ -55,7 +56,7 @@ export function Notification() {
 
   // Setup WebSocket connection
   useEffect(() => {
-    if (!user?.tenantId || !token || !user?.id) return;
+    if (!user?.tenantId || !accessToken || !user?.id) return;
 
     const notificationServiceUrl = process.env.NEXT_PUBLIC_NOTIFICATION_SERVICE_URL;
     if (!notificationServiceUrl) {
@@ -72,7 +73,7 @@ export function Notification() {
       reconnection: true,
       reconnectionAttempts: 5,
       reconnectionDelay: 1000,
-      auth: { token },
+      auth: { token: accessToken },
     });
     socketRef.current = socket;
 
@@ -114,15 +115,15 @@ export function Notification() {
         socketRef.current.disconnect();
       }
     };
-  }, [user?.tenantId, user?.id, token]);
+  }, [user?.tenantId, user?.id, accessToken]);
 
   // Fetch initial notifications on mount
   useEffect(() => {
-    if (!token || hasFetched.current || !user?.id) return;
+    if (!accessToken || hasFetched.current || !user?.id) return;
 
     setLoading(true);
     fetch(`${process.env.NEXT_PUBLIC_NOTIFICATION_SERVICE_URL}/api/notifications?userId=${user.id}`, {
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { Authorization: `Bearer ${accessToken}` },
     })
       .then((res) => res.json())
       .then((data) => {
@@ -138,16 +139,16 @@ export function Notification() {
         setNotifications([]);
       })
       .finally(() => setLoading(false));
-  }, [token, user?.id]);
+  }, [accessToken, user?.id]);
 
   // Mark notifications as read on server when dropdown is opened (optional)
   useEffect(() => {
-    if (isOpen && token && notifications.some((n) => !n.isRead)) {
+    if (isOpen && accessToken && notifications.some((n) => !n.isRead)) {
       const unreadIds = notifications.filter((n) => !n.isRead).map((n) => n.id);
       fetch(`${process.env.NEXT_PUBLIC_NOTIFICATION_SERVICE_URL}/api/notifications/read`, {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${token}`,
+          Authorization: `Bearer ${accessToken}`,
           "Content-Type": "application/json",
         },
         body: JSON.stringify({ notificationIds: unreadIds }),
@@ -159,7 +160,7 @@ export function Notification() {
         })
         .catch((error) => console.error("Failed to mark notifications as read:", error));
     }
-  }, [isOpen, token, notifications]);
+  }, [isOpen, accessToken, notifications]);
 
   return (
     <Dropdown isOpen={isOpen} setIsOpen={setIsOpen}>
@@ -172,10 +173,10 @@ export function Notification() {
           {hasUnread && (
             <span
               className={cn(
-                "absolute right-0 top-0 z-1 size-2 rounded-full bg-red-light ring-2 ring-gray-2 dark:ring-dark-3"
+                "absolute right-0 top-0 z-1 size-2 rounded-full bg-red-600 ring-2 ring-gray-2 dark:ring-dark-3"
               )}
             >
-              <span className="absolute inset-0 -z-1 animate-ping rounded-full bg-red-light opacity-75" />
+              <span className="absolute inset-0 -z-1 animate-ping rounded-full bg-red-600 opacity-75" />
             </span>
           )}
         </span>

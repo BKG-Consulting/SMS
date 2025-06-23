@@ -18,9 +18,10 @@ interface TeamManagementProps {
   program: any;
   currentUser: any;
   onUpdate: () => Promise<void>;
+  canEdit: boolean;
 }
 
-export default function TeamManagement({ audit, program, currentUser, onUpdate }: TeamManagementProps) {
+export default function TeamManagement({ audit, program, currentUser, onUpdate, canEdit }: TeamManagementProps) {
   const [eligibleUsers, setEligibleUsers] = useState<{ members: User[]; leaders: User[] }>({ members: [], leaders: [] });
   const [isLoadingUsers, setIsLoadingUsers] = useState(true);
   const [isUpdating, setIsUpdating] = useState(false);
@@ -185,7 +186,7 @@ export default function TeamManagement({ audit, program, currentUser, onUpdate }
                         onSelect={handleAssignTeamLeader}
                         placeholder="Select a Team Leader..."
                         searchPlaceholder="Search users..."
-                        disabled={!leaderEnabled || isUpdating}
+                        disabled={!canEdit || !leaderEnabled || isUpdating}
                       />
                     </div>
                   </TooltipTrigger>
@@ -223,7 +224,7 @@ export default function TeamManagement({ audit, program, currentUser, onUpdate }
                     size="sm"
                     variant="ghost"
                     onClick={() => handleRemoveTeamMember(member.user.id)}
-                    disabled={!memberEnabled || isUpdating}
+                    disabled={!canEdit || !memberEnabled || isUpdating}
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>
@@ -237,7 +238,7 @@ export default function TeamManagement({ audit, program, currentUser, onUpdate }
                       onSelect={handleAddTeamMember}
                       placeholder="Add a team member..."
                       searchPlaceholder="Search users..."
-                      disabled={!memberEnabled || isUpdating}
+                      disabled={!canEdit || !memberEnabled || isUpdating}
                     />
                   </div>
                 </TooltipTrigger>
