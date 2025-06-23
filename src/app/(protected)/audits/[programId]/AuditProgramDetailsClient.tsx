@@ -120,6 +120,9 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
   const [isApproveModalOpen, setIsApproveModalOpen] = useState(false);
   const [approvalComment, setApprovalComment] = useState("");
   const [isApproving, setIsApproving] = useState(false);
+  const [isDeclineModalOpen, setIsDeclineModalOpen] = useState(false);
+  const [declineComment, setDeclineComment] = useState("");
+  const [isDeclining, setIsDeclining] = useState(false);
 
   const userRoles = user?.roles?.map((r: any) => r.name) || [];
   const isMR = userRoles.includes('MR');
@@ -280,7 +283,7 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
                 variant="destructive"
                 size="sm"
                 className="flex items-center gap-2"
-                onClick={/* TODO: openDeclineModal */() => {}}
+                onClick={() => setIsDeclineModalOpen(true)}
               >
                 <AlertCircle className="h-4 w-4" />
                 Decline
@@ -333,6 +336,7 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
                   <Button
                     onClick={() => setIsAddAuditModalOpen(true)}
                     className="flex items-center gap-2"
+                    disabled={!(isMR && (program.status === 'DRAFT' || program.status === 'APPROVED'))}
                   >
                     <Plus className="h-4 w-4" />
                     Add First Audit
@@ -461,7 +465,7 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
                 size="sm"
                 className="w-full justify-start"
                 onClick={() => setIsAddAuditModalOpen(true)}
-                disabled={!(isMR && program.status === 'DRAFT')}
+                disabled={!(isMR && (program.status === 'DRAFT' || program.status === 'APPROVED'))}
               >
                 <Plus className="h-4 w-4 mr-2" />
                 Add New Audit
@@ -471,7 +475,7 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
                 variant="outline"
                 size="sm"
                 className="w-full justify-start"
-                disabled={!(isMR && program.status === 'DRAFT')}
+                disabled={!(isMR && (program.status === 'DRAFT' || program.status === 'APPROVED'))}
               >
                 <Edit className="h-4 w-4 mr-2" />
                 Edit Program
@@ -532,6 +536,52 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
                   Approve
                 </>
               )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={isDeclineModalOpen} onOpenChange={setIsDeclineModalOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Decline Audit Program</DialogTitle>
+            <DialogDescription>
+              Please provide a reason for declining this program.
+            </DialogDescription>
+          </DialogHeader>
+          <Textarea
+            value={declineComment}
+            onChange={e => setDeclineComment(e.target.value)}
+            placeholder="Enter rejection reason"
+            className="min-h-[80px]"
+            disabled={isDeclining}
+          />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsDeclineModalOpen(false)} disabled={isDeclining}>
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={async () => {
+                setIsDeclining(true);
+                try {
+                  await auditProgramService.rejectAuditProgram(program.id, declineComment);
+                  toast.success("Program declined successfully!");
+                  setIsDeclineModalOpen(false);
+                  setDeclineComment("");
+                  await refreshProgramData();
+                } catch (error) {
+                  let message = "Failed to decline program";
+                  if (typeof error === 'object' && error !== null && 'response' in error && (error as any).response?.data?.message) {
+                    message = (error as any).response.data.message;
+                  }
+                  toast.error(message);
+                } finally {
+                  setIsDeclining(false);
+                }
+              }}
+              disabled={isDeclining || !declineComment.trim()}
+            >
+              {isDeclining ? "Declining..." : "Decline"}
             </Button>
           </DialogFooter>
         </DialogContent>
