@@ -12,6 +12,7 @@ import { userService, User } from "@/api/userService";
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import { format } from "date-fns";
 import { useAuthStore } from "@/store/authStore";
+import Select from 'react-select';
 
 interface TeamManagementProps {
   audit: any;
@@ -28,6 +29,8 @@ export default function TeamManagement({ audit, program, currentUser, onUpdate, 
   const [declineReason, setDeclineReason] = useState("");
   const [responding, setResponding] = useState(false);
   const [userError, setUserError] = useState<string | null>(null);
+  const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
+  const [selectedOptions, setSelectedOptions] = useState<{ value: string; label: string }[]>([]);
 
   // Extract team leader and members from audit.teamMembers
   const teamLeader = audit.teamMembers?.find((m: any) => m.role === "TEAM_LEADER");
@@ -107,14 +110,24 @@ export default function TeamManagement({ audit, program, currentUser, onUpdate, 
     }
   };
 
-  const handleAddTeamMember = async (userId: string) => {
+  // Handle selection change in <select multiple>
+  const handleSelectChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const values = Array.from(e.target.selectedOptions).map(opt => opt.value);
+    setSelectedMemberIds(values);
+  };
+
+  // Add multiple team members at once (react-select)
+  const handleAddTeamMembers = async () => {
+    const userIds = selectedOptions.map(opt => opt.value);
+    if (!userIds.length) return;
     try {
       setIsUpdating(true);
-      await auditProgramService.addTeamMember(audit.id, userId);
-      toast.success("Team member added successfully.");
+      const res = await auditProgramService.addTeamMembers(audit.id, userIds);
+      toast.success("Team members added successfully.");
+      setSelectedOptions([]); // Clear selection
       await onUpdate();
     } catch (error: any) {
-      toast.error(error.response?.data?.message || "Failed to add team member.");
+      toast.error(error.response?.data?.message || "Failed to add team members.");
     } finally {
       setIsUpdating(false);
     }
@@ -176,6 +189,17 @@ export default function TeamManagement({ audit, program, currentUser, onUpdate, 
                   {teamLeader.status === "DECLINED" && teamLeader.declineReason && (
                     <span className="text-xs text-red-500 ml-2">Declined: {teamLeader.declineReason}</span>
                   )}
+                  {canEdit && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => handleRemoveTeamMember(teamLeader.user.id)}
+                      disabled={isUpdating}
+                      title="Remove Team Leader"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  )}
                 </div>
               ) : (
                 <Tooltip>
@@ -230,20 +254,41 @@ export default function TeamManagement({ audit, program, currentUser, onUpdate, 
                   </Button>
                 </div>
               ))}
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <div>
-                    <Combobox
-                      options={availableMembers.map(u => ({ value: u.id, label: `${u.firstName} ${u.lastName}` }))}
-                      onSelect={handleAddTeamMember}
-                      placeholder="Add a team member..."
-                      searchPlaceholder="Search users..."
-                      disabled={!canEdit || !memberEnabled || isUpdating}
-                    />
-                  </div>
-                </TooltipTrigger>
-                {!memberEnabled && <TooltipContent>{memberTooltip}</TooltipContent>}
-              </Tooltip>
+              {/* Modern multi-select for adding team members (react-select) */}
+              <label htmlFor="team-member-select" className="block mb-1 font-medium">Add Team Members</label>
+              <Select
+                inputId="team-member-select"
+                isMulti
+                options={availableMembers.map(u => ({ value: u.id, label: `${u.firstName} ${u.lastName}` }))}
+                value={selectedOptions}
+                onChange={(opts) => setSelectedOptions(Array.isArray(opts) ? opts : [])}
+                isDisabled={!canEdit || !memberEnabled || isUpdating}
+                placeholder="Select team members..."
+                className="mb-2"
+              />
+              {/*
+              // Native select fallback (commented out)
+              <select
+                id="team-member-select"
+                multiple
+                className="w-full border rounded p-2 mb-2"
+                value={selectedMemberIds}
+                onChange={handleSelectChange}
+                disabled={!canEdit || !memberEnabled || isUpdating}
+                size={Math.min(6, availableMembers.length)}
+              >
+                {availableMembers.map(u => (
+                  <option key={u.id} value={u.id}>{u.firstName} {u.lastName}</option>
+                ))}
+              </select>
+              */}
+              <Button
+                onClick={handleAddTeamMembers}
+                disabled={!selectedOptions.length || isUpdating}
+                className="mt-2"
+              >
+                Add Selected Members
+              </Button>
             </div>
           )}
         </CardContent>

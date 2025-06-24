@@ -50,7 +50,7 @@ export default function AuditManagementClient({ params, initialAudit, initialPro
     setError,
     clearAuditState
   } = useAuditStore();
-  const { user: currentUser } = useAuthStore();
+  const { user: currentUser, accessToken, isAuthenticated, hydrated } = useAuthStore();
   const [isDeleting, setIsDeleting] = useState(false);
   const [hasFetched, setHasFetched] = useState(false);
   const [isApproveModalOpen, setIsApproveModalOpen] = useState(false);
@@ -60,7 +60,7 @@ export default function AuditManagementClient({ params, initialAudit, initialPro
   const userRoles = currentUser?.roles?.map((r: any) => r.name) || [];
   const isMR = userRoles.includes('MR');
   const isPrincipal = userRoles.includes('Principal');
-  const canEdit = isMR && program?.status === 'DRAFT';
+  const canEdit = isMR && (program?.status === 'DRAFT' || program?.status === 'APPROVED');
   const isUnderReview = program?.status === 'UNDER_REVIEW';
 
   // Hydrate zustand store on mount
@@ -75,7 +75,11 @@ export default function AuditManagementClient({ params, initialAudit, initialPro
 
   // Only used for refresh, not initial load
   const fetchData = useCallback(async () => {
-    if (!params.auditId || !params.programId) {
+    // Fallback to audit state if params are missing
+    const auditId = params?.auditId || audit?.id;
+    const programId = params?.programId || audit?.auditProgramId;
+
+    if (!auditId || !programId) {
       setIsLoading(false);
       setError('Missing audit or program ID.');
       setHasFetched(true);
@@ -83,12 +87,19 @@ export default function AuditManagementClient({ params, initialAudit, initialPro
     }
     setIsLoading(true);
     try {
-      const auditUrl = `http://localhost:4000/api/audits/${params.auditId}`;
-      const programUrl = `http://localhost:4000/api/audit-programs/${params.programId}`;
-      const auditRes = await fetch(auditUrl, { credentials: 'include', headers: { 'Accept': 'application/json' } });
-      const auditResponse = await auditRes.json();
-      const programRes = await fetch(programUrl, { credentials: 'include', headers: { 'Accept': 'application/json' } });
-      const programResponse = await programRes.json();
+      // Use API client methods to ensure token is sent
+      const auditResponse = await auditProgramService.getAuditById(auditId);
+      const programResponse = await auditProgramService.getAuditProgramById(programId);
+
+      if (!auditResponse.audit || !programResponse.auditProgram) {
+        setError('Failed to load audit or program data after update.');
+        setAudit(null);
+        setProgram(null);
+        setIsLoading(false);
+        setHasFetched(true);
+        return;
+      }
+
       setAudit(auditResponse.audit);
       setProgram(programResponse.auditProgram);
       setError(null);
@@ -99,7 +110,7 @@ export default function AuditManagementClient({ params, initialAudit, initialPro
       setIsLoading(false);
       setHasFetched(true);
     }
-  }, [params.auditId, params.programId, setAudit, setProgram, setIsLoading, setError]);
+  }, [params, audit, setAudit, setProgram, setIsLoading, setError, setHasFetched, toast]);
 
   const refreshData = async () => {
     toast.info("Refreshing data...");
@@ -137,6 +148,16 @@ export default function AuditManagementClient({ params, initialAudit, initialPro
       setIsApproving(false);
     }
   };
+
+  // Wait for hydration before rendering or making API calls
+  if (!hydrated) {
+    return (
+      <div className="flex items-center justify-center h-[calc(100vh-200px)]">
+        <Loader2 className="h-12 w-12 animate-spin text-gray-500" />
+        <span className="ml-4 text-lg text-gray-600">Loading authentication...</span>
+      </div>
+    );
+  }
 
   if (isLoading || !hasFetched) {
     return (
@@ -194,6 +215,10 @@ export default function AuditManagementClient({ params, initialAudit, initialPro
     );
   }
 
+  // Debug: log appointment dates
+  console.log('teamMemberAppointmentDate:', audit.teamMemberAppointmentDate);
+  console.log('teamLeaderAppointmentDate:', audit.teamLeaderAppointmentDate);
+
   return (
     <div className="container mx-auto py-6 space-y-6">
       <div className="flex items-center justify-between">
@@ -226,7 +251,7 @@ export default function AuditManagementClient({ params, initialAudit, initialPro
               variant="destructive"
               size="sm"
               onClick={handleDeleteAudit}
-              disabled={isDeleting}
+              disabled={isDeleting || !hydrated || !isAuthenticated}
               className="flex items-center gap-2"
             >
               <Trash2 className="h-4 w-4" />

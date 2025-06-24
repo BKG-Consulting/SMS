@@ -8,12 +8,16 @@ export interface User {
     tenantId?: string;
     campusId?: string;
     departmentId?: string;
+    roles?: { id: string; name: string }[];
+    tenant?: { id: string; name: string };
+    department?: { id: string; name: string };
+    createdAt?: string;
 }
 
 class UserService {
     private baseUrl = '/users';
 
-    async getUsers(): Promise<{ users: User[], count: number }> {
+    async getUsers(): Promise<{ data: { users: User[], pagination: any }, success: boolean }> {
         try {
             const response = await api.get(`${this.baseUrl}/all`);
             return response.data;

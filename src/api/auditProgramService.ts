@@ -333,7 +333,20 @@ class AuditProgramService {
     }
   }
 
-  // Add team member
+  // Add team member(s)
+  async addTeamMembers(auditId: string, userIds: string[]): Promise<{ message: string; audit: any; successes: any[]; errors: any[] }> {
+    try {
+      const response = await api.post(`/audits/${auditId}/team-members`, {
+        userIds
+      });
+      return response.data;
+    } catch (error) {
+      console.error('Error adding team members:', error);
+      throw error;
+    }
+  }
+
+  // Update addTeamMember for backward compatibility
   async addTeamMember(auditId: string, userId: string): Promise<{ message: string; teamMember: any }> {
     try {
       const response = await api.post(`/audits/${auditId}/team-members`, {

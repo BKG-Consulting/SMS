@@ -9,13 +9,14 @@ type PropsType = {
     growthRate: number;
   };
   Icon: (props: SVGProps<SVGSVGElement>) => JSX.Element;
+  bgClass?: string;
 };
 
-export function OverviewCard({ label, data, Icon }: PropsType) {
+export function OverviewCard({ label, data, Icon, bgClass }: PropsType) {
   const isDecreasing = data.growthRate < 0;
 
   return (
-    <div className="rounded-[10px] bg-white p-6 shadow-1 dark:bg-gray-dark">
+    <div className={`rounded-[10px] bg-white p-6 shadow-1 dark:bg-gray-dark ${bgClass || ''}`}>
       <Icon />
 
       <div className="mt-6 flex items-end justify-between">

@@ -1,6 +1,7 @@
 import AuditManagementClient from "./AuditManagementClient";
 import { Audit, AuditProgram } from "@/api/auditProgramService";
 import { cookies } from "next/headers";
+import { format } from "date-fns";
 
 interface AuditManagementPageProps {
   params: {
@@ -28,11 +29,26 @@ export default async function AuditManagementPage({ params }: AuditManagementPag
   const auditData = await auditRes.json();
   const programData = await programRes.json();
 
+  const audit = auditData.audit as Audit;
+  const program = programData.auditProgram as AuditProgram;
+
+  const memberEnabled = audit.teamMemberAppointmentDate
+    ? new Date(audit.teamMemberAppointmentDate) <= new Date()
+    : false;
+
+  const memberTooltip = !memberEnabled
+    ? program.status !== "APPROVED"
+      ? "Program must be approved before appointing team members."
+      : audit.teamMemberAppointmentDate
+        ? `Appointment can be made on or after ${format(new Date(audit.teamMemberAppointmentDate), "PPP")}.`
+        : "No appointment date set for team members."
+    : "";
+
   return (
     <AuditManagementClient
       params={params}
-      initialAudit={auditData.audit as Audit}
-      initialProgram={programData.auditProgram as AuditProgram}
+      initialAudit={audit}
+      initialProgram={program}
     />
   );
 } 

@@ -18,13 +18,6 @@ export const NAV_DATA: SidebarNavSection[] = [
         ],
       },
       {
-        title: "Messages",
-        icon: Icons.Message,
-        url: "/messages",
-        roles: ["SUPER_ADMIN", "SYSTEM_ADMIN", "USER", "MR", "Principal"],
-        items: [],
-      },
-      {
         title: "Audit",
         icon: Icons.PieChart,
         roles: ["SYSTEM_ADMIN", "MR", "Principal"],
@@ -159,17 +152,9 @@ export const NAV_DATA: SidebarNavSection[] = [
       {
         title: "Users",
         icon: Icons.Alphabet,
-        roles: ["SUPER_ADMIN", "SYSTEM_ADMIN", "USER", "MR", "Principal"],
-        items: [
-          {
-            title: "Form Elements",
-            url: "/forms/form-elements",
-          },
-          {
-            title: "Form Layout",
-            url: "/forms/form-layout",
-          },
-        ],
+        url: "/admin/users",
+        roles: ["SUPER_ADMIN"],
+        items: [],
       },
       {
         title: "Institutions",
@@ -178,12 +163,14 @@ export const NAV_DATA: SidebarNavSection[] = [
         roles: ["SUPER_ADMIN"],
         items: [
           {
-            title: "Tables",
+            title: "Institution List",
             url: "/tables",
+            roles: ["SUPER_ADMIN"],
           },
           {
             title: "Add Institution",
             url: "/tables/add-institution",
+            roles: ["SUPER_ADMIN"],
           },
         ],
       },
@@ -197,53 +184,16 @@ export const NAV_DATA: SidebarNavSection[] = [
       {
         title: "Pages",
         icon: Icons.Alphabet,
-        roles: ["SUPER_ADMIN", "SYSTEM_ADMIN", "USER"],
+        roles: ["SUPER_ADMIN"],
         items: [
           {
             title: "Settings",
             url: "/pages/settings",
+            roles: ["SUPER_ADMIN"],
           },
         ],
       },
     ],
   },
-  {
-    label: "OTHERS",
-    items: [
-      {
-        title: "Charts",
-        icon: Icons.PieChart,
-        items: [
-          {
-            title: "Basic Chart",
-            url: "/charts/basic-chart",
-          },
-        ],
-      },
-      {
-        title: "UI Elements",
-        icon: Icons.FourCircle,
-        items: [
-          {
-            title: "Alerts",
-            url: "/ui-elements/alerts",
-          },
-          {
-            title: "Buttons",
-            url: "/ui-elements/buttons",
-          },
-        ],
-      },
-      {
-        title: "Authentication",
-        icon: Icons.Authentication,
-        items: [
-          {
-            title: "Sign In",
-            url: "/sign-in",
-          },
-        ],
-      },
-    ],
-  },
+ 
 ];

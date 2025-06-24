@@ -19,7 +19,7 @@ const roleRoutes = {
   SYSTEM_ADMIN: "/system_admin",
   TRAINER: "/lecturer/dashboard",
   TRAINEE: "/student/dashboard",
-  AUDITOR: "/auditor-staff/dashboard",
+  AUDITOR: "/auditors",
   MR: "/mr",
   default: "/dashboard",
 };

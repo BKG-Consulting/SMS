@@ -100,6 +100,7 @@ export function OverviewCardsGroup() {
           value: compactFormat(views.value),
         }}
         Icon={icons.Institution}
+        bgClass="bg-gradient-to-br from-green-400 via-green-500 to-emerald-600"
       />
 
       <OverviewCard
@@ -109,6 +110,7 @@ export function OverviewCardsGroup() {
           value: compactFormat(profit.value),
         }}
         Icon={icons.NewClients}
+        bgClass="bg-gradient-to-br from-orange-400 via-pink-400 to-pink-600"
       />
 
       <OverviewCard
@@ -118,6 +120,7 @@ export function OverviewCardsGroup() {
           value: compactFormat(products.value),
         }}
         Icon={icons.Users}
+        bgClass="bg-gradient-to-br from-blue-400 via-cyan-400 to-sky-600"
       />
 
       <OverviewCard
@@ -127,6 +130,7 @@ export function OverviewCardsGroup() {
           value: compactFormat(users.value),
         }}
         Icon={icons.Product}
+        bgClass="bg-gradient-to-br from-purple-500 via-indigo-500 to-fuchsia-700"
       />
     </div>
   );

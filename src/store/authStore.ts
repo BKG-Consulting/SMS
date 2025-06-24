@@ -5,6 +5,7 @@ interface AuthState {
   accessToken: string | null;
   user: any | null;
   isAuthenticated: boolean;
+  hydrated: boolean;
   setAccessToken: (token: string | null) => void;
   setUser: (user: any | null) => void;
   logout: () => void;
@@ -17,6 +18,7 @@ export const useAuthStore = create<AuthState>()(
       accessToken: null,
       user: null,
       isAuthenticated: false,
+      hydrated: false,
       setAccessToken: (token) => set({ accessToken: token, isAuthenticated: !!token }),
       setUser: (user) => set({ user }),
       logout: () => set({ accessToken: null, user: null, isAuthenticated: false }),
@@ -24,6 +26,9 @@ export const useAuthStore = create<AuthState>()(
     }),
     {
       name: "auth-storage",
+      onRehydrateStorage: () => (state) => {
+        if (state) state.hydrated = true;
+      },
     }
   )
 ); 

@@ -21,6 +21,7 @@ interface Notification {
   createdAt?: string;
   isRead: boolean;
   userId?: string;
+  type: string;
 }
 
 export function Notification() {
@@ -32,6 +33,7 @@ export function Notification() {
   const socketRef = useRef<Socket | null>(null);
   const hasFetched = useRef(false);
   const isMobile = useIsMobile();
+  const notificationServiceUrl = 'http://localhost:4000';
 
   // Compute unread notifications for indication
   const unreadCount = notifications.filter((n) => !n.isRead).length;
@@ -58,7 +60,13 @@ export function Notification() {
   useEffect(() => {
     if (!user?.tenantId || !accessToken || !user?.id) return;
 
-    const notificationServiceUrl = process.env.NEXT_PUBLIC_NOTIFICATION_SERVICE_URL;
+    // Disconnect previous socket if it exists
+    if (socketRef.current) {
+      socketRef.current.disconnect();
+    }
+
+    console.log("Socket connecting with token:", accessToken);
+
     if (!notificationServiceUrl) {
       console.error("NEXT_PUBLIC_NOTIFICATION_SERVICE_URL is not defined");
       return;
@@ -122,7 +130,7 @@ export function Notification() {
     if (!accessToken || hasFetched.current || !user?.id) return;
 
     setLoading(true);
-    fetch(`${process.env.NEXT_PUBLIC_NOTIFICATION_SERVICE_URL}/api/notifications?userId=${user.id}`, {
+    fetch(`${notificationServiceUrl}/api/notifications?userId=${user.id}`, {
       headers: { Authorization: `Bearer ${accessToken}` },
     })
       .then((res) => res.json())
@@ -145,7 +153,7 @@ export function Notification() {
   useEffect(() => {
     if (isOpen && accessToken && notifications.some((n) => !n.isRead)) {
       const unreadIds = notifications.filter((n) => !n.isRead).map((n) => n.id);
-      fetch(`${process.env.NEXT_PUBLIC_NOTIFICATION_SERVICE_URL}/api/notifications/read`, {
+      fetch(`${notificationServiceUrl}/api/notifications/read`, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${accessToken}`,
@@ -163,68 +171,84 @@ export function Notification() {
   }, [isOpen, accessToken, notifications]);
 
   return (
-    <Dropdown isOpen={isOpen} setIsOpen={setIsOpen}>
-      <DropdownTrigger
-        className="grid size-12 place-items-center rounded-full border bg-gray-200 text-dark outline-none hover:text-primary focus-visible:border-primary focus-visible:text-primary dark:border-dark-4 dark:bg-dark-3 dark:text-white dark:focus-visible:border-primary"
-        aria-label="View Notifications"
-      >
-        <span className="relative">
-          <BellIcon />
-          {hasUnread && (
-            <span
-              className={cn(
-                "absolute right-0 top-0 z-1 size-2 rounded-full bg-red-600 ring-2 ring-gray-2 dark:ring-dark-3"
-              )}
-            >
-              <span className="absolute inset-0 -z-1 animate-ping rounded-full bg-red-600 opacity-75" />
-            </span>
-          )}
-        </span>
-      </DropdownTrigger>
-
-      <DropdownContent>
-        <div className="mb-1 flex items-center justify-between px-2 py-1.5">
-          <span className="text-lg font-medium text-dark dark:text-white">
-            Notifications
-          </span>
-          <span className="rounded-md bg-primary px-[9px] py-0.5 text-xs font-medium text-white">
-            {unreadCount} new
-          </span>
-        </div>
-        <ul className="mb-3 max-h-[23rem] space-y-1.5 overflow-y-auto">
-          {loading ? (
-            <li className="text-center text-gray-500">Loading...</li>
-          ) : notifications.length === 0 ? (
-            <li className="text-center text-gray-500">No notifications</li>
-          ) : (
-            notifications.map((item) => (
-              <li key={item.id} role="menuitem">
-                <Link
-                  href={item.link || "#"}
-                  onClick={() => setIsOpen(false)}
-                  className="flex items-center gap-4 rounded-lg px-2 py-1.5 outline-none hover:bg-gray-200 focus-visible:bg-gray-200 dark:hover:bg-dark-3 dark:focus-visible:bg-dark-3"
-                >
-                  <div>
-                    <strong className="block text-sm font-medium text-dark dark:text-white">
-                      {item.title}
-                    </strong>
-                    <span className="truncate text-sm font-medium text-dark-5 dark:text-dark-6">
-                      {item.message}
-                    </span>
-                  </div>
-                </Link>
-              </li>
-            ))
-          )}
-        </ul>
-        <Link
-          href="/notifications"
+    <>
+      {isOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-black/30"
           onClick={() => setIsOpen(false)}
-          className="block rounded-lg border border-primary p-2 text-center text-sm font-medium tracking-wide text-primary outline-none transition-colors hover:bg-blue-light-5 focus:bg-blue-light-5 focus:text-primary focus-visible:border-primary dark:border-dark-3 dark:text-dark-6 dark:hover:border-dark-5 dark:hover:bg-dark-3 dark:hover:text-dark-7 dark:focus-visible:border-dark-5 dark:focus-visible:bg-dark-3 dark:focus-visible:text-dark-7"
+          aria-hidden="true"
+        />
+      )}
+      <Dropdown isOpen={isOpen} setIsOpen={setIsOpen}>
+        <DropdownTrigger
+          className="grid size-12 place-items-center rounded-full border bg-gray-200 text-dark outline-none hover:text-primary focus-visible:border-primary focus-visible:text-primary dark:border-dark-4 dark:bg-dark-3 dark:text-white dark:focus-visible:border-primary"
+          aria-label="View Notifications"
         >
-          See all notifications
-        </Link>
-      </DropdownContent>
-    </Dropdown>
+          <span className="relative">
+            <BellIcon />
+            {hasUnread && (
+              <span
+                className={cn(
+                  "absolute right-0 top-0 z-1 size-2 rounded-full bg-red-600 ring-2 ring-gray-2 dark:ring-dark-3"
+                )}
+              >
+                <span className="absolute inset-0 -z-1 animate-ping rounded-full bg-red-600 opacity-75" />
+              </span>
+            )}
+          </span>
+        </DropdownTrigger>
+
+        <DropdownContent
+          className={cn(
+            'z-50 max-w-md w-full min-w-[340px] rounded-xl shadow-2xl bg-white dark:bg-dark-2 p-4',
+            'absolute right-0 mt-2'
+          )}
+        >
+          <div className="mb-3 flex items-center justify-between">
+            <span className="text-lg font-semibold">Notifications</span>
+            <span className="rounded bg-primary px-2 py-0.5 text-xs text-white">{unreadCount} new</span>
+          </div>
+          <ul className="max-h-96 overflow-y-auto divide-y divide-gray-200 dark:divide-dark-4">
+            {loading ? (
+              <li className="py-8 text-center text-gray-500">Loading...</li>
+            ) : notifications.length === 0 ? (
+              <li className="py-8 text-center text-gray-500">No notifications</li>
+            ) : (
+              notifications.map((item) => (
+                <li
+                  key={item.id}
+                  className={cn(
+                    'flex items-center gap-3 py-3 px-2 rounded-lg transition hover:bg-gray-100 dark:hover:bg-dark-3',
+                    !item.isRead && 'bg-blue-50 dark:bg-dark-4'
+                  )}
+                >
+                  <Link
+                    href={item.type === 'GENERAL_AUDIT_NOTIFICATION' ? '/messages' : (item.link || '#')}
+                    onClick={() => setIsOpen(false)}
+                    className="flex-1 min-w-0 outline-none"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-medium text-dark dark:text-white truncate">{item.title}</span>
+                      <span className="text-xs text-gray-400">{item.createdAt && (new Date(item.createdAt)).toLocaleString()}</span>
+                    </div>
+                  </Link>
+                  <span className={cn(
+                    'w-2 h-2 rounded-full',
+                    item.isRead ? 'bg-gray-300' : 'bg-blue-500'
+                  )} />
+                </li>
+              ))
+            )}
+          </ul>
+          <Link
+            href="/notifications"
+            onClick={() => setIsOpen(false)}
+            className="block mt-4 rounded-lg border border-primary p-2 text-center text-sm font-medium text-primary hover:bg-blue-50 dark:hover:bg-dark-3"
+          >
+            See all notifications
+          </Link>
+        </DropdownContent>
+      </Dropdown>
+    </>
   );
 }

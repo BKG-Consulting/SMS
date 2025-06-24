@@ -18,7 +18,8 @@ import {
   Edit,
   Trash2,
   Eye,
-  Send
+  Send,
+  Bell
 } from "lucide-react";
 import { toast } from "sonner";
 import { auditProgramService } from "@/api/auditProgramService";
@@ -29,6 +30,7 @@ import { CreateAuditData } from "@/api/auditProgramService";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription, DialogClose } from "@/components/ui/dialog";
 import { Timeline, TimelineItem } from "@/components/ui/timeline";
 import { Textarea } from "@/components/ui/textarea";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 interface AuditProgramDetailsClientProps {
   program: any;
@@ -123,6 +125,9 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
   const [isDeclineModalOpen, setIsDeclineModalOpen] = useState(false);
   const [declineComment, setDeclineComment] = useState("");
   const [isDeclining, setIsDeclining] = useState(false);
+  const [notifyAuditId, setNotifyAuditId] = useState<string | null>(null);
+  const [isNotifying, setIsNotifying] = useState(false);
+  const accessToken = useAuthStore(state => state.accessToken);
 
   const userRoles = user?.roles?.map((r: any) => r.name) || [];
   const isMR = userRoles.includes('MR');
@@ -184,6 +189,30 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
     }
   };
 
+  // General Audit Notification API call
+  const handleGeneralAuditNotification = async (audit: any) => {
+    setIsNotifying(true);
+    try {
+      const res = await fetch(`http://localhost:4000/api/audits/${audit.id}/general-notification`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(accessToken ? { 'Authorization': `Bearer ${accessToken}` } : {}),
+        },
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.message || 'Failed to send notification');
+      }
+      toast.success('General Audit Notification sent!');
+      setNotifyAuditId(null);
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to send notification');
+    } finally {
+      setIsNotifying(false);
+    }
+  };
+
   // Get status badge variant
   const getStatusBadgeVariant = (status: string) => {
     switch (status) {
@@ -235,7 +264,7 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
           </div>
         </div>
         <div className="flex items-center gap-2">
-          {/* MR actions for DRAFT */}
+          {/* MR actions for DRAFT only */}
           {isMR && program.status === 'DRAFT' && (
             <>
               <Button
@@ -359,8 +388,31 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
                       }}
                     >
                       <div className="flex items-center justify-between mb-2">
-                        <h4 className="font-medium">Audit #{audit.auditNo} - {audit.type.replace('_', ' ')}</h4>
-                        <Badge variant="outline">{audit.status}</Badge>
+                        <div className="flex items-center gap-2">
+                          <h4 className="font-medium">Audit #{audit.auditNo} - {audit.type.replace('_', ' ')}</h4>
+                          <Badge variant="outline">{audit.status}</Badge>
+                          {/* General Audit Notification Icon for MR, only if APPROVED */}
+                          {isMR && program.status === 'APPROVED' && (
+                            <TooltipProvider>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <button
+                                    type="button"
+                                    className="ml-2 text-blue-600 hover:text-blue-800 focus:outline-none"
+                                    onClick={e => {
+                                      e.stopPropagation();
+                                      setNotifyAuditId(audit.id);
+                                    }}
+                                    aria-label="General Audit Notification"
+                                  >
+                                    <Bell className="h-5 w-5" />
+                                  </button>
+                                </TooltipTrigger>
+                                <TooltipContent>General Audit Notification</TooltipContent>
+                              </Tooltip>
+                            </TooltipProvider>
+                          )}
+                        </div>
                       </div>
                       <p className="text-sm text-gray-600 mb-2">{audit.objectives}</p>
                       <div className="flex items-center gap-4 text-sm text-gray-500">
@@ -374,6 +426,25 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
                       )}
                     </div>
                   ))}
+                  {/* Confirmation Dialog for General Audit Notification */}
+                  <Dialog open={!!notifyAuditId} onOpenChange={open => !open && setNotifyAuditId(null)}>
+                    <DialogContent className="max-w-md">
+                      <DialogHeader>
+                        <DialogTitle>Send General Audit Notification?</DialogTitle>
+                        <DialogDescription>
+                          This will notify all stakeholders about the audit. Are you sure you want to proceed?
+                        </DialogDescription>
+                      </DialogHeader>
+                      <DialogFooter>
+                        <Button variant="outline" onClick={() => setNotifyAuditId(null)} disabled={isNotifying}>
+                          Cancel
+                        </Button>
+                        <Button onClick={() => handleGeneralAuditNotification(program.audits.find((a: any) => a.id === notifyAuditId))} disabled={isNotifying}>
+                          {isNotifying ? "Sending..." : "Send Notification"}
+                        </Button>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
                 </div>
               )}
             </CardContent>
@@ -465,22 +536,20 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
                 size="sm"
                 className="w-full justify-start"
                 onClick={() => setIsAddAuditModalOpen(true)}
-                disabled={!(isMR && (program.status === 'DRAFT' || program.status === 'APPROVED'))}
+                disabled={!(isMR && program.status === 'DRAFT')}
               >
                 <Plus className="h-4 w-4 mr-2" />
                 Add New Audit
               </Button>
-              
               <Button
                 variant="outline"
                 size="sm"
                 className="w-full justify-start"
-                disabled={!(isMR && (program.status === 'DRAFT' || program.status === 'APPROVED'))}
+                disabled={!(isMR && program.status === 'DRAFT')}
               >
                 <Edit className="h-4 w-4 mr-2" />
                 Edit Program
               </Button>
-              
               <Button
                 variant="outline"
                 size="sm"
