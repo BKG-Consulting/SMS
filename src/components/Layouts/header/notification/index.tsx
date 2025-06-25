@@ -28,6 +28,7 @@ export function Notification() {
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const accessToken = useAuthStore((s) => s.accessToken);
   const user = useAuthStore((s) => s.user);
   const socketRef = useRef<Socket | null>(null);
@@ -130,10 +131,14 @@ export function Notification() {
     if (!accessToken || hasFetched.current || !user?.id) return;
 
     setLoading(true);
+    setError(null);
     fetch(`${notificationServiceUrl}/api/notifications?userId=${user.id}`, {
       headers: { Authorization: `Bearer ${accessToken}` },
     })
-      .then((res) => res.json())
+      .then((res) => {
+        if (!res.ok) throw new Error('Failed to fetch notifications');
+        return res.json();
+      })
       .then((data) => {
         // Filter notifications for this user
         const userNotifications = (data.notifications || data).filter(
@@ -143,7 +148,7 @@ export function Notification() {
         hasFetched.current = true;
       })
       .catch((error) => {
-        console.error("Failed to fetch notifications:", error);
+        setError('Could not load notifications. Please try again later.');
         setNotifications([]);
       })
       .finally(() => setLoading(false));
@@ -211,6 +216,11 @@ export function Notification() {
           <ul className="max-h-96 overflow-y-auto divide-y divide-gray-200 dark:divide-dark-4">
             {loading ? (
               <li className="py-8 text-center text-gray-500">Loading...</li>
+            ) : error ? (
+              <li className="py-8 text-center text-red-500 flex flex-col items-center">
+                <svg className="h-8 w-8 mb-2 text-red-400" fill="none" stroke="currentColor" strokeWidth="1.5" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="1.5" /><path d="M12 8v4m0 4h.01" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
+                <span className="text-sm font-medium">{error}</span>
+              </li>
             ) : notifications.length === 0 ? (
               <li className="py-8 text-center text-gray-500">No notifications</li>
             ) : (

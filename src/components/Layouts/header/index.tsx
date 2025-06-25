@@ -4,8 +4,9 @@ import { SearchIcon } from "@/assets/icons";
 import Image from "next/image";
 import Link from "next/link";
 import { useSidebarContext } from "../sidebar/sidebar-context";
-import { MenuIcon, MessageIcon } from "./icons";
+import { MenuIcon } from "./icons";
 import { Notification } from "./notification";
+import { MessageDropdown } from "./messages";
 
 import { UserInfo } from "./user-info";
 import { useAuth } from "@/context/auth-context"; // <-- import useAuth
@@ -94,20 +95,7 @@ export function Header() {
 
         <Notification />
 
-        {/* Messages Icon with badge */}
-        <Link href="/messages" className="relative grid size-12 place-items-center rounded-full border bg-gray-200 text-dark outline-none hover:text-primary focus-visible:border-primary focus-visible:text-primary dark:border-dark-4 dark:bg-dark-3 dark:text-white dark:focus-visible:border-primary">
-          <span className="relative">
-            <MessageIcon />
-            {unreadCount > 0 && (
-              <span
-                className="absolute right-0 top-0 z-1 size-2 rounded-full bg-blue-600 ring-2 ring-gray-2 dark:ring-dark-3"
-              >
-                <span className="absolute inset-0 -z-1 animate-ping rounded-full bg-blue-600 opacity-75" />
-              </span>
-            )}
-          </span>
-          <span className="sr-only">View Messages</span>
-        </Link>
+        <MessageDropdown />
 
         <div className="shrink-0 flex items-center gap-2">
           <UserInfo />
