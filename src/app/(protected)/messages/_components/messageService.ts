@@ -1,0 +1,139 @@
+import { useAuthStore } from '@/store/authStore';
+
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+
+export interface Message {
+  id: string;
+  folder: string;
+  from: string;
+  to: string;
+  subject: string;
+  preview: string;
+  body: string;
+  timestamp: string;
+  unread: boolean;
+  starred?: boolean;
+  hasAttachments?: boolean;
+  metadata?: any;
+  senderName?: string;
+  recipientName?: string;
+}
+
+export interface ComposeMessage {
+  to: string[];
+  subject: string;
+  body: string;
+  attachments: File[];
+}
+
+class MessageService {
+  private getAuthHeaders() {
+    const accessToken = useAuthStore.getState().accessToken;
+    return {
+      'Authorization': `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+    };
+  }
+
+  async listMessages(folder: string = 'inbox', limit: number = 20): Promise<Message[]> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/messages?folder=${folder}&limit=${limit}`, {
+        headers: this.getAuthHeaders(),
+      });
+
+      if (!response.ok) {
+        throw new Error(`Failed to fetch messages: ${response.statusText}`);
+      }
+
+      const data = await response.json();
+      return data.messages.map((msg: any) => ({
+        id: msg.id,
+        folder: msg.recipientId ? 'inbox' : 'sent', // Determine folder based on recipient
+        from: msg.senderName || 'System',
+        to: msg.recipientName || 'You',
+        subject: msg.subject || 'No Subject',
+        preview: msg.body?.substring(0, 100) + '...' || '',
+        body: msg.body || '',
+        timestamp: msg.createdAt,
+        unread: !msg.isRead,
+        starred: msg.starred || false,
+        hasAttachments: msg.attachments?.length > 0,
+        metadata: msg.metadata,
+        senderName: msg.senderName,
+        recipientName: msg.recipientName,
+      }));
+    } catch (error) {
+      console.error('Error fetching messages:', error);
+      throw error;
+    }
+  }
+
+  async sendMessage(composeMessage: ComposeMessage): Promise<Message> {
+    try {
+      const formData = new FormData();
+      formData.append('recipientId', composeMessage.to[0]); // For now, just use first recipient
+      formData.append('subject', composeMessage.subject);
+      formData.append('body', composeMessage.body);
+      
+      // Add attachments
+      composeMessage.attachments.forEach((file, index) => {
+        formData.append('attachments', file);
+      });
+
+      const response = await fetch(`${API_BASE_URL}/api/messages`, {
+        method: 'POST',
+        headers: {
+          'Authorization': this.getAuthHeaders().Authorization,
+          // Don't set Content-Type for FormData
+        },
+        body: formData,
+      });
+
+      if (!response.ok) {
+        throw new Error(`Failed to send message: ${response.statusText}`);
+      }
+
+      const data = await response.json();
+      return data.data;
+    } catch (error) {
+      console.error('Error sending message:', error);
+      throw error;
+    }
+  }
+
+  async markAsRead(messageId: string): Promise<void> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/messages/${messageId}/read`, {
+        method: 'PATCH',
+        headers: this.getAuthHeaders(),
+      });
+
+      if (!response.ok) {
+        throw new Error(`Failed to mark message as read: ${response.statusText}`);
+      }
+    } catch (error) {
+      console.error('Error marking message as read:', error);
+      throw error;
+    }
+  }
+
+  async starMessage(messageId: string): Promise<void> {
+    // This would need to be implemented in the backend
+    // For now, we'll just update the local state
+    console.log('Starring message:', messageId);
+  }
+
+  async archiveMessage(messageId: string): Promise<void> {
+    // This would need to be implemented in the backend
+    // For now, we'll just update the local state
+    console.log('Archiving message:', messageId);
+  }
+
+  async deleteMessage(messageId: string): Promise<void> {
+    // This would need to be implemented in the backend
+    // For now, we'll just update the local state
+    console.log('Deleting message:', messageId);
+  }
+}
+
+export const messageService = new MessageService(); 
