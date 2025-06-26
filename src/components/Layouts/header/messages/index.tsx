@@ -24,7 +24,7 @@ export function MessageDropdown() {
   const user = useAuthStore((s) => s.user);
   const socketRef = useRef<Socket | null>(null);
   const router = useRouter();
-  const messageServiceUrl = 'http://localhost:4000';
+  const messageServiceUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
   // Compute unread count
   const unreadCount = messages.filter((m) => m.unread).length;
@@ -51,6 +51,8 @@ export function MessageDropdown() {
     socket.on("connect", () => {
       socket.emit("join", { tenantId: user.tenantId, userId: user.id });
     });
+    
+    // Listen for new messages
     socket.on("messageCreated", (message: any) => {
       // Only add if for this user
       if (message.recipientId === user.id) {
@@ -68,12 +70,27 @@ export function MessageDropdown() {
         });
       }
     });
+
+    // Listen for message updates (read, starred, etc.)
+    socket.on("messageUpdated", (updatedMessage: any) => {
+      setMessages((prev) => prev.map(msg => 
+        msg.id === updatedMessage.id 
+          ? { ...msg, ...updatedMessage }
+          : msg
+      ));
+    });
+
+    // Listen for message deletions
+    socket.on("messageDeleted", (messageId: string) => {
+      setMessages((prev) => prev.filter(msg => msg.id !== messageId));
+    });
+
     return () => {
       if (socketRef.current) {
         socketRef.current.disconnect();
       }
     };
-  }, [user?.tenantId, user?.id, accessToken]);
+  }, [user?.tenantId, user?.id, accessToken, messageServiceUrl]);
 
   // Fetch initial messages
   useEffect(() => {
@@ -93,7 +110,7 @@ export function MessageDropdown() {
           subject: m.subject,
           from: m.senderName || "System",
           timestamp: m.createdAt || new Date().toISOString(),
-          unread: m.unread !== false,
+          unread: !m.isRead, // Fix: use isRead field properly
         }));
         setMessages(msgs.slice(0, 5));
       })
@@ -102,7 +119,7 @@ export function MessageDropdown() {
         setMessages([]);
       })
       .finally(() => setLoading(false));
-  }, [accessToken, user?.id]);
+  }, [accessToken, user?.id, messageServiceUrl]);
 
   return (
     <Dropdown isOpen={isOpen} setIsOpen={setIsOpen}>
