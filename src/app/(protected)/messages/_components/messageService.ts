@@ -118,21 +118,51 @@ class MessageService {
   }
 
   async starMessage(messageId: string): Promise<void> {
-    // This would need to be implemented in the backend
-    // For now, we'll just update the local state
-    console.log('Starring message:', messageId);
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/messages/${messageId}/star`, {
+        method: 'PATCH',
+        headers: this.getAuthHeaders(),
+      });
+
+      if (!response.ok) {
+        throw new Error(`Failed to star message: ${response.statusText}`);
+      }
+    } catch (error) {
+      console.error('Error starring message:', error);
+      throw error;
+    }
   }
 
   async archiveMessage(messageId: string): Promise<void> {
-    // This would need to be implemented in the backend
-    // For now, we'll just update the local state
-    console.log('Archiving message:', messageId);
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/messages/${messageId}/archive`, {
+        method: 'PATCH',
+        headers: this.getAuthHeaders(),
+      });
+
+      if (!response.ok) {
+        throw new Error(`Failed to archive message: ${response.statusText}`);
+      }
+    } catch (error) {
+      console.error('Error archiving message:', error);
+      throw error;
+    }
   }
 
   async deleteMessage(messageId: string): Promise<void> {
-    // This would need to be implemented in the backend
-    // For now, we'll just update the local state
-    console.log('Deleting message:', messageId);
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/messages/${messageId}`, {
+        method: 'DELETE',
+        headers: this.getAuthHeaders(),
+      });
+
+      if (!response.ok) {
+        throw new Error(`Failed to delete message: ${response.statusText}`);
+      }
+    } catch (error) {
+      console.error('Error deleting message:', error);
+      throw error;
+    }
   }
 }
 

@@ -1,13 +1,15 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Plus, Mail } from "lucide-react";
 import { MessageList, Message } from "./_components/MessageList";
 import { MessageView } from "./_components/MessageView";
 import { ComposeModal, ComposeMessage } from "./_components/ComposeModal";
+import { ConnectionStatus } from "./_components/ConnectionStatus";
 import { messageService } from "./_components/messageService";
 import { useAuthStore } from '@/store/authStore';
+import { io, Socket } from "socket.io-client";
 
 export default function MessagesPage() {
   const [messages, setMessages] = useState<Message[]>([]);
@@ -19,9 +21,14 @@ export default function MessagesPage() {
   const [composeReplyTo, setComposeReplyTo] = useState<any>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isConnected, setIsConnected] = useState(false);
+  const [isConnecting, setIsConnecting] = useState(false);
+  const [lastSocketError, setLastSocketError] = useState<string | null>(null);
   
   const accessToken = useAuthStore((s) => s.accessToken);
   const user = useAuthStore((s) => s.user);
+  const socketRef = useRef<Socket | null>(null);
+  const messageServiceUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
   // Filter messages based on search
   const filteredMessages = messages.filter(message => {
@@ -36,6 +43,110 @@ export default function MessagesPage() {
   const currentMessageIndex = filteredMessages.findIndex(m => m.id === selectedMessageId);
   const hasPrevious = currentMessageIndex > 0;
   const hasNext = currentMessageIndex < filteredMessages.length - 1;
+
+  // Setup WebSocket connection for real-time updates
+  useEffect(() => {
+    if (!user?.tenantId || !accessToken || !user?.id) return;
+    
+    if (socketRef.current) {
+      socketRef.current.disconnect();
+    }
+
+    setIsConnecting(true);
+    setLastSocketError(null);
+
+    const socket = io(messageServiceUrl, {
+      query: {
+        tenantId: user.tenantId,
+        userId: user.id,
+      },
+      transports: ["websocket"],
+      reconnection: true,
+      reconnectionAttempts: 5,
+      reconnectionDelay: 1000,
+      auth: { token: accessToken },
+    });
+
+    socketRef.current = socket;
+
+    socket.on("connect", () => {
+      console.log("Socket connected to messages");
+      setIsConnected(true);
+      setIsConnecting(false);
+      setLastSocketError(null);
+      socket.emit("join", { tenantId: user.tenantId, userId: user.id });
+    });
+
+    socket.on("disconnect", () => {
+      console.log("Socket disconnected from messages");
+      setIsConnected(false);
+      setIsConnecting(false);
+    });
+
+    socket.on("connect_error", (error) => {
+      console.error("Socket connection error:", error);
+      setIsConnecting(false);
+      setIsConnected(false);
+      setLastSocketError(error.message);
+    });
+
+    socket.on("messageCreated", (newMessage: any) => {
+      console.log("New message received:", newMessage);
+      
+      // Only add if for this user and not already in the list
+      if (newMessage.recipientId === user.id && !messages.some(m => m.id === newMessage.id)) {
+        const transformedMessage: Message = {
+          id: newMessage.id,
+          folder: "inbox",
+          from: newMessage.senderName || "System",
+          to: "You",
+          subject: newMessage.subject || "No Subject",
+          preview: newMessage.body?.substring(0, 100) + "..." || "",
+          body: newMessage.body || "",
+          timestamp: newMessage.createdAt || new Date().toISOString(),
+          unread: true,
+          starred: false,
+          hasAttachments: newMessage.attachments?.length > 0,
+          metadata: newMessage.metadata,
+          senderName: newMessage.senderName,
+          recipientName: "You",
+        };
+
+        setMessages(prev => [transformedMessage, ...prev]);
+        
+        // Show notification for new messages (optional)
+        if (Notification.permission === "granted") {
+          new Notification("New Message", {
+            body: `${newMessage.senderName}: ${newMessage.subject}`,
+            icon: "/favicon.ico",
+          });
+        }
+      }
+    });
+
+    socket.on("messageUpdated", (updatedMessage: any) => {
+      console.log("Message updated:", updatedMessage);
+      setMessages(prev => prev.map(msg => 
+        msg.id === updatedMessage.id 
+          ? { ...msg, ...updatedMessage }
+          : msg
+      ));
+    });
+
+    socket.on("messageDeleted", (messageId: string) => {
+      console.log("Message deleted:", messageId);
+      setMessages(prev => prev.filter(msg => msg.id !== messageId));
+      if (selectedMessageId === messageId) {
+        setSelectedMessageId(null);
+      }
+    });
+
+    return () => {
+      if (socketRef.current) {
+        socketRef.current.disconnect();
+      }
+    };
+  }, [user?.tenantId, user?.id, accessToken, messageServiceUrl]);
 
   // Load messages from API
   const loadMessages = async () => {
@@ -66,8 +177,12 @@ export default function MessagesPage() {
     setSelectedMessageId(messageId);
     // Mark as read when selected
     const message = messages.find(m => m.id === messageId);
-    if (message && !message.unread) {
-      messageService.markAsRead(messageId).catch(console.error);
+    if (message && message.unread) {
+      messageService.markAsRead(messageId).then(() => {
+        setMessages(prev => prev.map(msg => 
+          msg.id === messageId ? { ...msg, unread: false } : msg
+        ));
+      }).catch(console.error);
     }
   };
 
@@ -269,6 +384,12 @@ export default function MessagesPage() {
         <div className="flex items-center gap-3">
           <Mail className="h-6 w-6 text-blue-600" />
           <h1 className="text-xl font-semibold text-gray-900 dark:text-white">Messages</h1>
+          {/* Connection Status */}
+          <ConnectionStatus 
+            isConnected={isConnected}
+            isConnecting={isConnecting}
+            lastError={lastSocketError}
+          />
         </div>
         <Button 
           onClick={() => setShowCompose(true)}
