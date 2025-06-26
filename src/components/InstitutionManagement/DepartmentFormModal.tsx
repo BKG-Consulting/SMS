@@ -5,41 +5,55 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
-import { Department } from '@/types/institution';
+import { Department, User } from '@/types/institution';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 interface DepartmentFormModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSubmit: (data: any) => Promise<void>;
   department?: Department;
+  hodCandidates: User[];
 }
 
-export function DepartmentFormModal({ isOpen, onClose, onSubmit, department }: DepartmentFormModalProps) {
-  const { register, handleSubmit, formState: { errors }, reset } = useForm({
-    defaultValues: department || {
+export function DepartmentFormModal({ isOpen, onClose, onSubmit, department, hodCandidates }: DepartmentFormModalProps) {
+  const { register, handleSubmit, formState: { errors }, reset, setValue, watch } = useForm({
+    defaultValues: department ? {
+      ...department,
+      hodId: department.hod?.id || 'none',
+    } : {
       name: '',
       code: '',
-      head: { email: '', firstName: '', lastName: '', password: '' },
+      hodId: 'none',
     },
   });
 
   useEffect(() => {
-    reset(department || {
+    reset(department ? {
+      ...department,
+      hodId: department.hod?.id || 'none',
+    } : {
       name: '',
       code: '',
-      head: { email: '', firstName: '', lastName: '', password: '' },
+      hodId: 'none',
     });
   }, [department, reset]);
 
   const onFormSubmit = async (data: any) => {
     try {
-      await onSubmit(data);
+      const payload = {
+        ...data,
+        hodId: data.hodId === 'none' ? undefined : data.hodId,
+      };
+      await onSubmit(payload);
       reset();
       onClose();
     } catch (error: any) {
       toast.error(error.message || 'Failed to save department');
     }
   };
+
+  const hodId = watch('hodId');
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -72,48 +86,24 @@ export function DepartmentFormModal({ isOpen, onClose, onSubmit, department }: D
               {errors.code && <p className="text-red-500 text-sm">{errors.code.message}</p>}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="head.email" className="text-gray-700">Head Email *</Label>
-              <Input
-                id="head.email"
-                type="email"
-                {...register('head.email', { required: 'Email is required' })}
-                placeholder="e.g., head@example.com"
-                className="border-gray-300 focus:ring-cyan-500"
-              />
-              {errors.head?.email && <p className="text-red-500 text-sm">{errors.head.email.message}</p>}
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="head.firstName" className="text-gray-700">Head First Name *</Label>
-              <Input
-                id="head.firstName"
-                {...register('head.firstName', { required: 'First Name is required' })}
-                placeholder="e.g., John"
-                className="border-gray-300 focus:ring-cyan-500"
-              />
-              {errors.head?.firstName && <p className="text-red-500 text-sm">{errors.head.firstName.message}</p>}
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="head.lastName" className="text-gray-700">Head Last Name *</Label>
-              <Input
-                id="head.lastName"
-                {...register('head.lastName', { required: 'Last Name is required' })}
-                placeholder="e.g., Doe"
-                className="border-gray-300 focus:ring-cyan-500"
-              />
-              {errors.head?.lastName && <p className="text-red-500 text-sm">{errors.head.lastName.message}</p>}
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="head.password" className="text-gray-700">
-                Head Password {department ? '(Leave blank to keep unchanged)' : '*'}
-              </Label>
-              <Input
-                id="head.password"
-                type="password"
-                {...register('head.password', { required: department ? false : 'Password is required' })}
-                placeholder="Enter a secure password"
-                className="border-gray-300 focus:ring-cyan-500"
-              />
-              {errors.head?.password && <p className="text-red-500 text-sm">{errors.head.password.message}</p>}
+              <Label htmlFor="hodId" className="text-gray-700">Head of Department</Label>
+              <input type="hidden" {...register('hodId')} />
+              <Select
+                onValueChange={(value) => setValue('hodId', value, { shouldValidate: true })}
+                value={hodId}
+              >
+                <SelectTrigger className="border-gray-300 focus:ring-cyan-500">
+                  <SelectValue placeholder="Select HOD (optional)" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem key="none" value="none">None</SelectItem>
+                  {hodCandidates.map((user) => (
+                    <SelectItem key={user.id} value={user.id}>
+                      {user.firstName} {user.lastName} ({user.email})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
           <DialogFooter>

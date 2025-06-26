@@ -1,9 +1,17 @@
-export * from './InstitutionInfo';
-export * from './TableContainer';
-export * from './GenericTable';
-export * from './ActionButtons';
-export * from './DepartmentFormModal';
-export * from './RoleFormModal';
-export * from './UserFormModal';
-export * from './DeleteConfirmationModal';
-export * from './LoadingSkeleton';
+export { InstitutionInfo } from './InstitutionInfo';
+export { TableContainer } from './TableContainer';
+export { GenericTable } from './GenericTable';
+export { ActionButtons } from './ActionButtons';
+export { LoadingSkeleton } from './LoadingSkeleton';
+export { DeleteConfirmationModal } from './DeleteConfirmationModal';
+
+// Modern components
+export { DataTable } from './DataTable';
+export { ModernFormModal, formFieldConfigs } from './ModernFormModal';
+export { InstitutionDashboard } from './InstitutionDashboard';
+
+// Legacy form modals (for backward compatibility)
+export { DepartmentFormModal } from './DepartmentFormModal';
+export { RoleFormModal } from './RoleFormModal';
+export { UserFormModal } from './UserFormModal';
+export { AuditProgramFormModal } from './AuditProgramFormModal';

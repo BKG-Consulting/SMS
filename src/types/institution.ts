@@ -1,83 +1,259 @@
-export interface Institution {
+// Enhanced Institution Management Types
+export interface BaseEntity {
   id: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy?: string;
+}
+
+export interface Institution extends BaseEntity {
   name: string;
   domain: string;
   email: string;
-  logoUrl?: string;
-  address: string;
-  city: string;
-  country: string;
-  phone: string;
-  status: 'Active' | 'Inactive';
-  departments: Department[];
-  roles: Role[];
-}
-
-export interface Department {
-  id: string;
-  name: string;
-  code: string;
-  head?: User;
-}
-
-export interface Role {
-  id: string;
-  name: string;
-  description?: string;
-}
-
-export interface User {
-  id: string;
-  email: string;
-  firstName: string;
-  lastName: string;
-  roleIds?: string[];
-  departmentId?: string;
-  password?: string;
-}
-
-export interface TenantFormData {
-  name: string;
-  domain: string;
-  email: string;
-  type: "UNIVERSITY" | "COLLEGE" | "SCHOOL" | "INSTITUTE" | "OTHER";
+  type: InstitutionType;
   logoUrl?: string;
   phone?: string;
   accreditationNumber?: string;
-  establishedYear?: string;
-  timezone?: string;
-  currency?: string;
-  address?: string;
-  city?: string;
-  county: string;
-  adminUser: {
-    email: string;
-    firstName: string;
-    lastName: string;
-    password: string;
-  };
-}
-
-export type TenantFormErrors = {
-  name?: string;
-  domain?: string;
-  email?: string;
-  type?: string;
-  logoUrl?: string;
-  phone?: string;
-  accreditationNumber?: string;
-  establishedYear?: string;
+  establishedYear?: number;
   timezone?: string;
   currency?: string;
   address?: string;
   city?: string;
   county?: string;
-  adminUser?: {
-    email?: string;
-    firstName?: string;
-    lastName?: string;
-    password?: string;
-    form?: string;
+  country?: string;
+  status: InstitutionStatus;
+  // Computed fields
+  _count?: {
+    users: number;
+    departments: number;
+    campuses: number;
   };
-  form?: string;
-};
+}
+
+export type InstitutionType = 'UNIVERSITY' | 'COLLEGE' | 'SCHOOL' | 'INSTITUTE' | 'OTHER';
+export type InstitutionStatus = 'ACTIVE' | 'INACTIVE' | 'SUSPENDED' | 'PENDING';
+
+export interface Department extends BaseEntity {
+  name: string;
+  code: string;
+  description?: string;
+  hod?: User;
+  tenantId: string;
+  isActive: boolean;
+}
+
+export interface Role extends BaseEntity {
+  name: string;
+  description?: string;
+  permissions: Permission[];
+  tenantId: string;
+  isSystemRole: boolean;
+  isActive: boolean;
+}
+
+export interface Permission {
+  id: string;
+  name: string;
+  resource: string;
+  action: string;
+  description?: string;
+}
+
+export interface User extends BaseEntity {
+  email: string;
+  firstName: string;
+  lastName: string;
+  phone?: string;
+  avatar?: string;
+  departmentId?: string;
+  department?: Department;
+  roles: Role[];
+  isActive: boolean;
+  isVerified: boolean;
+  lastLoginAt?: string;
+  tenantId: string;
+}
+
+// Form Data Types
+export interface InstitutionFormData {
+  name: string;
+  domain: string;
+  email: string;
+  type: InstitutionType;
+  logoUrl?: string;
+  phone?: string;
+  accreditationNumber?: string;
+  establishedYear?: number;
+  timezone?: string;
+  currency?: string;
+  address?: string;
+  city?: string;
+  county?: string;
+  country?: string;
+}
+
+export interface DepartmentFormData {
+  name: string;
+  code: string;
+  description?: string;
+  hodId?: string;
+}
+
+export interface RoleFormData {
+  name: string;
+  description?: string;
+  permissions: string[];
+}
+
+export interface UserFormData {
+  email: string;
+  firstName: string;
+  lastName: string;
+  phone?: string;
+  password?: string;
+  departmentId: string;
+  roleIds: string[];
+}
+
+// API Response Types
+export interface ApiResponse<T> {
+  success: boolean;
+  data: T;
+  message?: string;
+  errors?: Record<string, string[]>;
+}
+
+export interface PaginatedResponse<T> {
+  data: T[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
+// Table and UI Types
+export interface TableColumn<T> {
+  key: string;
+  label: string;
+  sortable?: boolean;
+  filterable?: boolean;
+  width?: string;
+  render?: (item: T) => React.ReactNode;
+  align?: 'left' | 'center' | 'right';
+}
+
+export interface TableAction<T> {
+  label: string;
+  icon?: React.ComponentType<{ className?: string }>;
+  onClick: (item: T) => void;
+  variant?: 'default' | 'destructive' | 'outline' | 'secondary' | 'ghost' | 'link';
+  disabled?: (item: T) => boolean;
+  hidden?: (item: T) => boolean;
+}
+
+export interface FilterOption {
+  label: string;
+  value: string;
+  count?: number;
+}
+
+export interface SortConfig {
+  key: string;
+  direction: 'asc' | 'desc';
+}
+
+export interface FilterConfig {
+  key: string;
+  value: string | string[];
+  operator: 'equals' | 'contains' | 'in' | 'gt' | 'lt' | 'gte' | 'lte';
+}
+
+// Modal and Form Types
+export interface ModalState<T> {
+  isOpen: boolean;
+  editingItem: T | null;
+  deleteInfo?: {
+    id: string;
+    type: string;
+    name: string;
+    action: () => void;
+  };
+}
+
+// Store Types
+export interface InstitutionState {
+  institution: Institution | null;
+  users: User[];
+  departments: Department[];
+  roles: Role[];
+  loading: boolean;
+  error: string | null;
+  filters: FilterConfig[];
+  sortConfig: SortConfig;
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+  };
+}
+
+export interface InstitutionActions {
+  // Data fetching
+  fetchInstitutionDetails: (tenantId: string) => Promise<void>;
+  refreshData: () => Promise<void>;
+  
+  // CRUD operations
+  createDepartment: (data: DepartmentFormData) => Promise<void>;
+  updateDepartment: (id: string, data: Partial<DepartmentFormData>) => Promise<void>;
+  deleteDepartment: (id: string) => Promise<void>;
+  
+  createRole: (data: RoleFormData) => Promise<void>;
+  updateRole: (id: string, data: Partial<RoleFormData>) => Promise<void>;
+  deleteRole: (id: string) => Promise<void>;
+  
+  createUser: (data: UserFormData) => Promise<void>;
+  updateUser: (id: string, data: Partial<UserFormData>) => Promise<void>;
+  deleteUser: (id: string) => Promise<void>;
+  
+  // UI state management
+  setLoading: (loading: boolean) => void;
+  setError: (error: string | null) => void;
+  setFilters: (filters: FilterConfig[]) => void;
+  setSortConfig: (sortConfig: SortConfig) => void;
+  setPagination: (pagination: Partial<InstitutionState['pagination']>) => void;
+  
+  // Reset
+  reset: () => void;
+}
+
+export type InstitutionStore = InstitutionState & InstitutionActions;
+
+// Validation Schemas (for Zod)
+export const institutionValidationSchema = {
+  name: { min: 2, max: 100 },
+  domain: { min: 3, max: 50 },
+  email: { type: 'email' },
+  phone: { pattern: /^[\+]?[1-9][\d]{0,15}$/ },
+  establishedYear: { min: 1800, max: new Date().getFullYear() },
+} as const;
+
+export const departmentValidationSchema = {
+  name: { min: 2, max: 100 },
+  code: { min: 2, max: 20, pattern: /^[A-Z0-9]+$/ },
+  description: { max: 500 },
+} as const;
+
+export const roleValidationSchema = {
+  name: { min: 2, max: 50 },
+  description: { max: 200 },
+} as const;
+
+export const userValidationSchema = {
+  email: { type: 'email' },
+  firstName: { min: 2, max: 50 },
+  lastName: { min: 2, max: 50 },
+  phone: { pattern: /^[\+]?[1-9][\d]{0,15}$/ },
+  password: { min: 8, max: 128 },
+} as const;

@@ -14,6 +14,7 @@ import {
   deleteUser,
 } from '@/api/tenantService';
 import { useTenantsStore } from '@/store/tenantsStore';
+import { departmentService } from '@/api/departmentService';
 
 interface UseInstitutionManagementProps {
   tenantId?: string;
@@ -190,6 +191,23 @@ export function useInstitutionManagement({ tenantId, token }: UseInstitutionMana
     }
   };
 
+  const handleSetDepartmentHOD = async (departmentId: string, hodId: string) => {
+    if (!token) throw new Error('Missing token');
+    try {
+      const result = await departmentService.setDepartmentHOD(departmentId, hodId, token);
+      setCurrentInstitution((prev) => prev ? {
+        ...prev,
+        departments: (prev.departments || []).map((dept) =>
+          dept.id === departmentId ? { ...dept, hodId, hod: result.department.hod } : dept
+        ),
+      } : null);
+      toast.success('HOD updated successfully');
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to update HOD');
+      throw new Error(err.message || 'Failed to update HOD');
+    }
+  };
+
   return {
     institution: currentInstitution,
     users,
@@ -204,5 +222,6 @@ export function useInstitutionManagement({ tenantId, token }: UseInstitutionMana
     handleAddUser,
     handleEditUser,
     handleDeleteUser,
+    handleSetDepartmentHOD,
   };
 }

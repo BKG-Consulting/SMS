@@ -73,6 +73,21 @@ class DepartmentService {
       throw error;
     }
   }
+
+  // Set HOD for a department
+  async setDepartmentHOD(departmentId: string, hodId: string, token: string) {
+    try {
+      const response = await api.patch(
+        `${this.baseUrl}/${departmentId}/hod`,
+        { hodId },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      return response.data;
+    } catch (error) {
+      console.error('Error setting department HOD:', error);
+      throw error;
+    }
+  }
 }
 
 export const departmentService = new DepartmentService(); 

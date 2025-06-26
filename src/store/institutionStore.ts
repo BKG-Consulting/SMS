@@ -1,389 +1,424 @@
 import { create } from "zustand";
+import { devtools, subscribeWithSelector } from "zustand/middleware";
 import { api } from "@/api/authService";
 import { toast } from "react-hot-toast";
-import { Institution, Department, Role, User } from "@/types/institution";
+import { 
+  Institution, 
+  Department, 
+  Role, 
+  User, 
+  InstitutionStore,
+  InstitutionState,
+  InstitutionActions,
+  DepartmentFormData,
+  RoleFormData,
+  UserFormData,
+  FilterConfig,
+  SortConfig,
+  ApiResponse,
+  PaginatedResponse
+} from "@/types/institution";
 
-type InstitutionStore = {
-  // State
-  institution: Institution | null;
-  users: User[];
-  loading: boolean;
-  error: string | null;
+// Utility functions for data transformation
+const transformInstitutionData = (data: any): Institution => ({
+  id: data.id,
+  name: data.name,
+  domain: data.domain,
+  email: data.email,
+  type: data.type,
+  logoUrl: data.logoUrl,
+  phone: data.phone,
+  accreditationNumber: data.accreditationNumber,
+  establishedYear: data.establishedYear,
+  timezone: data.timezone,
+  currency: data.currency,
+  address: data.address,
+  city: data.city,
+  county: data.county,
+  country: data.country,
+  status: data.status,
+  createdAt: data.createdAt,
+  updatedAt: data.updatedAt,
+  createdBy: data.createdBy,
+  _count: data._count,
+});
+
+const transformDepartmentData = (data: any): Department => ({
+  id: data.id,
+  name: data.name,
+  code: data.code,
+  description: data.description,
+  hod: data.hod ? {
+    id: data.hod.id,
+    email: data.hod.email,
+    firstName: data.hod.firstName,
+    lastName: data.hod.lastName,
+    phone: data.hod.phone,
+    avatar: data.hod.avatar,
+    departmentId: data.hod.departmentId,
+    isActive: data.hod.isActive,
+    isVerified: data.hod.isVerified,
+    lastLoginAt: data.hod.lastLoginAt,
+    tenantId: data.hod.tenantId,
+    createdAt: data.hod.createdAt,
+    updatedAt: data.hod.updatedAt,
+    createdBy: data.hod.createdBy,
+    roles: data.hod.roles || [],
+  } : undefined,
+  tenantId: data.tenantId,
+  isActive: data.isActive,
+  createdAt: data.createdAt,
+  updatedAt: data.updatedAt,
+  createdBy: data.createdBy,
+});
+
+const transformRoleData = (data: any): Role => ({
+  id: data.id,
+  name: data.name,
+  description: data.description,
+  permissions: data.permissions || [],
+  tenantId: data.tenantId,
+  isSystemRole: data.isSystemRole,
+  isActive: data.isActive,
+  createdAt: data.createdAt,
+  updatedAt: data.updatedAt,
+  createdBy: data.createdBy,
+});
+
+const transformUserData = (data: any): User => ({
+  id: data.id,
+  email: data.email,
+  firstName: data.firstName,
+  lastName: data.lastName,
+  phone: data.phone,
+  avatar: data.avatar,
+  departmentId: data.departmentId,
+  department: data.department ? transformDepartmentData(data.department) : undefined,
+  roles: data.roles || data.userRoles?.map((ur: any) => transformRoleData(ur.role)) || [],
+  isActive: data.isActive,
+  isVerified: data.isVerified,
+  lastLoginAt: data.lastLoginAt,
+  tenantId: data.tenantId,
+  createdAt: data.createdAt,
+  updatedAt: data.updatedAt,
+  createdBy: data.createdBy,
+});
+
+// Error handling utility
+const handleApiError = (error: any, defaultMessage: string): string => {
+  console.error('API Error:', error);
   
-  // Actions
-  setInstitution: (institution: Institution | null) => void;
-  setUsers: (users: User[]) => void;
-  setLoading: (loading: boolean) => void;
-  setError: (error: string | null) => void;
+  if (error.response?.data?.message) {
+    return error.response.data.message;
+  }
   
-  // Data fetching
-  fetchInstitutionDetails: (tenantId: string) => Promise<void>;
+  if (error.response?.data?.error) {
+    return error.response.data.error;
+  }
   
-  // Department management
-  addDepartment: (tenantId: string, data: any) => Promise<void>;
-  updateDepartment: (departmentId: string, data: any) => Promise<void>;
-  deleteDepartment: (tenantId: string, departmentId: string) => Promise<void>;
+  if (error.message) {
+    return error.message;
+  }
   
-  // Role management
-  addRole: (tenantId: string, data: any) => Promise<void>;
-  updateRole: (roleId: string, data: any) => Promise<void>;
-  deleteRole: (tenantId: string, roleId: string) => Promise<void>;
-  
-  // User management
-  addUser: (tenantId: string, data: any) => Promise<void>;
-  updateUser: (userId: string, data: any) => Promise<void>;
-  deleteUser: (tenantId: string, userId: string) => Promise<void>;
-  
-  // Reset
-  reset: () => void;
+  return defaultMessage;
 };
 
-export const useInstitutionStore = create<InstitutionStore>((set, get) => ({
-  // Initial state
+// Initial state
+const initialState: InstitutionState = {
   institution: null,
   users: [],
+  departments: [],
+  roles: [],
   loading: false,
   error: null,
-
-  // Setters
-  setInstitution: (institution) => set({ institution }),
-  setUsers: (users) => set({ users }),
-  setLoading: (loading) => set({ loading }),
-  setError: (error) => set({ error }),
-
-  // Fetch institution details
-  fetchInstitutionDetails: async (tenantId: string) => {
-    set({ loading: true, error: null });
-    try {
-      console.log('Fetching institution details for tenant:', tenantId);
-      const response = await api.get(`/tenants/${tenantId}/details`);
-      console.log('Institution details response:', response.data);
-      
-      const instData = response.data.details;
-      
-      // Map API data to existing types
-      const mappedDepartments: Department[] = (instData.departments ?? []).map((dept: any) => ({
-        id: dept.id,
-        name: dept.name,
-        code: dept.code || '',
-        head: dept.hod ? {
-          id: dept.hod.id,
-          email: dept.hod.email,
-          firstName: dept.hod.firstName,
-          lastName: dept.hod.lastName,
-        } : undefined,
-      }));
-      
-      const mappedRoles: Role[] = (instData.roles ?? []).map((role: any) => ({
-        id: role.id,
-        name: role.name,
-        description: role.description,
-      }));
-      
-      const mappedUsers: User[] = (instData.users ?? []).map((user: any) => ({
-        id: user.id,
-        email: user.email,
-        firstName: user.firstName,
-        lastName: user.lastName,
-        roleIds: user.userRoles?.map((ur: any) => ur.roleId) || [],
-        departmentId: user.departmentId,
-      }));
-      
-      const institution: Institution = {
-        id: instData.id,
-        name: instData.name,
-        domain: instData.domain,
-        email: instData.email,
-        logoUrl: instData.logoUrl,
-        address: instData.address || '',
-        city: instData.city || '',
-        country: instData.country || '',
-        phone: instData.phone || '',
-        status: instData.status === 'ACTIVE' ? 'Active' : 'Inactive',
-        departments: mappedDepartments,
-        roles: mappedRoles,
-      };
-      
-      set({ 
-        institution, 
-        users: mappedUsers,
-        loading: false,
-        error: null 
-      });
-    } catch (error: any) {
-      console.error('Error fetching institution details:', error);
-      const errorMessage = error.response?.data?.message || error.message || 'Failed to load institution data';
-      set({ error: errorMessage, loading: false });
-      toast.error(errorMessage);
-    }
+  filters: [],
+  sortConfig: { key: 'createdAt', direction: 'desc' },
+  pagination: {
+    page: 1,
+    limit: 10,
+    total: 0,
   },
+};
 
-  // Department management
-  addDepartment: async (tenantId: string, data: any) => {
-    try {
-      console.log('Adding department:', data);
-      // Remove tenantId from data since backend will extract it from authenticated user
-      const { tenantId: _, ...departmentData } = data;
-      const response = await api.post('/departments', departmentData);
-      console.log('Add department response:', response.data);
-      
-      const newDept = response.data.department;
-      const department: Department = {
-        id: newDept.id,
-        name: newDept.name,
-        code: newDept.code || '',
-        head: newDept.hod ? {
-          id: newDept.hod.id,
-          email: newDept.hod.email,
-          firstName: newDept.hod.firstName,
-          lastName: newDept.hod.lastName,
-        } : undefined,
-      };
-      
-      set((state) => ({
-        institution: state.institution ? {
-          ...state.institution,
-          departments: [...(state.institution.departments || []), department],
-        } : null,
-      }));
-      
-      toast.success('Department added successfully');
-    } catch (error: any) {
-      console.error('Error adding department:', error);
-      const errorMessage = error.response?.data?.message || error.message || 'Failed to add department';
-      toast.error(errorMessage);
-      throw new Error(errorMessage);
+export const useInstitutionStore = create<InstitutionStore>()(
+  devtools(
+    subscribeWithSelector((set, get) => ({
+      ...initialState,
+
+      // Data fetching
+      fetchInstitutionDetails: async (tenantId: string) => {
+        set({ loading: true, error: null });
+        
+        try {
+          const response = await api.get(`/tenants/${tenantId}/details`);
+          const instData = response.data.details;
+          
+          const institution = transformInstitutionData(instData);
+          const departments = (instData.departments || []).map(transformDepartmentData);
+          const roles = (instData.roles || []).map(transformRoleData);
+          const users = (instData.users || []).map(transformUserData);
+          
+          set({
+            institution,
+            departments,
+            roles,
+            users,
+            loading: false,
+            error: null,
+          });
+          
+          toast.success('Institution data loaded successfully');
+        } catch (error: any) {
+          const errorMessage = handleApiError(error, 'Failed to load institution data');
+          set({ error: errorMessage, loading: false });
+          toast.error(errorMessage);
+        }
+      },
+
+      refreshData: async () => {
+        const { institution } = get();
+        if (institution?.id) {
+          await get().fetchInstitutionDetails(institution.id);
+        }
+      },
+
+      // Department management
+      createDepartment: async (data: DepartmentFormData) => {
+        set({ loading: true, error: null });
+        
+        try {
+          const response = await api.post('/departments', data);
+          const newDepartment = transformDepartmentData(response.data.department);
+          
+          set((state) => ({
+            departments: [...state.departments, newDepartment],
+            loading: false,
+            error: null,
+          }));
+          
+          toast.success('Department created successfully');
+        } catch (error: any) {
+          const errorMessage = handleApiError(error, 'Failed to create department');
+          set({ error: errorMessage, loading: false });
+          toast.error(errorMessage);
+          throw new Error(errorMessage);
+        }
+      },
+
+      updateDepartment: async (id: string, data: Partial<DepartmentFormData>) => {
+        set({ loading: true, error: null });
+        
+        try {
+          const response = await api.put(`/departments/${id}`, data);
+          const updatedDepartment = transformDepartmentData(response.data.department);
+          
+          set((state) => ({
+            departments: state.departments.map((dept) =>
+              dept.id === id ? updatedDepartment : dept
+            ),
+            loading: false,
+            error: null,
+          }));
+          
+          toast.success('Department updated successfully');
+        } catch (error: any) {
+          const errorMessage = handleApiError(error, 'Failed to update department');
+          set({ error: errorMessage, loading: false });
+          toast.error(errorMessage);
+          throw new Error(errorMessage);
+        }
+      },
+
+      deleteDepartment: async (id: string) => {
+        set({ loading: true, error: null });
+        
+        try {
+          await api.delete(`/departments/${id}`);
+          
+          set((state) => ({
+            departments: state.departments.filter((dept) => dept.id !== id),
+            loading: false,
+            error: null,
+          }));
+          
+          toast.success('Department deleted successfully');
+        } catch (error: any) {
+          const errorMessage = handleApiError(error, 'Failed to delete department');
+          set({ error: errorMessage, loading: false });
+          toast.error(errorMessage);
+          throw new Error(errorMessage);
+        }
+      },
+
+      // Role management
+      createRole: async (data: RoleFormData) => {
+        set({ loading: true, error: null });
+        
+        try {
+          const response = await api.post('/roles/roles', data);
+          const newRole = transformRoleData(response.data.role);
+          
+          set((state) => ({
+            roles: [...state.roles, newRole],
+            loading: false,
+            error: null,
+          }));
+          
+          toast.success('Role created successfully');
+        } catch (error: any) {
+          const errorMessage = handleApiError(error, 'Failed to create role');
+          set({ error: errorMessage, loading: false });
+          toast.error(errorMessage);
+          throw new Error(errorMessage);
+        }
+      },
+
+      updateRole: async (id: string, data: Partial<RoleFormData>) => {
+        set({ loading: true, error: null });
+        
+        try {
+          const response = await api.put(`/roles/roles/${id}`, data);
+          const updatedRole = transformRoleData(response.data.role);
+          
+          set((state) => ({
+            roles: state.roles.map((role) =>
+              role.id === id ? updatedRole : role
+            ),
+            loading: false,
+            error: null,
+          }));
+          
+          toast.success('Role updated successfully');
+        } catch (error: any) {
+          const errorMessage = handleApiError(error, 'Failed to update role');
+          set({ error: errorMessage, loading: false });
+          toast.error(errorMessage);
+          throw new Error(errorMessage);
+        }
+      },
+
+      deleteRole: async (id: string) => {
+        set({ loading: true, error: null });
+        
+        try {
+          await api.delete(`/roles/roles/${id}`);
+          
+          set((state) => ({
+            roles: state.roles.filter((role) => role.id !== id),
+            loading: false,
+            error: null,
+          }));
+          
+          toast.success('Role deleted successfully');
+        } catch (error: any) {
+          const errorMessage = handleApiError(error, 'Failed to delete role');
+          set({ error: errorMessage, loading: false });
+          toast.error(errorMessage);
+          throw new Error(errorMessage);
+        }
+      },
+
+      // User management
+      createUser: async (data: UserFormData) => {
+        set({ loading: true, error: null });
+        
+        try {
+          const { institution } = get();
+          if (!institution?.id) {
+            throw new Error('No institution context found');
+          }
+          
+          const response = await api.post(`/tenants/users`, data);
+          const newUser = transformUserData(response.data.user);
+          
+          set((state) => ({
+            users: [...state.users, newUser],
+            loading: false,
+            error: null,
+          }));
+          
+          toast.success('User created successfully');
+        } catch (error: any) {
+          const errorMessage = handleApiError(error, 'Failed to create user');
+          set({ error: errorMessage, loading: false });
+          toast.error(errorMessage);
+          throw new Error(errorMessage);
+        }
+      },
+
+      updateUser: async (id: string, data: Partial<UserFormData>) => {
+        set({ loading: true, error: null });
+        
+        try {
+          const response = await api.put(`/users/users/${id}`, data);
+          const updatedUser = transformUserData(response.data.user);
+          
+          set((state) => ({
+            users: state.users.map((user) =>
+              user.id === id ? updatedUser : user
+            ),
+            loading: false,
+            error: null,
+          }));
+          
+          toast.success('User updated successfully');
+        } catch (error: any) {
+          const errorMessage = handleApiError(error, 'Failed to update user');
+          set({ error: errorMessage, loading: false });
+          toast.error(errorMessage);
+          throw new Error(errorMessage);
+        }
+      },
+
+      deleteUser: async (id: string) => {
+        set({ loading: true, error: null });
+        
+        try {
+          await api.delete(`/users/users/${id}`);
+          
+          set((state) => ({
+            users: state.users.filter((user) => user.id !== id),
+            loading: false,
+            error: null,
+          }));
+          
+          toast.success('User deleted successfully');
+        } catch (error: any) {
+          const errorMessage = handleApiError(error, 'Failed to delete user');
+          set({ error: errorMessage, loading: false });
+          toast.error(errorMessage);
+          throw new Error(errorMessage);
+        }
+      },
+
+      // UI state management
+      setLoading: (loading: boolean) => set({ loading }),
+      setError: (error: string | null) => set({ error }),
+      setFilters: (filters: FilterConfig[]) => set({ filters }),
+      setSortConfig: (sortConfig: SortConfig) => set({ sortConfig }),
+      setPagination: (pagination) => set((state) => ({
+        pagination: { ...state.pagination, ...pagination }
+      })),
+
+      // Reset
+      reset: () => set(initialState),
+    })),
+    {
+      name: 'institution-store',
+      enabled: process.env.NODE_ENV === 'development',
     }
-  },
+  )
+);
 
-  updateDepartment: async (departmentId: string, data: any) => {
-    try {
-      console.log('Updating department:', departmentId, data);
-      const response = await api.put(`/departments/${departmentId}`, data);
-      console.log('Update department response:', response.data);
-      
-      const updatedDept = response.data.department;
-      const department: Department = {
-        id: updatedDept.id,
-        name: updatedDept.name,
-        code: updatedDept.code || '',
-        head: updatedDept.hod ? {
-          id: updatedDept.hod.id,
-          email: updatedDept.hod.email,
-          firstName: updatedDept.hod.firstName,
-          lastName: updatedDept.hod.lastName,
-        } : undefined,
-      };
-      
-      set((state) => ({
-        institution: state.institution ? {
-          ...state.institution,
-          departments: (state.institution.departments || []).map((dept) =>
-            dept.id === departmentId ? department : dept
-          ),
-        } : null,
-      }));
-      
-      toast.success('Department updated successfully');
-    } catch (error: any) {
-      console.error('Error updating department:', error);
-      const errorMessage = error.response?.data?.message || error.message || 'Failed to update department';
-      toast.error(errorMessage);
-      throw new Error(errorMessage);
-    }
-  },
-
-  deleteDepartment: async (tenantId: string, departmentId: string) => {
-    try {
-      console.log('Deleting department:', departmentId);
-      await api.delete(`/tenants/${tenantId}/departments/${departmentId}`);
-      
-      set((state) => ({
-        institution: state.institution ? {
-          ...state.institution,
-          departments: (state.institution.departments || []).filter((dept) => dept.id !== departmentId),
-        } : null,
-      }));
-      
-      toast.success('Department deleted successfully');
-    } catch (error: any) {
-      console.error('Error deleting department:', error);
-      const errorMessage = error.response?.data?.message || error.message || 'Failed to delete department';
-      toast.error(errorMessage);
-      throw new Error(errorMessage);
-    }
-  },
-
-  // Role management
-  addRole: async (tenantId: string, data: any) => {
-    try {
-      console.log('Adding role:', data);
-      // Remove tenantId from data since backend will extract it from authenticated user
-      const { tenantId: _, ...roleData } = data;
-      const response = await api.post('/roles/roles', roleData);
-      console.log('Add role response:', response.data);
-      
-      const newRole = response.data.role;
-      const role: Role = {
-        id: newRole.id,
-        name: newRole.name,
-        description: newRole.description,
-      };
-      
-      set((state) => ({
-        institution: state.institution ? {
-          ...state.institution,
-          roles: [...(state.institution.roles || []), role],
-        } : null,
-      }));
-      
-      toast.success('Role added successfully');
-    } catch (error: any) {
-      console.error('Error adding role:', error);
-      const errorMessage = error.response?.data?.message || error.message || 'Failed to add role';
-      toast.error(errorMessage);
-      throw new Error(errorMessage);
-    }
-  },
-
-  updateRole: async (roleId: string, data: any) => {
-    try {
-      console.log('Updating role:', roleId, data);
-      const response = await api.put(`/roles/roles/${roleId}`, data);
-      console.log('Update role response:', response.data);
-      
-      const updatedRole = response.data.role;
-      const role: Role = {
-        id: updatedRole.id,
-        name: updatedRole.name,
-        description: updatedRole.description,
-      };
-      
-      set((state) => ({
-        institution: state.institution ? {
-          ...state.institution,
-          roles: (state.institution.roles || []).map((r) => 
-            r.id === roleId ? role : r
-          ),
-        } : null,
-      }));
-      
-      toast.success('Role updated successfully');
-    } catch (error: any) {
-      console.error('Error updating role:', error);
-      const errorMessage = error.response?.data?.message || error.message || 'Failed to update role';
-      toast.error(errorMessage);
-      throw new Error(errorMessage);
-    }
-  },
-
-  deleteRole: async (tenantId: string, roleId: string) => {
-    try {
-      console.log('Deleting role:', roleId);
-      await api.delete(`/roles/roles/${roleId}`);
-      
-      set((state) => ({
-        institution: state.institution ? {
-          ...state.institution,
-          roles: (state.institution.roles || []).filter((role) => role.id !== roleId),
-        } : null,
-      }));
-      
-      toast.success('Role deleted successfully');
-    } catch (error: any) {
-      console.error('Error deleting role:', error);
-      const errorMessage = error.response?.data?.message || error.message || 'Failed to delete role';
-      toast.error(errorMessage);
-      throw new Error(errorMessage);
-    }
-  },
-
-  // User management
-  addUser: async (tenantId: string, data: any) => {
-    try {
-      console.log('Adding user:', data);
-      // Remove tenantId from data since backend will extract it from authenticated user
-      const { tenantId: _, ...userData } = data;
-      const response = await api.post('/tenants/users', userData);
-      console.log('Add user response:', response.data);
-      
-      const newUser = response.data.user;
-      const user: User = {
-        id: newUser.id,
-        email: newUser.email,
-        firstName: newUser.firstName,
-        lastName: newUser.lastName,
-        roleIds: newUser.userRoles?.map((ur: any) => ur.roleId) || [],
-        departmentId: newUser.departmentId,
-      };
-      
-      set((state) => ({
-        users: [...state.users, user],
-      }));
-      
-      toast.success('User added successfully');
-    } catch (error: any) {
-      console.error('Error adding user:', error);
-      const errorMessage = error.response?.data?.message || error.message || 'Failed to add user';
-      toast.error(errorMessage);
-      throw new Error(errorMessage);
-    }
-  },
-
-  updateUser: async (userId: string, data: any) => {
-    try {
-      console.log('Updating user:', userId, data);
-      const response = await api.put(`/users/${userId}`, data);
-      console.log('Update user response:', response.data);
-      
-      const updatedUser = response.data.user;
-      const user: User = {
-        id: updatedUser.id,
-        email: updatedUser.email,
-        firstName: updatedUser.firstName,
-        lastName: updatedUser.lastName,
-        roleIds: updatedUser.userRoles?.map((ur: any) => ur.roleId) || [],
-        departmentId: updatedUser.departmentId,
-      };
-      
-      set((state) => ({
-        users: state.users.map((u) => 
-          u.id === userId ? user : u
-        ),
-      }));
-      
-      toast.success('User updated successfully');
-    } catch (error: any) {
-      console.error('Error updating user:', error);
-      const errorMessage = error.response?.data?.message || error.message || 'Failed to update user';
-      toast.error(errorMessage);
-      throw new Error(errorMessage);
-    }
-  },
-
-  deleteUser: async (tenantId: string, userId: string) => {
-    try {
-      console.log('Deleting user:', userId);
-      await api.delete(`/users/${userId}`);
-      
-      set((state) => ({
-        users: state.users.filter((user) => user.id !== userId),
-      }));
-      
-      toast.success('User deleted successfully');
-    } catch (error: any) {
-      console.error('Error deleting user:', error);
-      const errorMessage = error.response?.data?.message || error.message || 'Failed to delete user';
-      toast.error(errorMessage);
-      throw new Error(errorMessage);
-    }
-  },
-
-  // Reset store
-  reset: () => set({
-    institution: null,
-    users: [],
-    loading: false,
-    error: null,
-  }),
-})); 
+// Selectors for better performance
+export const useInstitutionSelectors = {
+  institution: () => useInstitutionStore((state) => state.institution),
+  users: () => useInstitutionStore((state) => state.users),
+  departments: () => useInstitutionStore((state) => state.departments),
+  roles: () => useInstitutionStore((state) => state.roles),
+  loading: () => useInstitutionStore((state) => state.loading),
+  error: () => useInstitutionStore((state) => state.error),
+  filters: () => useInstitutionStore((state) => state.filters),
+  sortConfig: () => useInstitutionStore((state) => state.sortConfig),
+  pagination: () => useInstitutionStore((state) => state.pagination),
+}; 
