@@ -13,6 +13,7 @@ import { useAuth } from "@/context/auth-context";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
+import { approveDocument, rejectDocument } from "@/api/document";
 
 export default function DocumentDetailsPage({ params }: { params: any }) {
   const { token, user } = useAuth();
@@ -26,14 +27,24 @@ export default function DocumentDetailsPage({ params }: { params: any }) {
   const [reason, setReason] = useState("");
   const [showPdfModal, setShowPdfModal] = useState(false);
   const [pdfModalDocId, setPdfModalDocId] = useState<string | null>(null);
+  const [reviewComment, setReviewComment] = useState("");
+  const [reviewLoading, setReviewLoading] = useState(false);
+  const [reviewError, setReviewError] = useState<string | null>(null);
+  const [reviewSuccess, setReviewSuccess] = useState<string | null>(null);
 
-  const isPrincipal = user?.roles?.includes("Principal");
+  const isPrincipal = Array.isArray(user?.roles)
+    ? user.roles.some(
+        (role) =>
+          (typeof role === "string" && role.toUpperCase() === "PRINCIPAL") ||
+          (typeof role === "object" && role.name && role.name.toUpperCase() === "PRINCIPAL")
+      )
+    : false;
   const canReview = isPrincipal && document?.status === "UNDER_REVIEW";
 
   const handleAction = async (action: "approve" | "reject") => {
     setActionLoading(true);
     try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000"}/api/documents/${documentId}/${action === "approve" ? "approve" : "reject"}`, {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000"}/documents/${documentId}/${action === "approve" ? "approve" : "reject"}`, {
         method: "PATCH",
         headers: {
           Authorization: `Bearer ${token}`,
@@ -51,6 +62,25 @@ export default function DocumentDetailsPage({ params }: { params: any }) {
       toast.error(err.message || `Failed to ${action} document`);
     } finally {
       setActionLoading(false);
+    }
+  };
+
+  const handleReviewAction = async (action: "approve" | "reject") => {
+    setReviewLoading(true);
+    setReviewError(null);
+    setReviewSuccess(null);
+    try {
+      const updatedDocument = action === "approve" 
+        ? await approveDocument(document.id, reviewComment, token)
+        : await rejectDocument(document.id, reviewComment, token);
+      
+      setReviewSuccess(`Document ${action === "approve" ? "approved" : "rejected"} successfully!`);
+      // Refresh the document data
+      window.location.reload();
+    } catch (err: any) {
+      setReviewError(err.message || `Failed to ${action} document`);
+    } finally {
+      setReviewLoading(false);
     }
   };
 
@@ -138,7 +168,8 @@ export default function DocumentDetailsPage({ params }: { params: any }) {
                       <button
                         className="text-blue-600 hover:underline font-medium"
                         onClick={() => {
-                          setPdfModalDocId(document.currentVersion.id);
+                          console.log('Opening PDF modal with document id:', document.id, 'currentVersion id:', document.currentVersion.id);
+                          setPdfModalDocId(document.id);
                           setShowPdfModal(true);
                         }}
                       >
@@ -179,8 +210,13 @@ export default function DocumentDetailsPage({ params }: { params: any }) {
                           <button
                             className="text-blue-600 hover:underline font-medium"
                             onClick={() => {
-                              setPdfModalDocId(v.id);
-                              setShowPdfModal(true);
+                              if (v.id) {
+                                console.log('Opening PDF modal with document id:', document.id, 'version id:', v.id);
+                                setPdfModalDocId(document.id);
+                                setShowPdfModal(true);
+                              } else {
+                                alert('No file available for this version.');
+                              }
                             }}
                           >
                             View
@@ -238,31 +274,35 @@ export default function DocumentDetailsPage({ params }: { params: any }) {
           <div className="text-gray-400 italic">Audit trail coming soon.</div>
         </TabsContent>
       </Tabs>
+
+      {/* Principal Review Panel */}
       {canReview && (
-        <div className="mt-8 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg">
+        <div className="mt-8 p-6 bg-gray-50 dark:bg-gray-800 rounded-lg shadow space-y-4">
           <h2 className="text-lg font-semibold mb-2">Review Document</h2>
           <Textarea
-            value={reason}
-            onChange={e => setReason(e.target.value)}
+            value={reviewComment}
+            onChange={e => setReviewComment(e.target.value)}
             placeholder="Add a comment or reason (required)"
             rows={3}
-            className="mb-4"
+            className="w-full p-2 border rounded focus:outline-none focus:ring focus:border-blue-400 bg-white dark:bg-gray-900"
             required
           />
+          {reviewError && <div className="text-red-500 text-sm">{reviewError}</div>}
+          {reviewSuccess && <div className="text-green-600 text-sm">{reviewSuccess}</div>}
           <div className="flex gap-3">
             <Button
               variant="destructive"
-              disabled={actionLoading || !reason.trim()}
-              onClick={() => handleAction("reject")}
+              disabled={reviewLoading || !reviewComment.trim()}
+              onClick={() => handleReviewAction("reject")}
             >
-              {actionLoading ? "Processing..." : "Decline"}
+              {reviewLoading ? "Processing..." : "Decline"}
             </Button>
             <Button
               variant="default"
-              disabled={actionLoading || !reason.trim()}
-              onClick={() => handleAction("approve")}
+              disabled={reviewLoading || !reviewComment.trim()}
+              onClick={() => handleReviewAction("approve")}
             >
-              {actionLoading ? "Processing..." : "Approve"}
+              {reviewLoading ? "Processing..." : "Approve"}
             </Button>
           </div>
         </div>

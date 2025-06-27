@@ -105,9 +105,9 @@ export default function DocumentsPage() {
           </Suspense>
         </div> */}
 
-        <Suspense fallback={null}>
+        {/* <Suspense fallback={null}>
           <ChatsCard />
-        </Suspense>
+        </Suspense> */}
       </div>
     </>
   );

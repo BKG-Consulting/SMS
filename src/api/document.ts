@@ -32,3 +32,43 @@ export async function fetchSecurePdfUrl(documentId: string, token: string): Prom
   const data = await res.json();
   return data.url;
 }
+
+export async function approveDocument(documentId: string, comment: string, token: string): Promise<Document> {
+  const res = await fetch(
+    `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000"}/api/documents/${documentId}/approve`,
+    {
+      method: "PATCH",
+      headers: { 
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ comment })
+    }
+  );
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || "Failed to approve document");
+  }
+  const data = await res.json();
+  return data.document as Document;
+}
+
+export async function rejectDocument(documentId: string, comment: string, token: string): Promise<Document> {
+  const res = await fetch(
+    `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000"}/api/documents/${documentId}/reject`,
+    {
+      method: "PATCH",
+      headers: { 
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ comment })
+    }
+  );
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || "Failed to reject document");
+  }
+  const data = await res.json();
+  return data.document as Document;
+}

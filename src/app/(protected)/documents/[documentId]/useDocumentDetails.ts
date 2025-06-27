@@ -13,15 +13,15 @@ export function useDocumentDetails(documentId: string | null, token: string | nu
     setLoading(true);
     setError(null);
     Promise.all([
-      fetch(`${API_BASE_URL}/api/documents/${documentId}`, {
+      fetch(`${API_BASE_URL}/documents/${documentId}`, {
         headers: { Authorization: `Bearer ${token}` },
         cache: "no-store",
       }).then(r => r.ok ? r.json() : Promise.reject(r)),
-      fetch(`${API_BASE_URL}/api/documents/${documentId}/versions`, {
+      fetch(`${API_BASE_URL}/documents/${documentId}/versions`, {
         headers: { Authorization: `Bearer ${token}` },
         cache: "no-store",
       }).then(r => r.ok ? r.json() : Promise.reject(r)),
-      fetch(`${API_BASE_URL}/api/documents/${documentId}/change-requests`, {
+      fetch(`${API_BASE_URL}/documents/${documentId}/change-requests`, {
         headers: { Authorization: `Bearer ${token}` },
         cache: "no-store",
       }).then(r => r.ok ? r.json() : Promise.reject(r)),

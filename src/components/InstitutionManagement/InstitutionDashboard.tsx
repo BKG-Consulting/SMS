@@ -71,8 +71,18 @@ export function InstitutionDashboard({ tenantId, className = '' }: InstitutionDa
   const loading = useInstitutionSelectors.loading();
   const error = useInstitutionSelectors.error();
 
+  // Ensure all users have a 'roles' array mapped from 'userRoles' if needed
+  const normalizedUsers = useMemo(() => {
+    return users.map(u => {
+      if (!u.roles && u.userRoles) {
+        return { ...u, roles: u.userRoles.map(ur => ur.role) };
+      }
+      return u;
+    });
+  }, [users]);
+
   // Computed values using useMemo to avoid infinite loops
-  const activeUsers = useMemo(() => users.filter(user => user.isActive), [users]);
+  const activeUsers = useMemo(() => normalizedUsers.filter(user => user.isActive), [normalizedUsers]);
   const activeDepartments = useMemo(() => departments.filter(dept => dept.isActive), [departments]);
   const activeRoles = useMemo(() => roles.filter(role => role.isActive), [roles]);
   const systemRoles = useMemo(() => roles.filter(role => role.isSystemRole), [roles]);
@@ -80,10 +90,12 @@ export function InstitutionDashboard({ tenantId, className = '' }: InstitutionDa
 
   // HOD candidates: users with HOD role and active
   const hodCandidates = useMemo(() => {
-    const hodRole = roles.find(r => r.name === 'HOD');
+    const hodRole = roles.find(r => r.name.trim().toUpperCase() === 'HOD');
     if (!hodRole) return [];
-    return users.filter(u => u.roles.some(r => r.id === hodRole.id) && u.isActive);
-  }, [users, roles]);
+    return normalizedUsers.filter(u =>
+      u.roles && u.roles.some(r => r.id === hodRole.id) && u.isActive
+    );
+  }, [normalizedUsers, roles]);
 
   // Store actions
   const {
@@ -280,10 +292,10 @@ export function InstitutionDashboard({ tenantId, className = '' }: InstitutionDa
 
   // HOD candidates for a department
   const getEligibleHodCandidates = (dept: DepartmentType) => {
-    const hodRole = roles.find(r => r.name === 'HOD');
+    const hodRole = roles.find(r => r.name.trim().toUpperCase() === 'HOD');
     if (!hodRole) return [];
-    return users.filter(u =>
-      u.roles.some(r => r.id === hodRole.id) &&
+    return normalizedUsers.filter(u =>
+      u.roles && u.roles.some(r => r.id === hodRole.id) &&
       u.isActive &&
       u.departmentId === dept.id &&
       (!dept.hod || u.id !== dept.hod.id)
