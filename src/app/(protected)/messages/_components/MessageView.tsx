@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Message } from "./MessageList";
+import Link from "next/link";
 
 interface MessageViewProps {
   message: Message | null;
@@ -212,6 +213,17 @@ export function MessageView({
               {formatDate(message.timestamp)}
             </div>
           </div>
+
+          {/* Audit Link Button */}
+          {message.metadata?.link && (
+            <div className="mb-4">
+              <Link href={message.metadata.link} legacyBehavior>
+                <a className="inline-block px-4 py-2 bg-primary text-white rounded hover:bg-primary/90 transition">
+                  View Audit
+                </a>
+              </Link>
+            </div>
+          )}
 
           {/* Sender Info */}
           <div className="flex items-start gap-4 mb-6 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg">

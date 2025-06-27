@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -26,6 +26,8 @@ import { useAuditStore } from "@/store/auditStore";
 import { useAuthStore } from "@/store/authStore";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription, DialogClose } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { io, Socket } from "socket.io-client";
+import { Input } from "@/components/ui/input";
 
 
 interface AuditManagementClientProps {
@@ -36,6 +38,8 @@ interface AuditManagementClientProps {
   initialAudit: any;
   initialProgram: any;
 }
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
 export default function AuditManagementClient({ params, initialAudit, initialProgram }: AuditManagementClientProps) {
   const router = useRouter();
@@ -56,12 +60,19 @@ export default function AuditManagementClient({ params, initialAudit, initialPro
   const [isApproveModalOpen, setIsApproveModalOpen] = useState(false);
   const [approvalComment, setApprovalComment] = useState("");
   const [isApproving, setIsApproving] = useState(false);
+  const [declineReason, setDeclineReason] = useState("");
+  const [responding, setResponding] = useState(false);
+  const socketRef = useRef<Socket | null>(null);
 
   const userRoles = currentUser?.roles?.map((r: any) => r.name) || [];
   const isMR = userRoles.includes('MR');
   const isPrincipal = userRoles.includes('Principal');
   const canEdit = isMR && (program?.status === 'DRAFT' || program?.status === 'APPROVED');
   const isUnderReview = program?.status === 'UNDER_REVIEW';
+
+  // Find current user's team membership
+  const myTeamMembership = audit?.teamMembers?.find((m: any) => m.user.id === currentUser?.id);
+  const hasPendingAppointment = myTeamMembership && myTeamMembership.status === "PENDING";
 
   // Hydrate zustand store on mount
   useEffect(() => {
@@ -148,6 +159,62 @@ export default function AuditManagementClient({ params, initialAudit, initialPro
       setIsApproving(false);
     }
   };
+
+  // Respond to appointment
+  const handleRespond = async (status: "ACCEPTED" | "DECLINED") => {
+    try {
+      setResponding(true);
+      await auditProgramService.respondToTeamAppointment(audit.id, currentUser.id, status, status === "DECLINED" ? declineReason : undefined);
+      toast.success(`You have ${status === "ACCEPTED" ? "accepted" : "declined"} the appointment.`);
+      setDeclineReason("");
+      await refreshData();
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || "Failed to respond to appointment.");
+    } finally {
+      setResponding(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!audit?.id || !currentUser?.id || !accessToken) return;
+
+    // Clean up previous socket
+    if (socketRef.current) {
+      socketRef.current.disconnect();
+    }
+
+    // Connect to socket
+    const socket = io(API_URL, {
+      query: {
+        tenantId: currentUser.tenantId,
+        userId: currentUser.id,
+      },
+      auth: { token: accessToken },
+      transports: ["websocket"],
+      reconnection: true,
+    });
+
+    socketRef.current = socket;
+
+    // Join the audit room
+    socket.emit("join", { room: `audit:${audit.id}` });
+
+    // Listen for team appointment responses
+    socket.on("teamAppointmentResponded", (data) => {
+      if (data.auditId === audit.id) {
+        fetchData();
+        toast.info(
+          `Team member ${data.teamMember.user.firstName} ${data.teamMember.user.lastName} has ${data.status === "ACCEPTED" ? "accepted" : "declined"} their appointment.`
+        );
+      }
+    });
+
+    return () => {
+      if (socketRef.current) {
+        socketRef.current.disconnect();
+      }
+    };
+  }, [audit?.id, currentUser?.id, accessToken, fetchData]);
 
   // Wait for hydration before rendering or making API calls
   if (!hydrated) {
@@ -284,6 +351,66 @@ export default function AuditManagementClient({ params, initialAudit, initialPro
               <AlertTriangle className="h-4 w-4" />
               Decline Program
             </Button>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Pending Appointment Response */}
+      {hasPendingAppointment && (
+        <Card className="border-blue-200 bg-blue-50">
+          <CardContent className="pt-6">
+            <div className="flex flex-col gap-4">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="h-5 w-5 text-blue-600" />
+                <h3 className="text-lg font-semibold text-blue-900">
+                  Team Appointment Pending Response
+                </h3>
+              </div>
+              <p className="text-blue-800">
+                You have been appointed as a {myTeamMembership?.role === "TEAM_LEADER" ? "Team Leader" : "Team Member"} for this audit. 
+                Please accept or decline this appointment.
+              </p>
+              <div className="flex flex-col sm:flex-row gap-3 items-start">
+                <Button
+                  onClick={() => handleRespond("ACCEPTED")}
+                  disabled={responding}
+                  className="bg-green-600 hover:bg-green-700"
+                >
+                  {responding ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Accepting...
+                    </>
+                  ) : (
+                    "Accept Appointment"
+                  )}
+                </Button>
+                <div className="flex flex-col sm:flex-row gap-2 flex-1">
+                  <Input
+                    type="text"
+                    placeholder="Reason (required if declining)"
+                    value={declineReason}
+                    onChange={e => setDeclineReason(e.target.value)}
+                    disabled={responding}
+                    className="flex-1"
+                  />
+                  <Button
+                    variant="destructive"
+                    onClick={() => handleRespond("DECLINED")}
+                    disabled={responding || !declineReason.trim()}
+                  >
+                    {responding ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Declining...
+                      </>
+                    ) : (
+                      "Decline Appointment"
+                    )}
+                  </Button>
+                </div>
+              </div>
+            </div>
           </CardContent>
         </Card>
       )}

@@ -14,7 +14,7 @@ interface AuthState {
 
 export const useAuthStore = create<AuthState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       accessToken: null,
       user: null,
       isAuthenticated: false,
@@ -26,8 +26,12 @@ export const useAuthStore = create<AuthState>()(
     }),
     {
       name: "auth-storage",
-      onRehydrateStorage: () => (state) => {
-        if (state) state.hydrated = true;
+      onRehydrateStorage: (context) => {
+        return (state, error) => {
+          if (state) {
+            context.setState({ hydrated: true });
+          }
+        };
       },
     }
   )

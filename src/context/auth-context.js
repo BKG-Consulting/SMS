@@ -87,6 +87,7 @@ export const AuthProvider = ({ children }) => {
         setOtpEmail(email);
         setShowOtpModal(true);
         toast.info("Please verify your email with the OTP sent.");
+        setLoading(false);
         return;
       }
       
@@ -104,10 +105,12 @@ export const AuthProvider = ({ children }) => {
       
       setUser({ ...userData, primaryRole });
       router.push(getRedirectRoute(primaryRole));
+      // Only set loading to false after navigation
+      // Use a timeout to ensure the navigation has started
+      setTimeout(() => setLoading(false), 300);
     } catch (error) {
       console.error("Login failed:", error);
       toast.error(error.response?.data?.error?.message || "Login failed. Please check your credentials.");
-    } finally {
       setLoading(false);
     }
   };
@@ -115,20 +118,18 @@ export const AuthProvider = ({ children }) => {
   const logout = async () => {
     setLoading(true);
     try {
-      console.log('Logout attempt');
       await logoutApi();
-      setUser(null);
-      logoutStore();
-      deleteCookie("accessToken");
-      router.push("/sign-in");
     } catch (error) {
-      console.error("Logout failed:", error);
-      setUser(null);
-      logoutStore();
-      deleteCookie("accessToken");
-      router.push("/sign-in");
+      // Log the error but proceed with client-side logout regardless
+      console.error("Logout API call failed, proceeding with client-side logout:", error);
     } finally {
-      setLoading(false);
+      router.replace("/sign-in");
+      setTimeout(() => {
+        logoutStore();
+        setUser(null); // Clear local context user
+        deleteCookie("accessToken");
+        setLoading(false);
+      }, 100);
     }
   };
 

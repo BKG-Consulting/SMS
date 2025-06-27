@@ -4,15 +4,28 @@ import React, { useState, ChangeEvent, FormEvent } from "react";
 import { useAuth } from "@/context/auth-context";
 import { motion } from "framer-motion";
 
+function Spinner() {
+  return (
+    <div className="flex justify-center items-center p-6">
+      <div className="h-8 w-8 animate-spin rounded-full border-4 border-blue-500 border-t-transparent" />
+    </div>
+  );
+}
+
 export default function SigninWithPassword() {
   const [data, setData] = useState({
     email: "",
     password: "",
     remember: false,
   });
-  const [loading, setLoading] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { login } = useAuth();
+  const { login, loading: authLoading } = useAuth();
+
+  // Wait for the AuthProvider to finish its initial check
+  if (authLoading) {
+    return <Spinner />;
+  }
 
   const validateForm = () => {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) {
@@ -38,7 +51,7 @@ export default function SigninWithPassword() {
     e.preventDefault();
     if (!validateForm()) return;
 
-    setLoading(true);
+    setIsSubmitting(true);
     setError(null);
     try {
       await login(data.email, data.password);
@@ -55,7 +68,7 @@ export default function SigninWithPassword() {
       console.log("Signin error:", { message, email: data.email });
       setError(message);
     } finally {
-      setLoading(false);
+      setIsSubmitting(false);
     }
   };
 
@@ -137,11 +150,11 @@ export default function SigninWithPassword() {
       <button
         type="submit"
         className="w-full flex justify-center items-center gap-2 px-4 py-2 bg-blue-600 text-white font-medium rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-        disabled={loading}
-        aria-disabled={loading}
+        disabled={isSubmitting}
+        aria-disabled={isSubmitting}
       >
         Sign In
-        {loading && (
+        {isSubmitting && (
           <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
         )}
       </button>

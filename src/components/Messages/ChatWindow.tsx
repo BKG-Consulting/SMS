@@ -3,6 +3,7 @@ import ChatHeader from "./ChatHeader";
 import MessageList from "./MessageList";
 import MessageInput from "./MessageInput";
 import { Conversation, Message } from "./types";
+import Link from "next/link";
 
 interface ChatWindowProps {
   selectedConversation: Conversation | null;
@@ -44,8 +45,25 @@ const ChatWindow: React.FC<ChatWindowProps> = ({
       </div>
     );
   }
+
+  const isSystemMessage =
+    selectedConversation.subject?.startsWith("Team Appointment:") ||
+    selectedConversation.type === "GENERAL_AUDIT_NOTIFICATION" ||
+    selectedConversation.metadata?.role === "TEAM_LEADER" ||
+    selectedConversation.metadata?.role === "TEAM_MEMBER";
+
   return (
-    <>
+    <div className="relative flex flex-col h-full">
+      {/* View Audit Button if link exists */}
+      {selectedConversation.metadata?.link && (
+        <div className="mb-4">
+          <Link href={selectedConversation.metadata.link}>
+            <a className="inline-block px-4 py-2 bg-primary text-white rounded hover:bg-primary/90 transition">
+              View Audit
+            </a>
+          </Link>
+        </div>
+      )}
       {onBack && (
         <button onClick={onBack} className="mb-2 px-3 py-1 bg-gray-200 rounded">Back to Inbox</button>
       )}
@@ -60,15 +78,17 @@ const ChatWindow: React.FC<ChatWindowProps> = ({
           />
         </div>
         <div className="p-4 border-t border-gray-200 dark:border-gray-700">
-          <MessageInput
-            value={messageInputValue}
-            onChange={onMessageInputChange}
-            onSend={onSendMessage}
-            loading={loading}
-          />
+          {!isSystemMessage && (
+            <MessageInput
+              value={messageInputValue}
+              onChange={onMessageInputChange}
+              onSend={onSendMessage}
+              loading={loading}
+            />
+          )}
         </div>
       </div>
-    </>
+    </div>
   );
 };
 
