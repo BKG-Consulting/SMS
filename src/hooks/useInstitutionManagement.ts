@@ -192,15 +192,19 @@ export function useInstitutionManagement({ tenantId, token }: UseInstitutionMana
   };
 
   const handleSetDepartmentHOD = async (departmentId: string, hodId: string) => {
-    if (!token) throw new Error('Missing token');
+    if (!token || !tenantId) throw new Error('Missing token or tenantId');
     try {
-      const result = await departmentService.setDepartmentHOD(departmentId, hodId, token);
-      setCurrentInstitution((prev) => prev ? {
-        ...prev,
-        departments: (prev.departments || []).map((dept) =>
-          dept.id === departmentId ? { ...dept, hodId, hod: result.department.hod } : dept
-        ),
-      } : null);
+      await departmentService.setDepartmentHOD(departmentId, hodId, token);
+      // Refetch institution details to get updated departments with full HOD info
+      const instData = await fetchInstitutionDetails(tenantId, token);
+      const mappedDepartments = (instData.details.departments ?? []).map((dept: any) => ({
+        ...dept,
+        head: dept.hod,
+      }));
+      setCurrentInstitution({
+        ...instData.details,
+        departments: mappedDepartments,
+      });
       toast.success('HOD updated successfully');
     } catch (err: any) {
       toast.error(err.message || 'Failed to update HOD');

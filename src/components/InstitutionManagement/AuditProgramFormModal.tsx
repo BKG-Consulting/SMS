@@ -386,7 +386,7 @@ export function AuditProgramFormModal({ isOpen, onClose, onSubmit, loading = fal
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-6xl w-full max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-xl">Create New Audit Program</DialogTitle>
           <DialogDescription>

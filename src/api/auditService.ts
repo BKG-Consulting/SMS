@@ -73,3 +73,107 @@ export async function getAuditProgramById(programId: string, token: string) {
   if (!res.ok) throw new Error("Failed to fetch audit program details");
   return res.json();
 }
+
+// --- AUDIT PLANNING MEETING API ---
+
+export async function createPlanningMeeting(auditId: string, data: { scheduledAt?: string; notes?: string }, token: string) {
+  const res = await fetch(`${API_BASE_URL}/audits/${auditId}/planning-meetings`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) throw new Error((await res.json()).message || 'Failed to create planning meeting');
+  return res.json();
+}
+
+export async function getPlanningMeetingsByAudit(auditId: string, token: string) {
+  const res = await fetch(`${API_BASE_URL}/audits/${auditId}/planning-meetings`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) throw new Error((await res.json()).message || 'Failed to fetch planning meetings');
+  return res.json();
+}
+
+export async function getPlanningMeetingById(meetingId: string, token: string) {
+  const res = await fetch(`${API_BASE_URL}/audits/planning-meetings/${meetingId}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) throw new Error((await res.json()).message || 'Failed to fetch planning meeting');
+  return res.json();
+}
+
+export async function updatePlanningMeeting(meetingId: string, data: { scheduledAt?: string; notes?: string }, token: string) {
+  const res = await fetch(`${API_BASE_URL}/audits/planning-meetings/${meetingId}`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) throw new Error((await res.json()).message || 'Failed to update planning meeting');
+  return res.json();
+}
+
+export async function deletePlanningMeeting(meetingId: string, token: string) {
+  const res = await fetch(`${API_BASE_URL}/audits/planning-meetings/${meetingId}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) throw new Error((await res.json()).message || 'Failed to delete planning meeting');
+  return res.json();
+}
+
+export async function addOrUpdateAttendance(meetingId: string, data: { userId: string; present: boolean; remarks?: string }, token: string) {
+  const res = await fetch(`${API_BASE_URL}/audits/planning-meetings/${meetingId}/attendance`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) throw new Error((await res.json()).message || 'Failed to record attendance');
+  return res.json();
+}
+
+export async function getAttendancesByMeeting(meetingId: string, token: string) {
+  const res = await fetch(`${API_BASE_URL}/audits/planning-meetings/${meetingId}/attendance`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) throw new Error((await res.json()).message || 'Failed to fetch attendances');
+  return res.json();
+}
+
+export async function addAgendaItem(meetingId: string, data: { agendaText: string; order: number }, token: string) {
+  const res = await fetch(`${API_BASE_URL}/audits/planning-meetings/${meetingId}/agenda`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) throw new Error((await res.json()).message || 'Failed to add agenda item');
+  return res.json();
+}
+
+export async function getAgendasByMeeting(meetingId: string, token: string) {
+  const res = await fetch(`${API_BASE_URL}/audits/planning-meetings/${meetingId}/agenda`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) throw new Error((await res.json()).message || 'Failed to fetch agendas');
+  return res.json();
+}
+
+export async function deleteAgendaItem(agendaId: string, token: string) {
+  const res = await fetch(`${API_BASE_URL}/audits/planning-meetings/agenda/${agendaId}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) throw new Error((await res.json()).message || 'Failed to delete agenda item');
+  return res.json();
+}

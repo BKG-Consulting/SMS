@@ -13,68 +13,36 @@ export const NAV_DATA: SidebarNavSection[] = [
           {
             title: "Analytics",
             url: "", // Will be set dynamically in the sidebar component based on user role
-            roles: ["SUPER_ADMIN", "SYSTEM_ADMIN", "MR", "USER", "Principal"],
+            roles: ["SUPER_ADMIN", "SYSTEM_ADMIN", "MR", "USER", "Principal", "AUDITOR"],
           },
         ],
       },
       {
         title: "Audit",
         icon: Icons.PieChart,
-        roles: ["SYSTEM_ADMIN", "MR", "Principal"],
+        roles: ["SYSTEM_ADMIN", "MR", "Principal", "AUDITOR"],
         items: [
           {
             title: "Audit Programs",
             url: "/audits",
-            roles: ["SYSTEM_ADMIN", "MR", "Principal"],
+            roles: ["SYSTEM_ADMIN", "MR", "Principal", "AUDITOR"],
           },
-          {
-            title: "Team Leaders",
-            url: "/audit/internal",
-            roles: ["SYSTEM_ADMIN", "MR"],
-          },
-          {
-            title: "General Audit Notification",
-            url: "/audit/external",
-            roles: ["SYSTEM_ADMIN", "MR"],
-          },
+       
         ],
       },
       {
         title: "Document",
         icon: Icons.Folder,
-        roles: ["SYSTEM_ADMIN", "MR", "Principal"],
+        roles: ["SYSTEM_ADMIN", "MR", "Principal", "AUDITOR"],
         items: [
           {
             title: "Document",
             url: "/documents",
-            roles: ["SYSTEM_ADMIN", "MR", "Principal"],
+            roles: ["SYSTEM_ADMIN", "MR", "Principal", "AUDITOR"],
           },
         ],
       },
-      {
-        title: "Non-Conforming Products",
-        icon: Icons.AlertCircle,
-        roles: ["SYSTEM_ADMIN", "MR"],
-        items: [
-          {
-            title: "Non-Conforming Products",
-            url: "/non-conforming-products",
-            roles: ["SYSTEM_ADMIN", "MR"],
-          },
-        ],
-      },
-      {
-        title: "Preventive Actions",
-        icon: Icons.CheckCircle,
-        roles: ["SYSTEM_ADMIN", "MR"],
-        items: [
-          {
-            title: "Preventive Actions",
-            url: "/preventive-actions",
-            roles: ["SYSTEM_ADMIN", "MR"],
-          },
-        ],
-      },
+ 
       {
         title: "Feedback",
         icon: Icons.Message,
@@ -99,27 +67,16 @@ export const NAV_DATA: SidebarNavSection[] = [
           },
         ],
       },
-      {
-        title: "Settings",
-        icon: Icons.Settings,
-        roles: ["SYSTEM_ADMIN", "MR"],
-        items: [
-          {
-            title: "Settings",
-            url: "/settings",
-            roles: ["SYSTEM_ADMIN", "MR"],
-          },
-        ],
-      },
+
       {
         title: "Reports",
         icon: Icons.BarChart,
-        roles: ["SYSTEM_ADMIN", "MR", "Principal"],
+        roles: ["SYSTEM_ADMIN", "MR", "Principal", "AUDITOR"],
         items: [
           {
             title: "Reports",
             url: "/reports",
-            roles: ["SYSTEM_ADMIN", "MR", "Principal"],
+            roles: ["SYSTEM_ADMIN", "MR", "Principal", "AUDITOR"],
           },
         ],
       },
@@ -180,19 +137,7 @@ export const NAV_DATA: SidebarNavSection[] = [
         url: "/manage-institution",
         roles: ["SYSTEM_ADMIN",  "Principal"],
         items: [],
-      },
-      {
-        title: "Pages",
-        icon: Icons.Alphabet,
-        roles: ["SUPER_ADMIN"],
-        items: [
-          {
-            title: "Settings",
-            url: "/pages/settings",
-            roles: ["SUPER_ADMIN"],
-          },
-        ],
-      },
+      }
     ],
   },
  

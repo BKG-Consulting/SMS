@@ -134,6 +134,33 @@ export function MessageView({
     );
   };
 
+  // Helper to render message body with Next.js <Link> for markdown links
+  function renderMessageBodyWithLinks(body: string) {
+    const regex = /\[([^\]]+)\]\(([^)]+)\)/g;
+    const parts: React.ReactNode[] = [];
+    let lastIndex = 0;
+    let match;
+    while ((match = regex.exec(body)) !== null) {
+      if (match.index > lastIndex) {
+        parts.push(body.slice(lastIndex, match.index));
+      }
+      parts.push(
+        <Link
+          key={match[2] + match.index}
+          href={match[2]}
+          className="text-blue-600 underline hover:text-blue-800"
+        >
+          {match[1]}
+        </Link>
+      );
+      lastIndex = regex.lastIndex;
+    }
+    if (lastIndex < body.length) {
+      parts.push(body.slice(lastIndex));
+    }
+    return parts;
+  }
+
   return (
     <div className="flex flex-col h-full bg-white dark:bg-gray-900">
       {/* Header */}
@@ -272,7 +299,7 @@ export function MessageView({
               renderAuditNotification(message.metadata)
             ) : (
               <div className="whitespace-pre-wrap text-gray-800 dark:text-gray-200 leading-relaxed">
-                {message.body}
+                {renderMessageBodyWithLinks(message.body)}
               </div>
             )}
           </div>

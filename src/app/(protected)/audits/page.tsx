@@ -14,6 +14,9 @@ import { auditProgramService, CreateAuditProgramData } from "@/api/auditProgramS
 import { useAuthStore } from "@/store/authStore";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose } from "@/components/ui/dialog";
+import { Select } from "@/components/ui/select";
+import { Loader2 } from "lucide-react";
 
 type PropsType = {
   searchParams: Promise<{
@@ -27,6 +30,13 @@ export default function AuditsPage({ searchParams }: PropsType) {
   const [isCreating, setIsCreating] = useState(false);
   const { user } = useAuthStore();
   const router = useRouter();
+  const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
+  const [programs, setPrograms] = useState<any[]>([]);
+  const [selectedProgramId, setSelectedProgramId] = useState<string>("");
+  const [selectedAuditId, setSelectedAuditId] = useState<string>("");
+  const [loadingPrograms, setLoadingPrograms] = useState(false);
+  const [loadingAudits, setLoadingAudits] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   // Extract time frame from search params
   useEffect(() => {
@@ -61,6 +71,30 @@ export default function AuditsPage({ searchParams }: PropsType) {
     }
   };
 
+  // Fetch programs with audits when modal opens
+  useEffect(() => {
+    if (!isScheduleModalOpen) return;
+    setLoadingPrograms(true);
+    setError(null);
+    auditProgramService.getAuditPrograms({ includeAudits: true })
+      .then(res => setPrograms(res.auditPrograms || []))
+      .catch(e => setError(e.message || "Failed to load programs"))
+      .finally(() => setLoadingPrograms(false));
+  }, [isScheduleModalOpen]);
+
+  // Get audits for selected program
+  const audits = programs.find(p => p.id === selectedProgramId)?.audits || [];
+
+  // Only show to auditors
+  const isAuditor = user?.roles?.some((role: any) => role.name === 'AUDITOR');
+
+  const handleSchedule = () => {
+    if (selectedProgramId && selectedAuditId) {
+      router.push(`/audits/${selectedProgramId}/${selectedAuditId}/planning-meeting`);
+      setIsScheduleModalOpen(false);
+    }
+  };
+
   return (
     <>
       {/* Header */}
@@ -75,10 +109,12 @@ export default function AuditsPage({ searchParams }: PropsType) {
             </p>
           </div>
           <div className="flex gap-3">
-            <Button variant="outline" size="sm">
-              <Calendar className="mr-2 h-4 w-4" />
-              Schedule Audit
-            </Button>
+            {isAuditor && (
+              <Button variant="outline" size="sm" onClick={() => setIsScheduleModalOpen(true)}>
+                <Calendar className="mr-2 h-4 w-4" />
+                Audit Plan Meeting
+              </Button>
+            )}
             <Button variant="outline" size="sm">
               <BarChart3 className="mr-2 h-4 w-4" />
               Audit Reports
@@ -95,6 +131,67 @@ export default function AuditsPage({ searchParams }: PropsType) {
           </div>
         </div>
       </div>
+
+      {/* Schedule Audit Modal */}
+      <Dialog open={isScheduleModalOpen} onOpenChange={setIsScheduleModalOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Schedule Audit Planning Meeting</DialogTitle>
+          </DialogHeader>
+          {loadingPrograms ? (
+            <div className="flex items-center justify-center py-8">
+              <Loader2 className="h-6 w-6 animate-spin mr-2" /> Loading programs...
+            </div>
+          ) : error ? (
+            <div className="text-red-500 py-8">{error}</div>
+          ) : (
+            <>
+              <div className="mb-4">
+                <label className="block text-sm font-medium mb-1">Select Audit Program</label>
+                <select
+                  className="w-full border rounded p-2"
+                  value={selectedProgramId}
+                  onChange={e => {
+                    setSelectedProgramId(e.target.value);
+                    setSelectedAuditId("");
+                  }}
+                >
+                  <option value="">-- Select Program --</option>
+                  {programs.map((p: any) => (
+                    <option key={p.id} value={p.id}>{p.title}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="mb-4">
+                <label className="block text-sm font-medium mb-1">Select Audit</label>
+                <select
+                  className="w-full border rounded p-2"
+                  value={selectedAuditId}
+                  onChange={e => setSelectedAuditId(e.target.value)}
+                  disabled={!selectedProgramId}
+                >
+                  <option value="">-- Select Audit --</option>
+                  {audits.map((a: any) => (
+                    <option key={a.id} value={a.id}>#{a.auditNo} - {a.type.replace(/_/g, ' ')}</option>
+                  ))}
+                </select>
+              </div>
+            </>
+          )}
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="outline">Cancel</Button>
+            </DialogClose>
+            <Button
+              onClick={handleSchedule}
+              disabled={!selectedProgramId || !selectedAuditId}
+              className="bg-blue-600 hover:bg-blue-700"
+            >
+              Go to Audit Plan Meeting
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Audit Overview Cards */}
       <div className="mb-8">
