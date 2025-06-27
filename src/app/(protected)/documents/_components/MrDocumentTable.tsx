@@ -21,10 +21,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useDocumentUpload } from "@/hooks/useDocumentUpload";
 
 pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
 
-export function MrDocumentTable() {
+export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boolean, setUploadOpen: (open: boolean) => void }) {
   const { token } = useAuth();
   const router = useRouter();
   const { documents, setDocuments, addDocument, updateDocument } = useDocumentsStore();
@@ -32,10 +33,11 @@ export function MrDocumentTable() {
   const [confirmArchive, setConfirmArchive] = useState<string | null>(null);
   const [confirmView, setConfirmView] = useState<string | null>(null);
   const [showPdfModal, setShowPdfModal] = useState(false);
-  const [uploadOpen, setUploadOpen] = useState(false);
-  const [uploading, setUploading] = useState(false);
   const [form, setForm] = useState({ title: "", description: "", file: null as File | null });
-  const [formError, setFormError] = useState<string | null>(null);
+  const [confirmSubmitId, setConfirmSubmitId] = useState<string | null>(null);
+
+  // Use the custom hook for upload logic
+  const { handleUpload, uploading, formError, setFormError } = useDocumentUpload(token);
 
   useEffect(() => {
     const fetchDocuments = async () => {
@@ -70,6 +72,7 @@ export function MrDocumentTable() {
   };
 
   const handleSubmitForApproval = async (id: string) => {
+    setConfirmSubmitId(null);
     try {
       const res = await fetch(`http://localhost:4000/api/documents/${id}/submit-for-approval`, {
         method: 'PATCH',
@@ -97,41 +100,13 @@ export function MrDocumentTable() {
     toast.info('Edit functionality coming soon');
   };
 
-  const handleUpload = async (e: React.FormEvent) => {
+  // Replace handleUpload with onSubmit
+  const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setFormError(null);
-    if (!form.title.trim()) {
-      setFormError("Title is required");
-      return;
-    }
-    if (!form.file) {
-      setFormError("PDF file is required");
-      return;
-    }
-    setUploading(true);
-    try {
-      const formData = new FormData();
-      formData.append("title", form.title);
-      if (form.description) formData.append("description", form.description);
-      formData.append("file", form.file);
-      const res = await fetch("http://localhost:4000/api/documents", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
-        body: formData,
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.message || "Failed to upload document");
-      }
-      const data = await res.json();
-      toast.success("Document uploaded successfully");
+    const success = await handleUpload(form);
+    if (success) {
       setUploadOpen(false);
       setForm({ title: "", description: "", file: null });
-      addDocument(data.document as DocumentType);
-    } catch (err: any) {
-      toast.error(err.message || "Upload failed");
-    } finally {
-      setUploading(false);
     }
   };
 
@@ -224,7 +199,7 @@ export function MrDocumentTable() {
                             <Button
                               variant="ghost"
                               size="icon"
-                              onClick={() => handleSubmitForApproval(doc.id)}
+                              onClick={() => setConfirmSubmitId(doc.id)}
                               className="text-yellow-600 hover:text-yellow-800 dark:text-yellow-400 dark:hover:text-yellow-300"
                             >
                               <Send className="h-4 w-4" />
@@ -266,10 +241,26 @@ export function MrDocumentTable() {
                             <Edit className="mr-2 h-4 w-4" />
                             Edit Document
                           </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => handleChangeRequest(doc.id)}>
-                            <FileText className="mr-2 h-4 w-4" />
-                            Change Request
-                          </DropdownMenuItem>
+                          {doc.status === "APPROVED" ? (
+                            <DropdownMenuItem onClick={() => handleChangeRequest(doc.id)}>
+                              <FileText className="mr-2 h-4 w-4" />
+                              Change Request
+                            </DropdownMenuItem>
+                          ) : (
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <div>
+                                  <DropdownMenuItem disabled>
+                                    <FileText className="mr-2 h-4 w-4" />
+                                    Change Request
+                                  </DropdownMenuItem>
+                                </div>
+                              </TooltipTrigger>
+                              <TooltipContent className="bg-gray-800 text-white dark:bg-gray-200 dark:text-gray-900">
+                                Change requests can only be made on published documents.
+                              </TooltipContent>
+                            </Tooltip>
+                          )}
                           <DropdownMenuSeparator />
                           {doc.status !== "OBSOLETE" && (
                             <DropdownMenuItem 
@@ -294,7 +285,7 @@ export function MrDocumentTable() {
         <Dialog open={uploadOpen} onOpenChange={setUploadOpen}>
           <DialogContent className="sm:max-w-md">
             <DialogTitle>Upload New Document</DialogTitle>
-            <form onSubmit={handleUpload} className="space-y-4">
+            <form onSubmit={onSubmit} className="space-y-4">
               <div>
                 <Label htmlFor="doc-title">Title <span className="text-red-500">*</span></Label>
                 <Input
@@ -361,6 +352,27 @@ export function MrDocumentTable() {
                 onClick={() => handleArchive(confirmArchive!)}
               >
                 Confirm
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Submit Confirmation Modal */}
+        <Dialog open={!!confirmSubmitId} onOpenChange={() => setConfirmSubmitId(null)}>
+          <DialogContent>
+            <DialogTitle>Submit Document for Approval</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to submit this document for approval? You will not be able to edit it until it is reviewed by the Principal.
+            </DialogDescription>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setConfirmSubmitId(null)}>
+                Cancel
+              </Button>
+              <Button
+                variant="default"
+                onClick={() => confirmSubmitId && handleSubmitForApproval(confirmSubmitId)}
+              >
+                Submit for Approval
               </Button>
             </DialogFooter>
           </DialogContent>

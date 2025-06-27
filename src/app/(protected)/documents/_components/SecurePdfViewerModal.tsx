@@ -1,9 +1,11 @@
 "use client";
 import React from "react";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Document, Page, pdfjs } from "react-pdf";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { ArrowLeft, X, ZoomIn, ZoomOut } from "lucide-react";
+import { fetchSecurePdfUrl } from "@/api/document";
+import { usePdfImages } from "@/hooks/usePdfImages";
 
 pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.mjs";
 
@@ -23,53 +25,51 @@ export function SecurePdfViewerModal({
   onBack?: () => void;
 }) {
   const [fileUrl, setFileUrl] = useState<string | null>(null);
-  const [images, setImages] = useState<string[]>([]);
-  const [loadingImages, setLoadingImages] = useState(false);
+  const [fetchError, setFetchError] = useState<string | null>(null);
+  const [page, setPage] = useState(0); // current page index
+  const [zoom, setZoom] = useState(1.0);
+  const imgContainerRef = useRef<HTMLDivElement>(null);
+  const [isPanning, setIsPanning] = useState(false);
+  const [panStart, setPanStart] = useState<{x: number, y: number} | null>(null);
+  const [panOffset, setPanOffset] = useState<{x: number, y: number}>({x: 0, y: 0});
+
+  useEffect(() => {
+    setPage(0);
+    setZoom(1.0);
+    setPanOffset({x: 0, y: 0});
+  }, [fileUrl, open]);
 
   useEffect(() => {
     if (!open || !documentId) return;
-    fetch(`https://auth-mfby.onrender.com/api/documents/${documentId}/secure-view`, {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then((res) => res.json())
-      .then((data) => {
-        setFileUrl(data.url);
-      });
+    setFetchError(null);
+    fetchSecurePdfUrl(documentId, token)
+      .then(setFileUrl)
+      .catch(() => setFetchError("Failed to fetch secure PDF URL"));
     return () => {
       setFileUrl(null);
-      setImages([]);
     };
   }, [open, documentId, token]);
 
-  useEffect(() => {
-    if (!fileUrl) return;
-    setLoadingImages(true);
-    const renderPdfAsImages = async () => {
-      try {
-        const loadingTask = pdfjs.getDocument(fileUrl);
-        const pdf = await loadingTask.promise;
-        const imgs: string[] = [];
-        for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
-          const page = await pdf.getPage(pageNum);
-          const viewport = page.getViewport({ scale: 1.5 });
-          const canvas = document.createElement("canvas");
-          const context = canvas.getContext("2d");
-          canvas.width = viewport.width;
-          canvas.height = viewport.height;
-          if (context) {
-            await page.render({ canvasContext: context, viewport }).promise;
-            imgs.push(canvas.toDataURL());
-          }
-        }
-        setImages(imgs);
-      } catch (err) {
-        setImages([]);
-      } finally {
-        setLoadingImages(false);
-      }
-    };
-    renderPdfAsImages();
-  }, [fileUrl]);
+  const { images, loading, error } = usePdfImages(fileUrl);
+  const totalPages = images.length;
+
+  // Pan logic
+  const handleMouseDown = (e: React.MouseEvent) => {
+    if (zoom === 1) return;
+    setIsPanning(true);
+    setPanStart({ x: e.clientX - panOffset.x, y: e.clientY - panOffset.y });
+  };
+  const handleMouseMove = (e: React.MouseEvent) => {
+    if (!isPanning || !panStart) return;
+    setPanOffset({ x: e.clientX - panStart.x, y: e.clientY - panStart.y });
+  };
+  const handleMouseUp = () => setIsPanning(false);
+  const handleWheel = (e: React.WheelEvent) => {
+    if (e.ctrlKey) {
+      e.preventDefault();
+      setZoom(z => Math.max(0.5, Math.min(3, z + (e.deltaY < 0 ? 0.1 : -0.1))));
+    }
+  };
 
   // Block keyboard shortcuts when modal is open
   useEffect(() => {
@@ -88,9 +88,19 @@ export function SecurePdfViewerModal({
     return () => window.removeEventListener("keydown", handler, true);
   }, [open]);
 
+  // Toolbar actions
+  const canPrev = page > 0;
+  const canNext = page < totalPages - 1;
+  const handlePrev = () => setPage(p => Math.max(0, p - 1));
+  const handleNext = () => setPage(p => Math.min(totalPages - 1, p + 1));
+  const handleZoomIn = () => setZoom(z => Math.min(3, z + 0.1));
+  const handleZoomOut = () => setZoom(z => Math.max(0.5, z - 0.1));
+  const handleResetZoom = () => setZoom(1.0);
+
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="max-w-4xl p-0 overflow-hidden rounded-lg shadow-2xl">
+      <DialogContent className="max-w-4xl p-0 overflow-hidden rounded-lg shadow-2xl bg-neutral-100 dark:bg-gray-900">
+        <DialogTitle className="sr-only">{documentTitle}</DialogTitle>
         {/* Header */}
         <div className="flex items-center justify-between bg-gray-100 px-6 py-4 border-b">
           <div className="flex items-center gap-2">
@@ -105,10 +115,46 @@ export function SecurePdfViewerModal({
             <X className="w-5 h-5" />
           </button>
         </div>
+        {/* Toolbar */}
+        <div className="flex items-center justify-between px-6 py-2 bg-white dark:bg-gray-800 border-b">
+          <div className="flex items-center gap-2">
+            <button onClick={handlePrev} disabled={!canPrev} className="p-1.5 rounded disabled:opacity-40" aria-label="Previous page">
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+            <span className="text-sm font-medium">Page {page + 1} of {totalPages || 1}</span>
+            <button onClick={handleNext} disabled={!canNext} className="p-1.5 rounded disabled:opacity-40" aria-label="Next page">
+              <ArrowLeft className="w-4 h-4 rotate-180" />
+            </button>
+          </div>
+          <div className="flex items-center gap-2">
+            <button onClick={handleZoomOut} className="p-1.5 rounded" aria-label="Zoom out">
+              <ZoomOut className="w-4 h-4" />
+            </button>
+            <span className="text-xs w-10 text-center">{Math.round(zoom * 100)}%</span>
+            <button onClick={handleZoomIn} className="p-1.5 rounded" aria-label="Zoom in">
+              <ZoomIn className="w-4 h-4" />
+            </button>
+            <button onClick={handleResetZoom} className="p-1.5 rounded" aria-label="Reset zoom">
+              <span className="text-xs">Reset</span>
+            </button>
+          </div>
+        </div>
         {/* PDF Viewer as images */}
-        <div className="relative bg-gray-50 flex flex-col items-center py-6">
-          <div className="relative h-[70vh] overflow-auto w-full flex flex-col items-center scrollbar-hide px-4">
-            {/* Overlay to block selection/copy but allow scroll (does not cover scrollbar) */}
+        <div className="relative flex flex-col items-center justify-center py-6 min-h-[70vh] bg-neutral-100 dark:bg-gray-900">
+          <div
+            ref={imgContainerRef}
+            className="relative flex items-center justify-center w-full h-full select-none"
+            style={{
+              overflow: "hidden",
+              cursor: zoom !== 1 ? (isPanning ? "grabbing" : "grab") : "default",
+              minHeight: "60vh",
+            }}
+            onMouseDown={handleMouseDown}
+            onMouseMove={handleMouseMove}
+            onMouseUp={handleMouseUp}
+            onMouseLeave={handleMouseUp}
+            onWheel={handleWheel}
+          >
             <div
               className="absolute top-0 left-0 bottom-0 right-2 z-20"
               style={{
@@ -124,27 +170,36 @@ export function SecurePdfViewerModal({
               tabIndex={-1}
               aria-hidden="true"
             />
-            {loadingImages && <div className="py-8 text-center">Rendering PDF...</div>}
-            {!loadingImages && images.length > 0 && images.map((src, idx) => (
+            {fetchError && <div className="py-8 text-center text-red-500">{fetchError}</div>}
+            {!fetchError && loading && <div className="py-8 text-center">Rendering PDF...</div>}
+            {!fetchError && !loading && error && <div className="py-8 text-center text-red-500">{error}</div>}
+            {!fetchError && !loading && !error && images.length > 0 && (
               <img
-                key={idx}
-                src={src}
-                alt={`Page ${idx + 1}`}
-                className="mb-6 select-none pointer-events-none rounded-lg shadow"
+                src={images[page]}
+                alt={`Page ${page + 1}`}
+                className="rounded-lg shadow-lg bg-white"
                 draggable={false}
-                style={{ background: "#fff", maxWidth: "100%", boxShadow: "0 2px 8px rgba(0,0,0,0.05)" }}
+                style={{
+                  maxWidth: "90vw",
+                  maxHeight: "70vh",
+                  width: `calc(100% * ${zoom})`,
+                  height: "auto",
+                  boxShadow: "0 2px 16px rgba(0,0,0,0.10)",
+                  transform: `translate(${panOffset.x}px, ${panOffset.y}px) scale(${zoom})`,
+                  transition: isPanning ? "none" : "box-shadow 0.2s, transform 0.2s",
+                  border: "1px solid #e5e7eb",
+                  background: "#fff",
+                  cursor: zoom !== 1 ? (isPanning ? "grabbing" : "grab") : "default",
+                  userSelect: "none",
+                }}
+                onContextMenu={e => e.preventDefault()}
               />
-            ))}
+            )}
             {/* Watermark */}
             <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-10 text-5xl font-extrabold select-none">
               Confidential
             </div>
           </div>
-          {/*
-            Note: If you are not using the Tailwind scrollbar-hide plugin, add this CSS to your global styles:
-            .scrollbar-hide::-webkit-scrollbar { display: none; }
-            .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
-          */}
         </div>
       </DialogContent>
     </Dialog>

@@ -1,8 +1,9 @@
+'use client';
 import { PaymentsOverview } from "@/components/Charts/payments-overview";
 import { UsedDevices } from "@/components/Charts/used-devices";
 import { WeeksProfit } from "@/components/Charts/weeks-profit";
 import { createTimeFrameExtractor } from "@/utils/timeframe-extractor";
-import { Suspense } from "react";
+import { Suspense, useState } from "react";
 import { ChatsCard } from "./_components/chats-card";
 import { MrOverviewCardsClient } from "./_components/MrOverviewCardsClient";
 import { MrDocumentTable } from "./_components/MrDocumentTable";
@@ -11,16 +12,15 @@ import { RegionLabels } from "./_components/region-labels";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { FileText, Upload, Search, Filter } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 
-type PropsType = {
-  searchParams: Promise<{
-    selected_time_frame?: string;
-  }>;
-};
-
-export default async function DocumentsPage({ searchParams }: PropsType) {
-  const { selected_time_frame } = await searchParams;
+export default function DocumentsPage() {
+  const searchParams = useSearchParams();
+  const selected_time_frame = searchParams.get("selected_time_frame") || undefined;
   const extractTimeFrame = createTimeFrameExtractor(selected_time_frame);
+
+  // Upload modal state
+  const [uploadOpen, setUploadOpen] = useState(false);
 
   return (
     <>
@@ -44,7 +44,7 @@ export default async function DocumentsPage({ searchParams }: PropsType) {
               <Filter className="mr-2 h-4 w-4" />
               Filter
             </Button>
-            <Button size="sm">
+            <Button size="sm" onClick={() => setUploadOpen(true)}>
               <Upload className="mr-2 h-4 w-4" />
               Upload Document
             </Button>
@@ -72,14 +72,14 @@ export default async function DocumentsPage({ searchParams }: PropsType) {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <MrDocumentTable />
+            <MrDocumentTable uploadOpen={uploadOpen} setUploadOpen={setUploadOpen} />
           </CardContent>
         </Card>
       </div>
 
       {/* Document Analytics Charts */}
       <div className="mt-4 grid grid-cols-12 gap-4 md:mt-6 md:gap-6 2xl:mt-9 2xl:gap-7.5">
-        <PaymentsOverview
+        {/* <PaymentsOverview
           className="col-span-12 xl:col-span-7"
           key={extractTimeFrame("payments_overview")}
           timeFrame={extractTimeFrame("payments_overview")?.split(":")[1]}
@@ -97,7 +97,7 @@ export default async function DocumentsPage({ searchParams }: PropsType) {
           timeFrame={extractTimeFrame("used_devices")?.split(":")[1]}
         />
 
-        <RegionLabels />
+        <RegionLabels /> */}
 
         {/* <div className="col-span-12 grid xl:col-span-8">
           <Suspense fallback={<TopChannelsSkeleton />}>

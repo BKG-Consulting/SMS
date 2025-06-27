@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { PeriodPicker } from "@/components/period-picker";
 import { cn } from "@/lib/utils";
 import { getDevicesUsedData } from "@/api/charts.services";
@@ -8,11 +9,19 @@ type PropsType = {
   className?: string;
 };
 
-export async function UsedDevices({
+export function UsedDevices({
   timeFrame = "monthly",
   className,
 }: PropsType) {
-  const data = await getDevicesUsedData(timeFrame);
+  const [data, setData] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    setLoading(true);
+    getDevicesUsedData(timeFrame)
+      .then((res) => setData(res))
+      .finally(() => setLoading(false));
+  }, [timeFrame]);
 
   return (
     <div
@@ -30,7 +39,11 @@ export async function UsedDevices({
       </div>
 
       <div className="grid place-items-center">
-        <DonutChart data={data} />
+        {loading ? (
+          <span>Loading...</span>
+        ) : (
+          <DonutChart data={data} />
+        )}
       </div>
     </div>
   );

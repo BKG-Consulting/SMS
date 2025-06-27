@@ -40,11 +40,11 @@ export default async function SystemAdminDashboard({ searchParams }: PropsType) 
           className="col-span-12 xl:col-span-5"
         />
 
-        <UsedDevices
+        {/* <UsedDevices
           className="col-span-12 xl:col-span-5"
           key={extractTimeFrame("used_devices")}
           timeFrame={extractTimeFrame("used_devices")?.split(":")[1]}
-        />
+        /> */}
 
         <RegionLabels />
 
