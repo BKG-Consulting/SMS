@@ -125,7 +125,7 @@ export function DocumentChangeRequests({ changeRequests, loading, highlightId, o
         await rejectChangeRequest(selectedRequest.id, comment, token);
         toast.success('Change request rejected successfully');
       } else if (actionDialog === 'verify') {
-        await verifyChangeRequest(selectedRequest.id, comment, token);
+        await verifyChangeRequest(selectedRequest.id, true, comment, token);
         toast.success('Change request verified successfully');
       } else if (actionDialog === 'apply') {
         if (!selectedFile) {
@@ -154,7 +154,7 @@ export function DocumentChangeRequests({ changeRequests, loading, highlightId, o
     if (!selectedRequest) return;
     setProcessing(true);
     try {
-      await verifyChangeRequest(selectedRequest.id, comment, token);
+      await verifyChangeRequest(selectedRequest.id, false, comment, token);
       toast.success('HOD approval declined');
       if (onSuccess) {
         onSuccess();

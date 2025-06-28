@@ -225,6 +225,7 @@ export async function rejectChangeRequest(
 // Principal verifies HOD approval
 export async function verifyChangeRequest(
   id: string,
+  verified: boolean,
   comment: string,
   token: string
 ): Promise<ChangeRequest> {
@@ -235,7 +236,7 @@ export async function verifyChangeRequest(
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`,
       },
-      body: JSON.stringify({ comment }),
+      body: JSON.stringify({ verified, comment }),
     });
 
     if (!response.ok) {
