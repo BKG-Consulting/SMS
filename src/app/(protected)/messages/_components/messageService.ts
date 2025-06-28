@@ -1,6 +1,6 @@
 import { useAuthStore } from '@/store/authStore';
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'https://auth-mfby.onrender.com';
 
 export interface Message {
   id: string;

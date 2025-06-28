@@ -68,16 +68,7 @@ export default function SecurePdfViewerPage() {
     setFetchError(null);
     
     // Fetch document info
-    fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000"}/api/documents/${documentId}`, {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then(res => res.json())
-      .then(data => {
-        setDocumentInfo(data.document);
-      })
-      .catch(err => {
-        console.error('Failed to fetch document info:', err);
-      });
+    fetchDocument();
 
     // Fetch secure PDF URL
     fetchSecurePdfUrl(documentId, token)
@@ -92,6 +83,26 @@ export default function SecurePdfViewerPage() {
         setLoading(false);
       });
   }, [documentId, token]);
+
+  const fetchDocument = async () => {
+    try {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "https://auth-mfby.onrender.com"}/api/documents/${documentId}`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to fetch document');
+      }
+
+      const data = await response.json();
+      setDocumentInfo(data.document);
+    } catch (error) {
+      console.error('Error fetching document:', error);
+      setFetchError('Failed to load document');
+    }
+  };
 
   // PDF rendering
   const { images, loading: pdfLoading, error: pdfError } = usePdfImages(fileUrl);
@@ -229,14 +240,8 @@ export default function SecurePdfViewerPage() {
     }
   };
 
-  // Utility handlers
-  const handleDownload = () => {
-    toast.info("Download functionality coming soon");
-  };
 
-  const handlePrint = () => {
-    toast.info("Print functionality coming soon");
-  };
+  
 
   const handleBack = () => {
     router.back();
@@ -425,30 +430,7 @@ export default function SecurePdfViewerPage() {
                 </TooltipTrigger>
                 <TooltipContent>Toggle Thumbnails</TooltipContent>
               </Tooltip>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handleDownload}
-                  >
-                    <Download className="h-4 w-4" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Download</TooltipContent>
-              </Tooltip>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handlePrint}
-                  >
-                    <Printer className="h-4 w-4" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Print</TooltipContent>
-              </Tooltip>
+            
             </div>
           </div>
         </div>

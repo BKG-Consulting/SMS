@@ -29,6 +29,7 @@ const initialState: TenantFormData = {
     firstName: "",
     lastName: "",
     password: "",
+    phone: "",
   },
 };
 
@@ -57,6 +58,7 @@ const AddInstitutionForm: React.FC = () => {
       if (!data.type) newErrors.type = "Type is required";
       if (!data.county) newErrors.county = "County is required";
     } else if (step === 1) {
+      if (!newErrors.adminUser) newErrors.adminUser = {};
       if (!data.adminUser.email) newErrors.adminUser.email = "Admin email is required";
       else if (!validateEmail(data.adminUser.email)) newErrors.adminUser.email = "Valid admin email is required";
       if (!data.adminUser.firstName) newErrors.adminUser.firstName = "First name is required";

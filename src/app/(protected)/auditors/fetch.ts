@@ -1,6 +1,6 @@
 export async function getOverviewData(token: string) {
   try {
-    const res = await fetch("http://localhost:4000/api/dashboard/mr", {
+    const res = await fetch("https://auth-mfby.onrender.com/api/dashboard/mr", {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
     });
@@ -137,4 +137,12 @@ export async function getChatsData() {
       unreadCount: 0,
     },
   ];
+}
+
+export async function fetchAuditorsDashboard(token: string) {
+  const res = await fetch("https://auth-mfby.onrender.com/api/dashboard/mr", {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) throw new Error("Failed to fetch auditors dashboard");
+  return res.json();
 }

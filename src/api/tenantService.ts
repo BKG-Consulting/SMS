@@ -1,6 +1,6 @@
 import { api } from "./authService";
 
-const API_BASE_URL = "http://localhost:4000/api";
+const API_BASE_URL = "https://auth-mfby.onrender.com/api";
 
 export async function createInstitution(data: any, token: string) {
   const res = await fetch(`${API_BASE_URL}/tenants`, {
@@ -163,8 +163,8 @@ export async function addUser(tenantId: string, data: any, token: string) {
 }
 
 export async function updateUser(tenantId: string, id: string, data: any, token: string) {
-  const response = await fetch(`${API_BASE_URL}/tenant/api/tenants/${tenantId}/users/${id}`, {
-    method: "PATCH",
+  const response = await fetch(`${API_BASE_URL}/tenants/${tenantId}/users/${id}`, {
+    method: "PUT",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
     body: JSON.stringify(data),
   });

@@ -170,7 +170,8 @@ export function useInstitutionManagement({ tenantId, token }: UseInstitutionMana
   const handleEditUser = async (id: string, data: any) => {
     if (!tenantId || !token) throw new Error('Missing tenant ID or token');
     try {
-      const updatedUser = await updateUser(tenantId, id, data, token);
+      const response = await updateUser(tenantId, id, data, token);
+      const updatedUser = response.data || response; // Handle both response formats
       setUsers((prev) =>
         prev.map((user) => (user.id === id ? updatedUser : user))
       );

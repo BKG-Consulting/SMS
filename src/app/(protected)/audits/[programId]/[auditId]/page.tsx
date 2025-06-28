@@ -15,19 +15,20 @@ import {
   Play,
   Loader2
 } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { AuditPageHeader } from "./_components/AuditPageHeader";
 
 interface AuditManagementPageProps {
-  params: {
+  params: Promise<{
     programId: string;
     auditId: string;
-  };
+  }>;
 }
 
 export default async function AuditManagementPage({ params }: AuditManagementPageProps) {
+  const { programId, auditId } = await params;
+  
   const cookieStore = await cookies();
   const accessToken = cookieStore.get("accessToken")?.value;
-  const router = useRouter();
 
   const headers: Record<string, string> = {
     'Accept': 'application/json',
@@ -37,9 +38,13 @@ export default async function AuditManagementPage({ params }: AuditManagementPag
   }
 
   const [auditRes, programRes] = await Promise.all([
-    fetch(`http://localhost:4000/api/audits/${params.auditId}`, { cache: "no-store", headers }),
-    fetch(`http://localhost:4000/api/audit-programs/${params.programId}`, { cache: "no-store", headers }),
+    fetch(`https://auth-mfby.onrender.com/api/audits/${auditId}`, { cache: "no-store", headers }),
+    fetch(`https://auth-mfby.onrender.com/api/audit-programs/${programId}`, { cache: "no-store", headers }),
   ]);
+
+  if (!auditRes.ok || !programRes.ok) {
+    throw new Error('Failed to fetch audit or program data');
+  }
 
   const auditData = await auditRes.json();
   const programData = await programRes.json();
@@ -59,44 +64,20 @@ export default async function AuditManagementPage({ params }: AuditManagementPag
         : "No appointment date set for team members."
     : "";
 
-  const isTeamLeader = accessToken && accessToken.includes("ROLE_TEAM_LEADER");
-
   return (
-    <AuditManagementClient
-      params={params}
-      initialAudit={audit}
-      initialProgram={program}
-    >
-      <div className="flex items-center justify-between mb-6">
-        <div className="flex items-center gap-4">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => router.back()}
-            className="flex items-center gap-2"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Back to Program
-          </Button>
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-              Audit #{audit.auditNo}
-            </h1>
-            <p className="text-gray-500">{audit.type.replace(/_/g, ' ')}</p>
-          </div>
-        </div>
-        
-        {/* Add Execution Button for Team Leaders */}
-        {isTeamLeader && audit.status === 'APPROVED' && (
-          <Button
-            onClick={() => router.push(`/audits/${params.programId}/${params.auditId}/execution`)}
-            className="flex items-center gap-2"
-          >
-            <Play className="h-4 w-4" />
-            Start Execution
-          </Button>
-        )}
-      </div>
-    </AuditManagementClient>
+    <div>
+      <AuditManagementClient
+        params={{ programId, auditId }}
+        initialAudit={audit}
+        initialProgram={program}
+      />
+      <AuditPageHeader 
+        audit={audit}
+        program={program}
+        programId={programId}
+        auditId={auditId}
+        accessToken={accessToken}
+      />
+    </div>
   );
 } 

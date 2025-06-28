@@ -1,5 +1,5 @@
 import { SystemAdminPaymentsOverview } from "@/components/Charts/system-admin-payments-overview";
-import { UsedDevices } from "@/components/Charts/used-devices";
+
 import { SystemAdminWeeksProfit } from "@/components/Charts/system-admin-weeks-profit";
 import { createTimeFrameExtractor } from "@/utils/timeframe-extractor";
 import { Suspense } from "react";

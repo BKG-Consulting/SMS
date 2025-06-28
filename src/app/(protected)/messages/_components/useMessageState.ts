@@ -14,7 +14,7 @@ export function useMessageState() {
   const accessToken = useAuthStore((s) => s.accessToken);
   const user = useAuthStore((s) => s.user);
   const socketRef = useRef<Socket | null>(null);
-  const messageServiceUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+  const messageServiceUrl = process.env.NEXT_PUBLIC_API_URL || 'https://auth-mfby.onrender.com';
 
   // Setup WebSocket connection
   useEffect(() => {
@@ -79,8 +79,6 @@ export function useMessageState() {
           starred: false,
           hasAttachments: newMessage.attachments?.length > 0,
           metadata: newMessage.metadata,
-          senderName: newMessage.senderName,
-          recipientName: "You",
         };
 
         setMessages(prev => [transformedMessage, ...prev]);
@@ -138,8 +136,6 @@ export function useMessageState() {
         starred: msg.starred || false,
         hasAttachments: msg.attachments?.length > 0,
         metadata: msg.metadata,
-        senderName: msg.senderName,
-        recipientName: msg.recipientName,
       }));
       
       setMessages(apiMessages);

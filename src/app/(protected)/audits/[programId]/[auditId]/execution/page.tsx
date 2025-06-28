@@ -59,7 +59,7 @@ export default function AuditExecutionPage() {
         const [programRes, auditRes, plansRes] = await Promise.all([
           auditProgramService.getAuditProgramById(params.programId as string),
           auditProgramService.getAuditById(params.auditId as string),
-          getAuditPlansByAudit(params.auditId as string, accessToken)
+          accessToken ? getAuditPlansByAudit(params.auditId as string, accessToken) : Promise.resolve({ auditPlans: [] })
         ]);
 
         setProgram(programRes.auditProgram);

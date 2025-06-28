@@ -10,11 +10,12 @@ interface AuthState {
   setUser: (user: any | null) => void;
   logout: () => void;
   login: (token: string, user: any) => void;
+  setHydrated: (hydrated: boolean) => void;
 }
 
 export const useAuthStore = create<AuthState>()(
   persist(
-    (set, get) => ({
+    (set) => ({
       accessToken: null,
       user: null,
       isAuthenticated: false,
@@ -23,15 +24,14 @@ export const useAuthStore = create<AuthState>()(
       setUser: (user) => set({ user }),
       logout: () => set({ accessToken: null, user: null, isAuthenticated: false }),
       login: (token, user) => set({ accessToken: token, user, isAuthenticated: true }),
+      setHydrated: (hydrated) => set({ hydrated }),
     }),
     {
       name: "auth-storage",
-      onRehydrateStorage: (context) => {
-        return (state, error) => {
-          if (state) {
-            context.setState({ hydrated: true });
-          }
-        };
+      onRehydrateStorage: () => (state) => {
+        if (state) {
+          state.setHydrated(true);
+        }
       },
     }
   )

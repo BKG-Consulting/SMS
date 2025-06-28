@@ -4,9 +4,10 @@ import MessageList from "./MessageList";
 import MessageInput from "./MessageInput";
 import { Conversation, Message } from "./types";
 import Link from "next/link";
+import { Conversation as ConversationType } from "@/types/conversation";
 
 interface ChatWindowProps {
-  selectedConversation: Conversation | null;
+  selectedConversation: ConversationType | null;
   formatTime: (ts: string) => string;
   messagesEndRef: React.RefObject<HTMLDivElement | null>;
   messageInputValue: string;

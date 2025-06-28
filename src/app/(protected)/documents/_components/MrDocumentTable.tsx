@@ -2,10 +2,9 @@
 import { useAuth } from "@/context/auth-context";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Eye, Send, CheckCircle, Archive, Edit, MoreHorizontal, FileText, ExternalLink } from "lucide-react";
+import { Send, CheckCircle, Archive, Edit, MoreHorizontal, FileText, ExternalLink } from "lucide-react";
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from "@/components/ui/tooltip";
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
-import { SecurePdfViewerModal } from "./SecurePdfViewerModal";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
@@ -31,50 +30,69 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
   const { documents, setDocuments, addDocument, updateDocument } = useDocumentsStore();
   const [loading, setLoading] = useState(true);
   const [confirmArchive, setConfirmArchive] = useState<string | null>(null);
-  const [confirmView, setConfirmView] = useState<string | null>(null);
-  const [showPdfModal, setShowPdfModal] = useState(false);
   const [form, setForm] = useState({ title: "", description: "", file: null as File | null });
   const [confirmSubmitId, setConfirmSubmitId] = useState<string | null>(null);
+  const [confirmResubmitId, setConfirmResubmitId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [showArchived, setShowArchived] = useState(false);
 
   // Use the custom hook for upload logic
   const { handleUpload, uploading, formError, setFormError } = useDocumentUpload(token);
 
+  const fetchDocuments = async () => {
+    try {
+      const res = await fetch("https://auth-mfby.onrender.com/api/documents", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) throw new Error("Failed to fetch documents");
+      const data = await res.json();
+      setDocuments(Array.isArray(data.documents) ? data.documents : []);
+    } catch (err: any) {
+      toast.error(err.message || "Failed to load documents");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    const fetchDocuments = async () => {
-      try {
-        const res = await fetch("http://localhost:4000/api/documents", {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (!res.ok) throw new Error("Failed to fetch documents");
-        const data = await res.json();
-        setDocuments(Array.isArray(data.documents) ? data.documents : []);
-      } catch (err: any) {
-        toast.error(err.message || "Failed to load documents");
-      } finally {
-        setLoading(false);
-      }
-    };
     if (token) fetchDocuments();
   }, [token, setDocuments]);
 
-  const handlePublish = (id: string) => {
-    updateDocument(id, { status: "APPROVED" });
-  };
+  // Poll for document updates every 30 seconds to catch status changes
+  useEffect(() => {
+    if (!token) return;
+    
+    const interval = setInterval(() => {
+      fetchDocuments();
+    }, 30000); // 30 seconds
 
-  const handleArchive = (id: string) => {
-    updateDocument(id, { status: "OBSOLETE" });
-    setConfirmArchive(null);
-  };
+    return () => clearInterval(interval);
+  }, [token]);
 
-  const handleView = (id: string) => {
-    setShowPdfModal(true);
-    setConfirmView(id);
+  const handleArchive = async (id: string) => {
+    try {
+      const res = await fetch(`https://auth-mfby.onrender.com/api/documents/${id}/archive`, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.message || 'Failed to archive document');
+      }
+      const data = await res.json();
+      updateDocument(id, { status: 'OBSOLETE' });
+      toast.success('Document archived successfully!');
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to archive document');
+    } finally {
+      setConfirmArchive(null);
+    }
   };
 
   const handleSubmitForApproval = async (id: string) => {
     setConfirmSubmitId(null);
     try {
-      const res = await fetch(`http://localhost:4000/api/documents/${id}/submit-for-approval`, {
+      const res = await fetch(`https://auth-mfby.onrender.com/api/documents/${id}/submit-for-approval`, {
         method: 'PATCH',
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -90,9 +108,42 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
     }
   };
 
-  const handleChangeRequest = (id: string) => {
-    // Navigate to change request page with document ID
-    router.push(`/change-request?documentId=${id}`);
+  const handleResubmitDocument = async (id: string) => {
+    setConfirmResubmitId(null);
+    try {
+      const res = await fetch(`https://auth-mfby.onrender.com/api/documents/${id}/resubmit`, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.message || 'Failed to resubmit document');
+      }
+      const data = await res.json();
+      updateDocument(id, { status: 'DRAFT' });
+      toast.success('Document resubmitted successfully! You can now make changes and submit for approval again.');
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to resubmit document');
+    }
+  };
+
+  const handleDeleteDocument = async (id: string) => {
+    setConfirmDeleteId(null);
+    try {
+      const res = await fetch(`https://auth-mfby.onrender.com/api/documents/${id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.message || 'Failed to delete document');
+      }
+      // Remove from store
+      setDocuments(documents.filter(doc => doc.id !== id));
+      toast.success('Document deleted successfully!');
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to delete document');
+    }
   };
 
   const handleEdit = (id: string) => {
@@ -114,11 +165,32 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
     return <div className="py-8 text-center text-gray-500 dark:text-gray-400">Loading documents...</div>;
   }
 
+  // Filter documents based on showArchived state
+  const filteredDocuments = showArchived 
+    ? documents 
+    : documents.filter(doc => doc.status !== 'OBSOLETE');
+
   return (
     <TooltipProvider>
       <div className="w-full space-y-4">
-        {/* Upload Button */}
-        <div className="flex justify-end">
+        {/* Header with Upload Button and Filter Toggle */}
+        <div className="flex justify-between items-center">
+          <div className="flex items-center gap-2">
+            <Button
+              variant={showArchived ? "default" : "outline"}
+              size="sm"
+              onClick={() => setShowArchived(!showArchived)}
+              className="flex items-center gap-2"
+            >
+              <Archive className="h-4 w-4" />
+              {showArchived ? "Hide Archived" : "Show Archived"}
+            </Button>
+            {!showArchived && documents.some(doc => doc.status === 'OBSOLETE') && (
+              <span className="text-sm text-gray-500">
+                ({documents.filter(doc => doc.status === 'OBSOLETE').length} archived)
+              </span>
+            )}
+          </div>
           <Button
             onClick={() => setUploadOpen(true)}
             className="bg-primary hover:bg-primary/90 text-white"
@@ -128,14 +200,21 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
         </div>
 
         {/* Conditional Rendering for Documents */}
-        {!documents.length ? (
-          <div className="py-8 text-center text-gray-500 dark:text-gray-400">No documents found.</div>
+        {!filteredDocuments.length ? (
+          <div className="py-8 text-center text-gray-500 dark:text-gray-400">
+            {showArchived ? "No documents found (including archived)." : "No active documents found."}
+          </div>
         ) : (
           <div className="rounded-lg border bg-white dark:bg-gray-900 shadow-sm overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow className="bg-gray-50 dark:bg-gray-800">
-                  <TableHead className="px-6 py-3 text-left text-sm font-medium text-gray-900 dark:text-gray-100">Title</TableHead>
+                  <TableHead className="px-6 py-3 text-left text-sm font-medium text-gray-900 dark:text-gray-100">
+                    Title
+                    {showArchived && (
+                      <span className="ml-2 text-xs text-gray-500">(including archived)</span>
+                    )}
+                  </TableHead>
                   <TableHead className="px-6 py-3 text-left text-sm font-medium text-gray-900 dark:text-gray-100">Type</TableHead>
                   <TableHead className="px-6 py-3 text-left text-sm font-medium text-gray-900 dark:text-gray-100">Status</TableHead>
                   <TableHead className="px-6 py-3 text-left text-sm font-medium text-gray-900 dark:text-gray-100">Owner</TableHead>
@@ -144,11 +223,15 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {documents.map((doc, index) => (
+                {filteredDocuments.map((doc, index) => (
                   <TableRow
                     key={doc.id}
                     className={`${
-                      index % 2 === 0 ? "bg-white dark:bg-gray-900" : "bg-gray-50 dark:bg-gray-800"
+                      doc.status === "OBSOLETE"
+                        ? "bg-gray-100 dark:bg-gray-800 opacity-60"
+                        : index % 2 === 0 
+                        ? "bg-white dark:bg-gray-900" 
+                        : "bg-gray-50 dark:bg-gray-800"
                     } hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors`}
                   >
                     <TableCell className="px-6 py-4 text-sm text-gray-900 dark:text-gray-100">{doc.title}</TableCell>
@@ -158,10 +241,16 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
                         className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
                           doc.status === "APPROVED"
                             ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
+                            : doc.status === "PUBLISHED"
+                            ? "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200"
                             : doc.status === "DRAFT"
                             ? "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200"
                             : doc.status === "UNDER_REVIEW"
                             ? "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200"
+                            : doc.status === "REJECTED"
+                            ? "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200"
+                            : doc.status === "OBSOLETE"
+                            ? "bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200"
                             : "bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200"
                         }`}
                       >
@@ -181,31 +270,15 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
                           <Button
                             variant="ghost"
                             size="icon"
-                            onClick={() => handleView(doc.id)}
-                            className="text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300"
-                          >
-                            <Eye className="h-4 w-4" />
-                          </Button>
-                        </TooltipTrigger>
-                        <TooltipContent className="bg-gray-800 text-white dark:bg-gray-200 dark:text-gray-900">
-                          View Document
-                        </TooltipContent>
-                      </Tooltip>
-                      {/* Full Page View Action */}
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => router.push(`/documents/${doc.id}/view`)}
+                            onClick={() => router.push(`/documents/${doc.id}`)}
                             className="text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300"
-                            aria-label="Full Page View"
+                            aria-label="View Details"
                           >
                             <ExternalLink className="h-4 w-4" />
                           </Button>
                         </TooltipTrigger>
                         <TooltipContent className="bg-gray-800 text-white dark:bg-gray-200 dark:text-gray-900">
-                          Full Page View
+                          View Details
                         </TooltipContent>
                       </Tooltip>
 
@@ -228,24 +301,6 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
                         </Tooltip>
                       )}
 
-                      {(doc.status === "DRAFT" || doc.status === "UNDER_REVIEW") && (
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => handlePublish(doc.id)}
-                              className="text-green-600 hover:text-green-800 dark:text-green-400 dark:hover:text-green-300"
-                            >
-                              <CheckCircle className="h-4 w-4" />
-                            </Button>
-                          </TooltipTrigger>
-                          <TooltipContent className="bg-gray-800 text-white dark:bg-gray-200 dark:text-gray-900">
-                            Publish Document
-                          </TooltipContent>
-                        </Tooltip>
-                      )}
-
                       {/* Dropdown Menu for Additional Actions */}
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
@@ -254,39 +309,58 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end" className="w-48">
-                          <DropdownMenuItem onClick={() => handleEdit(doc.id)}>
-                            <Edit className="mr-2 h-4 w-4" />
-                            Edit Document
-                          </DropdownMenuItem>
-                          {doc.status === "APPROVED" ? (
-                            <DropdownMenuItem onClick={() => handleChangeRequest(doc.id)}>
-                              <FileText className="mr-2 h-4 w-4" />
-                              Change Request
-                            </DropdownMenuItem>
+                          {/* For rejected documents - show specific actions */}
+                          {doc.status === "REJECTED" ? (
+                            <>
+                              <DropdownMenuItem onClick={() => setConfirmResubmitId(doc.id)}>
+                                <Send className="mr-2 h-4 w-4" />
+                                Resubmit for Approval
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => setConfirmArchive(doc.id)}>
+                                <Archive className="mr-2 h-4 w-4" />
+                                Archive Document
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem 
+                                onClick={() => setConfirmDeleteId(doc.id)}
+                                className="text-red-600 focus:text-red-600"
+                              >
+                                <Archive className="mr-2 h-4 w-4" />
+                                Delete Document
+                              </DropdownMenuItem>
+                            </>
+                          ) : doc.status === "OBSOLETE" ? (
+                            <>
+                              <DropdownMenuItem onClick={() => handleEdit(doc.id)}>
+                                <Edit className="mr-2 h-4 w-4" />
+                                View Details
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem 
+                                onClick={() => setConfirmDeleteId(doc.id)}
+                                className="text-red-600 focus:text-red-600"
+                              >
+                                <Archive className="mr-2 h-4 w-4" />
+                                Delete Permanently
+                              </DropdownMenuItem>
+                            </>
                           ) : (
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <div>
-                                  <DropdownMenuItem disabled>
-                                    <FileText className="mr-2 h-4 w-4" />
-                                    Change Request
-                                  </DropdownMenuItem>
-                                </div>
-                              </TooltipTrigger>
-                              <TooltipContent className="bg-gray-800 text-white dark:bg-gray-200 dark:text-gray-900">
-                                Change requests can only be made on published documents.
-                              </TooltipContent>
-                            </Tooltip>
-                          )}
-                          <DropdownMenuSeparator />
-                          {doc.status !== "OBSOLETE" && (
-                            <DropdownMenuItem 
-                              onClick={() => setConfirmArchive(doc.id)}
-                              className="text-red-600 focus:text-red-600"
-                            >
-                              <Archive className="mr-2 h-4 w-4" />
-                              Archive Document
-                            </DropdownMenuItem>
+                            <>
+                              <DropdownMenuItem onClick={() => handleEdit(doc.id)}>
+                                <Edit className="mr-2 h-4 w-4" />
+                                Edit Document
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              {doc.status !== "OBSOLETE" && (
+                                <DropdownMenuItem 
+                                  onClick={() => setConfirmArchive(doc.id)}
+                                  className="text-red-600 focus:text-red-600"
+                                >
+                                  <Archive className="mr-2 h-4 w-4" />
+                                  Archive Document
+                                </DropdownMenuItem>
+                              )}
+                            </>
                           )}
                         </DropdownMenuContent>
                       </DropdownMenu>
@@ -395,16 +469,47 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
           </DialogContent>
         </Dialog>
 
-        {/* Secure PDF Viewer Modal */}
-        <SecurePdfViewerModal
-          open={showPdfModal}
-          onClose={() => {
-            setShowPdfModal(false);
-            setConfirmView(null);
-          }}
-          documentId={confirmView}
-          token={token}
-        />
+        {/* Resubmit Confirmation Modal */}
+        <Dialog open={!!confirmResubmitId} onOpenChange={() => setConfirmResubmitId(null)}>
+          <DialogContent>
+            <DialogTitle>Resubmit Document for Approval</DialogTitle>
+            <DialogDescription>
+              This will move the document back to DRAFT status. You can then make changes and submit for approval again. Are you sure you want to proceed?
+            </DialogDescription>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setConfirmResubmitId(null)}>
+                Cancel
+              </Button>
+              <Button
+                variant="default"
+                onClick={() => confirmResubmitId && handleResubmitDocument(confirmResubmitId)}
+              >
+                Resubmit
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Delete Confirmation Modal */}
+        <Dialog open={!!confirmDeleteId} onOpenChange={() => setConfirmDeleteId(null)}>
+          <DialogContent>
+            <DialogTitle>Delete Document</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to permanently delete this document? This action cannot be undone and will remove all versions and change requests associated with this document.
+            </DialogDescription>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setConfirmDeleteId(null)}>
+                Cancel
+              </Button>
+              <Button
+                variant="destructive"
+                onClick={() => confirmDeleteId && handleDeleteDocument(confirmDeleteId)}
+              >
+                Delete Permanently
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     </TooltipProvider>
   );

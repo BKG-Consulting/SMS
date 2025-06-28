@@ -35,6 +35,7 @@ export default function ChangeRequestPage() {
     proposedChange: '',
     justification: ''
   });
+  const [error, setError] = useState<string | null>(null);
 
   // Get document from store
   const document = documentId ? getDocument(documentId) : null;
@@ -100,33 +101,30 @@ export default function ChangeRequestPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
-    if (!form.clauseNumber.trim() || !form.currentClause.trim() || 
-        !form.proposedChange.trim() || !form.justification.trim()) {
-      toast.error('Please fill in all required fields');
-      return;
-    }
-
     setSubmitting(true);
+    setError(null);
+
     try {
-      const res = await fetch(`http://localhost:4000/api/documents/${documentId}/change-request`, {
+      const res = await fetch(`https://auth-mfby.onrender.com/api/documents/${documentId}/change-request`, {
         method: 'POST',
-        headers: { 
+        headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}` 
+          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify(form),
       });
 
       if (!res.ok) {
-        const error = await res.json().catch(() => ({}));
-        throw new Error(error.message || 'Failed to submit change request');
+        const errorData = await res.json();
+        throw new Error(errorData.message || 'Failed to submit change request');
       }
 
-      toast.success('Change request submitted successfully! Your HOD will be notified for approval.');
-      router.push('/documents');
-    } catch (err: any) {
-      toast.error(err.message || 'Failed to submit change request');
+      const result = await res.json();
+      toast.success('Change request submitted successfully!');
+      router.push(`/documents/${documentId}?tab=changeRequests&cr=${result.changeRequest.id}`);
+    } catch (error: any) {
+      setError(error.message || 'Failed to submit change request');
+      toast.error(error.message || 'Failed to submit change request');
     } finally {
       setSubmitting(false);
     }

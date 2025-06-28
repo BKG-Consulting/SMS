@@ -50,15 +50,17 @@ export default function PlanningMeetingPage() {
     deleteAgendaItem,
     fetchAttendances,
     fetchAgendas,
-  } = useAuditPlanningMeeting(accessToken);
+  } = useAuditPlanningMeeting(accessToken ?? '');
 
   // Fetch program and audit context
   useEffect(() => {
     if (!programId || !auditId) return;
     auditProgramService.getAuditProgramById(programId).then(res => setProgram(res.auditProgram));
     auditProgramService.getAuditById(auditId).then(res => setAudit(res.audit));
-    fetchMeetings(auditId);
-  }, [programId, auditId, fetchMeetings]);
+    if (accessToken) {
+      fetchMeetings(auditId);
+    }
+  }, [programId, auditId, fetchMeetings, accessToken]);
 
   // Fetch latest meeting if exists
   useEffect(() => {

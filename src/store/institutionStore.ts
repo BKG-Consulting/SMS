@@ -86,22 +86,22 @@ const transformRoleData = (data: any): Role => ({
 });
 
 const transformUserData = (data: any): User => ({
-  id: data.id,
-  email: data.email,
-  firstName: data.firstName,
-  lastName: data.lastName,
-  phone: data.phone,
-  avatar: data.avatar,
-  departmentId: data.departmentId,
-  department: data.department ? transformDepartmentData(data.department) : undefined,
-  roles: data.roles || data.userRoles?.map((ur: any) => transformRoleData(ur.role)) || [],
-  isActive: data.isActive,
-  isVerified: data.isVerified,
-  lastLoginAt: data.lastLoginAt,
-  tenantId: data.tenantId,
-  createdAt: data.createdAt,
-  updatedAt: data.updatedAt,
-  createdBy: data.createdBy,
+  id: data?.id || '',
+  email: data?.email || '',
+  firstName: data?.firstName || '',
+  lastName: data?.lastName || '',
+  phone: data?.phone || '',
+  avatar: data?.avatar || '',
+  departmentId: data?.departmentId || '',
+  department: data?.department ? transformDepartmentData(data.department) : undefined,
+  roles: data?.roles || data?.userRoles?.map((ur: any) => transformRoleData(ur.role)) || [],
+  isActive: data?.isActive ?? data?.verified ?? false,
+  isVerified: data?.isVerified ?? data?.verified ?? false,
+  lastLoginAt: data?.lastLoginAt || null,
+  tenantId: data?.tenantId || '',
+  createdAt: data?.createdAt || '',
+  updatedAt: data?.updatedAt || '',
+  createdBy: data?.createdBy || '',
 });
 
 // Error handling utility
@@ -351,7 +351,7 @@ export const useInstitutionStore = create<InstitutionStore>()(
         
         try {
           const response = await api.put(`/users/users/${id}`, data);
-          const updatedUser = transformUserData(response.data.user);
+          const updatedUser = transformUserData(response.data.data);
           
           set((state) => ({
             users: state.users.map((user) =>

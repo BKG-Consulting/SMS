@@ -8,6 +8,11 @@ import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Role, User, Department } from '@/types/institution';
 
+type UserFormFields = Omit<User, 'roles'> & {
+  password?: string;
+  roleIds: string[];
+};
+
 interface UserFormModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -18,15 +23,26 @@ interface UserFormModalProps {
 }
 
 export function UserFormModal({ isOpen, onClose, onSubmit, user, roles, departments }: UserFormModalProps) {
-  const { register, handleSubmit, formState: { errors }, setValue, reset, watch } = useForm({
-    defaultValues: user || {
-      email: '',
-      firstName: '',
-      lastName: '',
-      password: '',
-      roleIds: [],
-      departmentId: 'none',
-    },
+  const { register, handleSubmit, formState: { errors }, setValue, reset, watch } = useForm<UserFormFields>({
+    defaultValues: user
+      ? {
+          email: user.email,
+          firstName: user.firstName,
+          lastName: user.lastName,
+          phone: user.phone,
+          avatar: user.avatar,
+          departmentId: user.departmentId,
+          password: '',
+          roleIds: user.roles?.map(r => r.id) || [],
+        }
+      : {
+          email: '',
+          firstName: '',
+          lastName: '',
+          password: '',
+          roleIds: [],
+          departmentId: 'none',
+        },
   });
 
   useEffect(() => {
@@ -38,8 +54,8 @@ export function UserFormModal({ isOpen, onClose, onSubmit, user, roles, departme
       roleIds: [],
       departmentId: 'none',
     });
-    if (user?.roleIds) setValue('roleIds', user.roleIds);
-        console.log("Roles in UserFormModal:", roles);
+    if (user?.roles) setValue('roleIds', user.roles.map(r => r.id));
+    console.log("Roles in UserFormModal:", roles);
     if (user?.departmentId) setValue('departmentId', user.departmentId);
   }, [user, reset, setValue]);
 

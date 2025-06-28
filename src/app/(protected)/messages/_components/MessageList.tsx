@@ -35,6 +35,8 @@ export interface Message {
   starred?: boolean;
   hasAttachments?: boolean;
   metadata?: any;
+  senderName?: string;
+  recipientName?: string;
 }
 
 interface MessageListProps {

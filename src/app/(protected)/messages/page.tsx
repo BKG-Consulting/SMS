@@ -23,12 +23,12 @@ export default function MessagesPage() {
   const [error, setError] = useState<string | null>(null);
   const [isConnected, setIsConnected] = useState(false);
   const [isConnecting, setIsConnecting] = useState(false);
-  const [lastSocketError, setLastSocketError] = useState<string | null>(null);
+  const [lastSocketError, setLastSocketError] = useState<string | undefined>(undefined);
   
   const accessToken = useAuthStore((s) => s.accessToken);
   const user = useAuthStore((s) => s.user);
   const socketRef = useRef<Socket | null>(null);
-  const messageServiceUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+  const messageServiceUrl = process.env.NEXT_PUBLIC_API_URL || 'https://auth-mfby.onrender.com';
 
   // Filter messages based on search
   const filteredMessages = messages.filter(message => {
@@ -53,7 +53,7 @@ export default function MessagesPage() {
     }
 
     setIsConnecting(true);
-    setLastSocketError(null);
+    setLastSocketError(undefined);
 
     const socket = io(messageServiceUrl, {
       query: {
@@ -73,7 +73,7 @@ export default function MessagesPage() {
       console.log("Socket connected to messages");
       setIsConnected(true);
       setIsConnecting(false);
-      setLastSocketError(null);
+      setLastSocketError(undefined);
       socket.emit("join", { tenantId: user.tenantId, userId: user.id });
     });
 

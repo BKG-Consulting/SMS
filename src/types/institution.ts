@@ -68,6 +68,7 @@ export interface User extends BaseEntity {
   departmentId?: string;
   department?: Department;
   roles: Role[];
+  userRoles?: { role: Role }[];
   isActive: boolean;
   isVerified: boolean;
   lastLoginAt?: string;
@@ -115,6 +116,36 @@ export interface UserFormData {
   roleIds: string[];
 }
 
+export interface TenantFormData {
+  name: string;
+  domain: string;
+  email: string;
+  logoUrl: string;
+  phone: string;
+  type: string;
+  county: string;
+  address: string;
+  city: string;
+  timezone: string;
+  currency: string;
+  accreditationNumber: string;
+  establishedYear: string;
+  adminUser: {
+    email: string;
+    firstName: string;
+    lastName: string;
+    password: string;
+    phone: string;
+  };
+}
+
+export type TenantFormErrors = Partial<
+  Omit<Record<keyof TenantFormData, string>, 'adminUser'>
+> & {
+  adminUser?: Partial<Record<keyof TenantFormData['adminUser'], string>> & { form?: string };
+  form?: string;
+};
+
 // API Response Types
 export interface ApiResponse<T> {
   success: boolean;
@@ -149,7 +180,7 @@ export interface TableAction<T> {
   icon?: React.ComponentType<{ className?: string }>;
   onClick: (item: T) => void;
   variant?: 'default' | 'destructive' | 'outline' | 'secondary' | 'ghost' | 'link';
-  disabled?: (item: T) => boolean;
+  disabled?: boolean | ((item: T) => boolean);
   hidden?: (item: T) => boolean;
 }
 
@@ -157,6 +188,7 @@ export interface FilterOption {
   label: string;
   value: string;
   count?: number;
+  options?: { value: string; label: string }[];
 }
 
 export interface SortConfig {

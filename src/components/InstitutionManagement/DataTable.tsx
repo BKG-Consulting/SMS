@@ -192,7 +192,7 @@ export function DataTable<T extends { id: string }>({
                     <DropdownMenuItem
                       key={index}
                       onClick={() => action.onClick}
-                      disabled={action.disabled}
+                      disabled={typeof action.disabled === "function" ? false : action.disabled}
                     >
                       {action.icon && <action.icon className="h-4 w-4 mr-2" />}
                       {action.label}
@@ -268,7 +268,7 @@ export function DataTable<T extends { id: string }>({
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="">All</SelectItem>
-                        {option.options?.map((opt) => (
+                        {option.options?.map((opt: { value: string; label: string }) => (
                           <SelectItem key={opt.value} value={opt.value}>
                             {opt.label}
                           </SelectItem>
@@ -376,7 +376,7 @@ export function DataTable<T extends { id: string }>({
                                 <DropdownMenuItem
                                   key={actionIndex}
                                   onClick={() => action.onClick(item)}
-                                  disabled={action.disabled?.(item)}
+                                  disabled={typeof action.disabled === "function" ? action.disabled(item) : action.disabled}
                                   className={action.variant === 'destructive' ? 'text-red-600' : ''}
                                 >
                                   {action.icon && <action.icon className="h-4 w-4 mr-2" />}

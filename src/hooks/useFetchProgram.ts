@@ -7,18 +7,21 @@ export function useFetchPrograms() {
   const { token } = useAuth();
   const [programs, setPrograms] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchPrograms = async () => {
       try {
-        const res = await fetch("http://localhost:4000/api/audit-programs", {
+        setLoading(true);
+        const res = await fetch("https://auth-mfby.onrender.com/api/audit-programs", {
           headers: { Authorization: `Bearer ${token}` },
         });
-        if (!res.ok) throw new Error("Failed to fetch audit programs");
+        if (!res.ok) throw new Error("Failed to fetch programs");
         const data = await res.json();
-        setPrograms(Array.isArray(data.programs) ? data.programs : []);
-      } catch (err: any) {
-        toast.error(err.message || "Failed to load audit programs");
+        setPrograms(data.auditPrograms || []);
+      } catch (error) {
+        console.error("Error fetching programs:", error);
+        setError(error instanceof Error ? error.message : "Failed to fetch programs");
       } finally {
         setLoading(false);
       }
@@ -26,5 +29,5 @@ export function useFetchPrograms() {
     if (token) fetchPrograms();
   }, [token]);
 
-  return { programs, loading };
+  return { programs, loading, error };
 }

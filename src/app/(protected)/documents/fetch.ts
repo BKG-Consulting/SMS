@@ -1,5 +1,5 @@
 export async function getOverviewData(token: string) {
-  const res = await fetch("http://localhost:4000/api/documents", {
+  const res = await fetch("https://auth-mfby.onrender.com/api/documents", {
     headers: { Authorization: `Bearer ${token}` },
     cache: "no-store",
   });
@@ -94,4 +94,13 @@ export async function getChatsData() {
       unreadCount: 0,
     },
   ];
+}
+
+export async function fetchDocuments(token: string) {
+  const res = await fetch("https://auth-mfby.onrender.com/api/documents", {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) throw new Error("Failed to fetch documents");
+  const data = await res.json();
+  return data.documents;
 }

@@ -40,7 +40,7 @@ interface AuditManagementClientProps {
   initialProgram: any;
 }
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "https://auth-mfby.onrender.com";
 
 export default function AuditManagementClient({ params, initialAudit, initialProgram }: AuditManagementClientProps) {
   const router = useRouter();

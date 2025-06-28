@@ -7,8 +7,21 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState, useEffect } from "react";
 
+interface ChatData {
+  name: string;
+  profile: string;
+  isActive: boolean;
+  lastMessage: {
+    content: string;
+    type: string;
+    timestamp: string;
+    isRead: boolean;
+  };
+  unreadCount: number;
+}
+
 export function ChatsCard() {
-  const [data, setData] = useState([]);
+  const [data, setData] = useState<ChatData[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {

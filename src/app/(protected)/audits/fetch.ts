@@ -1,6 +1,14 @@
+export async function fetchAuditsDashboard(token: string) {
+  const res = await fetch("https://auth-mfby.onrender.com/api/dashboard/mr", {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) throw new Error("Failed to fetch audits dashboard");
+  return res.json();
+}
+
 export async function getOverviewData(token: string) {
   try {
-    const res = await fetch("http://localhost:4000/api/dashboard/mr", {
+    const res = await fetch("https://auth-mfby.onrender.com/api/dashboard/mr", {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
     });
@@ -71,13 +79,21 @@ export async function getOverviewData(token: string) {
   }
 }
 
-export async function getAuditProgramDetails(programId: string, token: string) {
-  const res = await fetch(`http://localhost:4000/api/audit-programs/${programId}`, {
+export async function fetchAuditProgram(programId: string, token: string) {
+  const res = await fetch(`https://auth-mfby.onrender.com/api/audit-programs/${programId}`, {
     headers: { Authorization: `Bearer ${token}` },
-    cache: "no-store",
+  });
+  if (!res.ok) throw new Error("Failed to fetch audit program");
+  return res.json();
+}
+
+export async function getAuditProgramDetails(programId: string, token: string) {
+  const res = await fetch(`https://auth-mfby.onrender.com/api/audit-programs/${programId}`, {
+    headers: { Authorization: `Bearer ${token}` },
   });
   if (!res.ok) throw new Error("Failed to fetch audit program details");
-  return res.json();
+  const data = await res.json();
+  return { program: data.auditProgram };
 }
 
 export async function getChatsData() {

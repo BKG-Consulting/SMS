@@ -1,15 +1,15 @@
 import React, { ChangeEvent, memo } from "react";
 
-import { Institution, User } from "@/types/institution";
+import { Institution, User, InstitutionType } from "@/types/institution";
 import { TextAreaGroup } from "../FormElements/InputGroup/text-area";
 import InputGroup from "../FormElements/InputGroup";
 
 interface FormData extends Omit<Institution, "id" | "status" | "departments" | "roles"> {
-  type: string;
+  type: InstitutionType;
   timezone: string;
   currency: string;
   accreditationNumber: string;
-  establishedYear: string;
+  establishedYear: number;
   county: string;
   adminUser: Omit<User, "id" | "roleIds" | "departmentId">;
 }
@@ -29,7 +29,7 @@ const AddressDetails = memo(({ data, errors, handleChange, loading }: AddressDet
     <TextAreaGroup
       label="Address"
       name="address"
-      value={data.address}
+      value={data.address ?? ""}
       onChange={handleChange}
       placeholder="Enter address (optional)"
       error={errors.address}
@@ -39,7 +39,7 @@ const AddressDetails = memo(({ data, errors, handleChange, loading }: AddressDet
       <InputGroup
         label="City"
         name="city"
-        value={data.city}
+        value={data.city ?? ""}
         onChange={handleChange}
         placeholder="e.g., Nairobi"
         error={errors.city}
@@ -48,7 +48,7 @@ const AddressDetails = memo(({ data, errors, handleChange, loading }: AddressDet
       <InputGroup
         label="County"
         name="county"
-        value={data.county}
+        value={data.county ?? ""}
         onChange={handleChange}
         placeholder="e.g., Nairobi"
         error={errors.county}
@@ -57,7 +57,7 @@ const AddressDetails = memo(({ data, errors, handleChange, loading }: AddressDet
       <InputGroup
         label="Country"
         name="country"
-        value={data.country}
+        value={data.country ?? ""}
         onChange={handleChange}
         placeholder="e.g., Kenya"
         error={errors.country}

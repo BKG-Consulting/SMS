@@ -24,7 +24,7 @@ export function MessageDropdown() {
   const user = useAuthStore((s) => s.user);
   const socketRef = useRef<Socket | null>(null);
   const router = useRouter();
-  const messageServiceUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+  const messageServiceUrl = process.env.NEXT_PUBLIC_API_URL || 'https://auth-mfby.onrender.com';
 
   // Compute unread count
   const unreadCount = messages.filter((m) => m.unread).length;
@@ -60,7 +60,7 @@ export function MessageDropdown() {
           if (prev.some((m) => m.id === message.id)) return prev;
           // Minimal message object
           const minimal = {
-            id: message.id,
+            id: message.id || `message-${Date.now()}-${Math.random()}`,
             subject: message.subject,
             from: message.senderName || "System",
             timestamp: message.createdAt || new Date().toISOString(),
@@ -105,8 +105,8 @@ export function MessageDropdown() {
         return res.json();
       })
       .then((data) => {
-        const msgs = (data.messages || data).map((m: any) => ({
-          id: m.id,
+        const msgs = (data.messages || data).map((m: any, index: number) => ({
+          id: m.id || `message-${Date.now()}-${index}-${Math.random()}`,
           subject: m.subject,
           from: m.senderName || "System",
           timestamp: m.createdAt || new Date().toISOString(),
@@ -160,9 +160,9 @@ export function MessageDropdown() {
             </div>
           ) : (
             <ul className="divide-y divide-gray-100 dark:divide-dark-4">
-              {messages.map((msg) => (
+              {messages.map((msg, index) => (
                 <li
-                  key={msg.id}
+                  key={msg.id || `message-${index}-${Date.now()}`}
                   className={`group flex items-start gap-3 px-4 py-3 cursor-pointer transition bg-white dark:bg-dark-2 hover:bg-blue-50 dark:hover:bg-dark-4 rounded-none ${msg.unread ? 'relative bg-blue-50/60 dark:bg-blue-900/20' : ''}`}
                   onClick={() => {
                     setIsOpen(false);

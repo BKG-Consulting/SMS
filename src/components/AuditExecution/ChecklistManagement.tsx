@@ -279,7 +279,7 @@ export default function ChecklistManagement({ planId, canEdit = true }: Checklis
   const getStatusBadgeVariant = (status: ChecklistStatus) => {
     switch (status) {
       case 'ACTIVE': return 'default';
-      case 'COMPLETED': return 'success';
+      case 'COMPLETED': return 'default';
       case 'ARCHIVED': return 'secondary';
       case 'CANCELLED': return 'destructive';
       default: return 'outline';

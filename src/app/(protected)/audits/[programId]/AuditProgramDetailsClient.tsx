@@ -46,7 +46,7 @@ function ProgramHistoryModal({ open, onOpenChange, programId }: { open: boolean;
     if (!open) return;
     setLoading(true);
     setError(null);
-    fetch(`http://localhost:4000/api/audit-programs/${programId}/history`, {
+    fetch(`https://auth-mfby.onrender.com/api/audit-programs/${programId}/history`, {
       credentials: 'include',
       headers: {
         'Accept': 'application/json',
@@ -193,11 +193,11 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
   const handleGeneralAuditNotification = async (audit: any) => {
     setIsNotifying(true);
     try {
-      const res = await fetch(`http://localhost:4000/api/audits/${audit.id}/general-notification`, {
+      const res = await fetch(`https://auth-mfby.onrender.com/api/audits/${audit.id}/general-notification`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          ...(accessToken ? { 'Authorization': `Bearer ${accessToken}` } : {}),
+          Authorization: `Bearer ${accessToken}`,
         },
       });
       if (!res.ok) {

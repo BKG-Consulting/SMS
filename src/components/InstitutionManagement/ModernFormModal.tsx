@@ -82,38 +82,38 @@ export function ModernFormModal({
     const schemaFields: Record<string, any> = {};
     
     fields.forEach(field => {
-      let fieldSchema = z.any();
+      let fieldSchema: z.ZodTypeAny = z.any();
       
       switch (field.type) {
         case 'email':
-          fieldSchema = z.string().email('Invalid email address');
+          fieldSchema = z.string().email('Invalid email address') as z.ZodTypeAny;
           break;
         case 'password':
-          fieldSchema = z.string().min(8, 'Password must be at least 8 characters');
+          fieldSchema = z.string().min(8, 'Password must be at least 8 characters') as z.ZodTypeAny;
           break;
         case 'number':
-          fieldSchema = z.number().or(z.string().transform(val => Number(val)));
+          fieldSchema = (z.number().or(z.string().transform(val => Number(val)))) as z.ZodTypeAny;
           break;
         case 'tel':
-          fieldSchema = z.string().regex(/^[\+]?[1-9][\d]{0,15}$/, 'Invalid phone number');
+          fieldSchema = z.string().regex(/^[\+]?[1-9][\d]{0,15}$/, 'Invalid phone number') as z.ZodTypeAny;
           break;
         case 'url':
-          fieldSchema = z.string().url('Invalid URL');
+          fieldSchema = z.string().url('Invalid URL') as z.ZodTypeAny;
           break;
         default:
-          fieldSchema = z.string();
+          fieldSchema = z.string() as z.ZodTypeAny;
       }
       
       if (field.required) {
-        fieldSchema = fieldSchema.min(1, `${field.label} is required`);
+        fieldSchema = (fieldSchema as z.ZodString).min(1, `${field.label} is required`) as z.ZodTypeAny;
       } else {
-        fieldSchema = fieldSchema.optional();
+        fieldSchema = fieldSchema.optional() as z.ZodTypeAny;
       }
       
       if (field.validation) {
         fieldSchema = fieldSchema.refine(field.validation.validator, {
           message: field.validation.message,
-        });
+        }) as z.ZodTypeAny;
       }
       
       schemaFields[field.name] = fieldSchema;

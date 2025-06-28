@@ -12,6 +12,7 @@ import Link from "next/link";
 import { BellIcon } from "./icons";
 import { io, Socket } from "socket.io-client";
 import { debounce } from "lodash";
+import { toast } from "react-toastify";
 
 interface Notification {
   id: string;
@@ -34,7 +35,7 @@ export function Notification() {
   const socketRef = useRef<Socket | null>(null);
   const hasFetched = useRef(false);
   const isMobile = useIsMobile();
-  const notificationServiceUrl = 'http://localhost:4000';
+  const notificationServiceUrl = 'https://auth-mfby.onrender.com';
 
   // Compute unread notifications for indication
   const unreadCount = notifications.filter((n) => !n.isRead).length;
@@ -74,10 +75,6 @@ export function Notification() {
     }
 
     const socket = io(notificationServiceUrl, {
-      query: { 
-        tenantId: user.tenantId,
-        userId: user.id 
-      },
       transports: ["websocket"],
       reconnection: true,
       reconnectionAttempts: 5,
@@ -87,23 +84,109 @@ export function Notification() {
     socketRef.current = socket;
 
     socket.on("connect", () => {
-      console.log("WebSocket connected");
-      // Join both tenant and user rooms
-      socket.emit("join", { 
-        tenantId: user.tenantId,
-        userId: user.id 
-      });
+      console.log("WebSocket connected for user:", user.id);
+      // The backend will automatically join user and tenant rooms based on JWT token
     });
 
     socket.on("notificationCreated", (notification: Notification) => {
       console.log("Received notification:", notification);
+      
+      // Show toast for document-related notifications
+      if (notification.type === 'DOCUMENT_UPDATED') {
+        toast.success(
+          <div>
+            <div className="font-medium">{notification.title}</div>
+            <div className="text-sm">{notification.message}</div>
+          </div>,
+          {
+            position: "top-right",
+            autoClose: 5000,
+            hideProgressBar: false,
+            closeOnClick: true,
+            pauseOnHover: true,
+            draggable: true,
+          }
+        );
+      }
+      
+      // Show toast for change request notifications
+      if (notification.type === 'CHANGE_REQUEST_HOD' || 
+          notification.type === 'CHANGE_REQUEST' ||
+          notification.type === 'HOD_APPROVAL_PENDING' ||
+          notification.type === 'HOD_APPROVED' ||
+          notification.type === 'CHANGE_REQUEST_REJECTED' ||
+          notification.type === 'CHANGE_REQUEST_APPROVED' ||
+          notification.type === 'CHANGE_REQUEST_VERIFIED' ||
+          notification.type === 'VERIFICATION_DECLINED') {
+        toast.info(
+          <div>
+            <div className="font-medium">{notification.title}</div>
+            <div className="text-sm">{notification.message}</div>
+          </div>,
+          {
+            position: "top-right",
+            autoClose: 6000,
+            hideProgressBar: false,
+            closeOnClick: true,
+            pauseOnHover: true,
+            draggable: true,
+          }
+        );
+      }
+      
       // Only add notification if it's for this user or tenant-wide
       if (!notification.userId || notification.userId === user.id) {
         setNotifications((prev) => {
-          if (prev.some((n) => n.id === notification.id)) return prev;
-          return [notification, ...prev];
+          // Ensure notification has a unique ID
+          const notificationWithId = {
+            ...notification,
+            id: notification.id || `notification-${Date.now()}-${Math.random()}`
+          };
+          
+          if (prev.some((n) => n.id === notificationWithId.id)) return prev;
+          return [notificationWithId, ...prev];
         });
       }
+    });
+
+    // Listen for document update events
+    socket.on("documentUpdated", (data: any) => {
+      console.log("Received document update event:", data);
+      
+      // Show toast notification for immediate feedback
+      toast.success(
+        <div>
+          <div className="font-medium">Document Updated</div>
+          <div className="text-sm">
+            {data.documentTitle} has been updated to version {data.newVersion}
+          </div>
+        </div>,
+        {
+          position: "top-right",
+          autoClose: 5000,
+          hideProgressBar: false,
+          closeOnClick: true,
+          pauseOnHover: true,
+          draggable: true,
+        }
+      );
+      
+      // Create a notification object from the document update event
+      const notification: Notification = {
+        id: `doc-update-${Date.now()}-${Math.random()}`,
+        title: 'Document Updated',
+        message: `Document '${data.documentTitle}' has been updated to version ${data.newVersion} with approved changes (Clause ${data.clauseNumber}).`,
+        link: `/documents/${data.documentId}`,
+        createdAt: data.updatedAt,
+        isRead: false,
+        userId: user.id,
+        type: 'DOCUMENT_UPDATED',
+      };
+      
+      setNotifications((prev) => {
+        if (prev.some((n) => n.id === notification.id)) return prev;
+        return [notification, ...prev];
+      });
     });
 
     socket.on("connect_error", (error) => {
@@ -116,7 +199,7 @@ export function Notification() {
 
     socket.on("reconnect", (attempt) => {
       console.log("WebSocket reconnected after attempt:", attempt);
-      socket.emit("join", { tenantId: user.tenantId });
+      // Backend will automatically rejoin rooms based on JWT token
     });
 
     return () => {
@@ -132,7 +215,7 @@ export function Notification() {
 
     setLoading(true);
     setError(null);
-    fetch(`${notificationServiceUrl}/api/notifications?userId=${user.id}`, {
+    fetch(`${notificationServiceUrl}/api/notifications`, {
       headers: { Authorization: `Bearer ${accessToken}` },
     })
       .then((res) => {
@@ -144,7 +227,14 @@ export function Notification() {
         const userNotifications = (data.notifications || data).filter(
           (n: Notification) => !n.userId || n.userId === user.id
         );
-        setNotifications(userNotifications);
+        
+        // Ensure all notifications have unique IDs
+        const notificationsWithIds = userNotifications.map((n: Notification, index: number) => ({
+          ...n,
+          id: n.id || `notification-${Date.now()}-${index}-${Math.random()}`
+        }));
+        
+        setNotifications(notificationsWithIds);
         hasFetched.current = true;
       })
       .catch((error) => {
@@ -224,11 +314,11 @@ export function Notification() {
             ) : notifications.length === 0 ? (
               <li className="py-8 text-center text-gray-500">No notifications</li>
             ) : (
-              notifications.map((item) => (
+              notifications.map((item, index) => (
                 <li
-                  key={item.id}
+                  key={item.id || `notification-${index}-${Date.now()}`}
                   className={cn(
-                    'flex items-center gap-3 py-3 px-2 rounded-lg transition hover:bg-gray-100 dark:hover:bg-dark-3',
+                    'flex items-start gap-3 py-3 px-2 rounded-lg transition hover:bg-gray-100 dark:hover:bg-dark-3',
                     !item.isRead && 'bg-blue-50 dark:bg-dark-4'
                   )}
                 >
@@ -237,13 +327,30 @@ export function Notification() {
                     onClick={() => setIsOpen(false)}
                     className="flex-1 min-w-0 outline-none"
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="font-medium text-dark dark:text-white truncate">{item.title}</span>
-                      <span className="text-xs text-gray-400">{item.createdAt && (new Date(item.createdAt)).toLocaleString()}</span>
+                    <div className="flex flex-col gap-1">
+                      <div className="flex items-center justify-between">
+                        <span className="font-medium text-dark dark:text-white truncate">{item.title}</span>
+                        <span className="text-xs text-gray-400">{item.createdAt && (new Date(item.createdAt)).toLocaleString()}</span>
+                      </div>
+                      {item.message && (
+                        <p className="text-sm text-gray-600 dark:text-gray-400 line-clamp-2">
+                          {item.message}
+                        </p>
+                      )}
+                      {item.type === 'DOCUMENT_UPDATED' && (
+                        <div className="flex items-center gap-2 mt-1">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">
+                            Document Update
+                          </span>
+                          <span className="text-xs text-blue-600 dark:text-blue-400">
+                            Click to view updated document
+                          </span>
+                        </div>
+                      )}
                     </div>
                   </Link>
                   <span className={cn(
-                    'w-2 h-2 rounded-full',
+                    'w-2 h-2 rounded-full mt-1',
                     item.isRead ? 'bg-gray-300' : 'bg-blue-500'
                   )} />
                 </li>

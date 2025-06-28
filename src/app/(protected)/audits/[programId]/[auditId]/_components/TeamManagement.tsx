@@ -32,6 +32,8 @@ export default function TeamManagement({ audit, program, currentUser, onUpdate, 
   const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
   const [selectedOptions, setSelectedOptions] = useState<{ value: string; label: string }[]>([]);
 
+  const baseUrl = "https://auth-mfby.onrender.com/api";
+
   // Extract team leader and members from audit.teamMembers
   const teamLeader = audit.teamMembers?.find((m: any) => m.role === "TEAM_LEADER");
   const teamMembers = audit.teamMembers?.filter((m: any) => m.role === "TEAM_MEMBER") || [];
@@ -44,7 +46,6 @@ export default function TeamManagement({ audit, program, currentUser, onUpdate, 
       try {
         setIsLoadingUsers(true);
         setUserError(null);
-        const baseUrl = "http://localhost:4000/api";
         const accessToken = useAuthStore.getState().accessToken;
         const headers = {
           'Authorization': `Bearer ${accessToken}`,

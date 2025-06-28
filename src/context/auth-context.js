@@ -14,6 +14,7 @@ const AuthContext = createContext();
 const roleRoutes = {
   SUPER_ADMIN: "/admin",
   STAFF: "/lecturer/dashboard",
+  HOD: "/mr",
   ADMIN: "/admin",
   Principal: "/system_admin",
   SYSTEM_ADMIN: "/system_admin",
