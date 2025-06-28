@@ -4,8 +4,9 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Document, Page, pdfjs } from "react-pdf";
 import { useEffect, useState } from "react";
 import { ArrowLeft, X, ZoomIn, ZoomOut } from "lucide-react";
+import { usePdfImages } from "@/hooks/usePdfImages";
 
-pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.mjs";
+pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
 
 export function SecurePdfViewerModal({
   open,

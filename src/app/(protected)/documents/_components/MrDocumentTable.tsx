@@ -2,7 +2,7 @@
 import { useAuth } from "@/context/auth-context";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Eye, Send, CheckCircle, Archive, Edit, MoreHorizontal, FileText } from "lucide-react";
+import { Eye, Send, CheckCircle, Archive, Edit, MoreHorizontal, FileText, ExternalLink } from "lucide-react";
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from "@/components/ui/tooltip";
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { SecurePdfViewerModal } from "./SecurePdfViewerModal";
@@ -23,7 +23,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useDocumentUpload } from "@/hooks/useDocumentUpload";
 
-pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
+pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
 
 export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boolean, setUploadOpen: (open: boolean) => void }) {
   const { token } = useAuth();
@@ -189,6 +189,23 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
                         </TooltipTrigger>
                         <TooltipContent className="bg-gray-800 text-white dark:bg-gray-200 dark:text-gray-900">
                           View Document
+                        </TooltipContent>
+                      </Tooltip>
+                      {/* Full Page View Action */}
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => router.push(`/documents/${doc.id}/view`)}
+                            className="text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300"
+                            aria-label="Full Page View"
+                          >
+                            <ExternalLink className="h-4 w-4" />
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent className="bg-gray-800 text-white dark:bg-gray-200 dark:text-gray-900">
+                          Full Page View
                         </TooltipContent>
                       </Tooltip>
 

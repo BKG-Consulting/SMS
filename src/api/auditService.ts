@@ -177,3 +177,290 @@ export async function deleteAgendaItem(agendaId: string, token: string) {
   if (!res.ok) throw new Error((await res.json()).message || 'Failed to delete agenda item');
   return res.json();
 }
+
+// --- AUDIT EXECUTION PHASE API ---
+
+export async function createAuditPlan(auditId: string, data: {
+  title: string;
+  description?: string;
+  objectives?: string[];
+  scope?: string[];
+  criteria?: string[];
+  methods?: string[];
+  plannedStartDate?: string;
+  plannedEndDate?: string;
+}, token: string) {
+  const res = await fetch(`${API_BASE_URL}/audits/${auditId}/plans`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) throw new Error((await res.json()).message || 'Failed to create audit plan');
+  return res.json();
+}
+
+export async function getAuditPlansByAudit(auditId: string, token: string) {
+  const res = await fetch(`${API_BASE_URL}/audits/${auditId}/plans`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) throw new Error((await res.json()).message || 'Failed to fetch audit plans');
+  return res.json();
+}
+
+export async function getAuditPlanById(planId: string, token: string) {
+  const res = await fetch(`${API_BASE_URL}/audits/plans/${planId}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) throw new Error((await res.json()).message || 'Failed to fetch audit plan');
+  return res.json();
+}
+
+export async function updateAuditPlan(planId: string, data: {
+  title?: string;
+  description?: string;
+  objectives?: string[];
+  scope?: string[];
+  criteria?: string[];
+  methods?: string[];
+  plannedStartDate?: string;
+  plannedEndDate?: string;
+  status?: string;
+}, token: string) {
+  const res = await fetch(`${API_BASE_URL}/audits/plans/${planId}`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) throw new Error((await res.json()).message || 'Failed to update audit plan');
+  return res.json();
+}
+
+export async function createAuditFinding(planId: string, data: {
+  title: string;
+  description: string;
+  category: string;
+  severity: string;
+  clauseNumber?: string;
+  department?: string;
+  evidence?: string;
+  attachments?: string[];
+}, token: string) {
+  const res = await fetch(`${API_BASE_URL}/audits/plans/${planId}/findings`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) throw new Error((await res.json()).message || 'Failed to create audit finding');
+  return res.json();
+}
+
+export async function createNonConformity(planId: string, data: {
+  findingId?: string;
+  title: string;
+  description: string;
+  clauseNumber?: string;
+  type: string;
+  severity: string;
+  rootCause?: string;
+}, token: string) {
+  const res = await fetch(`${API_BASE_URL}/audits/plans/${planId}/non-conformities`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) throw new Error((await res.json()).message || 'Failed to create non-conformity');
+  return res.json();
+}
+
+export async function createCorrectiveAction(planId: string, data: {
+  nonConformityId?: string;
+  title: string;
+  description: string;
+  actionType: string;
+  priority: string;
+  dueDate?: string;
+  assignedToId?: string;
+}, token: string) {
+  const res = await fetch(`${API_BASE_URL}/audits/plans/${planId}/corrective-actions`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) throw new Error((await res.json()).message || 'Failed to create corrective action');
+  return res.json();
+}
+
+export async function updateCorrectiveAction(actionId: string, data: {
+  title?: string;
+  description?: string;
+  actionType?: string;
+  priority?: string;
+  dueDate?: string;
+  assignedToId?: string;
+  status?: string;
+  progress?: number;
+  completedDate?: string;
+}, token: string) {
+  const res = await fetch(`${API_BASE_URL}/audits/corrective-actions/${actionId}`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) throw new Error((await res.json()).message || 'Failed to update corrective action');
+  return res.json();
+}
+
+// --- AUDIT CHECKLIST API ---
+
+export async function createChecklist(planId: string, data: {
+  title: string;
+  description?: string;
+  type: string;
+  department?: string;
+}, token: string) {
+  const res = await fetch(`${API_BASE_URL}/audits/plans/${planId}/checklists`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) throw new Error((await res.json()).message || 'Failed to create checklist');
+  return res.json();
+}
+
+export async function getChecklistsByPlan(planId: string, token: string) {
+  const res = await fetch(`${API_BASE_URL}/audits/plans/${planId}/checklists`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) throw new Error((await res.json()).message || 'Failed to fetch checklists');
+  return res.json();
+}
+
+export async function getChecklistById(checklistId: string, token: string) {
+  const res = await fetch(`${API_BASE_URL}/audits/checklists/${checklistId}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) throw new Error((await res.json()).message || 'Failed to fetch checklist');
+  return res.json();
+}
+
+export async function updateChecklist(checklistId: string, data: {
+  title?: string;
+  description?: string;
+  type?: string;
+  department?: string;
+  status?: string;
+}, token: string) {
+  const res = await fetch(`${API_BASE_URL}/audits/checklists/${checklistId}`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) throw new Error((await res.json()).message || 'Failed to update checklist');
+  return res.json();
+}
+
+export async function deleteChecklist(checklistId: string, token: string) {
+  const res = await fetch(`${API_BASE_URL}/audits/checklists/${checklistId}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) throw new Error((await res.json()).message || 'Failed to delete checklist');
+  return res.json();
+}
+
+export async function addChecklistItem(checklistId: string, data: {
+  title: string;
+  description?: string;
+  clauseNumber?: string;
+  isRequired?: boolean;
+  order?: number;
+}, token: string) {
+  const res = await fetch(`${API_BASE_URL}/audits/checklists/${checklistId}/items`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) throw new Error((await res.json()).message || 'Failed to add checklist item');
+  return res.json();
+}
+
+export async function updateChecklistItem(itemId: string, data: {
+  title?: string;
+  description?: string;
+  clauseNumber?: string;
+  isRequired?: boolean;
+  order?: number;
+}, token: string) {
+  const res = await fetch(`${API_BASE_URL}/audits/checklist-items/${itemId}`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) throw new Error((await res.json()).message || 'Failed to update checklist item');
+  return res.json();
+}
+
+export async function completeChecklistItem(itemId: string, data: {
+  completed: boolean;
+  notes?: string;
+  evidence?: string;
+  attachments?: string[];
+}, token: string) {
+  const res = await fetch(`${API_BASE_URL}/audits/checklist-items/${itemId}/complete`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) throw new Error((await res.json()).message || 'Failed to update checklist item completion');
+  return res.json();
+}
+
+export async function deleteChecklistItem(itemId: string, token: string) {
+  const res = await fetch(`${API_BASE_URL}/audits/checklist-items/${itemId}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) throw new Error((await res.json()).message || 'Failed to delete checklist item');
+  return res.json();
+}
+
+export async function getChecklistProgress(checklistId: string, token: string) {
+  const res = await fetch(`${API_BASE_URL}/audits/checklists/${checklistId}/progress`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) throw new Error((await res.json()).message || 'Failed to fetch checklist progress');
+  return res.json();
+}

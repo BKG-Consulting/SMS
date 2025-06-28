@@ -114,3 +114,112 @@ export interface ActionStatus {
 export interface User {
   primaryRole: string;
 }
+
+// --- AUDIT CHECKLIST TYPES ---
+
+export interface Checklist {
+  id: string;
+  auditPlanId: string;
+  createdById: string;
+  title: string;
+  description?: string;
+  type: ChecklistType;
+  department?: string;
+  status: ChecklistStatus;
+  items: ChecklistItem[];
+  createdBy?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ChecklistItem {
+  id: string;
+  checklistId: string;
+  completedById?: string;
+  title: string;
+  description?: string;
+  clauseNumber?: string;
+  isRequired: boolean;
+  order: number;
+  completed: boolean;
+  completedAt?: string;
+  notes?: string;
+  evidence?: string;
+  attachments: string[];
+  completedBy?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type ChecklistType = 
+  | 'PRE_AUDIT'
+  | 'DURING_AUDIT'
+  | 'POST_AUDIT'
+  | 'COMPLIANCE'
+  | 'DEPARTMENT_SPECIFIC'
+  | 'ISO_CLAUSE'
+  | 'GENERAL';
+
+export type ChecklistStatus = 
+  | 'ACTIVE'
+  | 'COMPLETED'
+  | 'ARCHIVED'
+  | 'CANCELLED';
+
+export interface ChecklistProgress {
+  totalItems: number;
+  completedItems: number;
+  requiredItems: number;
+  completedRequiredItems: number;
+  progress: number;
+  requiredProgress: number;
+  isComplete: boolean;
+}
+
+export interface CreateChecklistData {
+  title: string;
+  description?: string;
+  type: ChecklistType;
+  department?: string;
+}
+
+export interface UpdateChecklistData {
+  title?: string;
+  description?: string;
+  type?: ChecklistType;
+  department?: string;
+  status?: ChecklistStatus;
+}
+
+export interface CreateChecklistItemData {
+  title: string;
+  description?: string;
+  clauseNumber?: string;
+  isRequired?: boolean;
+  order?: number;
+}
+
+export interface UpdateChecklistItemData {
+  title?: string;
+  description?: string;
+  clauseNumber?: string;
+  isRequired?: boolean;
+  order?: number;
+}
+
+export interface CompleteChecklistItemData {
+  completed: boolean;
+  notes?: string;
+  evidence?: string;
+  attachments?: string[];
+}

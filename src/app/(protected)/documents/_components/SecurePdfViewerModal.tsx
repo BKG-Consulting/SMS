@@ -7,7 +7,8 @@ import { ArrowLeft, X, ZoomIn, ZoomOut } from "lucide-react";
 import { fetchSecurePdfUrl } from "@/api/document";
 import { usePdfImages } from "@/hooks/usePdfImages";
 
-pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.mjs";
+// Configure PDF.js worker to use local files
+pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
 
 export function SecurePdfViewerModal({
   open,

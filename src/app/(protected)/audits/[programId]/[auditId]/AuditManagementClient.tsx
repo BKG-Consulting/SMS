@@ -15,7 +15,8 @@ import {
   Target, 
   AlertTriangle,
   Loader2,
-  CheckCircle
+  CheckCircle,
+  Play
 } from "lucide-react";
 import { toast } from "sonner";
 import { auditProgramService } from "@/api/auditProgramService";
@@ -67,6 +68,9 @@ export default function AuditManagementClient({ params, initialAudit, initialPro
   const userRoles = currentUser?.roles?.map((r: any) => r.name) || [];
   const isMR = userRoles.includes('MR');
   const isPrincipal = userRoles.includes('Principal');
+  const isTeamLeader = audit?.teamMembers?.find((m: any) => 
+    m.role === "TEAM_LEADER" && m.user.id === currentUser?.id
+  );
   const canEdit = isMR && (program?.status === 'DRAFT' || program?.status === 'APPROVED');
   const isUnderReview = program?.status === 'UNDER_REVIEW';
 
@@ -312,20 +316,45 @@ export default function AuditManagementClient({ params, initialAudit, initialPro
           </div>
         </div>
         
-        {canEdit && (
-          <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2">
+          {/* Execution Button for Team Leaders */}
+          {isTeamLeader && audit.status === 'APPROVED' && (
             <Button
-              variant="destructive"
-              size="sm"
-              onClick={handleDeleteAudit}
-              disabled={isDeleting || !hydrated || !isAuthenticated}
+              onClick={() => router.push(`/audits/${params.programId}/${params.auditId}/execution`)}
               className="flex items-center gap-2"
             >
-              <Trash2 className="h-4 w-4" />
-              {isDeleting ? 'Deleting...' : 'Delete Audit'}
+              <Play className="h-4 w-4" />
+              Start Execution
             </Button>
-          </div>
-        )}
+          )}
+          
+          {/* Existing buttons */}
+          {canEdit && (
+            <Button
+              onClick={() => router.push(`/audits/${params.programId}/${params.auditId}/edit`)}
+              className="flex items-center gap-2"
+            >
+              <Edit className="h-4 w-4" />
+              Edit Audit
+            </Button>
+          )}
+          
+          {canEdit && (
+            <Button
+              variant="destructive"
+              onClick={handleDeleteAudit}
+              disabled={isDeleting}
+              className="flex items-center gap-2"
+            >
+              {isDeleting ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Trash2 className="h-4 w-4" />
+              )}
+              {isDeleting ? "Deleting..." : "Delete Audit"}
+            </Button>
+          )}
+        </div>
       </div>
 
       {!canEdit && !isPrincipal && (
