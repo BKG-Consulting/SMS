@@ -45,6 +45,7 @@ import CorrectiveActions from "./CorrectiveActions";
 import Checklists from "./Checklists";
 import Notifications from "./Notifications";
 import AuditExecution from "./AuditExecution";
+import NonConformitiesTable from "./NonConformitiesTable";
 
 interface AuditorDashboardClientProps {
   selectedTimeFrame: string;

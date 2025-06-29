@@ -42,7 +42,7 @@ interface PlanningMeeting {
 }
 
 interface PlanningMeetingsClientProps {
-  selectedTimeFrame: (date: Date) => boolean;
+  selectedTimeFrame: string;
 }
 
 export default function PlanningMeetingsClient({ selectedTimeFrame }: PlanningMeetingsClientProps) {

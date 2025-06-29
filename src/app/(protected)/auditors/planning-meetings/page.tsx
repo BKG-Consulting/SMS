@@ -1,4 +1,3 @@
-import { createTimeFrameExtractor } from "@/utils/timeframe-extractor";
 import { Suspense } from "react";
 import PlanningMeetingsClient from "./_components/PlanningMeetingsClient";
 import { PlanningMeetingsSkeleton } from "./_components/skeleton";
@@ -11,7 +10,6 @@ type PropsType = {
 
 export default async function PlanningMeetingsPage({ searchParams }: PropsType) {
   const { selected_time_frame } = await searchParams;
-  const extractTimeFrame = createTimeFrameExtractor(selected_time_frame);
 
   return (
     <>
@@ -26,7 +24,7 @@ export default async function PlanningMeetingsPage({ searchParams }: PropsType) 
       </div>
 
       <Suspense fallback={<PlanningMeetingsSkeleton />}>
-        <PlanningMeetingsClient selectedTimeFrame={extractTimeFrame} />
+        <PlanningMeetingsClient selectedTimeFrame={selected_time_frame || "This Month"} />
       </Suspense>
     </>
   );
