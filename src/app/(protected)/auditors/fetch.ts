@@ -1,74 +1,148 @@
-export async function getOverviewData(token: string) {
+const API_BASE_URL = "https://auth-mfby.onrender.com/api";
+
+export async function getAuditorDashboardData(token: string) {
   try {
-    const res = await fetch("https://auth-mfby.onrender.com/api/dashboard/mr", {
+    const res = await fetch(`${API_BASE_URL}/dashboard/auditor`, {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
     });
 
-    // Defensive: check for a successful response
     if (!res.ok) {
       const text = await res.text();
-      console.error(`Failed to fetch MR dashboard data: ${res.status} ${text.slice(0, 200)}`);
-      // Return default values instead of throwing
-      return {
-        totalAuditPrograms: { value: 0, growthRate: 0 },
-        activeAuditPrograms: { value: 0, growthRate: 0 },
-        totalAudits: { value: 0, growthRate: 0 },
-        completedAudits: { value: 0, growthRate: 0 },
-        pendingAudits: { value: 0, growthRate: 0 },
-        totalDocuments: { value: 0, growthRate: 0 },
-        documentsUnderReview: { value: 0, growthRate: 0 },
-        changeRequests: { value: 0, growthRate: 0 },
-        pendingChangeRequests: { value: 0, growthRate: 0 },
-      };
+      console.error(`Failed to fetch auditor dashboard data: ${res.status} ${text.slice(0, 200)}`);
+      return getDefaultAuditorData();
     }
 
     const data = await res.json();
     
     if (!data.success || !data.data) {
-      console.error('Invalid response format from MR dashboard API');
-      return {
-        totalAuditPrograms: { value: 0, growthRate: 0 },
-        activeAuditPrograms: { value: 0, growthRate: 0 },
-        totalAudits: { value: 0, growthRate: 0 },
-        completedAudits: { value: 0, growthRate: 0 },
-        pendingAudits: { value: 0, growthRate: 0 },
-        totalDocuments: { value: 0, growthRate: 0 },
-        documentsUnderReview: { value: 0, growthRate: 0 },
-        changeRequests: { value: 0, growthRate: 0 },
-        pendingChangeRequests: { value: 0, growthRate: 0 },
-      };
+      console.error('Invalid response format from auditor dashboard API');
+      return getDefaultAuditorData();
     }
 
-    const dashboardData = data.data;
-
-    // Return MR-specific metrics with proper structure
-    return {
-      totalAuditPrograms: { value: dashboardData.totalAuditPrograms || 0, growthRate: 0 },
-      activeAuditPrograms: { value: dashboardData.activeAuditPrograms || 0, growthRate: 0 },
-      totalAudits: { value: dashboardData.totalAudits || 0, growthRate: 0 },
-      completedAudits: { value: dashboardData.completedAudits || 0, growthRate: 0 },
-      pendingAudits: { value: dashboardData.pendingAudits || 0, growthRate: 0 },
-      totalDocuments: { value: dashboardData.totalDocuments || 0, growthRate: 0 },
-      documentsUnderReview: { value: dashboardData.documentsUnderReview || 0, growthRate: 0 },
-      changeRequests: { value: dashboardData.changeRequests || 0, growthRate: 0 },
-      pendingChangeRequests: { value: dashboardData.pendingChangeRequests || 0, growthRate: 0 },
-    };
+    return data.data;
   } catch (error) {
-    console.error('Error fetching MR dashboard data:', error);
-    // Return default values on error
-    return {
-      totalAuditPrograms: { value: 0, growthRate: 0 },
-      activeAuditPrograms: { value: 0, growthRate: 0 },
-      totalAudits: { value: 0, growthRate: 0 },
-      completedAudits: { value: 0, growthRate: 0 },
-      pendingAudits: { value: 0, growthRate: 0 },
-      totalDocuments: { value: 0, growthRate: 0 },
-      documentsUnderReview: { value: 0, growthRate: 0 },
-      changeRequests: { value: 0, growthRate: 0 },
-      pendingChangeRequests: { value: 0, growthRate: 0 },
-    };
+    console.error('Error fetching auditor dashboard data:', error);
+    return getDefaultAuditorData();
   }
+}
+
+export async function getAuditorAssignments(token: string) {
+  try {
+    const res = await fetch(`${API_BASE_URL}/dashboard/auditor/assignments`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+
+    if (!res.ok) throw new Error("Failed to fetch auditor assignments");
+    const data = await res.json();
+    return data.data || [];
+  } catch (error) {
+    console.error('Error fetching auditor assignments:', error);
+    return [];
+  }
+}
+
+export async function getAuditorFindings(token: string) {
+  try {
+    const res = await fetch(`${API_BASE_URL}/dashboard/auditor/findings`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+
+    if (!res.ok) throw new Error("Failed to fetch auditor findings");
+    const data = await res.json();
+    return data.data || [];
+  } catch (error) {
+    console.error('Error fetching auditor findings:', error);
+    return [];
+  }
+}
+
+export async function getAuditorCorrectiveActions(token: string) {
+  try {
+    const res = await fetch(`${API_BASE_URL}/dashboard/auditor/corrective-actions`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+
+    if (!res.ok) throw new Error("Failed to fetch auditor corrective actions");
+    const data = await res.json();
+    return data.data || [];
+  } catch (error) {
+    console.error('Error fetching auditor corrective actions:', error);
+    return [];
+  }
+}
+
+export async function getAuditorChecklists(token: string) {
+  try {
+    const res = await fetch(`${API_BASE_URL}/dashboard/auditor/checklists`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+
+    if (!res.ok) throw new Error("Failed to fetch auditor checklists");
+    const data = await res.json();
+    return data.data || [];
+  } catch (error) {
+    console.error('Error fetching auditor checklists:', error);
+    return [];
+  }
+}
+
+export async function getAuditorPlanningMeetings(token: string) {
+  try {
+    const response = await fetch(`${API_BASE_URL}/auditor/planning-meetings`, {
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+    });
+
+    if (!response.ok) {
+      throw new Error('Failed to fetch planning meetings');
+    }
+
+    const data = await response.json();
+    return data.meetings || [];
+  } catch (error) {
+    console.error('Error fetching planning meetings:', error);
+    throw error;
+  }
+}
+
+// Helper function to provide default data structure
+function getDefaultAuditorData() {
+  return {
+    // Overview metrics
+    totalAssignments: { value: 0, growthRate: 0 },
+    activeAssignments: { value: 0, growthRate: 0 },
+    totalFindings: { value: 0, growthRate: 0 },
+    openFindings: { value: 0, growthRate: 0 },
+    criticalFindings: { value: 0, growthRate: 0 },
+    totalCorrectiveActions: { value: 0, growthRate: 0 },
+    openActions: { value: 0, growthRate: 0 },
+    overdueActions: { value: 0, growthRate: 0 },
+    totalChecklists: { value: 0, growthRate: 0 },
+    completedChecklists: { value: 0, growthRate: 0 },
+    upcomingMeetings: { value: 0, growthRate: 0 },
+    unreadNotifications: { value: 0, growthRate: 0 },
+
+    // Detailed data
+    auditAssignments: [],
+    planningMeetings: [],
+    auditPlans: [],
+    findings: [],
+    correctiveActions: [],
+    checklists: [],
+    notifications: []
+  };
+}
+
+// Legacy function for backward compatibility
+export async function getOverviewData(token: string) {
+  return getAuditorDashboardData(token);
 }
 
 export async function getChatsData() {
@@ -140,9 +214,5 @@ export async function getChatsData() {
 }
 
 export async function fetchAuditorsDashboard(token: string) {
-  const res = await fetch("https://auth-mfby.onrender.com/api/dashboard/mr", {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  if (!res.ok) throw new Error("Failed to fetch auditors dashboard");
-  return res.json();
+  return getAuditorDashboardData(token);
 }

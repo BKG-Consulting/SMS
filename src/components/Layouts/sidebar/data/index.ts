@@ -27,7 +27,11 @@ export const NAV_DATA: SidebarNavSection[] = [
             url: "/audits",
             roles: ["SYSTEM_ADMIN", "MR", "Principal", "AUDITOR"],
           },
-       
+          {
+            title: "Planning Meetings",
+            url: "/auditors/planning-meetings",
+            roles: ["AUDITOR"],
+          },
         ],
       },
       {
