@@ -244,10 +244,11 @@ export function MessageView({
           {/* Audit Link Button */}
           {message.metadata?.link && (
             <div className="mb-4">
-              <Link href={message.metadata.link} legacyBehavior>
-                <a className="inline-block px-4 py-2 bg-primary text-white rounded hover:bg-primary/90 transition">
-                  View Audit
-                </a>
+              <Link 
+                href={message.metadata.link}
+                className="inline-block px-4 py-2 bg-primary text-white rounded hover:bg-primary/90 transition"
+              >
+                View Audit
               </Link>
             </div>
           )}

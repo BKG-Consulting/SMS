@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { 
@@ -33,14 +33,15 @@ import {
 import { toast } from "sonner";
 import { useAuthStore } from "@/store/authStore";
 import { getAuditorDashboardData } from "../fetch";
+import { useMeetingsStore } from '@/store/meetingsStore';
 
 // Import modular components
 import QuickActions from "./QuickActions";
 import QuickScheduleMeeting from "./QuickScheduleMeeting";
-import DashboardOverview from "./DashboardOverview";
+
 import AuditAssignmentsTable from "./AuditAssignmentsTable";
 import PlanningMeetings from "./PlanningMeetings";
-import AuditPlans from "./AuditPlans";
+
 import FindingsTable from "./FindingsTable";
 import CorrectiveActions from "./CorrectiveActions";
 import Checklists from "./Checklists";
@@ -62,7 +63,6 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
   
   // Data state - properly typed
   const [auditAssignments, setAuditAssignments] = useState<any[]>([]);
-  const [planningMeetings, setPlanningMeetings] = useState<any[]>([]);
   const [auditPlans, setAuditPlans] = useState<any[]>([]);
   const [findings, setFindings] = useState<any[]>([]);
   const [correctiveActions, setCorrectiveActions] = useState<any[]>([]);
@@ -87,11 +87,25 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
   const [showMeetingModal, setShowMeetingModal] = useState(false);
   const [selectedAuditAssignment, setSelectedAuditAssignment] = useState<any>(null);
 
+  const { setMeetings } = useMeetingsStore();
+  const planningMeetings = useMeetingsStore(state => state.meetings);
+
   // Load data on component mount
   useEffect(() => {
     if (hydrated && isAuthenticated) {
       loadDashboardData();
     }
+    // Listen for route changes to this dashboard page and reload data
+    const handleRouteChange = (url: string) => {
+      if (url.includes('/auditors')) {
+        loadDashboardData();
+      }
+    };
+    // Next.js app router does not have events, so use a workaround with focus
+    window.addEventListener('focus', loadDashboardData);
+    return () => {
+      window.removeEventListener('focus', loadDashboardData);
+    };
   }, [hydrated, isAuthenticated, selectedTimeFrame]);
 
   const loadDashboardData = async () => {
@@ -118,16 +132,6 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
         auditId: assignment.audit.id,
         programId: assignment.audit.auditProgram.id,
         teamMembers: assignment.audit.teamMembers
-      })) || []);
-      
-      setPlanningMeetings(dashboardData.planningMeetings?.map((meeting: any) => ({
-        id: meeting.id,
-        scheduledAt: meeting.scheduledAt,
-        auditNo: String(meeting.audit.auditNo || ''),
-        programTitle: String(meeting.audit.auditProgram.title || ''),
-        attendees: meeting.attendances?.length || 0,
-        agendaItems: meeting.agendas?.length || 0,
-        notes: meeting.notes
       })) || []);
       
       setAuditPlans(dashboardData.auditPlans?.map((plan: any) => ({
@@ -184,6 +188,25 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
       })) || []);
       
       setNotifications(dashboardData.notifications || []);
+      
+      // Debug: log raw backend data
+      console.log('DEBUG raw planningMeetings from backend:', dashboardData.planningMeetings);
+      const meetingsData = dashboardData.planningMeetings?.map((meeting: any) => ({
+        id: meeting.id,
+        scheduledAt: meeting.scheduledAt,
+        auditNo: String(meeting.audit.auditNo || ''),
+        programTitle: String(meeting.audit.auditProgram.title || ''),
+        attendees: meeting.attendances?.length || 0,
+        agendaItems: meeting.agendas?.length || 0,
+        notes: meeting.notes,
+        auditId: meeting.auditId,
+        programId: meeting.audit.auditProgramId,
+        createdBy: meeting.createdBy,
+        status: meeting.status,
+      })) || [];
+      // Debug: log mapped meetingsData
+      console.log('DEBUG mapped meetingsData:', meetingsData);
+      setMeetings(meetingsData);
       
     } catch (error) {
       console.error('Error loading dashboard data:', error);
@@ -344,7 +367,8 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
         </CardHeader>
         <CardContent>
           <PlanningMeetings 
-            meetings={planningMeetings.slice(0, 3)} // Show only first 3 meetings
+            meetings={planningMeetings.slice(0, 3)} 
+            auditAssignments={auditAssignments}
             onCreateMeeting={() => handleCreateMeeting(null)}
           />
         </CardContent>

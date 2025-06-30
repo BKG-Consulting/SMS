@@ -377,12 +377,15 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
                     <div 
                       key={audit.id} 
                       className={`border rounded-lg p-4 ${
-                        (isMR && (program.status === 'DRAFT' || program.status === 'APPROVED'))
+                        (isMR && (program.status === 'DRAFT' || program.status === 'APPROVED') || userRoles.includes('AUDITOR'))
                           ? 'cursor-pointer hover:bg-gray-50 transition-colors'
                           : ''
                       }`}
                       onClick={() => {
-                        if (isMR && (program.status === 'DRAFT' || program.status === 'APPROVED')) {
+                        if (
+                          (isMR && (program.status === 'DRAFT' || program.status === 'APPROVED')) ||
+                          userRoles.includes('AUDITOR')
+                        ) {
                           router.push(`/audits/${program.id}/${audit.id}`);
                         }
                       }}

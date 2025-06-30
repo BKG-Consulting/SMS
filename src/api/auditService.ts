@@ -76,7 +76,11 @@ export async function getAuditProgramById(programId: string, token: string) {
 
 // --- AUDIT PLANNING MEETING API ---
 
-export async function createPlanningMeeting(auditId: string, data: { scheduledAt?: string; notes?: string }, token: string) {
+export async function createPlanningMeeting(
+  auditId: string,
+  data: { scheduledAtLocal: string; timeZone: string; notes?: string },
+  token: string
+) {
   const res = await fetch(`${API_BASE_URL}/audits/${auditId}/planning-meetings`, {
     method: 'POST',
     headers: {

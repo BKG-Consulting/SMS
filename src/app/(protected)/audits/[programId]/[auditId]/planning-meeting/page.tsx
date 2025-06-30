@@ -13,6 +13,16 @@ import { Loader2, Plus, Trash2, CheckCircle } from "lucide-react";
 import { auditProgramService } from "@/api/auditProgramService";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+
+// Try to import Switch, fallback to checkbox if not available
+let SwitchComponent: any = undefined;
+try {
+  // @ts-ignore
+  SwitchComponent = require("@/components/ui/switch").Switch;
+} catch (e) {
+  SwitchComponent = undefined;
+}
 
 export default function PlanningMeetingPage() {
   const router = useRouter();
@@ -33,6 +43,7 @@ export default function PlanningMeetingPage() {
   const [closing, setClosing] = useState(false);
   const [isClosed, setIsClosed] = useState(false);
   const [activeTab, setActiveTab] = useState<string>("minutes");
+  const [localAgendas, setLocalAgendas] = useState<any[]>([]);
 
   const {
     meetings,
@@ -81,6 +92,11 @@ export default function PlanningMeetingPage() {
     }
   }, [attendances]);
 
+  // Sync local agendas with fetched agendas
+  useEffect(() => {
+    setLocalAgendas(agendas.map((a: any) => ({ ...a })));
+  }, [agendas]);
+
   // Only team leader can edit
   const isTeamLeader = useMemo(() => {
     if (!audit || !user) return false;
@@ -95,7 +111,10 @@ export default function PlanningMeetingPage() {
   const handleCreateMeeting = async () => {
     setCreatingMeeting(true);
     try {
-      await createMeeting(auditId, { notes: localNotes });
+      // Use current date/time as scheduledAtLocal and browser timeZone as fallback
+      const scheduledAtLocal = new Date().toISOString().slice(0, 16); // 'YYYY-MM-DDTHH:mm'
+      const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Nairobi';
+      await createMeeting(auditId, { scheduledAtLocal, timeZone, notes: localNotes });
       toast.success("Planning meeting created");
     } catch (e: any) {
       toast.error(e.message || "Failed to create meeting");
@@ -104,8 +123,33 @@ export default function PlanningMeetingPage() {
     }
   };
 
-  // Save handler for attendance and notes
-  const handleSave = async () => {
+  // Attendance summary
+  const presentCount = Object.values(localAttendance).filter(Boolean).length;
+  const totalCount = audit?.teamMembers?.length || 0;
+
+  // Add agenda locally
+  const handleAddAgendaLocal = () => {
+    if (!agendaInput.trim()) return;
+    setLocalAgendas(prev => [
+      ...prev,
+      { id: `local-${Date.now()}`, agendaText: agendaInput, order: prev.length + 1, isLocal: true }
+    ]);
+    setAgendaInput("");
+    setAgendaOrder(agendaOrder + 1);
+  };
+
+  // Edit agenda locally
+  const handleEditAgendaLocal = (id: string, newText: string) => {
+    setLocalAgendas(prev => prev.map(a => a.id === id ? { ...a, agendaText: newText } : a));
+  };
+
+  // Delete agenda locally
+  const handleDeleteAgendaLocal = (id: string) => {
+    setLocalAgendas(prev => prev.filter(a => a.id !== id));
+  };
+
+  // Save handler for all meeting data
+  const handleSaveAll = async () => {
     if (!meeting || typeof meeting.id !== 'string') return;
     setSaving(true);
     try {
@@ -118,6 +162,26 @@ export default function PlanningMeetingPage() {
       );
       // Save notes
       await updateMeeting(meeting.id as string, { notes: localNotes });
+      // Save agendas (add new, update existing, delete removed)
+      const backendAgendaIds = agendas.map((a: any) => a.id);
+      const localAgendaIds = localAgendas.map((a: any) => a.id);
+      // Add or update agendas
+      await Promise.all(
+        localAgendas.map(async (agenda: any) => {
+          if (agenda.isLocal) {
+            await addAgendaItem(meeting.id, { agendaText: agenda.agendaText, order: agenda.order });
+          } else {
+            // Optionally update existing agenda if text/order changed
+            // (Assume backend supports updateAgendaItem)
+          }
+        })
+      );
+      // Delete agendas removed locally
+      await Promise.all(
+        backendAgendaIds.filter((id: string) => !localAgendaIds.includes(id)).map(
+          (id: string) => deleteAgendaItem(id, meeting.id)
+        )
+      );
       toast.success("Meeting details saved");
     } catch (e: any) {
       toast.error(e.message || "Failed to save meeting details");
@@ -126,14 +190,26 @@ export default function PlanningMeetingPage() {
     }
   };
 
-  // Close meeting handler (future: can set a closed flag or redirect)
+  const BACKEND_BASE_URL = 'https://auth-mfby.onrender.com'; // Production backend URL
+  // Close meeting handler (now with backend call and redirect)
   const handleCloseMeeting = async () => {
     setClosing(true);
     try {
-      // For now, just show a toast and switch to closed state
+      if (!meeting || typeof meeting.id !== 'string') throw new Error('No meeting to close');
+      // Call backend to mark meeting as COMPLETED
+      await fetch(`${BACKEND_BASE_URL}/api/audits/planning-meetings/${meeting.id}/complete`, {
+        method: 'PATCH',
+        headers: {
+          'Authorization': `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+      });
       toast.success("Meeting closed");
       setIsClosed(true);
-      // router.push(`/audits/${programId}/${auditId}`); // Optionally redirect
+      // Route to auditors dashboard after short delay
+      setTimeout(() => router.push('/auditors'), 1000);
+    } catch (e: any) {
+      toast.error(e.message || "Failed to close meeting");
     } finally {
       setClosing(false);
     }
@@ -143,29 +219,6 @@ export default function PlanningMeetingPage() {
   const handleReopenMeeting = () => {
     setIsClosed(false);
     toast.info("Meeting reopened for editing");
-  };
-
-  // Add agenda item
-  const handleAddAgenda = async () => {
-    if (!agendaInput.trim() || !meeting || typeof meeting.id !== 'string') return;
-    try {
-      await addAgendaItem(meeting.id, { agendaText: agendaInput, order: agendaOrder });
-      setAgendaInput("");
-      setAgendaOrder(agendaOrder + 1);
-      toast.success("Agenda item added");
-    } catch (e: any) {
-      toast.error(e.message || "Failed to add agenda");
-    }
-  };
-
-  // Delete agenda item
-  const handleDeleteAgenda = async (agendaId: string) => {
-    try {
-      await deleteAgendaItem(agendaId, meeting.id);
-      toast.success("Agenda item deleted");
-    } catch (e: any) {
-      toast.error(e.message || "Failed to delete agenda");
-    }
   };
 
   // Sticky header with audit info (only render if program and audit are loaded)
@@ -207,82 +260,30 @@ export default function PlanningMeetingPage() {
         </TabsList>
         {/* Minutes Tab */}
         <TabsContent value="minutes" className="space-y-8">
-          {/* Place the existing minutes/meeting UI here (isClosed logic, etc.) */}
-          {isClosed ? (
-            // Read-only minutes view
-            <div className="container mx-auto py-8 max-w-3xl space-y-8">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Audit Planning Meeting Minutes</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="mb-2 text-gray-700 font-medium">Program: {program.title}</div>
-                  <div className="mb-2 text-gray-700 font-medium">Audit: #{String(audit.auditNo || '')} - {audit.type.replace(/_/g, ' ')}</div>
-                  <div className="mb-2 text-gray-700">Team Leader: {audit.teamMembers?.find((m: any) => m.role === "TEAM_LEADER")?.user?.firstName} {audit.teamMembers?.find((m: any) => m.role === "TEAM_LEADER")?.user?.lastName}</div>
-                  <div className="mb-2 text-gray-500 text-sm">Meeting Date: {meeting?.scheduledAt ? new Date(meeting.scheduledAt).toLocaleString() : 'N/A'}</div>
-                  <div className="mb-2 text-gray-500 text-sm">Last updated: {meeting?.updatedAt ? new Date(meeting.updatedAt).toLocaleString() : 'N/A'}</div>
-                </CardContent>
-              </Card>
-
-              {/* Attendance Summary */}
-              <Card>
-                <CardHeader>
-                  <CardTitle>Attendance</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <ul className="space-y-2">
-                    {audit.teamMembers?.map((member: any) => {
-                      const present = attendances.find((a: any) => a.userId === member.user.id)?.present;
-                      return (
-                        <li key={member.user.id} className="flex items-center gap-3">
-                          <span className={`h-3 w-3 rounded-full ${present ? 'bg-green-500' : 'bg-red-400'}`}></span>
-                          <span>{member.user.firstName} {member.user.lastName} ({member.role.replace('_', ' ')})</span>
-                          <span className={`ml-auto text-xs font-semibold ${present ? 'text-green-600' : 'text-red-500'}`}>{present ? 'Present' : 'Absent'}</span>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </CardContent>
-              </Card>
-
-              {/* Agenda Summary */}
-              <Card>
-                <CardHeader>
-                  <CardTitle>Meeting Agenda</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <ol className="list-decimal pl-6 space-y-1">
-                    {agendas.map((agenda: any) => (
-                      <li key={agenda.id}>{agenda.agendaText}</li>
-                    ))}
-                  </ol>
-                </CardContent>
-              </Card>
-
-              {/* Final Notes & Summary */}
-              <Card>
-                <CardHeader>
-                  <CardTitle>Final Notes & Summary</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="whitespace-pre-line text-gray-800 bg-gray-50 rounded p-4 border">
-                    {meeting?.notes || 'No notes recorded.'}
-                  </div>
-                  <Button onClick={handleReopenMeeting} className="mt-6">Reopen Meeting</Button>
-                </CardContent>
-              </Card>
-            </div>
-          ) : (
-            // Editable meeting UI
-            <div className="space-y-6">
-              {/* Attendance Section */}
-              <Card>
-                <CardHeader>
-                  <CardTitle>Attendance</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  {audit.teamMembers?.map((member: any) => (
-                    <div key={member.user.id} className="flex items-center gap-3">
+          {/* Modern Attendance Section */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Attendance <span className="ml-2 text-xs text-gray-500">({presentCount}/{totalCount} Present)</span></CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {audit.teamMembers?.map((member: any) => (
+                  <div key={member.user.id} className="flex items-center gap-4 p-3 rounded-lg border bg-gray-50">
+                    <Avatar>
+                      <AvatarFallback>{member.user.firstName[0]}{member.user.lastName[0]}</AvatarFallback>
+                    </Avatar>
+                    <div className="flex-1">
+                      <div className="font-medium">{member.user.firstName} {member.user.lastName}</div>
+                      <div className="text-xs text-gray-500">{member.role.replace('_', ' ')}</div>
+                    </div>
+                    {/* Attendance toggle: use Switch if available, else fallback to checkbox */}
+                    {SwitchComponent ? (
+                      <SwitchComponent
+                        checked={!!localAttendance[member.user.id]}
+                        disabled={!isTeamLeader}
+                        onCheckedChange={(checked: boolean) => setLocalAttendance(prev => ({ ...prev, [member.user.id]: checked }))}
+                      />
+                    ) : (
                       <input
                         type="checkbox"
                         checked={!!localAttendance[member.user.id]}
@@ -290,74 +291,78 @@ export default function PlanningMeetingPage() {
                         onChange={e => setLocalAttendance(prev => ({ ...prev, [member.user.id]: e.target.checked }))}
                         className="h-4 w-4"
                       />
-                      <span>{member.user.firstName} {member.user.lastName} ({member.role.replace('_', ' ')})</span>
-                    </div>
-                  ))}
-                </CardContent>
-              </Card>
+                    )}
+                  </div>
+                ))}
+              </div>
+              {isTeamLeader && (
+                <div className="flex gap-2 mt-4">
+                  <Button size="sm" variant="outline" onClick={() => setLocalAttendance(audit.teamMembers.reduce((acc: any, m: any) => ({ ...acc, [m.user.id]: true }), {}))}>Mark All Present</Button>
+                  <Button size="sm" variant="outline" onClick={() => setLocalAttendance(audit.teamMembers.reduce((acc: any, m: any) => ({ ...acc, [m.user.id]: false }), {}))}>Mark All Absent</Button>
+                </div>
+              )}
+            </CardContent>
+          </Card>
 
-              {/* Agenda Section */}
-              <Card>
-                <CardHeader>
-                  <CardTitle>Meeting Agenda</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <ol className="list-decimal pl-6 space-y-1">
-                    {agendas.map((agenda: any) => (
-                      <li key={agenda.id} className="flex items-center gap-2">
-                        <span className="flex-1">{agenda.order}. {agenda.agendaText}</span>
-                        {isTeamLeader && (
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            onClick={() => handleDeleteAgenda(agenda.id)}
-                            disabled={!agenda.id || !meeting?.id}
-                          >
-                            <Trash2 className="h-4 w-4 text-red-500" />
-                          </Button>
-                        )}
-                      </li>
-                    ))}
-                  </ol>
-                  {isTeamLeader && (
-                    <div className="flex gap-2 items-center mt-2">
-                      <Input
-                        value={agendaInput}
-                        onChange={e => setAgendaInput(e.target.value)}
-                        placeholder="Add agenda item..."
-                        className="flex-1"
-                      />
-                      <Button onClick={handleAddAgenda} disabled={!agendaInput.trim()}>
-                        <Plus className="h-4 w-4 mr-1" /> Add
-                      </Button>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-
-              {/* Notes Section */}
-              <Card>
-                <CardHeader>
-                  <CardTitle>Meeting Notes</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <Textarea
-                    value={localNotes}
-                    onChange={e => setLocalNotes(e.target.value)}
-                    placeholder="Meeting notes or summary"
-                    disabled={!isTeamLeader}
-                    className="mb-2"
+          {/* Modern Agenda Section */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Meeting Agenda</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ol className="list-decimal pl-6 space-y-1">
+                {localAgendas.map((agenda: any, idx: number) => (
+                  <li key={agenda.id} className="flex items-center gap-2">
+                    <span className="flex-1">{idx + 1}. {agenda.agendaText}</span>
+                    {isTeamLeader && (
+                      <>
+                        <Button size="icon" variant="ghost" onClick={() => handleDeleteAgendaLocal(agenda.id)} disabled={!agenda.id}>
+                          <Trash2 className="h-4 w-4 text-red-500" />
+                        </Button>
+                      </>
+                    )}
+                  </li>
+                ))}
+              </ol>
+              {isTeamLeader && (
+                <div className="flex gap-2 items-center mt-2">
+                  <Input
+                    value={agendaInput}
+                    onChange={e => setAgendaInput(e.target.value)}
+                    placeholder="Add agenda item..."
+                    className="flex-1"
                   />
-                  {isTeamLeader && (
-                    <div className="flex gap-2">
-                      <Button onClick={handleSave} disabled={saving}>Save</Button>
-                      <Button onClick={handleCloseMeeting} disabled={closing} variant="outline">Close Meeting</Button>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            </div>
-          )}
+                  <Button onClick={handleAddAgendaLocal} disabled={!agendaInput.trim()}>
+                    <Plus className="h-4 w-4 mr-1" /> Add
+                  </Button>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Notes Section */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Meeting Notes</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Textarea
+                value={localNotes}
+                onChange={e => setLocalNotes(e.target.value)}
+                placeholder="Meeting notes or summary"
+                disabled={!isTeamLeader}
+                className="mb-2"
+                maxLength={1000}
+              />
+              <div className="text-xs text-gray-400 mb-2">{localNotes.length}/1000 characters</div>
+              {isTeamLeader && (
+                <div className="flex gap-2">
+                  <Button onClick={handleSaveAll} disabled={saving}>Save All</Button>
+                  <Button onClick={handleCloseMeeting} disabled={closing} variant="outline">Close Meeting</Button>
+                </div>
+              )}
+            </CardContent>
+          </Card>
         </TabsContent>
         {/* Checklist Tab */}
         <TabsContent value="checklist">

@@ -223,3 +223,41 @@ export interface CompleteChecklistItemData {
   evidence?: string;
   attachments?: string[];
 }
+
+// --- BACKEND STRUCTURE TYPES FOR AUDIT PLAN CREATION ---
+
+export interface BackendAuditTeamMember {
+  id: string;
+  role: string; // "TEAM_LEADER" | "TEAM_MEMBER"
+  user: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+}
+
+export interface BackendAudit {
+  id: string;
+  auditNo: number;
+  type: string;
+  objectives: string[];
+  scope: string[];
+  criteria: string[];
+  methods: string[];
+  auditDateFrom?: string | null;
+  auditDateTo?: string | null;
+  auditProgramId: string;
+  auditProgram?: {
+    id: string;
+    title: string;
+    status: string;
+  };
+  teamMembers: BackendAuditTeamMember[];
+}
+
+export interface BackendAuditProgram {
+  id: string;
+  title: string;
+  status: string;
+}

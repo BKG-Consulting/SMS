@@ -28,6 +28,9 @@ import {
 import { toast } from "sonner";
 import { useAuditPlanningMeeting } from "@/hooks/useAuditPlanningMeeting";
 import { useAuthStore } from "@/store/authStore";
+import { eatLocalToUtc, utcToEatDisplay } from '@/utils/timezoneUtils';
+import { toZonedTime } from 'date-fns-tz';
+import { useRouter } from "next/navigation";
 
 interface PlanningMeeting {
   id: string;
@@ -50,13 +53,18 @@ interface PlanningMeeting {
 interface PlanningMeetingsProps {
   meetings: PlanningMeeting[];
   onCreateMeeting: () => void;
+  auditAssignments: any[];
 }
+
+const EAT_TIMEZONE = 'Africa/Nairobi';
 
 export default function PlanningMeetings({
   meetings,
-  onCreateMeeting
+  onCreateMeeting,
+  auditAssignments
 }: PlanningMeetingsProps) {
   const { user: currentUser, accessToken } = useAuthStore();
+  const router = useRouter();
   const [selectedMeeting, setSelectedMeeting] = useState<PlanningMeeting | null>(null);
   const [isMeetingModalOpen, setIsMeetingModalOpen] = useState(false);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -110,11 +118,12 @@ export default function PlanningMeetings({
       toast.error("Please select an audit");
       return;
     }
-    
     setIsLoading(true);
     try {
+      // Send local time and time zone to backend
       await createMeeting(selectedAudit, {
-        scheduledAt: meetingForm.scheduledAt,
+        scheduledAtLocal: meetingForm.scheduledAt, // e.g., "2025-06-30T13:03"
+        timeZone: "Africa/Nairobi",
         notes: meetingForm.notes
       });
       toast.success("Planning meeting created successfully!");
@@ -192,29 +201,28 @@ export default function PlanningMeetings({
 
   // Helper function to determine meeting status
   const getMeetingStatus = (meeting: PlanningMeeting) => {
-    const meetingDate = new Date(meeting.scheduledAt);
-    const now = new Date();
-    
-    // If meeting has explicit status, use it
+    // Convert both meeting time and now to EAT (Africa/Nairobi)
+    const meetingDateEAT = toZonedTime(new Date(meeting.scheduledAt), EAT_TIMEZONE);
+    const nowEAT = toZonedTime(new Date(), EAT_TIMEZONE);
+
+    // Compare wall date in EAT
+    const meetingWallDate = meetingDateEAT.getFullYear() * 1e4 + (meetingDateEAT.getMonth() + 1) * 1e2 + meetingDateEAT.getDate();
+    const nowWallDate = nowEAT.getFullYear() * 1e4 + (nowEAT.getMonth() + 1) * 1e2 + nowEAT.getDate();
+
     if (meeting.status) {
       return meeting.status;
     }
-    
-    // Otherwise determine based on date
-    if (meetingDate > now) {
+    if (meetingWallDate > nowWallDate) {
       return 'UPCOMING';
-    } else if (meetingDate <= now && meetingDate > new Date(now.getTime() - 24 * 60 * 60 * 1000)) {
-      // Within 24 hours of meeting time
-      return 'ACTIVE';
     } else {
-      return 'COMPLETED';
+      return 'ACTIVE';
     }
   };
 
   // Helper function to determine user role for a specific meeting
   const getUserRoleForMeeting = (meeting: PlanningMeeting) => {
-    const userAssignment = currentUser?.auditAssignments?.find(
-      (assignment: any) => assignment.auditId === meeting.auditId
+    const userAssignment = auditAssignments?.find(
+      (assignment: any) => String(assignment.auditId) === String(meeting.auditId)
     );
     return userAssignment?.role || null;
   };
@@ -223,7 +231,8 @@ export default function PlanningMeetings({
   const canStartMeeting = (meeting: PlanningMeeting) => {
     const userRole = getUserRoleForMeeting(meeting);
     const meetingStatus = getMeetingStatus(meeting);
-    return userRole === 'TEAM_LEADER' && meetingStatus === 'ACTIVE';
+    // Only show if not already ACTIVE or COMPLETED
+    return userRole === 'TEAM_LEADER' && meetingStatus === 'ACTIVE' && meeting.status !== 'ACTIVE' && meeting.status !== 'COMPLETED';
   };
 
   // Helper function to determine if user can join the meeting
@@ -242,8 +251,15 @@ export default function PlanningMeetings({
       toast.success("Meeting started successfully!");
       // Refresh meetings list
       onCreateMeeting();
+      // Route to the meeting management page
+      router.push(`/audits/${meeting.programId}/${meeting.auditId}/planning-meeting`);
     } catch (error: any) {
-      toast.error(error.message || "Failed to start meeting");
+      // If error is 'already started' or meeting is already ACTIVE, route anyway
+      if (error.message?.includes('already started') || error.message?.includes('ACTIVE')) {
+        router.push(`/audits/${meeting.programId}/${meeting.auditId}/planning-meeting`);
+      } else {
+        toast.error(error.message || "Failed to start meeting");
+      }
     } finally {
       setIsLoading(false);
     }
@@ -256,12 +272,42 @@ export default function PlanningMeetings({
       const { joinPlanningMeeting } = await import('@/api/auditService');
       await joinPlanningMeeting(meeting.id, accessToken || '');
       toast.success("Joined meeting successfully!");
-      handleViewMeeting(meeting);
+      // Route to the meeting management page
+      router.push(`/audits/${meeting.programId}/${meeting.auditId}/planning-meeting`);
     } catch (error: any) {
       toast.error(error.message || "Failed to join meeting");
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const getMeetingAction = (meeting: PlanningMeeting) => {
+    const userRole = getUserRoleForMeeting(meeting);
+    const meetingStatus = getMeetingStatus(meeting);
+    const status = String(meeting.status || '');
+    // Debug log
+    console.log('DEBUG meeting action:', {
+      id: meeting.id,
+      status,
+      userRole,
+      meetingStatus,
+    });
+    if (status === 'COMPLETED') {
+      return (
+        <Button onClick={() => handleViewMeeting(meeting)} variant="outline">View</Button>
+      );
+    }
+    if (userRole === 'TEAM_LEADER' && meetingStatus === 'ACTIVE' && status !== 'ACTIVE' && status !== 'COMPLETED') {
+      return (
+        <Button onClick={() => handleStartMeeting(meeting)} variant="default">Start Meeting</Button>
+      );
+    }
+    if (status === 'ACTIVE') {
+      return (
+        <Button onClick={() => handleViewMeeting(meeting)} variant="outline">View</Button>
+      );
+    }
+    return null;
   };
 
   return (
@@ -275,11 +321,13 @@ export default function PlanningMeetings({
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {meetings.map((meeting) => {
-            const meetingDate = new Date(meeting.scheduledAt);
+            // Display only the date and time part, no conversion
+            const meetingDateDisplay = meeting.scheduledAt.replace('T', ' ').slice(0, 16);
             const meetingStatus = getMeetingStatus(meeting);
             const userRole = getUserRoleForMeeting(meeting);
             const canStart = canStartMeeting(meeting);
             const canJoin = canJoinMeeting(meeting);
+            console.log('DEBUG meeting card:', { canStart, userRole, meetingStatus, meeting });
             
             // Get badge color and text based on status
             const getBadgeInfo = (status: string) => {
@@ -318,7 +366,7 @@ export default function PlanningMeetings({
                   <div className="space-y-2">
                     <div className="flex items-center gap-2 text-sm">
                       <Clock className="h-4 w-4" />
-                      {meetingDate.toLocaleDateString()} at {meetingDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      {meetingDateDisplay}
                     </div>
                     <div className="flex items-center gap-2 text-sm">
                       <Users className="h-4 w-4" />
@@ -331,22 +379,7 @@ export default function PlanningMeetings({
                     
                     {/* Action Buttons */}
                     <div className="flex gap-2 mt-3">
-                      {canStart && (
-                        <Button
-                          size="sm"
-                          variant="default"
-                          onClick={() => handleStartMeeting(meeting)}
-                          className="flex-1"
-                          disabled={isLoading}
-                        >
-                          {isLoading ? (
-                            <Loader2 className="mr-1 h-3 w-3 animate-spin" />
-                          ) : (
-                            <Play className="mr-1 h-3 w-3" />
-                          )}
-                          Start Meeting
-                        </Button>
-                      )}
+                      {getMeetingAction(meeting)}
                       
                       {canJoin && (
                         <Button
@@ -362,18 +395,6 @@ export default function PlanningMeetings({
                             <CheckCircle className="mr-1 h-3 w-3" />
                           )}
                           Join Meeting
-                        </Button>
-                      )}
-                      
-                      {!canStart && !canJoin && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => handleViewMeeting(meeting)}
-                          className="flex-1"
-                        >
-                          <Eye className="mr-1 h-3 w-3" />
-                          View Details
                         </Button>
                       )}
                     </div>
@@ -401,9 +422,10 @@ export default function PlanningMeetings({
                 <SelectContent>
                   {programs.map((programId) => {
                     const program = userAssignments.find((a: any) => a.programId === programId);
+                    const programIdStr = String(programId);
                     return (
-                      <SelectItem key={programId} value={programId}>
-                        {program?.programTitle || programId}
+                      <SelectItem key={programIdStr} value={programIdStr}>
+                        {program?.programTitle || programIdStr}
                       </SelectItem>
                     );
                   })}

@@ -1,10 +1,10 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -29,7 +29,9 @@ import {
 import { toast } from "sonner";
 import { useAuditPlanningMeeting } from "@/hooks/useAuditPlanningMeeting";
 import { useAuthStore } from "@/store/authStore";
-import { auditService } from "@/api/auditService";
+import { useMeetingsStore } from '@/store/meetingsStore';
+import { utcToEatDisplay } from '@/utils/timezoneUtils';
+
 
 interface PlanningMeeting {
   id: string;
@@ -65,29 +67,12 @@ interface PlanningMeetingsClientProps {
 
 export default function PlanningMeetingsClient({ 
   selectedTimeFrame, 
-  auditAssignments = [],
+  auditAssignments: initialAssignments = [],
   preSelectedAudit 
 }: PlanningMeetingsClientProps) {
   const { user: currentUser, accessToken } = useAuthStore();
-  const [meetings, setMeetings] = useState<PlanningMeeting[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [selectedMeeting, setSelectedMeeting] = useState<PlanningMeeting | null>(null);
-  const [isMeetingModalOpen, setIsMeetingModalOpen] = useState(false);
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
-  const [selectedProgram, setSelectedProgram] = useState("");
-  const [selectedAudit, setSelectedAudit] = useState("");
-  const [newAgendaItem, setNewAgendaItem] = useState("");
-  const [searchTerm, setSearchTerm] = useState("");
-  const [filterStatus, setFilterStatus] = useState<"all" | "upcoming" | "completed">("all");
+  const { meetings, loading: meetingsLoading, error: meetingsError } = useMeetingsStore();
   
-  // Meeting form state
-  const [meetingForm, setMeetingForm] = useState({
-    scheduledAt: "",
-    notes: ""
-  });
-
-  // Enhanced meeting data from hook
   const {
     meeting: detailedMeeting,
     attendances,
@@ -98,28 +83,43 @@ export default function PlanningMeetingsClient({
     addOrUpdateAttendance,
     addAgendaItem,
     deleteAgendaItem,
-    fetchMeeting
+    fetchMeeting,
+    fetchMeetings,
+    deleteMeeting,
   } = useAuditPlanningMeeting(accessToken || '');
 
+  const [selectedMeeting, setSelectedMeeting] = useState<PlanningMeeting | null>(null);
+  const [isMeetingModalOpen, setIsMeetingModalOpen] = useState(false);
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [selectedProgram, setSelectedProgram] = useState("");
+  const [selectedAudit, setSelectedAudit] = useState("");
+  const [newAgendaItem, setNewAgendaItem] = useState("");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [filterStatus, setFilterStatus] = useState<"all" | "upcoming" | "completed">("all");
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [meetingToDelete, setMeetingToDelete] = useState<PlanningMeeting | null>(null);
+  
+  // Meeting form state
+  const [meetingForm, setMeetingForm] = useState({
+    scheduledAt: "",
+    notes: ""
+  });
+
   // Check if current user is team leader for the selected meeting
-  const isTeamLeader = selectedMeeting && currentUser?.auditAssignments?.some(
-    (assignment: any) => assignment.auditId === selectedMeeting.auditId && assignment.role === 'TEAM_LEADER'
-  );
-
-  // Check if current user is a team member for the selected meeting
-  const isTeamMember = selectedMeeting && currentUser?.auditAssignments?.some(
-    (assignment: any) => assignment.auditId === selectedMeeting.auditId
-  );
-
-  // Get current user's attendance status
-  const currentUserAttendance = attendances.find(
-    (attendance: any) => attendance.userId === currentUser?.id
-  );
+  const isTeamLeader = detailedMeeting && (detailedMeeting.createdBy?.id === currentUser?.id || detailedMeeting.audit?.teamLeaderId === currentUser?.id);
 
   // Get unique programs and audits for selection
-  const userAssignments = auditAssignments.length > 0 ? auditAssignments : (currentUser?.auditAssignments || []);
-  const programs = [...new Set(userAssignments.map((a: any) => a.programId))];
+  const userAssignments = initialAssignments.length > 0 ? initialAssignments : (currentUser?.auditAssignments || []);
+  const programs = [...new Set(userAssignments.map((a: any) => String(a.programId)))];
   const auditsForProgram = userAssignments.filter((a: any) => a.programId === selectedProgram);
+
+  // Fetch meetings if the store is empty
+  useEffect(() => {
+    if (meetings.length === 0) {
+      fetchMeetings();
+    }
+  }, [meetings.length, fetchMeetings]);
 
   // Pre-fill audit if provided
   useEffect(() => {
@@ -129,61 +129,6 @@ export default function PlanningMeetingsClient({
       setIsCreateModalOpen(true);
     }
   }, [preSelectedAudit]);
-
-  // Fetch user's planning meetings
-  useEffect(() => {
-    const fetchMeetings = async () => {
-      if (!currentUser?.id || !accessToken) return;
-      
-      setLoading(true);
-      try {
-        // Fetch user's audit assignments and their planning meetings
-        const userMeetings: PlanningMeeting[] = [];
-        
-        // This would need to be implemented in the backend to fetch meetings for user's audits
-        // For now, we'll use a placeholder approach
-        const response = await fetch('/api/auditor/planning-meetings', {
-          headers: { Authorization: `Bearer ${accessToken}` }
-        });
-        
-        if (response.ok) {
-          const data = await response.json();
-          setMeetings(data.meetings || []);
-        } else {
-          // Fallback: create mock data for demonstration
-          setMeetings([
-            {
-              id: "1",
-              scheduledAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-              auditNo: "AUDIT-001",
-              programTitle: "QMS Internal Audit Program",
-              attendees: 5,
-              agendaItems: 3,
-              auditId: "audit-1",
-              programId: "program-1"
-            },
-            {
-              id: "2",
-              scheduledAt: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
-              auditNo: "AUDIT-002",
-              programTitle: "EMS Surveillance Audit",
-              attendees: 4,
-              agendaItems: 2,
-              auditId: "audit-2",
-              programId: "program-2"
-            }
-          ]);
-        }
-      } catch (error) {
-        console.error('Error fetching meetings:', error);
-        toast.error('Failed to load planning meetings');
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchMeetings();
-  }, [currentUser?.id, accessToken]);
 
   const handleCreateMeeting = async () => {
     if (!selectedAudit) {
@@ -202,8 +147,6 @@ export default function PlanningMeetingsClient({
       setMeetingForm({ scheduledAt: "", notes: "" });
       setSelectedProgram("");
       setSelectedAudit("");
-      // Refresh the meetings list
-      // fetchMeetings();
     } catch (error: any) {
       toast.error(error.message || "Failed to create meeting");
     } finally {
@@ -270,6 +213,26 @@ export default function PlanningMeetingsClient({
     }
   };
 
+  const handleDeleteClick = (meeting: PlanningMeeting) => {
+    setMeetingToDelete(meeting);
+    setIsDeleteModalOpen(true);
+  };
+
+  const confirmDeleteMeeting = async () => {
+    if (!meetingToDelete) return;
+    setIsLoading(true);
+    try {
+      await deleteMeeting(meetingToDelete.id);
+      toast.success("Meeting deleted successfully!");
+      setIsDeleteModalOpen(false);
+      setMeetingToDelete(null);
+    } catch (error: any) {
+      toast.error(error.message || "Failed to delete meeting");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   // Filter meetings based on search and status
   const filteredMeetings = meetings.filter(meeting => {
     const matchesSearch = String(meeting.auditNo || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -291,7 +254,7 @@ export default function PlanningMeetingsClient({
   // Get selected audit details for display
   const selectedAuditDetails = userAssignments.find((a: any) => a.auditId === selectedAudit);
 
-  if (loading) {
+  if (meetingsLoading) {
     return (
       <div className="flex items-center justify-center h-64">
         <Loader2 className="h-8 w-8 animate-spin" />
@@ -357,6 +320,8 @@ export default function PlanningMeetingsClient({
           </div>
         ) : (
           filteredMeetings.map((meeting) => {
+            const meetingDateDisplay = utcToEatDisplay(meeting.scheduledAt, 'yyyy-MM-dd HH:mm');
+            const isCreator = meeting.createdBy?.id === currentUser?.id;
             const meetingDate = new Date(meeting.scheduledAt);
             const isUpcoming = meetingDate > new Date();
             const isToday = meetingDate.toDateString() === new Date().toDateString();
@@ -364,23 +329,32 @@ export default function PlanningMeetingsClient({
             return (
               <Card key={meeting.id} className="hover:shadow-lg transition-all duration-200">
                 <CardHeader className="pb-3">
-                  <div className="flex items-center justify-between">
-                    <CardTitle className="text-lg">{meeting.auditNo}</CardTitle>
-                    <Badge 
-                      variant={isUpcoming ? "default" : "secondary"}
-                      className={isToday ? "bg-blue-100 text-blue-800" : ""}
-                    >
-                      {isToday ? "Today" : isUpcoming ? "Upcoming" : "Completed"}
-                    </Badge>
+                  <div className="flex justify-between items-start">
+                    <div>
+                      <CardTitle className="text-lg">{meeting.auditNo}</CardTitle>
+                      <CardDescription>{meeting.programTitle}</CardDescription>
+                    </div>
+                    {isCreator && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7 text-red-500 hover:bg-red-50"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDeleteClick(meeting);
+                        }}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    )}
                   </div>
-                  <p className="text-sm text-gray-500">{meeting.programTitle}</p>
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-3">
                     <div className="flex items-center gap-2 text-sm">
                       <Clock className="h-4 w-4 text-gray-400" />
                       <span className="text-gray-600">
-                        {meetingDate.toLocaleDateString()} at {meetingDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        {meetingDateDisplay}
                       </span>
                     </div>
                     <div className="flex items-center gap-2 text-sm">
@@ -475,7 +449,7 @@ export default function PlanningMeetingsClient({
                       {programs.map((programId) => {
                         const program = userAssignments.find((a: any) => a.programId === programId);
                         return (
-                          <SelectItem key={programId} value={programId}>
+                          <SelectItem key={String(programId)} value={String(programId)}>
                             {program?.programTitle || programId}
                           </SelectItem>
                         );
@@ -602,7 +576,7 @@ export default function PlanningMeetingsClient({
               </Card>
 
               {/* Self-Registration Attendance */}
-              {isTeamMember && (
+              {isTeamLeader && (
                 <Card>
                   <CardHeader>
                     <CardTitle className="flex items-center gap-2">
@@ -611,18 +585,18 @@ export default function PlanningMeetingsClient({
                     </CardTitle>
                   </CardHeader>
                   <CardContent>
-                    {currentUserAttendance ? (
+                    {attendances.find((a: any) => a.userId === currentUser?.id) ? (
                       <div className="flex items-center gap-3 p-3 border rounded-lg">
-                        {getAttendanceStatus(currentUserAttendance).icon}
-                        <span className={`font-medium ${getAttendanceStatus(currentUserAttendance).color}`}>
-                          You are marked as {getAttendanceStatus(currentUserAttendance).status}
+                        {getAttendanceStatus(attendances.find((a: any) => a.userId === currentUser?.id)).icon}
+                        <span className={`font-medium ${getAttendanceStatus(attendances.find((a: any) => a.userId === currentUser?.id)).color}`}>
+                          You are marked as {getAttendanceStatus(attendances.find((a: any) => a.userId === currentUser?.id)).status}
                         </span>
                         <Button
                           size="sm"
                           variant="outline"
-                          onClick={() => handleSelfRegisterAttendance(!currentUserAttendance.present)}
+                          onClick={() => handleSelfRegisterAttendance(!attendances.find((a: any) => a.userId === currentUser?.id)?.present)}
                         >
-                          Change to {currentUserAttendance.present ? 'Absent' : 'Present'}
+                          Change to {attendances.find((a: any) => a.userId === currentUser?.id)?.present ? 'Absent' : 'Present'}
                         </Button>
                       </div>
                     ) : (
@@ -787,6 +761,26 @@ export default function PlanningMeetingsClient({
               <p>Meeting details not found</p>
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Add Delete Confirmation Modal */}
+      <Dialog open={isDeleteModalOpen} onOpenChange={setIsDeleteModalOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete Meeting?</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to delete the meeting for audit "{meetingToDelete?.auditNo}"? This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsDeleteModalOpen(false)} disabled={isLoading}>
+              Cancel
+            </Button>
+            <Button variant="destructive" onClick={confirmDeleteMeeting} disabled={isLoading}>
+              {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Delete"}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </>

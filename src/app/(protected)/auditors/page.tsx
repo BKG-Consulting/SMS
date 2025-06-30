@@ -1,7 +1,6 @@
 import { createTimeFrameExtractor } from "@/utils/timeframe-extractor";
 import { Suspense } from "react";
 import AuditorDashboardClient from "./_components/AuditorDashboardClient";
-import { OverviewCardsSkeleton } from "./_components/overview-cards/skeleton";
 
 type PropsType = {
   searchParams: Promise<{
@@ -14,11 +13,8 @@ export default async function AuditorDashboard({ searchParams }: PropsType) {
   const extractTimeFrame = createTimeFrameExtractor(selected_time_frame);
 
   return (
-    <>
-     
-      <Suspense fallback={<div>Loading dashboard...</div>}>
-        <AuditorDashboardClient selectedTimeFrame={selected_time_frame || "This Month"} />
-      </Suspense>
-    </>
+    <Suspense fallback={<div>Loading dashboard...</div>}>
+      <AuditorDashboardClient selectedTimeFrame={selected_time_frame || "This Month"} />
+    </Suspense>
   );
 }

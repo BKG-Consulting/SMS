@@ -1,26 +1,62 @@
 import { useState, useCallback } from 'react';
 import * as api from '@/api/auditService';
+import { getAuditorDashboardData } from '@/app/(protected)/auditors/fetch';
+import { useMeetingsStore } from '@/store/meetingsStore';
 
 export function useAuditPlanningMeeting(token: string) {
-  const [meetings, setMeetings] = useState<any[]>([]);
+  const {
+    meetings,
+    setMeetings,
+    addMeeting,
+    updateMeeting: updateMeetingInStore,
+    removeMeeting,
+    loading,
+    setLoading,
+    error,
+    setError,
+  } = useMeetingsStore();
   const [meeting, setMeeting] = useState<any | null>(null);
   const [attendances, setAttendances] = useState<any[]>([]);
   const [agendas, setAgendas] = useState<any[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
-  // Fetch all meetings for an audit
-  const fetchMeetings = useCallback(async (auditId: string) => {
+  // Fetch all meetings for an audit or all meetings for the user
+  const fetchMeetings = useCallback(async (auditId?: string) => {
     setLoading(true); setError(null);
     try {
-      const res = await api.getPlanningMeetingsByAudit(auditId, token);
-      setMeetings(res.meetings || []);
+      let res;
+      if (auditId) {
+        res = await api.getPlanningMeetingsByAudit(auditId, token);
+        setMeetings(res.meetings || []);
+      } else {
+        // Fetch all meetings for the user from the dashboard endpoint
+        const dashboardData = await getAuditorDashboardData(token);
+        const meetingsData = dashboardData.planningMeetings?.map((meeting: any) => {
+          // Use audit.auditProgramId as programId
+          const programId = meeting.audit?.auditProgramId || meeting.programId || meeting.audit?.auditProgram?.id;
+          if (!programId) {
+            console.warn('DEBUG: Missing programId for meeting', meeting);
+          }
+          return {
+            id: meeting.id,
+            scheduledAt: meeting.scheduledAt,
+            auditNo: String(meeting.audit.auditNo || ''),
+            programTitle: String(meeting.audit.auditProgram?.title || ''),
+            attendees: meeting.attendances?.length || 0,
+            agendaItems: meeting.agendas?.length || 0,
+            notes: meeting.notes,
+            auditId: meeting.auditId || meeting.audit?.id,
+            programId, // always set
+            createdBy: meeting.createdBy,
+          };
+        }) || [];
+        setMeetings(meetingsData);
+      }
     } catch (e: any) {
       setError(e.message || 'Failed to fetch meetings');
     } finally {
       setLoading(false);
     }
-  }, [token]);
+  }, [token, setMeetings, setLoading, setError]);
 
   // Fetch a single meeting by id
   const fetchMeeting = useCallback(async (meetingId: string) => {
@@ -35,14 +71,15 @@ export function useAuditPlanningMeeting(token: string) {
     } finally {
       setLoading(false);
     }
-  }, [token]);
+  }, [token, setLoading, setError]);
 
   // Create a new planning meeting
-  const createMeeting = useCallback(async (auditId: string, data: { scheduledAt?: string; notes?: string }) => {
+  const createMeeting = useCallback(async (auditId: string, data: { scheduledAtLocal: string; timeZone: string; notes?: string }) => {
     setLoading(true); setError(null);
     try {
       const res = await api.createPlanningMeeting(auditId, data, token);
       setMeeting(res.meeting);
+      addMeeting(res.meeting);
       return res.meeting;
     } catch (e: any) {
       setError(e.message || 'Failed to create meeting');
@@ -50,7 +87,7 @@ export function useAuditPlanningMeeting(token: string) {
     } finally {
       setLoading(false);
     }
-  }, [token]);
+  }, [token, addMeeting, setLoading, setError]);
 
   // Update a planning meeting
   const updateMeeting = useCallback(async (meetingId: string, data: { scheduledAt?: string; notes?: string }) => {
@@ -58,6 +95,7 @@ export function useAuditPlanningMeeting(token: string) {
     try {
       const res = await api.updatePlanningMeeting(meetingId, data, token);
       setMeeting(res.meeting);
+      updateMeetingInStore(res.meeting);
       return res.meeting;
     } catch (e: any) {
       setError(e.message || 'Failed to update meeting');
@@ -65,7 +103,7 @@ export function useAuditPlanningMeeting(token: string) {
     } finally {
       setLoading(false);
     }
-  }, [token]);
+  }, [token, updateMeetingInStore, setLoading, setError]);
 
   // Delete a planning meeting
   const deleteMeeting = useCallback(async (meetingId: string) => {
@@ -73,13 +111,14 @@ export function useAuditPlanningMeeting(token: string) {
     try {
       await api.deletePlanningMeeting(meetingId, token);
       setMeeting(null);
+      removeMeeting(meetingId);
     } catch (e: any) {
       setError(e.message || 'Failed to delete meeting');
       throw e;
     } finally {
       setLoading(false);
     }
-  }, [token]);
+  }, [token, removeMeeting, setLoading, setError]);
 
   // Attendance
   const fetchAttendances = useCallback(async (meetingId: string) => {
@@ -92,7 +131,7 @@ export function useAuditPlanningMeeting(token: string) {
     } finally {
       setLoading(false);
     }
-  }, [token]);
+  }, [token, setLoading, setError]);
 
   const addOrUpdateAttendance = useCallback(async (meetingId: string, data: { userId: string; present: boolean; remarks?: string }) => {
     setLoading(true); setError(null);
@@ -106,7 +145,7 @@ export function useAuditPlanningMeeting(token: string) {
     } finally {
       setLoading(false);
     }
-  }, [token, fetchAttendances]);
+  }, [token, fetchAttendances, setLoading, setError]);
 
   // Agendas
   const fetchAgendas = useCallback(async (meetingId: string) => {
@@ -119,7 +158,7 @@ export function useAuditPlanningMeeting(token: string) {
     } finally {
       setLoading(false);
     }
-  }, [token]);
+  }, [token, setLoading, setError]);
 
   const addAgendaItem = useCallback(async (meetingId: string, data: { agendaText: string; order: number }) => {
     setLoading(true); setError(null);
@@ -133,7 +172,7 @@ export function useAuditPlanningMeeting(token: string) {
     } finally {
       setLoading(false);
     }
-  }, [token, fetchAgendas]);
+  }, [token, fetchAgendas, setLoading, setError]);
 
   const deleteAgendaItem = useCallback(async (agendaId: string, meetingId: string) => {
     setLoading(true); setError(null);
@@ -146,7 +185,7 @@ export function useAuditPlanningMeeting(token: string) {
     } finally {
       setLoading(false);
     }
-  }, [token, fetchAgendas]);
+  }, [token, fetchAgendas, setLoading, setError]);
 
   return {
     meetings,
