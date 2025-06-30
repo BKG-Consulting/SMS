@@ -389,7 +389,7 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
                     >
                       <div className="flex items-center justify-between mb-2">
                         <div className="flex items-center gap-2">
-                          <h4 className="font-medium">Audit #{audit.auditNo} - {audit.type.replace('_', ' ')}</h4>
+                          <h4 className="font-medium">Audit #{String(audit.auditNo || '')} - {audit.type.replace('_', ' ')}</h4>
                           <Badge variant="outline">{audit.status}</Badge>
                           {/* General Audit Notification Icon for MR, only if APPROVED */}
                           {isMR && program.status === 'APPROVED' && (

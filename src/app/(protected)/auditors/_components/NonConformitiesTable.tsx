@@ -136,7 +136,7 @@ export default function NonConformitiesTable({ selectedTimeFrame }: NonConformit
   const filteredNonConformities = nonConformities.filter(nc => {
     return nc.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
            nc.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
-           nc.auditNo.toLowerCase().includes(searchTerm.toLowerCase());
+           String(nc.auditNo || '').toLowerCase().includes(searchTerm.toLowerCase());
   });
 
   const handleViewNonConformity = (nonConformity: NonConformity) => {

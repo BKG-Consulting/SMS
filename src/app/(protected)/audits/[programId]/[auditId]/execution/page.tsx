@@ -123,7 +123,7 @@ export default function AuditExecutionPage() {
           </Button>
           <div>
             <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-              Audit Execution - #{audit.auditNo}
+              Audit Execution - #{String(audit.auditNo || '')}
             </h1>
             <div className="flex items-center gap-2 mt-1">
               <Badge>{audit.type.replace(/_/g, ' ')}</Badge>

@@ -13,16 +13,6 @@ export default async function PlanningMeetingsPage({ searchParams }: PropsType) 
 
   return (
     <>
-      {/* Header */}
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
-          Planning Meetings
-        </h1>
-        <p className="text-gray-600 dark:text-gray-400 mt-2">
-          Manage and participate in audit planning meetings
-        </p>
-      </div>
-
       <Suspense fallback={<PlanningMeetingsSkeleton />}>
         <PlanningMeetingsClient selectedTimeFrame={selected_time_frame || "This Month"} />
       </Suspense>

@@ -305,7 +305,7 @@ export default function AuditManagementClient({ params, initialAudit, initialPro
           </Button>
           <div>
             <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-              Audit #{audit.auditNo} - {audit.type.replace(/_/g, ' ')}
+              Audit #{String(audit.auditNo || '')} - {audit.type.replace(/_/g, ' ')}
             </h1>
             <div className="flex items-center gap-2 mt-1">
               <Badge>{audit.status}</Badge>

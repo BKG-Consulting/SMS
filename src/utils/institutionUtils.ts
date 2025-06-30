@@ -1,0 +1,302 @@
+import { 
+  Institution, 
+  Department, 
+  Role, 
+  User, 
+  InstitutionAnalytics,
+  ComputedInstitutionData,
+  DepartmentFormData,
+  RoleFormData,
+  UserFormData
+} from '@/types/institution';
+
+// Data transformation utilities
+export const transformInstitutionData = (data: any): Institution => ({
+  id: data.id,
+  name: data.name,
+  domain: data.domain,
+  email: data.email,
+  type: data.type,
+  logoUrl: data.logoUrl,
+  phone: data.phone,
+  accreditationNumber: data.accreditationNumber,
+  establishedYear: data.establishedYear,
+  timezone: data.timezone,
+  currency: data.currency,
+  address: data.address,
+  city: data.city,
+  county: data.county,
+  country: data.country,
+  status: data.status,
+  createdAt: data.createdAt,
+  updatedAt: data.updatedAt,
+  createdBy: data.createdBy,
+  _count: data._count,
+});
+
+export const transformDepartmentData = (data: any): Department => ({
+  id: data.id,
+  name: data.name,
+  code: data.code,
+  description: data.description,
+  hod: data.hod ? {
+    id: data.hod.id,
+    email: data.hod.email,
+    firstName: data.hod.firstName,
+    lastName: data.hod.lastName,
+    phone: data.hod.phone,
+    avatar: data.hod.avatar,
+    departmentId: data.hod.departmentId,
+    isActive: data.hod.isActive,
+    isVerified: data.hod.isVerified,
+    lastLoginAt: data.hod.lastLoginAt,
+    tenantId: data.hod.tenantId,
+    createdAt: data.hod.createdAt,
+    updatedAt: data.hod.updatedAt,
+    createdBy: data.hod.createdBy,
+    roles: data.hod.roles || [],
+  } : undefined,
+  tenantId: data.tenantId,
+  isActive: data.isActive,
+  createdAt: data.createdAt,
+  updatedAt: data.updatedAt,
+  createdBy: data.createdBy,
+});
+
+export const transformRoleData = (data: any): Role => ({
+  id: data.id,
+  name: data.name,
+  description: data.description,
+  permissions: data.permissions || [],
+  tenantId: data.tenantId,
+  isSystemRole: data.isSystemRole,
+  isActive: data.isActive,
+  createdAt: data.createdAt,
+  updatedAt: data.updatedAt,
+  createdBy: data.createdBy,
+});
+
+export const transformUserData = (data: any): User => ({
+  id: data?.id || '',
+  email: data?.email || '',
+  firstName: data?.firstName || '',
+  lastName: data?.lastName || '',
+  phone: data?.phone || '',
+  avatar: data?.avatar || '',
+  departmentId: data?.departmentId || '',
+  department: data?.department ? transformDepartmentData(data.department) : undefined,
+  roles: data?.roles || data?.userRoles?.map((ur: any) => transformRoleData(ur.role)) || [],
+  isActive: data?.isActive ?? data?.verified ?? false,
+  isVerified: data?.isVerified ?? data?.verified ?? false,
+  lastLoginAt: data?.lastLoginAt || null,
+  tenantId: data?.tenantId || '',
+  createdAt: data?.createdAt || '',
+  updatedAt: data?.updatedAt || '',
+  createdBy: data?.createdBy || '',
+});
+
+// Computed data utilities
+export const computeAnalytics = (users: User[], departments: Department[], roles: Role[]): InstitutionAnalytics => {
+  const activeUsers = users.filter((user: User) => user.isActive);
+  const activeDepartments = departments.filter((dept: Department) => dept.isActive);
+  const activeRoles = roles.filter((role: Role) => role.isActive);
+  
+  return {
+    totalUsers: users.length,
+    activeUsers: activeUsers.length,
+    totalDepartments: departments.length,
+    activeDepartments: activeDepartments.length,
+    totalRoles: roles.length,
+    activeRoles: activeRoles.length,
+    userGrowth: Math.round((activeUsers.length / Math.max(users.length, 1)) * 100),
+    departmentUtilization: Math.round((activeDepartments.length / Math.max(departments.length, 1)) * 100),
+  };
+};
+
+export const computeHodCandidates = (users: User[], roles: Role[]): User[] => {
+  const hodRole = roles.find((r: Role) => r.name.trim().toUpperCase() === 'HOD');
+  if (!hodRole) return [];
+  
+  return users.filter((u: User) =>
+    u.roles && u.roles.some((r: Role) => r.id === hodRole.id) && u.isActive
+  );
+};
+
+export const computeInstitutionData = (users: User[], departments: Department[], roles: Role[]): ComputedInstitutionData => {
+  const activeUsers = users.filter((user: User) => user.isActive);
+  const activeDepartments = departments.filter((dept: Department) => dept.isActive);
+  const activeRoles = roles.filter((role: Role) => role.isActive);
+  const systemRoles = roles.filter((role: Role) => role.isSystemRole);
+  const customRoles = roles.filter((role: Role) => !role.isSystemRole);
+  const hodCandidates = computeHodCandidates(users, roles);
+  const analytics = computeAnalytics(users, departments, roles);
+  
+  return {
+    activeUsers,
+    activeDepartments,
+    activeRoles,
+    systemRoles,
+    customRoles,
+    hodCandidates,
+    analytics,
+  };
+};
+
+// Normalization utilities
+export const normalizeUsers = (users: User[]): User[] => {
+  return users.map((u: User) => {
+    if (!u.roles && u.userRoles) {
+      return { ...u, roles: u.userRoles.map((ur: any) => transformRoleData(ur.role)) };
+    }
+    return u;
+  });
+};
+
+// Error handling utilities
+export const handleApiError = (error: any, defaultMessage: string): string => {
+  console.error('API Error:', error);
+  
+  if (error.response?.data?.message) {
+    return error.response.data.message;
+  }
+  
+  if (error.response?.data?.error) {
+    return error.response.data.error;
+  }
+  
+  if (error.message) {
+    return error.message;
+  }
+  
+  return defaultMessage;
+};
+
+// Cache utilities
+export const isCacheValid = (lastFetched: number, cacheExpiry: number): boolean => {
+  const now = Date.now();
+  return (now - lastFetched) < cacheExpiry;
+};
+
+export const createTempId = (): string => `temp_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+
+// Form data utilities
+export const createOptimisticDepartment = (data: DepartmentFormData, tenantId: string): Department => ({
+  id: createTempId(),
+  name: data.name,
+  code: data.code,
+  description: data.description,
+  tenantId,
+  isActive: true,
+  createdAt: new Date().toISOString(),
+  updatedAt: new Date().toISOString(),
+  createdBy: '',
+});
+
+export const createOptimisticRole = (data: RoleFormData, tenantId: string): Role => ({
+  id: createTempId(),
+  name: data.name,
+  description: data.description,
+  permissions: data.permissions || [],
+  tenantId,
+  isSystemRole: false,
+  isActive: true,
+  createdAt: new Date().toISOString(),
+  updatedAt: new Date().toISOString(),
+  createdBy: '',
+});
+
+export const createOptimisticUser = (data: UserFormData, tenantId: string, roles: Role[]): User => ({
+  id: createTempId(),
+  email: data.email,
+  firstName: data.firstName,
+  lastName: data.lastName,
+  phone: data.phone,
+  departmentId: data.departmentId,
+  roles: roles.filter((r: Role) => data.roleIds.includes(r.id)),
+  isActive: true,
+  isVerified: true,
+  tenantId,
+  createdAt: new Date().toISOString(),
+  updatedAt: new Date().toISOString(),
+  createdBy: '',
+});
+
+// Search and filter utilities
+export const filterUsers = (users: User[], searchQuery: string): User[] => {
+  if (!searchQuery.trim()) return users;
+  
+  const query = searchQuery.toLowerCase();
+  return users.filter((user: User) =>
+    user.firstName.toLowerCase().includes(query) ||
+    user.lastName.toLowerCase().includes(query) ||
+    user.email.toLowerCase().includes(query) ||
+    user.department?.name.toLowerCase().includes(query)
+  );
+};
+
+export const filterDepartments = (departments: Department[], searchQuery: string): Department[] => {
+  if (!searchQuery.trim()) return departments;
+  
+  const query = searchQuery.toLowerCase();
+  return departments.filter((dept: Department) =>
+    dept.name.toLowerCase().includes(query) ||
+    dept.code.toLowerCase().includes(query) ||
+    dept.description?.toLowerCase().includes(query)
+  );
+};
+
+export const filterRoles = (roles: Role[], searchQuery: string): Role[] => {
+  if (!searchQuery.trim()) return roles;
+  
+  const query = searchQuery.toLowerCase();
+  return roles.filter((role: Role) =>
+    role.name.toLowerCase().includes(query) ||
+    role.description?.toLowerCase().includes(query)
+  );
+};
+
+// Sort utilities
+export const sortByField = <T>(items: T[], field: keyof T, direction: 'asc' | 'desc' = 'asc'): T[] => {
+  return [...items].sort((a, b) => {
+    const aValue = a[field];
+    const bValue = b[field];
+    
+    if (aValue < bValue) return direction === 'asc' ? -1 : 1;
+    if (aValue > bValue) return direction === 'asc' ? 1 : -1;
+    return 0;
+  });
+};
+
+// Validation utilities
+export const validateEmail = (email: string): boolean => {
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  return emailRegex.test(email);
+};
+
+export const validatePhone = (phone: string): boolean => {
+  const phoneRegex = /^[\+]?[1-9][\d]{0,15}$/;
+  return phoneRegex.test(phone);
+};
+
+export const validateDepartmentCode = (code: string): boolean => {
+  const codeRegex = /^[A-Z0-9]+$/;
+  return codeRegex.test(code);
+};
+
+// Pagination utilities
+export const paginateData = <T>(data: T[], page: number, limit: number): T[] => {
+  const startIndex = (page - 1) * limit;
+  const endIndex = startIndex + limit;
+  return data.slice(startIndex, endIndex);
+};
+
+export const calculatePagination = (total: number, page: number, limit: number) => {
+  return {
+    page,
+    limit,
+    total,
+    totalPages: Math.ceil(total / limit),
+    hasNextPage: page < Math.ceil(total / limit),
+    hasPrevPage: page > 1,
+  };
+}; 

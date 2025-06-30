@@ -174,7 +174,7 @@ export default function PlanningMeetingPage() {
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
         <div>
           <div className="text-lg font-bold text-gray-900">{program.title}</div>
-          <div className="text-gray-700 text-sm">Audit #{audit.auditNo} - {audit.type.replace(/_/g, ' ')}</div>
+          <div className="text-gray-700 text-sm">Audit #{String(audit.auditNo || '')} - {audit.type.replace(/_/g, ' ')}</div>
           <div className="text-gray-500 text-xs">Team Leader: {audit.teamMembers?.find((m: any) => m.role === "TEAM_LEADER")?.user?.firstName} {audit.teamMembers?.find((m: any) => m.role === "TEAM_LEADER")?.user?.lastName}</div>
         </div>
         <div className="flex gap-4 text-xs text-gray-500">
@@ -217,7 +217,7 @@ export default function PlanningMeetingPage() {
                 </CardHeader>
                 <CardContent>
                   <div className="mb-2 text-gray-700 font-medium">Program: {program.title}</div>
-                  <div className="mb-2 text-gray-700 font-medium">Audit: #{audit.auditNo} - {audit.type.replace(/_/g, ' ')}</div>
+                  <div className="mb-2 text-gray-700 font-medium">Audit: #{String(audit.auditNo || '')} - {audit.type.replace(/_/g, ' ')}</div>
                   <div className="mb-2 text-gray-700">Team Leader: {audit.teamMembers?.find((m: any) => m.role === "TEAM_LEADER")?.user?.firstName} {audit.teamMembers?.find((m: any) => m.role === "TEAM_LEADER")?.user?.lastName}</div>
                   <div className="mb-2 text-gray-500 text-sm">Meeting Date: {meeting?.scheduledAt ? new Date(meeting.scheduledAt).toLocaleString() : 'N/A'}</div>
                   <div className="mb-2 text-gray-500 text-sm">Last updated: {meeting?.updatedAt ? new Date(meeting.updatedAt).toLocaleString() : 'N/A'}</div>

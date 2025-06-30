@@ -214,6 +214,59 @@ export interface ModalState<T> {
   };
 }
 
+// Enhanced State Management Types
+export interface InstitutionAnalytics {
+  totalUsers: number;
+  activeUsers: number;
+  totalDepartments: number;
+  activeDepartments: number;
+  totalRoles: number;
+  activeRoles: number;
+  userGrowth: number;
+  departmentUtilization: number;
+}
+
+export interface ComputedInstitutionData {
+  activeUsers: User[];
+  activeDepartments: Department[];
+  activeRoles: Role[];
+  systemRoles: Role[];
+  customRoles: Role[];
+  hodCandidates: User[];
+  analytics: InstitutionAnalytics;
+}
+
+export interface InstitutionUIState {
+  selectedTab: string;
+  selectedItems: string[];
+  searchQuery: string;
+  viewMode: 'grid' | 'table';
+  modalState: {
+    isOpen: boolean;
+    type: 'department' | 'role' | 'user' | null;
+    mode: 'create' | 'edit';
+    data?: any;
+  };
+}
+
+export interface OptimisticUpdate<T> {
+  id: string;
+  data: Partial<T>;
+  timestamp: number;
+}
+
+export interface OptimisticUpdates {
+  users: Map<string, OptimisticUpdate<User>>;
+  departments: Map<string, OptimisticUpdate<Department>>;
+  roles: Map<string, OptimisticUpdate<Role>>;
+}
+
+export interface CacheState {
+  lastFetched: number;
+  cacheExpiry: number;
+  isStale: boolean;
+}
+
 // Store Types
 export interface InstitutionState {
   institution: Institution | null;
@@ -229,6 +282,10 @@ export interface InstitutionState {
     limit: number;
     total: number;
   };
+  cache: CacheState;
+  optimisticUpdates: OptimisticUpdates;
+  computedData: ComputedInstitutionData;
+  ui: InstitutionUIState;
 }
 
 export interface InstitutionActions {
@@ -255,6 +312,17 @@ export interface InstitutionActions {
   setFilters: (filters: FilterConfig[]) => void;
   setSortConfig: (sortConfig: SortConfig) => void;
   setPagination: (pagination: Partial<InstitutionState['pagination']>) => void;
+  
+  // Enhanced UI actions
+  setSelectedTab: (tab: string) => void;
+  setSelectedItems: (items: string[]) => void;
+  setSearchQuery: (query: string) => void;
+  setViewMode: (mode: 'grid' | 'table') => void;
+  setModalState: (modalState: InstitutionUIState['modalState']) => void;
+  
+  // Cache management
+  invalidateCache: () => void;
+  clearOptimisticUpdates: () => void;
   
   // Reset
   reset: () => void;

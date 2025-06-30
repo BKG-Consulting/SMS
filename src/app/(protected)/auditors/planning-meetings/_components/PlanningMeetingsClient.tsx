@@ -22,7 +22,9 @@ import {
   UserX,
   Plus as PlusIcon,
   Search,
-  Filter
+  Filter,
+  Target,
+  Building2
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuditPlanningMeeting } from "@/hooks/useAuditPlanningMeeting";
@@ -41,11 +43,31 @@ interface PlanningMeeting {
   programId: string;
 }
 
-interface PlanningMeetingsClientProps {
-  selectedTimeFrame: string;
+interface AuditAssignment {
+  id: string;
+  auditNo: string;
+  type: string;
+  programTitle: string;
+  status: string;
+  role: 'TEAM_LEADER' | 'TEAM_MEMBER';
+  startDate: string;
+  endDate: string;
+  progress: number;
+  auditId: string;
+  programId: string;
 }
 
-export default function PlanningMeetingsClient({ selectedTimeFrame }: PlanningMeetingsClientProps) {
+interface PlanningMeetingsClientProps {
+  selectedTimeFrame: string;
+  auditAssignments?: AuditAssignment[];
+  preSelectedAudit?: AuditAssignment; // For pre-filling when coming from dashboard
+}
+
+export default function PlanningMeetingsClient({ 
+  selectedTimeFrame, 
+  auditAssignments = [],
+  preSelectedAudit 
+}: PlanningMeetingsClientProps) {
   const { user: currentUser, accessToken } = useAuthStore();
   const [meetings, setMeetings] = useState<PlanningMeeting[]>([]);
   const [loading, setLoading] = useState(true);
@@ -95,9 +117,18 @@ export default function PlanningMeetingsClient({ selectedTimeFrame }: PlanningMe
   );
 
   // Get unique programs and audits for selection
-  const userAssignments = currentUser?.auditAssignments || [];
+  const userAssignments = auditAssignments.length > 0 ? auditAssignments : (currentUser?.auditAssignments || []);
   const programs = [...new Set(userAssignments.map((a: any) => a.programId))];
   const auditsForProgram = userAssignments.filter((a: any) => a.programId === selectedProgram);
+
+  // Pre-fill audit if provided
+  useEffect(() => {
+    if (preSelectedAudit) {
+      setSelectedProgram(preSelectedAudit.programId);
+      setSelectedAudit(preSelectedAudit.auditId);
+      setIsCreateModalOpen(true);
+    }
+  }, [preSelectedAudit]);
 
   // Fetch user's planning meetings
   useEffect(() => {
@@ -241,7 +272,7 @@ export default function PlanningMeetingsClient({ selectedTimeFrame }: PlanningMe
 
   // Filter meetings based on search and status
   const filteredMeetings = meetings.filter(meeting => {
-    const matchesSearch = meeting.auditNo.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    const matchesSearch = String(meeting.auditNo || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
                          meeting.programTitle.toLowerCase().includes(searchTerm.toLowerCase());
     
     const meetingDate = new Date(meeting.scheduledAt);
@@ -256,6 +287,9 @@ export default function PlanningMeetingsClient({ selectedTimeFrame }: PlanningMe
     
     return matchesSearch && matchesStatus;
   });
+
+  // Get selected audit details for display
+  const selectedAuditDetails = userAssignments.find((a: any) => a.auditId === selectedAudit);
 
   if (loading) {
     return (
@@ -375,76 +409,146 @@ export default function PlanningMeetingsClient({ selectedTimeFrame }: PlanningMe
         )}
       </div>
 
-      {/* Create Meeting Modal */}
+      {/* Enhanced Create Meeting Modal */}
       <Dialog open={isCreateModalOpen} onOpenChange={setIsCreateModalOpen}>
-        <DialogContent>
+        <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Schedule Planning Meeting</DialogTitle>
+            <DialogTitle className="flex items-center gap-2">
+              <Calendar className="h-5 w-5" />
+              Schedule Planning Meeting
+            </DialogTitle>
           </DialogHeader>
-          <div className="space-y-4">
-            <div>
-              <Label htmlFor="program">Select Program</Label>
-              <Select value={selectedProgram} onValueChange={setSelectedProgram}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Choose a program" />
-                </SelectTrigger>
-                <SelectContent>
-                  {programs.map((programId) => {
-                    const program = userAssignments.find((a: any) => a.programId === programId);
-                    return (
-                      <SelectItem key={programId} value={programId}>
-                        {program?.programTitle || programId}
-                      </SelectItem>
-                    );
-                  })}
-                </SelectContent>
-              </Select>
-            </div>
-            
-            <div>
-              <Label htmlFor="audit">Select Audit</Label>
-              <Select 
-                value={selectedAudit} 
-                onValueChange={setSelectedAudit}
-                disabled={!selectedProgram}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Choose an audit" />
-                </SelectTrigger>
-                <SelectContent>
-                  {auditsForProgram.map((assignment: any) => (
-                    <SelectItem key={assignment.auditId} value={assignment.auditId}>
-                      {assignment.auditNo} - {assignment.type}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+          <div className="space-y-6">
+            {/* Pre-filled Audit Information Display */}
+            {selectedAuditDetails && (
+              <Card className="bg-blue-50 border-blue-200">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-lg flex items-center gap-2">
+                    <Target className="h-5 w-5 text-blue-600" />
+                    Selected Audit
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="grid grid-cols-2 gap-4 text-sm">
+                    <div>
+                      <Label className="text-xs font-medium text-blue-700">Audit Number</Label>
+                      <p className="font-semibold text-blue-900">{selectedAuditDetails.auditNo}</p>
+                    </div>
+                    <div>
+                      <Label className="text-xs font-medium text-blue-700">Audit Type</Label>
+                      <p className="text-blue-900">{selectedAuditDetails.type.replace(/_/g, ' ')}</p>
+                    </div>
+                    <div className="col-span-2">
+                      <Label className="text-xs font-medium text-blue-700">Program</Label>
+                      <p className="text-blue-900">{selectedAuditDetails.programTitle}</p>
+                    </div>
+                    <div>
+                      <Label className="text-xs font-medium text-blue-700">Your Role</Label>
+                      <Badge variant="outline" className="text-blue-700 border-blue-300">
+                        {selectedAuditDetails.role.replace(/_/g, ' ')}
+                      </Badge>
+                    </div>
+                    <div>
+                      <Label className="text-xs font-medium text-blue-700">Status</Label>
+                      <Badge className="text-blue-700 bg-blue-100">
+                        {selectedAuditDetails.status}
+                      </Badge>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
 
+            {/* Program and Audit Selection (if not pre-filled) */}
+            {!selectedAuditDetails && (
+              <>
+                <div>
+                  <Label htmlFor="program" className="flex items-center gap-2">
+                    <Building2 className="h-4 w-4" />
+                    Select Program
+                  </Label>
+                  <Select value={selectedProgram} onValueChange={setSelectedProgram}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Choose a program" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {programs.map((programId) => {
+                        const program = userAssignments.find((a: any) => a.programId === programId);
+                        return (
+                          <SelectItem key={programId} value={programId}>
+                            {program?.programTitle || programId}
+                          </SelectItem>
+                        );
+                      })}
+                    </SelectContent>
+                  </Select>
+                </div>
+                
+                <div>
+                  <Label htmlFor="audit" className="flex items-center gap-2">
+                    <Target className="h-4 w-4" />
+                    Select Audit
+                  </Label>
+                  <Select 
+                    value={selectedAudit} 
+                    onValueChange={setSelectedAudit}
+                    disabled={!selectedProgram}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Choose an audit" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {auditsForProgram.map((assignment: any) => (
+                        <SelectItem key={assignment.auditId} value={assignment.auditId}>
+                          {assignment.auditNo} - {assignment.type.replace(/_/g, ' ')}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </>
+            )}
+
+            {/* Meeting Details */}
             <div>
-              <Label htmlFor="scheduledAt">Meeting Date & Time</Label>
+              <Label htmlFor="scheduledAt" className="flex items-center gap-2">
+                <Clock className="h-4 w-4" />
+                Meeting Date & Time
+              </Label>
               <Input
                 id="scheduledAt"
                 type="datetime-local"
                 value={meetingForm.scheduledAt}
                 onChange={(e) => setMeetingForm(prev => ({ ...prev, scheduledAt: e.target.value }))}
+                min={new Date().toISOString().slice(0, 16)} // Prevent past dates
               />
             </div>
+            
             <div>
-              <Label htmlFor="notes">Meeting Notes</Label>
+              <Label htmlFor="notes" className="flex items-center gap-2">
+                <ClipboardList className="h-4 w-4" />
+                Meeting Notes & Agenda
+              </Label>
               <Textarea
                 id="notes"
-                placeholder="Optional meeting notes or agenda..."
+                placeholder="Add meeting notes, agenda items, or any important information for the team..."
                 value={meetingForm.notes}
                 onChange={(e) => setMeetingForm(prev => ({ ...prev, notes: e.target.value }))}
+                className="min-h-[120px]"
               />
+              <p className="text-xs text-gray-500 mt-1">
+                You can add detailed agenda items after creating the meeting.
+              </p>
             </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsCreateModalOpen(false)}>
               Cancel
             </Button>
-            <Button onClick={handleCreateMeeting} disabled={isLoading || !meetingForm.scheduledAt || !selectedAudit}>
+            <Button 
+              onClick={handleCreateMeeting} 
+              disabled={isLoading || !meetingForm.scheduledAt || (!selectedAudit && !selectedAuditDetails)}
+            >
               {isLoading ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />

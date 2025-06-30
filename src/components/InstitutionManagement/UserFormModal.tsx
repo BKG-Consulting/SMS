@@ -65,7 +65,42 @@ export function UserFormModal({ isOpen, onClose, onSubmit, user, roles, departme
         ...data,
         departmentId: data.departmentId === 'none' ? '' : data.departmentId,
       };
-      await onSubmit(transformedData);
+
+      // If updating an existing user, only send changed fields
+      if (user) {
+        const changedFields: any = {};
+        
+        // Check which fields have actually changed
+        if (transformedData.email !== user.email) {
+          changedFields.email = transformedData.email;
+        }
+        if (transformedData.firstName !== user.firstName) {
+          changedFields.firstName = transformedData.firstName;
+        }
+        if (transformedData.lastName !== user.lastName) {
+          changedFields.lastName = transformedData.lastName;
+        }
+        if (transformedData.phone !== user.phone) {
+          changedFields.phone = transformedData.phone;
+        }
+        if (transformedData.departmentId !== user.departmentId) {
+          changedFields.departmentId = transformedData.departmentId;
+        }
+        
+        // Check if roles have changed
+        const currentRoleIds = user.roles?.map(r => r.id) || [];
+        const newRoleIds = transformedData.roleIds || [];
+        if (JSON.stringify(currentRoleIds.sort()) !== JSON.stringify(newRoleIds.sort())) {
+          changedFields.roleIds = newRoleIds;
+        }
+        
+        // Only send changed fields
+        await onSubmit(changedFields);
+      } else {
+        // For new users, send all data
+        await onSubmit(transformedData);
+      }
+      
       reset();
       onClose();
     } catch (error: any) {

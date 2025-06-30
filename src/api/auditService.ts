@@ -464,3 +464,32 @@ export async function getChecklistProgress(checklistId: string, token: string) {
   if (!res.ok) throw new Error((await res.json()).message || 'Failed to fetch checklist progress');
   return res.json();
 }
+
+// --- MEETING STATUS MANAGEMENT API ---
+
+export async function startPlanningMeeting(meetingId: string, token: string) {
+  const res = await fetch(`${API_BASE_URL}/audits/planning-meetings/${meetingId}/start`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) throw new Error((await res.json()).message || 'Failed to start meeting');
+  return res.json();
+}
+
+export async function completePlanningMeeting(meetingId: string, token: string) {
+  const res = await fetch(`${API_BASE_URL}/audits/planning-meetings/${meetingId}/complete`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) throw new Error((await res.json()).message || 'Failed to complete meeting');
+  return res.json();
+}
+
+export async function joinPlanningMeeting(meetingId: string, token: string) {
+  const res = await fetch(`${API_BASE_URL}/audits/planning-meetings/${meetingId}/join`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) throw new Error((await res.json()).message || 'Failed to join meeting');
+  return res.json();
+}

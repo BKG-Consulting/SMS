@@ -36,6 +36,7 @@ import { getAuditorDashboardData } from "../fetch";
 
 // Import modular components
 import QuickActions from "./QuickActions";
+import QuickScheduleMeeting from "./QuickScheduleMeeting";
 import DashboardOverview from "./DashboardOverview";
 import AuditAssignmentsTable from "./AuditAssignmentsTable";
 import PlanningMeetings from "./PlanningMeetings";
@@ -82,6 +83,10 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
     unreadNotifications: { value: 0, growthRate: 0 }
   });
 
+  // State for meeting scheduling modal
+  const [showMeetingModal, setShowMeetingModal] = useState(false);
+  const [selectedAuditAssignment, setSelectedAuditAssignment] = useState<any>(null);
+
   // Load data on component mount
   useEffect(() => {
     if (hydrated && isAuthenticated) {
@@ -102,22 +107,24 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
       // Transform backend data to frontend format
       setAuditAssignments(dashboardData.auditAssignments?.map((assignment: any) => ({
         id: assignment.audit.id,
-        auditNo: assignment.audit.auditNo,
-        type: assignment.audit.type,
-        programTitle: assignment.audit.auditProgram.title,
-        status: assignment.audit.auditProgram.status,
+        auditNo: String(assignment.audit.auditNo || ''),
+        type: String(assignment.audit.type || ''),
+        programTitle: String(assignment.audit.auditProgram.title || ''),
+        status: String(assignment.audit.auditProgram.status || ''),
         role: assignment.role,
         startDate: assignment.audit.auditDateFrom,
         endDate: assignment.audit.auditDateTo,
         progress: calculateAuditProgress(assignment.audit),
+        auditId: assignment.audit.id,
+        programId: assignment.audit.auditProgram.id,
         teamMembers: assignment.audit.teamMembers
       })) || []);
       
       setPlanningMeetings(dashboardData.planningMeetings?.map((meeting: any) => ({
         id: meeting.id,
         scheduledAt: meeting.scheduledAt,
-        auditNo: meeting.audit.auditNo,
-        programTitle: meeting.audit.auditProgram.title,
+        auditNo: String(meeting.audit.auditNo || ''),
+        programTitle: String(meeting.audit.auditProgram.title || ''),
         attendees: meeting.attendances?.length || 0,
         agendaItems: meeting.agendas?.length || 0,
         notes: meeting.notes
@@ -127,7 +134,7 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
         id: plan.id,
         title: plan.title,
         status: plan.status,
-        auditNo: plan.audit.auditNo,
+        auditNo: String(plan.audit.auditNo || ''),
         findings: plan.findings?.length || 0,
         nonConformities: plan.nonConformities?.length || 0,
         correctiveActions: plan.correctiveActions?.length || 0,
@@ -143,7 +150,7 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
         category: finding.category,
         severity: finding.severity,
         status: finding.status,
-        auditNo: finding.auditPlan.audit.auditNo,
+        auditNo: String(finding.auditPlan.audit.auditNo || ''),
         createdAt: finding.createdAt,
         description: finding.description,
         clauseNumber: finding.clauseNumber,
@@ -159,7 +166,7 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
         progress: action.progress,
         dueDate: action.dueDate,
         assignedTo: action.assignedTo ? `${action.assignedTo.firstName} ${action.assignedTo.lastName}` : 'Unassigned',
-        auditNo: action.auditPlan.audit.auditNo,
+        auditNo: String(action.auditPlan.audit.auditNo || ''),
         description: action.description,
         nonConformity: action.nonConformity?.title
       })) || []);
@@ -169,7 +176,7 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
         title: checklist.title,
         type: checklist.type,
         status: checklist.status,
-        auditNo: checklist.auditPlan.audit.auditNo,
+        auditNo: String(checklist.auditPlan.audit.auditNo || ''),
         totalItems: checklist.items?.length || 0,
         completedItems: checklist.items?.filter((item: any) => item.completed).length || 0,
         progress: checklist.items?.length > 0 ? 
@@ -210,9 +217,11 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
   };
 
   // Event handlers
-  const handleCreateMeeting = () => {
-    // This will be handled in the PlanningMeetings component
-    console.log("Create meeting triggered");
+  const handleCreateMeeting = (auditAssignment: any) => {
+    console.log('🔍 handleCreateMeeting called with:', auditAssignment);
+    setSelectedAuditAssignment(auditAssignment);
+    setShowMeetingModal(true);
+    console.log('🔍 Modal state set to true, selectedAuditAssignment:', auditAssignment);
   };
 
   const handleCreatePlan = () => {
@@ -293,9 +302,6 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
-            Auditor Dashboard
-          </h1>
           <p className="text-gray-600 dark:text-gray-400">
             Welcome back, {currentUser?.firstName} {currentUser?.lastName}
           </p>
@@ -312,10 +318,8 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
 
       {/* Quick Actions */}
       <QuickActions
-        onCreateMeeting={handleCreateMeeting}
-        onCreatePlan={handleCreatePlan}
-        onCreateFinding={handleCreateFinding}
-        onCreateAction={handleCreateAction}
+        auditAssignments={auditAssignments}
+        onScheduleMeeting={handleCreateMeeting}
       />
 
       {/* Planning Meetings Section */}
@@ -341,7 +345,7 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
         <CardContent>
           <PlanningMeetings 
             meetings={planningMeetings.slice(0, 3)} // Show only first 3 meetings
-            onCreateMeeting={handleCreateMeeting}
+            onCreateMeeting={() => handleCreateMeeting(null)}
           />
         </CardContent>
       </Card>
@@ -378,10 +382,28 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <AuditExecution selectedTimeFrame={selectedTimeFrame} />
+            <AuditExecution auditAssignments={auditAssignments} />
           </CardContent>
         </Card>
       )}
+
+      {/* Quick Schedule Meeting Modal */}
+      {(() => {
+        console.log('🔍 Modal render check:', { showMeetingModal, selectedAuditAssignment: !!selectedAuditAssignment });
+        return showMeetingModal && selectedAuditAssignment && (
+          <QuickScheduleMeeting
+            auditAssignment={selectedAuditAssignment}
+            accessToken={accessToken || ''}
+            autoOpen={true}
+            onMeetingCreated={() => {
+              setShowMeetingModal(false);
+              setSelectedAuditAssignment(null);
+              loadDashboardData(); // Refresh data
+              toast.success("Planning meeting scheduled successfully!");
+            }}
+          />
+        );
+      })()}
 
       {/* Findings and Non-Conformities */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

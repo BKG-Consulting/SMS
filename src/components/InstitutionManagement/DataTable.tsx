@@ -82,7 +82,7 @@ interface DataTableProps<T> {
 
 export function DataTable<T extends { id: string }>({
   data,
-  columns,
+  columns = [],
   actions = [],
   title,
   loading = false,
@@ -304,7 +304,7 @@ export function DataTable<T extends { id: string }>({
                   />
                 </TableHead>
                 
-                {columns.map((column) => (
+                {columns?.map((column) => (
                   <TableHead
                     key={column.key}
                     className={`font-semibold text-gray-700 ${
@@ -351,7 +351,7 @@ export function DataTable<T extends { id: string }>({
                     </TableCell>
                     
                     {/* Data cells */}
-                    {columns.map((column) => (
+                    {columns?.map((column) => (
                       <TableCell
                         key={column.key}
                         className={`text-gray-600 ${column.align === 'center' ? 'text-center' : column.align === 'right' ? 'text-right' : ''}`}
@@ -392,7 +392,7 @@ export function DataTable<T extends { id: string }>({
               ) : (
                 <TableRow>
                   <TableCell
-                    colSpan={columns.length + (actions.length > 0 ? 2 : 1)}
+                    colSpan={(columns?.length || 0) + (actions.length > 0 ? 2 : 1)}
                     className="text-center text-gray-500 py-12"
                   >
                     <div className="flex flex-col items-center space-y-2">

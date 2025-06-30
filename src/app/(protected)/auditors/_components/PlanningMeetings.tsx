@@ -22,7 +22,8 @@ import {
   UserX,
   Plus as PlusIcon,
   CheckCircle,
-  XCircle
+  XCircle,
+  Play
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuditPlanningMeeting } from "@/hooks/useAuditPlanningMeeting";
@@ -38,6 +39,12 @@ interface PlanningMeeting {
   notes?: string;
   auditId: string;
   programId: string;
+  status?: 'UPCOMING' | 'ACTIVE' | 'COMPLETED';
+  createdBy?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+  };
 }
 
 interface PlanningMeetingsProps {
@@ -183,6 +190,80 @@ export default function PlanningMeetings({
     }
   };
 
+  // Helper function to determine meeting status
+  const getMeetingStatus = (meeting: PlanningMeeting) => {
+    const meetingDate = new Date(meeting.scheduledAt);
+    const now = new Date();
+    
+    // If meeting has explicit status, use it
+    if (meeting.status) {
+      return meeting.status;
+    }
+    
+    // Otherwise determine based on date
+    if (meetingDate > now) {
+      return 'UPCOMING';
+    } else if (meetingDate <= now && meetingDate > new Date(now.getTime() - 24 * 60 * 60 * 1000)) {
+      // Within 24 hours of meeting time
+      return 'ACTIVE';
+    } else {
+      return 'COMPLETED';
+    }
+  };
+
+  // Helper function to determine user role for a specific meeting
+  const getUserRoleForMeeting = (meeting: PlanningMeeting) => {
+    const userAssignment = currentUser?.auditAssignments?.find(
+      (assignment: any) => assignment.auditId === meeting.auditId
+    );
+    return userAssignment?.role || null;
+  };
+
+  // Helper function to determine if user can start the meeting
+  const canStartMeeting = (meeting: PlanningMeeting) => {
+    const userRole = getUserRoleForMeeting(meeting);
+    const meetingStatus = getMeetingStatus(meeting);
+    return userRole === 'TEAM_LEADER' && meetingStatus === 'ACTIVE';
+  };
+
+  // Helper function to determine if user can join the meeting
+  const canJoinMeeting = (meeting: PlanningMeeting) => {
+    const userRole = getUserRoleForMeeting(meeting);
+    const meetingStatus = getMeetingStatus(meeting);
+    return userRole === 'TEAM_MEMBER' && meetingStatus === 'ACTIVE';
+  };
+
+  // Handle start meeting action
+  const handleStartMeeting = async (meeting: PlanningMeeting) => {
+    setIsLoading(true);
+    try {
+      const { startPlanningMeeting } = await import('@/api/auditService');
+      await startPlanningMeeting(meeting.id, accessToken || '');
+      toast.success("Meeting started successfully!");
+      // Refresh meetings list
+      onCreateMeeting();
+    } catch (error: any) {
+      toast.error(error.message || "Failed to start meeting");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Handle join meeting action
+  const handleJoinMeeting = async (meeting: PlanningMeeting) => {
+    setIsLoading(true);
+    try {
+      const { joinPlanningMeeting } = await import('@/api/auditService');
+      await joinPlanningMeeting(meeting.id, accessToken || '');
+      toast.success("Joined meeting successfully!");
+      handleViewMeeting(meeting);
+    } catch (error: any) {
+      toast.error(error.message || "Failed to join meeting");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   return (
     <>
       {meetings.length === 0 ? (
@@ -195,8 +276,26 @@ export default function PlanningMeetings({
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {meetings.map((meeting) => {
             const meetingDate = new Date(meeting.scheduledAt);
-            const isUpcoming = meetingDate > new Date();
-            const isToday = meetingDate.toDateString() === new Date().toDateString();
+            const meetingStatus = getMeetingStatus(meeting);
+            const userRole = getUserRoleForMeeting(meeting);
+            const canStart = canStartMeeting(meeting);
+            const canJoin = canJoinMeeting(meeting);
+            
+            // Get badge color and text based on status
+            const getBadgeInfo = (status: string) => {
+              switch (status) {
+                case 'UPCOMING':
+                  return { variant: "default" as const, text: "Upcoming", className: "bg-blue-100 text-blue-800" };
+                case 'ACTIVE':
+                  return { variant: "default" as const, text: "Active", className: "bg-green-100 text-green-800" };
+                case 'COMPLETED':
+                  return { variant: "secondary" as const, text: "Completed", className: "bg-gray-100 text-gray-800" };
+                default:
+                  return { variant: "default" as const, text: "Upcoming", className: "" };
+              }
+            };
+            
+            const badgeInfo = getBadgeInfo(meetingStatus);
             
             return (
               <Card key={meeting.id} className="hover:shadow-md transition-shadow">
@@ -204,13 +303,16 @@ export default function PlanningMeetings({
                   <div className="flex items-center justify-between">
                     <CardTitle className="text-lg">{meeting.auditNo}</CardTitle>
                     <Badge 
-                      variant={isUpcoming ? "default" : "secondary"}
-                      className={isToday ? "bg-blue-100 text-blue-800" : ""}
+                      variant={badgeInfo.variant}
+                      className={badgeInfo.className}
                     >
-                      {isToday ? "Today" : isUpcoming ? "Upcoming" : "Completed"}
+                      {badgeInfo.text}
                     </Badge>
                   </div>
                   <p className="text-sm text-gray-500">{meeting.programTitle}</p>
+                  {userRole && (
+                    <p className="text-xs text-gray-400">Your role: {userRole.replace('_', ' ')}</p>
+                  )}
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-2">
@@ -226,16 +328,54 @@ export default function PlanningMeetings({
                       <ClipboardList className="h-4 w-4" />
                       {meeting.agendaItems} agenda items
                     </div>
+                    
+                    {/* Action Buttons */}
                     <div className="flex gap-2 mt-3">
-                      <Button
-                        size="sm"
-                        variant={isToday ? "default" : "outline"}
-                        onClick={() => handleViewMeeting(meeting)}
-                        className="flex-1"
-                      >
-                        <Eye className="mr-1 h-3 w-3" />
-                        {isToday ? "Join Meeting" : "View Details"}
-                      </Button>
+                      {canStart && (
+                        <Button
+                          size="sm"
+                          variant="default"
+                          onClick={() => handleStartMeeting(meeting)}
+                          className="flex-1"
+                          disabled={isLoading}
+                        >
+                          {isLoading ? (
+                            <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+                          ) : (
+                            <Play className="mr-1 h-3 w-3" />
+                          )}
+                          Start Meeting
+                        </Button>
+                      )}
+                      
+                      {canJoin && (
+                        <Button
+                          size="sm"
+                          variant="default"
+                          onClick={() => handleJoinMeeting(meeting)}
+                          className="flex-1"
+                          disabled={isLoading}
+                        >
+                          {isLoading ? (
+                            <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+                          ) : (
+                            <CheckCircle className="mr-1 h-3 w-3" />
+                          )}
+                          Join Meeting
+                        </Button>
+                      )}
+                      
+                      {!canStart && !canJoin && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleViewMeeting(meeting)}
+                          className="flex-1"
+                        >
+                          <Eye className="mr-1 h-3 w-3" />
+                          View Details
+                        </Button>
+                      )}
                     </div>
                   </div>
                 </CardContent>

@@ -1,6 +1,7 @@
 import React from "react";
 import { Message } from "./types";
 import GeneralAuditNotificationView from "./GeneralAuditNotificationView";
+import PlanningMeetingNotificationView from "./PlanningMeetingNotificationView";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 
@@ -22,6 +23,9 @@ const MessageList: React.FC<MessageListProps> = ({ messages, currentUserId, form
           msg.subject?.startsWith("Team Appointment:") ||
           msg.metadata?.role === "TEAM_LEADER" ||
           msg.metadata?.role === "TEAM_MEMBER";
+        
+        const isPlanningMeeting = msg.metadata?.type === 'PLANNING_MEETING_NOTIFICATION';
+        
         return (
           <div
             key={msg.id}
@@ -40,6 +44,8 @@ const MessageList: React.FC<MessageListProps> = ({ messages, currentUserId, form
               <div className="bg-gray-100 dark:bg-gray-700 rounded-lg p-4">
                 {msg.type === 'GENERAL_AUDIT_NOTIFICATION' ? (
                   <GeneralAuditNotificationView metadata={msg.metadata} />
+                ) : isPlanningMeeting ? (
+                  <PlanningMeetingNotificationView metadata={msg.metadata} />
                 ) : (
                   <div>
                     <div className="flex items-center gap-2">
@@ -54,6 +60,9 @@ const MessageList: React.FC<MessageListProps> = ({ messages, currentUserId, form
                       </span>
                       {isTeamAppointment && (
                         <Badge variant="outline" className="ml-2 text-xs">Team Appointment</Badge>
+                      )}
+                      {isPlanningMeeting && (
+                        <Badge variant="outline" className="ml-2 text-xs bg-green-100 text-green-800 border-green-300">Planning Meeting</Badge>
                       )}
                     </div>
                     <div className="text-sm text-gray-700 dark:text-gray-300 whitespace-pre-line break-words">
