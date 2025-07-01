@@ -184,16 +184,23 @@ export async function deleteAgendaItem(agendaId: string, token: string) {
 
 // --- AUDIT EXECUTION PHASE API ---
 
-export async function createAuditPlan(auditId: string, data: {
-  title: string;
-  description?: string;
-  objectives?: string[];
-  scope?: string[];
-  criteria?: string[];
-  methods?: string[];
-  plannedStartDate?: string;
-  plannedEndDate?: string;
-}, token: string) {
+export async function createAuditPlan(
+  auditId: string,
+  data: {
+    title: string;
+    description?: string;
+    objectives?: string[];
+    scope?: string[];
+    criteria?: string[];
+    methods?: string[];
+    plannedStartDate?: string;
+    plannedEndDate?: string;
+    notes?: string;
+    requirements?: string;
+    timetable?: any;
+  },
+  token: string
+) {
   const res = await fetch(`${API_BASE_URL}/audits/${auditId}/plans`, {
     method: 'POST',
     headers: {
@@ -232,6 +239,9 @@ export async function updateAuditPlan(planId: string, data: {
   plannedStartDate?: string;
   plannedEndDate?: string;
   status?: string;
+  timetable?: any;
+  notes?: string;
+  requirements?: string;
 }, token: string) {
   const res = await fetch(`${API_BASE_URL}/audits/plans/${planId}`, {
     method: 'PUT',
@@ -495,5 +505,45 @@ export async function joinPlanningMeeting(meetingId: string, token: string) {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!res.ok) throw new Error((await res.json()).message || 'Failed to join meeting');
+  return res.json();
+}
+
+export async function fetchGeneralAuditNotificationDate(auditId: string, token: string) {
+  const res = await fetch(`${API_BASE_URL}/messages/general-audit-notification-date/${auditId}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) throw new Error('Failed to fetch notification date');
+  return res.json();
+}
+
+// Submit audit plan for approval
+export async function submitAuditPlanForApproval(planId: string, token: string) {
+  const res = await fetch(`${API_BASE_URL}/audits/plans/${planId}/submit`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) throw new Error((await res.json()).message || 'Failed to submit audit plan for approval');
+  return res.json();
+}
+
+export async function approveAuditPlan(planId: string, token: string) {
+  const res = await fetch(`${API_BASE_URL}/audits/plans/${planId}/approve`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) throw new Error((await res.json()).message || 'Failed to approve audit plan');
+  return res.json();
+}
+
+export async function rejectAuditPlan(planId: string, token: string, reason: string) {
+  const res = await fetch(`${API_BASE_URL}/audits/plans/${planId}/reject`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`
+    },
+    body: JSON.stringify({ reason }),
+  });
+  if (!res.ok) throw new Error((await res.json()).message || 'Failed to reject audit plan');
   return res.json();
 }

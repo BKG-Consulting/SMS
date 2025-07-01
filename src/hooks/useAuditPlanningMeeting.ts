@@ -30,6 +30,8 @@ export function useAuditPlanningMeeting(token: string) {
       } else {
         // Fetch all meetings for the user from the dashboard endpoint
         const dashboardData = await getAuditorDashboardData(token);
+        // Debug: log raw planningMeetings data from API
+        console.log('DEBUG: RAW planningMeetings from API (planning-meetings page):', dashboardData.planningMeetings);
         const meetingsData = dashboardData.planningMeetings?.map((meeting: any) => {
           // Use audit.auditProgramId as programId
           const programId = meeting.audit?.auditProgramId || meeting.programId || meeting.audit?.auditProgram?.id;

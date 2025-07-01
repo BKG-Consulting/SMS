@@ -14,7 +14,6 @@ import { DepartmentsTab } from './tabs/DepartmentsTab';
 import { RolesTab } from './tabs/RolesTab';
 import { UsersTab } from './tabs/UsersTab';
 import { useInstitutionDashboard } from '@/hooks/useInstitutionDashboard';
-import { useInstitutionTables } from '@/hooks/useInstitutionTables';
 
 
 interface InstitutionDashboardProps {

@@ -71,8 +71,12 @@ export default function AuditManagementClient({ params, initialAudit, initialPro
   const isTeamLeader = audit?.teamMembers?.find((m: any) => 
     m.role === "TEAM_LEADER" && m.user.id === currentUser?.id
   );
-  const canEdit = isMR && (program?.status === 'DRAFT' || program?.status === 'APPROVED');
+  const canEditAudit = isMR && program?.status === 'DRAFT';
+  const canManageTeam = isMR && (program?.status === 'DRAFT' || program?.status === 'APPROVED');
   const isUnderReview = program?.status === 'UNDER_REVIEW';
+
+  // Debug: log role and status logic
+  console.log('isMR:', isMR, 'program.status:', program?.status, 'canEditAudit:', canEditAudit, 'canManageTeam:', canManageTeam);
 
   // Find current user's team membership
   const myTeamMembership = audit?.teamMembers?.find((m: any) => m.user.id === currentUser?.id);
@@ -325,7 +329,7 @@ export default function AuditManagementClient({ params, initialAudit, initialPro
           )}
           
           {/* Existing buttons */}
-          {canEdit && (
+          {canEditAudit && (
             <Button
               onClick={() => router.push(`/audits/${params.programId}/${params.auditId}/edit`)}
               className="flex items-center gap-2"
@@ -335,7 +339,7 @@ export default function AuditManagementClient({ params, initialAudit, initialPro
             </Button>
           )}
           
-          {canEdit && (
+          {canEditAudit && (
             <Button
               variant="destructive"
               onClick={handleDeleteAudit}
@@ -353,18 +357,6 @@ export default function AuditManagementClient({ params, initialAudit, initialPro
         </div>
       </div>
 
-      {!canEdit && !isPrincipal && (
-        <Card className="border-orange-200 bg-orange-50">
-          <CardContent className="pt-6">
-            <div className="flex items-center gap-2 text-orange-800">
-              <AlertTriangle className="h-4 w-4" />
-              <span className="text-sm font-medium">
-                This audit can no longer be edited because the program has been committed or is not in a state that allows for team appointments.
-              </span>
-            </div>
-          </CardContent>
-        </Card>
-      )}
       {isPrincipal && isUnderReview && (
         <Card className="border-blue-200 bg-blue-50">
           <CardContent className="pt-6 flex gap-4 items-center">
@@ -450,7 +442,7 @@ export default function AuditManagementClient({ params, initialAudit, initialPro
           <AuditDetailsForm 
             audit={audit}
             onSave={refreshData}
-            canEdit={canEdit}
+            canEdit={canEditAudit}
           />
         </TabsContent>
         <TabsContent value="team" className="mt-6">
@@ -459,14 +451,14 @@ export default function AuditManagementClient({ params, initialAudit, initialPro
             program={program}
             currentUser={currentUser}
             onUpdate={refreshData}
-            canEdit={canEdit}
+            canEdit={canManageTeam}
           />
         </TabsContent>
         <TabsContent value="schedule" className="mt-6">
           <DateScheduling 
             audit={audit}
             onUpdate={refreshData}
-            canEdit={canEdit}
+            canEdit={canEditAudit}
           />
         </TabsContent>
       </Tabs>

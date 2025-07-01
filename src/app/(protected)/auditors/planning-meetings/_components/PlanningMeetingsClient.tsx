@@ -63,12 +63,14 @@ interface PlanningMeetingsClientProps {
   selectedTimeFrame: string;
   auditAssignments?: AuditAssignment[];
   preSelectedAudit?: AuditAssignment; // For pre-filling when coming from dashboard
+  reloadDashboardData?: () => Promise<void>; // Call this after create/delete to ensure fresh data
 }
 
 export default function PlanningMeetingsClient({ 
   selectedTimeFrame, 
   auditAssignments: initialAssignments = [],
-  preSelectedAudit 
+  preSelectedAudit,
+  reloadDashboardData
 }: PlanningMeetingsClientProps) {
   const { user: currentUser, accessToken } = useAuthStore();
   const { meetings, loading: meetingsLoading, error: meetingsError } = useMeetingsStore();
@@ -114,13 +116,6 @@ export default function PlanningMeetingsClient({
   const programs = [...new Set(userAssignments.map((a: any) => String(a.programId)))];
   const auditsForProgram = userAssignments.filter((a: any) => a.programId === selectedProgram);
 
-  // Fetch meetings if the store is empty
-  useEffect(() => {
-    if (meetings.length === 0) {
-      fetchMeetings();
-    }
-  }, [meetings.length, fetchMeetings]);
-
   // Pre-fill audit if provided
   useEffect(() => {
     if (preSelectedAudit) {
@@ -139,7 +134,8 @@ export default function PlanningMeetingsClient({
     setIsLoading(true);
     try {
       await createMeeting(selectedAudit, {
-        scheduledAt: meetingForm.scheduledAt,
+        scheduledAtLocal: meetingForm.scheduledAt,
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         notes: meetingForm.notes
       });
       toast.success("Planning meeting created successfully!");
@@ -147,6 +143,7 @@ export default function PlanningMeetingsClient({
       setMeetingForm({ scheduledAt: "", notes: "" });
       setSelectedProgram("");
       setSelectedAudit("");
+      if (reloadDashboardData) await reloadDashboardData();
     } catch (error: any) {
       toast.error(error.message || "Failed to create meeting");
     } finally {
@@ -226,6 +223,7 @@ export default function PlanningMeetingsClient({
       toast.success("Meeting deleted successfully!");
       setIsDeleteModalOpen(false);
       setMeetingToDelete(null);
+      if (reloadDashboardData) await reloadDashboardData();
     } catch (error: any) {
       toast.error(error.message || "Failed to delete meeting");
     } finally {
@@ -492,7 +490,7 @@ export default function PlanningMeetingsClient({
               <Input
                 id="scheduledAt"
                 type="datetime-local"
-                value={meetingForm.scheduledAt}
+                value={meetingForm.scheduledAt ? meetingForm.scheduledAt.slice(0, 16) : ""}
                 onChange={(e) => setMeetingForm(prev => ({ ...prev, scheduledAt: e.target.value }))}
                 min={new Date().toISOString().slice(0, 16)} // Prevent past dates
               />

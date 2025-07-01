@@ -115,24 +115,35 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
       // Fetch real data from the auditor dashboard API
       const dashboardData = await getAuditorDashboardData(accessToken || '');
       
+      // Debug: log raw planningMeetings data from API
+      console.log('DEBUG: RAW planningMeetings from API (dashboard):', dashboardData.planningMeetings);
+      
       // Set overview data
       setOverviewData(dashboardData);
       
       // Transform backend data to frontend format
-      setAuditAssignments(dashboardData.auditAssignments?.map((assignment: any) => ({
-        id: assignment.audit.id,
-        auditNo: String(assignment.audit.auditNo || ''),
-        type: String(assignment.audit.type || ''),
-        programTitle: String(assignment.audit.auditProgram.title || ''),
-        status: String(assignment.audit.auditProgram.status || ''),
-        role: assignment.role,
-        startDate: assignment.audit.auditDateFrom,
-        endDate: assignment.audit.auditDateTo,
-        progress: calculateAuditProgress(assignment.audit),
-        auditId: assignment.audit.id,
-        programId: assignment.audit.auditProgram.id,
-        teamMembers: assignment.audit.teamMembers
-      })) || []);
+      console.log('DEBUG: Raw auditAssignments from backend:', dashboardData.auditAssignments);
+      setAuditAssignments(dashboardData.auditAssignments?.map((assignment: any) => {
+        if (!assignment.audit.auditProgram) {
+          console.warn('WARNING: Missing auditProgram for assignment:', assignment);
+        } else if (!assignment.audit.auditProgram.id) {
+          console.warn('WARNING: Missing auditProgram.id for assignment:', assignment);
+        }
+        return {
+          id: assignment.audit.id,
+          auditNo: String(assignment.audit.auditNo || ''),
+          type: String(assignment.audit.type || ''),
+          programTitle: String(assignment.audit.auditProgram?.title || ''),
+          status: String(assignment.audit.auditProgram?.status || ''),
+          role: assignment.role,
+          startDate: assignment.audit.auditDateFrom,
+          endDate: assignment.audit.auditDateTo,
+          progress: calculateAuditProgress(assignment.audit),
+          auditId: assignment.audit.id,
+          programId: assignment.audit.auditProgram?.id || '',
+          teamMembers: assignment.audit.teamMembers
+        };
+      }) || []);
       
       setAuditPlans(dashboardData.auditPlans?.map((plan: any) => ({
         id: plan.id,

@@ -67,14 +67,15 @@ export default function QuickScheduleMeeting({
 
   const handleCreateMeeting = async () => {
     if (!meetingForm.scheduledAt) {
-      toast.error("Please select a meeting date and time");
+      toast.error("Please select a meeting date");
       return;
     }
     
     setIsLoading(true);
     try {
       await createMeeting(auditAssignment.auditId, {
-        scheduledAt: meetingForm.scheduledAt,
+        scheduledAtLocal: meetingForm.scheduledAt,
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         notes: meetingForm.notes
       });
       
@@ -157,14 +158,14 @@ export default function QuickScheduleMeeting({
             <div>
               <Label htmlFor="scheduledAt" className="flex items-center gap-2">
                 <Clock className="h-4 w-4" />
-                Meeting Date & Time *
+                Meeting Date *
               </Label>
               <Input
                 id="scheduledAt"
-                type="datetime-local"
+                type="date"
                 value={meetingForm.scheduledAt}
                 onChange={(e) => setMeetingForm(prev => ({ ...prev, scheduledAt: e.target.value }))}
-                min={new Date().toISOString().slice(0, 16)} // Prevent past dates
+                min={new Date().toISOString().slice(0, 10)} // Prevent past dates
                 required
               />
             </div>

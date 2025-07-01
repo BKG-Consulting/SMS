@@ -13,6 +13,7 @@ import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip
 import { format } from "date-fns";
 import { useAuthStore } from "@/store/authStore";
 import Select from 'react-select';
+import { useAuditStore } from "@/store/auditStore";
 
 interface TeamManagementProps {
   audit: any;
@@ -33,6 +34,8 @@ export default function TeamManagement({ audit, program, currentUser, onUpdate, 
   const [selectedOptions, setSelectedOptions] = useState<{ value: string; label: string }[]>([]);
 
   const baseUrl = "https://auth-mfby.onrender.com/api";
+
+  const { audit: auditStore, setAudit } = useAuditStore();
 
   // Extract team leader and members from audit.teamMembers
   const teamLeader = audit.teamMembers?.find((m: any) => m.role === "TEAM_LEADER");
@@ -99,12 +102,34 @@ export default function TeamManagement({ audit, program, currentUser, onUpdate, 
 
   // Assign/Remove handlers
   const handleAssignTeamLeader = async (userId: string) => {
+    // Find the user object for the new leader
+    const newLeaderUser = eligibleUsers.leaders.find(u => u.id === userId);
+    if (!newLeaderUser) return;
+
+    // Optimistically update audit.teamMembers in Zustand
+    const prevTeamMembers = audit.teamMembers;
+    const newTeamMembers = [
+      // Remove any existing TEAM_LEADER
+      ...audit.teamMembers.filter((tm: any) => tm.role !== "TEAM_LEADER"),
+      // Add the new leader
+      {
+        user: newLeaderUser,
+        userId: newLeaderUser.id,
+        role: "TEAM_LEADER",
+        status: "PENDING", // or "ACCEPTED" if you want
+        appointedAt: new Date().toISOString(),
+      }
+    ];
+    setAudit({ ...audit, teamMembers: newTeamMembers });
+
+    setIsUpdating(true);
     try {
-      setIsUpdating(true);
       await auditProgramService.assignTeamLeader(audit.id, userId);
       toast.success("Team leader assigned successfully.");
-      await onUpdate();
+      // Optionally: update status to "PENDING"/"ACCEPTED" if needed
     } catch (error: any) {
+      // Revert on error
+      setAudit({ ...audit, teamMembers: prevTeamMembers });
       toast.error(error.response?.data?.message || "Failed to assign team leader.");
     } finally {
       setIsUpdating(false);
@@ -126,7 +151,6 @@ export default function TeamManagement({ audit, program, currentUser, onUpdate, 
       const res = await auditProgramService.addTeamMembers(audit.id, userIds);
       toast.success("Team members added successfully.");
       setSelectedOptions([]); // Clear selection
-      await onUpdate();
     } catch (error: any) {
       toast.error(error.response?.data?.message || "Failed to add team members.");
     } finally {
@@ -139,7 +163,6 @@ export default function TeamManagement({ audit, program, currentUser, onUpdate, 
       setIsUpdating(true);
       await auditProgramService.removeTeamMember(audit.id, userId);
       toast.success("Team member removed successfully.");
-      await onUpdate();
     } catch (error: any) {
       toast.error(error.response?.data?.message || "Failed to remove team member.");
     } finally {
@@ -154,7 +177,6 @@ export default function TeamManagement({ audit, program, currentUser, onUpdate, 
       await auditProgramService.respondToTeamAppointment(audit.id, currentUser.id, status, status === "DECLINED" ? declineReason : undefined);
       toast.success(`You have ${status === "ACCEPTED" ? "accepted" : "declined"} the appointment.`);
       setDeclineReason("");
-      await onUpdate();
     } catch (error: any) {
       toast.error(error.response?.data?.message || "Failed to respond to appointment.");
     } finally {
