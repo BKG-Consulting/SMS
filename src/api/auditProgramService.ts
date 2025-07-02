@@ -405,6 +405,28 @@ class AuditProgramService {
       throw error;
     }
   }
+
+  // Fetch eligible team members for an audit
+  async getEligibleTeamMembers(auditId: string): Promise<{ users: any[] }> {
+    try {
+      const response = await api.get(`/audits/${auditId}/eligible-team-members`);
+      return response.data;
+    } catch (error) {
+      console.error('Error fetching eligible team members:', error);
+      throw error;
+    }
+  }
+
+  // Fetch eligible team leaders for an audit
+  async getEligibleTeamLeaders(auditId: string): Promise<{ users: any[] }> {
+    try {
+      const response = await api.get(`/audits/${auditId}/eligible-team-leaders`);
+      return response.data;
+    } catch (error) {
+      console.error('Error fetching eligible team leaders:', error);
+      throw error;
+    }
+  }
 }
 
 export const auditProgramService = new AuditProgramService();

@@ -17,6 +17,7 @@ import { useRouter } from "next/navigation";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose } from "@/components/ui/dialog";
 import { Select } from "@/components/ui/select";
 import { Loader2 } from "lucide-react";
+import { useAuditStore } from "@/store/auditStore";
 
 type PropsType = {
   searchParams: Promise<{
@@ -31,12 +32,12 @@ export default function AuditsPage({ searchParams }: PropsType) {
   const { user } = useAuthStore();
   const router = useRouter();
   const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
-  const [programs, setPrograms] = useState<any[]>([]);
   const [selectedProgramId, setSelectedProgramId] = useState<string>("");
   const [selectedAuditId, setSelectedAuditId] = useState<string>("");
   const [loadingPrograms, setLoadingPrograms] = useState(false);
   const [loadingAudits, setLoadingAudits] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { setProgram, addProgram, programs } = useAuditStore();
 
   // Extract time frame from search params
   useEffect(() => {
@@ -56,13 +57,13 @@ export default function AuditsPage({ searchParams }: PropsType) {
     try {
       setIsCreating(true);
       const response = await auditProgramService.createAuditProgram(data);
-      
       toast.success("Audit program created successfully!");
       setIsCreateModalOpen(false);
-      
+      // Set the program in Zustand store to avoid redundant fetch
+      setProgram(response.auditProgram);
+      addProgram(response.auditProgram); // Add to global list for table
       // Navigate to the new audit program for audit creation
       router.push(`/audits/${response.auditProgram.id}`);
-      
     } catch (error: any) {
       console.error('Error creating audit program:', error);
       toast.error(error.response?.data?.message || "Failed to create audit program");
@@ -77,13 +78,12 @@ export default function AuditsPage({ searchParams }: PropsType) {
     setLoadingPrograms(true);
     setError(null);
     auditProgramService.getAuditPrograms({ includeAudits: true })
-      .then(res => setPrograms(res.auditPrograms || []))
       .catch(e => setError(e.message || "Failed to load programs"))
       .finally(() => setLoadingPrograms(false));
   }, [isScheduleModalOpen]);
 
-  // Get audits for selected program
-  const audits = programs.find(p => p.id === selectedProgramId)?.audits || [];
+  // Get audits for selected program from global store
+  const audits = programs.find((p: any) => p.id === selectedProgramId)?.audits || [];
 
   // Only show to auditors
   const isAuditor = user?.roles?.some((role: any) => role.name === 'AUDITOR');

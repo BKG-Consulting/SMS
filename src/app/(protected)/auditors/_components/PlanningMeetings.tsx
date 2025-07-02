@@ -52,6 +52,7 @@ interface PlanningMeeting {
 }
 
 interface PlanningMeetingsProps {
+  meetings?: PlanningMeeting[];
   onCreateMeeting: () => void;
   auditAssignments: any[];
 }
@@ -59,6 +60,7 @@ interface PlanningMeetingsProps {
 const EAT_TIMEZONE = 'Africa/Nairobi';
 
 export default function PlanningMeetings({
+  meetings: meetingsProp,
   onCreateMeeting,
   auditAssignments
 }: PlanningMeetingsProps) {
@@ -71,7 +73,6 @@ export default function PlanningMeetings({
   const [selectedProgram, setSelectedProgram] = useState("");
   const [selectedAudit, setSelectedAudit] = useState("");
   const [newAgendaItem, setNewAgendaItem] = useState("");
-  const [meetings, setMeetings] = useState<PlanningMeeting[]>([]);
 
   // Meeting form state
   const [meetingForm, setMeetingForm] = useState({
@@ -94,36 +95,8 @@ export default function PlanningMeetings({
     deleteMeeting,
   } = useAuditPlanningMeeting(accessToken || '');
 
-  // Fetch meetings from backend
-  const fetchMeetings = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const dashboardData = await getAuditorDashboardData(accessToken || '');
-      const backendMeetings = (dashboardData.planningMeetings || []).map((meeting: any) => ({
-        id: meeting.id,
-        scheduledAt: meeting.scheduledAt,
-        auditNo: String(meeting.audit.auditNo || ''),
-        programTitle: String(meeting.audit.auditProgram?.title || ''),
-        attendees: meeting.attendances?.length || 0,
-        agendaItems: meeting.agendas?.length || 0,
-        notes: meeting.notes,
-        auditId: meeting.auditId,
-        programId: meeting.audit.auditProgramId,
-        createdBy: meeting.createdBy,
-        status: meeting.status,
-      }));
-      setMeetings(backendMeetings);
-    } catch (e) {
-      toast.error("Failed to fetch meetings");
-    } finally {
-      setIsLoading(false);
-    }
-  }, [accessToken]);
-
-  // Fetch meetings on mount
-  useEffect(() => {
-    fetchMeetings();
-  }, [fetchMeetings]);
+  // Use meetingsProp if provided, otherwise fallback to local state (if you want to keep fetch logic)
+  const meetings = meetingsProp || [];
 
   // Check if current user is team leader for the selected meeting
   const isTeamLeader = selectedMeeting && currentUser?.auditAssignments?.some(
@@ -168,7 +141,7 @@ export default function PlanningMeetings({
     try {
       await deleteMeeting(meetingId);
       toast.success('Meeting archived');
-      await fetchMeetings();
+      onCreateMeeting();
     } catch (error: any) {
       toast.error(error.message || 'Failed to archive meeting');
     } finally {
@@ -193,7 +166,7 @@ export default function PlanningMeetings({
       setMeetingForm({ scheduledAt: "", notes: "" });
       setSelectedProgram("");
       setSelectedAudit("");
-      await fetchMeetings();
+      onCreateMeeting();
     } catch (error: any) {
       toast.error(error.message || "Failed to create meeting");
     } finally {
@@ -294,7 +267,6 @@ export default function PlanningMeetings({
       const { startPlanningMeeting } = await import('@/api/auditService');
       await startPlanningMeeting(meeting.id, accessToken || '');
       toast.success("Meeting started successfully!");
-      await fetchMeetings();
       router.push(`/audits/${meeting.programId}/${meeting.auditId}/planning-meeting`);
     } catch (error: any) {
       if (error.message?.includes('already started') || error.message?.includes('ACTIVE')) {
@@ -314,7 +286,6 @@ export default function PlanningMeetings({
       const { joinPlanningMeeting } = await import('@/api/auditService');
       await joinPlanningMeeting(meeting.id, accessToken || '');
       toast.success("Joined meeting successfully!");
-      await fetchMeetings();
       router.push(`/audits/${meeting.programId}/${meeting.auditId}/planning-meeting`);
     } catch (error: any) {
       toast.error(error.message || "Failed to join meeting");

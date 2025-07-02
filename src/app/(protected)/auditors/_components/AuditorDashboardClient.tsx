@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+
 
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -32,10 +32,13 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuthStore } from "@/store/authStore";
-import { getAuditorDashboardData } from "../fetch";
+
 import { useMeetingsStore } from '@/store/meetingsStore';
 import { useAuditorDashboardData } from "./hooks/useAuditorDashboardData";
-import { calculateAuditProgress, calculatePlanProgress } from "@/utils/auditUtils";
+
+import { useAuditAssignmentsData } from "./hooks/useAuditAssignmentsData";
+import { usePlanningMeetingsData } from "./hooks/usePlanningMeetingsData";
+import { useFindingsData } from "./hooks/useFindingsData";
 
 // Import modular components
 import QuickActions from "./QuickActions";
@@ -65,7 +68,6 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
   const [showMeetingModal, setShowMeetingModal] = useState(false);
   const [selectedAuditAssignment, setSelectedAuditAssignment] = useState<any>(null);
   const { setMeetings } = useMeetingsStore();
-  const planningMeetings = useMeetingsStore(state => state.meetings);
 
   // Use custom hook for dashboard data
   const { data: dashboardData, isLoading, error, reload } = useAuditorDashboardData(
@@ -75,25 +77,14 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
     selectedTimeFrame
   );
 
-  // Transform and set meetings in store when dashboardData changes
-  useEffect(() => {
-    if (dashboardData && dashboardData.planningMeetings) {
-      const meetingsData = dashboardData.planningMeetings.map((meeting: any) => ({
-        id: meeting.id,
-        scheduledAt: meeting.scheduledAt,
-        auditNo: String(meeting.audit.auditNo || ''),
-        programTitle: String(meeting.audit.auditProgram.title || ''),
-        attendees: meeting.attendances?.length || 0,
-        agendaItems: meeting.agendas?.length || 0,
-        notes: meeting.notes,
-        auditId: meeting.auditId,
-        programId: meeting.audit.auditProgramId,
-        createdBy: meeting.createdBy,
-        status: meeting.status,
-      }));
-      setMeetings(meetingsData);
-    }
-  }, [dashboardData, setMeetings]);
+  // Use hook to transform audit assignments
+  const auditAssignments = useAuditAssignmentsData(dashboardData?.auditAssignments);
+
+  // Use hook to transform planning meetings
+  const planningMeetings = usePlanningMeetingsData(dashboardData?.planningMeetings || []);
+
+  // Use hook to transform findings
+  const findings = useFindingsData(dashboardData?.findings);
 
   // Event handlers
   const handleCreateMeeting = (auditAssignment: any) => {
@@ -145,37 +136,6 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
       router.push(notification.link);
     }
   };
-
-  // Use dashboardData for all data-driven props
-  // Example: auditAssignments, findings, etc.
-  const auditAssignments = dashboardData?.auditAssignments?.map((assignment: any) => ({
-    id: assignment.audit.id,
-    auditNo: String(assignment.audit.auditNo || ''),
-    type: String(assignment.audit.type || ''),
-    programTitle: String(assignment.audit.auditProgram?.title || ''),
-    status: String(assignment.audit.auditProgram?.status || ''),
-    role: assignment.role,
-    startDate: assignment.audit.auditDateFrom,
-    endDate: assignment.audit.auditDateTo,
-    progress: calculateAuditProgress(assignment.audit),
-    auditId: assignment.audit.id,
-    programId: assignment.audit.auditProgram?.id || '',
-    teamMembers: assignment.audit.teamMembers
-  })) || [];
-
-
-  const findings = dashboardData?.findings?.map((finding: any) => ({
-    id: finding.id,
-    title: finding.title,
-    category: finding.category,
-    severity: finding.severity,
-    status: finding.status,
-    auditNo: String(finding.auditPlan.audit.auditNo || ''),
-    createdAt: finding.createdAt,
-    description: finding.description,
-    clauseNumber: finding.clauseNumber,
-    department: finding.department
-  })) || [];
 
   const correctiveActions = dashboardData?.correctiveActions?.map((action: any) => ({
     id: action.id,

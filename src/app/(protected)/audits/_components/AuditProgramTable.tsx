@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +11,7 @@ import { auditProgramService, AuditProgram } from "@/api/auditProgramService";
 import { useAuthStore } from "@/store/authStore";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
+import { useAuditStore } from "@/store/auditStore";
 
 interface UserRole {
   id: string;
@@ -18,30 +19,41 @@ interface UserRole {
 }
 
 export function AuditProgramTable() {
-  const [auditPrograms, setAuditPrograms] = useState<AuditProgram[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const { user } = useAuthStore();
   const router = useRouter();
+  const {
+    programs: auditPrograms,
+    setPrograms,
+    addProgram,
+    updateProgram,
+    removeProgram,
+    isLoading: loading,
+    setIsLoading,
+    error,
+    setError
+  } = useAuditStore();
 
   useEffect(() => {
-    fetchAuditPrograms();
+    if (!auditPrograms || auditPrograms.length === 0) {
+      fetchAuditPrograms();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const fetchAuditPrograms = async () => {
     try {
-      setLoading(true);
+      setIsLoading(true);
       const response = await auditProgramService.getAuditPrograms({
         includeAudits: true,
         includeCreator: true
       });
-      setAuditPrograms(response.auditPrograms);
+      setPrograms(response.auditPrograms);
     } catch (err: any) {
       setError(err.response?.data?.message || "Failed to fetch audit programs");
       console.error("Error fetching audit programs:", err);
       toast.error("Failed to load audit programs");
     } finally {
-      setLoading(false);
+      setIsLoading(false);
     }
   };
 
@@ -74,12 +86,12 @@ export function AuditProgramTable() {
       toast.error("Only draft programs can be deleted");
       return;
     }
-    
     if (confirm(`Are you sure you want to delete "${program.title}"?`)) {
       try {
         // TODO: Implement delete API call
+        // await auditProgramService.deleteAuditProgram(program.id);
+        removeProgram(program.id);
         toast.success("Audit program deleted successfully");
-        fetchAuditPrograms();
       } catch (error: any) {
         toast.error(error.response?.data?.message || "Failed to delete audit program");
       }
@@ -91,11 +103,10 @@ export function AuditProgramTable() {
       toast.error("Only draft programs can be committed");
       return;
     }
-
     try {
       await auditProgramService.commitAuditProgram(program.id);
       toast.success("Audit program committed for approval");
-      fetchAuditPrograms();
+      updateProgram({ ...program, status: 'UNDER_REVIEW' });
     } catch (error: any) {
       toast.error(error.response?.data?.message || "Failed to commit audit program");
     }
@@ -106,13 +117,11 @@ export function AuditProgramTable() {
       toast.error("Only programs under review can be approved");
       return;
     }
-
     const approvalComment = prompt("Please provide an approval comment (optional):");
-    
     try {
       await auditProgramService.approveAuditProgram(program.id, approvalComment || undefined);
       toast.success("Audit program approved successfully");
-      fetchAuditPrograms();
+      updateProgram({ ...program, status: 'APPROVED' });
     } catch (error: any) {
       toast.error(error.response?.data?.message || "Failed to approve audit program");
     }
@@ -123,17 +132,15 @@ export function AuditProgramTable() {
       toast.error("Only programs under review can be rejected");
       return;
     }
-
     const rejectionComment = prompt("Please provide a rejection reason:");
     if (!rejectionComment) {
       toast.error("Rejection reason is required");
       return;
     }
-
     try {
       await auditProgramService.rejectAuditProgram(program.id, rejectionComment);
       toast.success("Audit program rejected");
-      fetchAuditPrograms();
+      updateProgram({ ...program, status: 'REJECTED' });
     } catch (error: any) {
       toast.error(error.response?.data?.message || "Failed to reject audit program");
     }

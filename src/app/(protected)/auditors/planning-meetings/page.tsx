@@ -1,5 +1,6 @@
 import PlanningMeetingsPageClient from "./_components/PlanningMeetingsPageClient";
 
-export default function PlanningMeetingsPage({ searchParams }: { searchParams: { selected_time_frame?: string } }) {
-  return <PlanningMeetingsPageClient searchParams={searchParams} />;
+export default function PlanningMeetingsPage() {
+  // No searchParams needed; use default logic in the client if required
+  return <PlanningMeetingsPageClient />;
 } 

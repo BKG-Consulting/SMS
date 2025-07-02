@@ -1,20 +1,11 @@
-import { createTimeFrameExtractor } from "@/utils/timeframe-extractor";
 import { Suspense } from "react";
 import AuditorDashboardClient from "./_components/AuditorDashboardClient";
 
-type PropsType = {
-  searchParams: Promise<{
-    selected_time_frame?: string;
-  }>;
-};
-
-export default async function AuditorDashboard({ searchParams }: PropsType) {
-  const { selected_time_frame } = await searchParams;
-  const extractTimeFrame = createTimeFrameExtractor(selected_time_frame);
-
+export default function AuditorDashboard() {
+  // Hardcode selectedTimeFrame for now, since it is not used for real filtering
   return (
     <Suspense fallback={<div>Loading dashboard...</div>}>
-      <AuditorDashboardClient selectedTimeFrame={selected_time_frame || "This Month"} />
+      <AuditorDashboardClient selectedTimeFrame="This Month" />
     </Suspense>
   );
 }

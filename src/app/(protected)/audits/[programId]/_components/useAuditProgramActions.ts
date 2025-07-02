@@ -1,0 +1,135 @@
+import { useState } from "react";
+import { auditProgramService, CreateAuditData } from "@/api/auditProgramService";
+import { useAuditStore } from "@/store/auditStore";
+import { toast } from "sonner";
+import { useAuthStore } from "@/store/authStore";
+
+export function useAuditProgramActions(program: any) {
+  const { setProgram } = useAuditStore();
+  const accessToken = useAuthStore(state => state.accessToken);
+  const [isCommitting, setIsCommitting] = useState(false);
+  const [isApproving, setIsApproving] = useState(false);
+  const [isDeclining, setIsDeclining] = useState(false);
+  const [isNotifying, setIsNotifying] = useState(false);
+
+  const refreshProgramData = async () => {
+    console.debug('[refreshProgramData] Called for program id:', program.id);
+    try {
+      const response = await auditProgramService.getAuditProgramById(program.id);
+      setProgram(response.auditProgram);
+      console.debug('[refreshProgramData] Program set in store:', response.auditProgram);
+    } catch (error) {
+      console.error('Error refreshing program data:', error);
+    }
+  };
+
+  const handleAddAudit = async (auditData: CreateAuditData, onSuccess: () => void) => {
+    console.debug('[handleAddAudit] Called with data:', auditData);
+    try {
+      const response = await auditProgramService.createAudit(auditData);
+      const newAudit = response.audit;
+      toast.success("Audit added successfully!");
+      setProgram({
+        ...program,
+        audits: [...(program.audits || []), newAudit],
+      });
+      console.debug('[handleAddAudit] New audit added to store:', newAudit);
+      onSuccess();
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || "Failed to add audit");
+    }
+  };
+
+  const handleCommitProgram = async () => {
+    if (!program.audits || program.audits.length === 0) {
+      toast.error("Cannot commit program without audits");
+      return;
+    }
+    try {
+      setIsCommitting(true);
+      const response = await auditProgramService.commitAuditProgram(program.id);
+      toast.success("Audit program committed for approval!");
+      if (response.auditProgram && response.auditProgram.audits) {
+        setProgram(response.auditProgram);
+      } else {
+        await refreshProgramData();
+      }
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || "Failed to commit program");
+    } finally {
+      setIsCommitting(false);
+    }
+  };
+
+  const handleApprove = async (approvalComment: string, onSuccess: () => void) => {
+    setIsApproving(true);
+    try {
+      const response = await auditProgramService.approveAuditProgram(program.id, approvalComment);
+      toast.success("Program approved successfully!");
+      onSuccess();
+      if (response.auditProgram && response.auditProgram.audits) {
+        setProgram(response.auditProgram);
+      } else {
+        await refreshProgramData();
+      }
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || "Failed to approve program");
+    } finally {
+      setIsApproving(false);
+    }
+  };
+
+  const handleDecline = async (declineComment: string, onSuccess: () => void) => {
+    setIsDeclining(true);
+    try {
+      const response = await auditProgramService.rejectAuditProgram(program.id, declineComment);
+      toast.success("Program declined successfully!");
+      onSuccess();
+      if (response.auditProgram && response.auditProgram.audits) {
+        setProgram(response.auditProgram);
+      } else {
+        await refreshProgramData();
+      }
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || "Failed to decline program");
+    } finally {
+      setIsDeclining(false);
+    }
+  };
+
+  const handleGeneralAuditNotification = async (audit: any, onSuccess: () => void) => {
+    setIsNotifying(true);
+    try {
+      const res = await fetch(`https://auth-mfby.onrender.com/api/audits/${audit.id}/general-notification`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${accessToken}`,
+        },
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.message || 'Failed to send notification');
+      }
+      toast.success('General Audit Notification sent!');
+      onSuccess();
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to send notification');
+    } finally {
+      setIsNotifying(false);
+    }
+  };
+
+  return {
+    isCommitting,
+    isApproving,
+    isDeclining,
+    isNotifying,
+    handleAddAudit,
+    handleCommitProgram,
+    handleApprove,
+    handleDecline,
+    handleGeneralAuditNotification,
+    refreshProgramData,
+  };
+} 

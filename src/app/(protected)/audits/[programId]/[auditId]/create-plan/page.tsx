@@ -132,7 +132,7 @@ export default function CreateAuditPlanPage() {
           criteria: (form.criteria || "").split("\n").map((s: string) => s.trim()).filter(Boolean),
           methods: (form.methods || "").split("\n").map((s: string) => s.trim()).filter(Boolean),
         },
-        accessToken
+        accessToken ?? ""
       );
       toast.success("Audit plan created successfully");
       router.push('/auditors');

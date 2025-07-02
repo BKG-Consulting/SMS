@@ -6,8 +6,8 @@ import { useMeetingsStore } from '@/store/meetingsStore';
 import { Suspense } from 'react';
 import { PlanningMeetingsSkeleton } from './skeleton';
 
-export default function PlanningMeetingsPageClient({ searchParams }: { searchParams: { selected_time_frame?: string } }) {
-  const selectedTimeFrame = searchParams.selected_time_frame || 'This Month';
+export default function PlanningMeetingsPageClient({ searchParams }: { searchParams?: { selected_time_frame?: string } }) {
+  const selectedTimeFrame = searchParams?.selected_time_frame || 'This Month';
 
   const reloadDashboardData = async () => {
     const { accessToken } = useAuthStore.getState();
