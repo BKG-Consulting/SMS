@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -31,6 +31,7 @@ import { useAuthStore } from "@/store/authStore";
 import { eatLocalToUtc, utcToEatDisplay } from '@/utils/timezoneUtils';
 import { toZonedTime } from 'date-fns-tz';
 import { useRouter } from "next/navigation";
+import { getAuditorDashboardData } from "../fetch";
 
 interface PlanningMeeting {
   id: string;
@@ -51,7 +52,6 @@ interface PlanningMeeting {
 }
 
 interface PlanningMeetingsProps {
-  meetings: PlanningMeeting[];
   onCreateMeeting: () => void;
   auditAssignments: any[];
 }
@@ -59,7 +59,6 @@ interface PlanningMeetingsProps {
 const EAT_TIMEZONE = 'Africa/Nairobi';
 
 export default function PlanningMeetings({
-  meetings,
   onCreateMeeting,
   auditAssignments
 }: PlanningMeetingsProps) {
@@ -72,7 +71,8 @@ export default function PlanningMeetings({
   const [selectedProgram, setSelectedProgram] = useState("");
   const [selectedAudit, setSelectedAudit] = useState("");
   const [newAgendaItem, setNewAgendaItem] = useState("");
-  
+  const [meetings, setMeetings] = useState<PlanningMeeting[]>([]);
+
   // Meeting form state
   const [meetingForm, setMeetingForm] = useState({
     scheduledAt: "",
@@ -93,6 +93,37 @@ export default function PlanningMeetings({
     fetchMeeting,
     deleteMeeting,
   } = useAuditPlanningMeeting(accessToken || '');
+
+  // Fetch meetings from backend
+  const fetchMeetings = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const dashboardData = await getAuditorDashboardData(accessToken || '');
+      const backendMeetings = (dashboardData.planningMeetings || []).map((meeting: any) => ({
+        id: meeting.id,
+        scheduledAt: meeting.scheduledAt,
+        auditNo: String(meeting.audit.auditNo || ''),
+        programTitle: String(meeting.audit.auditProgram?.title || ''),
+        attendees: meeting.attendances?.length || 0,
+        agendaItems: meeting.agendas?.length || 0,
+        notes: meeting.notes,
+        auditId: meeting.auditId,
+        programId: meeting.audit.auditProgramId,
+        createdBy: meeting.createdBy,
+        status: meeting.status,
+      }));
+      setMeetings(backendMeetings);
+    } catch (e) {
+      toast.error("Failed to fetch meetings");
+    } finally {
+      setIsLoading(false);
+    }
+  }, [accessToken]);
+
+  // Fetch meetings on mount
+  useEffect(() => {
+    fetchMeetings();
+  }, [fetchMeetings]);
 
   // Check if current user is team leader for the selected meeting
   const isTeamLeader = selectedMeeting && currentUser?.auditAssignments?.some(
@@ -129,25 +160,15 @@ export default function PlanningMeetings({
   const [roleFilter, setRoleFilter] = useState<string>('ALL');
 
   // Filtered meetings
-  const filteredMeetings = meetings.filter((meeting) => {
-    const userRole = getUserRoleForMeeting(meeting);
-    let statusMatch = true;
-    let roleMatch = true;
-    if (statusFilter !== 'ALL') {
-      statusMatch = (meeting.status || 'UPCOMING') === statusFilter;
-    }
-    if (roleFilter !== 'ALL') {
-      roleMatch = userRole === roleFilter;
-    }
-    return statusMatch && roleMatch;
-  });
+  const filteredMeetings: PlanningMeeting[] = [];
 
+  // After any meeting mutation, call fetchMeetings()
   const handleArchiveMeeting = async (meetingId: string) => {
     setArchivingMeetingId(meetingId);
     try {
       await deleteMeeting(meetingId);
       toast.success('Meeting archived');
-      await onCreateMeeting(); // Refresh meetings list
+      await fetchMeetings();
     } catch (error: any) {
       toast.error(error.message || 'Failed to archive meeting');
     } finally {
@@ -162,9 +183,8 @@ export default function PlanningMeetings({
     }
     setIsLoading(true);
     try {
-      // Send local time and time zone to backend
       await createMeeting(selectedAudit, {
-        scheduledAtLocal: meetingForm.scheduledAt, // e.g., "2025-06-30"
+        scheduledAtLocal: meetingForm.scheduledAt,
         timeZone: "Africa/Nairobi",
         notes: meetingForm.notes
       });
@@ -173,8 +193,7 @@ export default function PlanningMeetings({
       setMeetingForm({ scheduledAt: "", notes: "" });
       setSelectedProgram("");
       setSelectedAudit("");
-      // Refresh the meetings list from backend
-      await onCreateMeeting();
+      await fetchMeetings();
     } catch (error: any) {
       toast.error(error.message || "Failed to create meeting");
     } finally {
@@ -247,14 +266,21 @@ export default function PlanningMeetings({
     return (meeting.status || 'UPCOMING').toUpperCase();
   };
 
-  // Helper function to determine if user can start the meeting
+  // Allow team leader to start meeting if status is UPCOMING or ACTIVE (per new requirement)
   const canStartMeeting = (meeting: PlanningMeeting) => {
     const userRole = getUserRoleForMeeting(meeting);
-    // Always allow TEAM_LEADER to see the Start Meeting button
-    return userRole === 'TEAM_LEADER';
+    const meetingStatus = getMeetingStatus(meeting);
+    return userRole === 'TEAM_LEADER' && meetingStatus !== 'COMPLETED';
   };
 
-  // Helper function to determine if user can join the meeting
+  const canCloseMeeting = (meeting: PlanningMeeting) => {
+    const userRole = getUserRoleForMeeting(meeting);
+    const meetingStatus = getMeetingStatus(meeting);
+    // Placeholder: add logic to check if all attendance/agenda requirements are met
+    const allRequirementsMet = true; // TODO: implement real check
+    return userRole === 'TEAM_LEADER' && meetingStatus === 'ACTIVE' && allRequirementsMet;
+  };
+
   const canJoinMeeting = (meeting: PlanningMeeting) => {
     const userRole = getUserRoleForMeeting(meeting);
     const meetingStatus = getMeetingStatus(meeting);
@@ -268,12 +294,9 @@ export default function PlanningMeetings({
       const { startPlanningMeeting } = await import('@/api/auditService');
       await startPlanningMeeting(meeting.id, accessToken || '');
       toast.success("Meeting started successfully!");
-      // Refresh meetings list
-      await onCreateMeeting();
-      // Route to the meeting management page
+      await fetchMeetings();
       router.push(`/audits/${meeting.programId}/${meeting.auditId}/planning-meeting`);
     } catch (error: any) {
-      // If error is 'already started' or meeting is already ACTIVE, route anyway
       if (error.message?.includes('already started') || error.message?.includes('ACTIVE')) {
         router.push(`/audits/${meeting.programId}/${meeting.auditId}/planning-meeting`);
       } else {
@@ -291,7 +314,7 @@ export default function PlanningMeetings({
       const { joinPlanningMeeting } = await import('@/api/auditService');
       await joinPlanningMeeting(meeting.id, accessToken || '');
       toast.success("Joined meeting successfully!");
-      // Route to the meeting management page
+      await fetchMeetings();
       router.push(`/audits/${meeting.programId}/${meeting.auditId}/planning-meeting`);
     } catch (error: any) {
       toast.error(error.message || "Failed to join meeting");
@@ -301,28 +324,40 @@ export default function PlanningMeetings({
   };
 
   const getMeetingAction = (meeting: PlanningMeeting) => {
-    const userRole = getUserRoleForMeeting(meeting);
     const meetingStatus = getMeetingStatus(meeting);
-    const status = String(meeting.status || '');
-    // Debug log
-    console.log('DEBUG meeting action:', {
-      id: meeting.id,
-      status,
-      userRole,
-      meetingStatus,
-    });
-    if (userRole === 'TEAM_LEADER') {
+    if (canStartMeeting(meeting)) {
       return (
         <Button onClick={() => handleStartMeeting(meeting)} variant="default">Start Meeting</Button>
       );
     }
-    if (status === 'COMPLETED' || status === 'ACTIVE') {
+    if (canCloseMeeting(meeting)) {
+      return (
+        <Button /* onClick={handleCloseMeeting} */ variant="destructive" disabled>
+          Close Meeting
+        </Button>
+      );
+    }
+    if (meetingStatus === 'COMPLETED') {
       return (
         <Button onClick={() => handleViewMeeting(meeting)} variant="outline">View</Button>
       );
     }
     return null;
   };
+
+  // Sort meetings: Upcoming > Active > Completed, then by date
+  const statusOrder = { UPCOMING: 0, ACTIVE: 1, COMPLETED: 2 };
+  const getStatusKey = (status: string | undefined): keyof typeof statusOrder => {
+    const upper = (status || 'UPCOMING').toUpperCase();
+    return (upper in statusOrder ? upper : 'UPCOMING') as keyof typeof statusOrder;
+  };
+  const sortedMeetings = [...meetings].sort((m1, m2) => {
+    const s1 = getStatusKey(m1.status);
+    const s2 = getStatusKey(m2.status);
+    const diff = statusOrder[s1] - statusOrder[s2];
+    if (diff !== 0) return diff;
+    return new Date(m1.scheduledAt).getTime() - new Date(m2.scheduledAt).getTime();
+  });
 
   return (
     <>
@@ -354,7 +389,7 @@ export default function PlanningMeetings({
           </select>
         </div>
       </div>
-      {filteredMeetings.length === 0 ? (
+      {sortedMeetings.length === 0 ? (
         <div className="text-center py-8 text-gray-500">
           <Calendar className="h-12 w-12 mx-auto mb-4 opacity-50" />
           <p>No planning meetings scheduled</p>
@@ -362,7 +397,9 @@ export default function PlanningMeetings({
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredMeetings.map((meeting) => {
+          {sortedMeetings.map((meeting) => {
+            // Debug log for the full meeting object
+            console.log('DEBUG: meeting card data:', meeting);
             // Debug logs for troubleshooting archive button
             console.log('DEBUG: auditAssignments:', auditAssignments);
             console.log('DEBUG: meeting.auditId:', meeting.auditId);
@@ -431,11 +468,13 @@ export default function PlanningMeetings({
                     </div>
                     <div className="flex items-center gap-2 text-sm">
                       <Users className="h-4 w-4" />
-                      {meeting.attendees} attendees
+                      {/* If backend provides attendances array, use its length; otherwise use attendees count */}
+                      {meeting.attendees || 0} attendees
                     </div>
                     <div className="flex items-center gap-2 text-sm">
                       <ClipboardList className="h-4 w-4" />
-                      {meeting.agendaItems} agenda items
+                      {/* If backend provides agendas array, use its length; otherwise use agendaItems count */}
+                      {meeting.agendaItems || 0} agenda items
                     </div>
                     
                     {/* Action Buttons */}

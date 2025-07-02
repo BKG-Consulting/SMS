@@ -243,4 +243,22 @@ export const isDateValidAndDue = (date: string): boolean => {
   today.setHours(0, 0, 0, 0);
   inputDate.setHours(0, 0, 0, 0);
   return !isNaN(inputDate.getTime()) && inputDate.getTime() === today.getTime();
-}; 
+};
+
+export function calculateAuditProgress(audit: any): number {
+  switch (audit.auditProgram.status) {
+    case 'DRAFT': return 10;
+    case 'UNDER_REVIEW': return 30;
+    case 'APPROVED': return 60;
+    default: return 0;
+  }
+}
+
+export function calculatePlanProgress(plan: any): number {
+  if (!plan.findings || plan.findings.length === 0) return 0;
+  const totalItems = plan.findings.length + (plan.nonConformities?.length || 0) + (plan.correctiveActions?.length || 0);
+  const completedItems = plan.findings.filter((f: any) => f.status === 'CLOSED').length +
+    (plan.nonConformities?.filter((nc: any) => nc.status === 'CLOSED').length || 0) +
+    (plan.correctiveActions?.filter((ca: any) => ca.status === 'COMPLETED').length || 0);
+  return totalItems > 0 ? Math.round((completedItems / totalItems) * 100) : 0;
+} 
