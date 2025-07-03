@@ -6,29 +6,9 @@ import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { 
-  Calendar, 
-  FileText, 
-  AlertTriangle, 
-  CheckCircle, 
-  Clock, 
-  Users,
-  Target,
-  Plus,
-  Eye,
-  Edit,
-  Trash2,
-  Bell,
-  ClipboardList,
-  TrendingUp,
-  BarChart3,
-  Settings,
-  ArrowRight,
-  Loader2,
-  Filter,
-  Search,
-  Play,
-  XCircle
+import {  
+  Settings, 
+  Loader2,  
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuthStore } from "@/store/authStore";
@@ -36,7 +16,6 @@ import { useAuthStore } from "@/store/authStore";
 import { useMeetingsStore } from '@/store/meetingsStore';
 import { useAuditorDashboardData } from "./hooks/useAuditorDashboardData";
 
-import { useAuditAssignmentsData } from "./hooks/useAuditAssignmentsData";
 import { usePlanningMeetingsData } from "./hooks/usePlanningMeetingsData";
 import { useFindingsData } from "./hooks/useFindingsData";
 
@@ -55,8 +34,51 @@ import NotificationsSection from "./sections/NotificationsSection";
 import NonConformitiesSection from "./sections/NonConformitiesSection";
 import AuditExecutionSection from "./sections/AuditExecutionSection";
 
+import { calculateAuditProgress, calculatePlanProgress } from "@/utils/auditUtils";
+import { getChecklistById } from "@/api/auditService";
+
 interface AuditorDashboardClientProps {
   selectedTimeFrame: string;
+}
+
+// Helper to map backend auditAssignments to flat AuditAssignment shape
+function mapAuditAssignments(rawAssignments: any[], auditPlans: any[] = []): any[] {
+  return (rawAssignments || []).map((item: any) => {
+    const audit = item.audit || {};
+    const auditProgram = audit.auditProgram || {};
+    // Try to find a related auditPlan for this audit assignment
+    const plan = auditPlans.find((p: any) => p.audit && p.audit.auditNo === audit.auditNo);
+    return {
+      id: item.id,
+      auditId: item.auditId ?? '',
+      programId: auditProgram.id ?? '',
+      role: item.role ?? '',
+      status: item.status ?? '',
+      auditNo: String(audit.auditNo ?? ''),
+      type: audit.type ?? '',
+      programTitle: auditProgram.title ?? '',
+      programStatus: auditProgram.status ?? '',
+      auditStatus: audit.status ?? '',
+      startDate: audit.auditDateFrom ?? '',
+      endDate: audit.auditDateTo ?? '',
+      progress: plan ? calculatePlanProgress(plan) : calculateAuditProgress(audit),
+      teamMembers: audit.teamMembers ?? [],
+      teamLeaderAppointmentDate: item.teamLeaderAppointmentDate ?? '',
+      teamMemberAppointmentDate: item.teamMemberAppointmentDate ?? '',
+      appointedAt: item.appointedAt ?? '',
+      responseAt: item.responseAt ?? '',
+      declineReason: item.declineReason ?? '',
+      criteria: item.criteria ?? [],
+      objectives: item.objectives ?? [],
+      methods: item.methods ?? [],
+      scope: item.scope ?? [],
+      notes: item.notes ?? '',
+      requirements: item.requirements ?? '',
+      timetable: item.timetable ?? null,
+      createdAt: item.createdAt ?? '',
+      updatedAt: item.updatedAt ?? '',
+    };
+  });
 }
 
 export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDashboardClientProps) {
@@ -77,11 +99,30 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
     selectedTimeFrame
   );
 
-  // Use hook to transform audit assignments
-  const auditAssignments = useAuditAssignmentsData(dashboardData?.auditAssignments);
+  // Log dashboard data for inspection
+  useEffect(() => {
+    if (dashboardData) {
+      // eslint-disable-next-line no-console
+      console.log('Auditor Dashboard Data:', dashboardData);
+    }
+  }, [dashboardData]);
 
-  // Use hook to transform planning meetings
-  const planningMeetings = usePlanningMeetingsData(dashboardData?.planningMeetings || []);
+  // Map audit assignments to flat structure for QuickActions and AuditAssignmentsSection
+  const auditAssignments = mapAuditAssignments(dashboardData?.auditAssignments, dashboardData?.auditPlans);
+
+  // Map planning meetings to include programId, auditId, auditNo, and programTitle at the top level
+  const planningMeetings = (dashboardData?.planningMeetings || []).map((meeting: any) => {
+    const mapped = {
+      ...meeting,
+      programId: meeting.programId || meeting.audit?.auditProgramId || meeting.audit?.auditProgram?.id || '',
+      auditId: meeting.auditId || meeting.audit?.id || '',
+      auditNo: meeting.auditNo || meeting.audit?.auditNo || '',
+      programTitle: meeting.programTitle || meeting.audit?.auditProgram?.title || '',
+    };
+    // eslint-disable-next-line no-console
+    console.log('DEBUG mapped planning meeting:', mapped, 'RAW:', meeting);
+    return mapped;
+  });
 
   // Use hook to transform findings
   const findings = useFindingsData(dashboardData?.findings);
@@ -105,8 +146,7 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
   };
 
   const handleCreateChecklist = () => {
-    toast.info("Create checklist functionality");
-    // router.push("/audits/checklists/create");
+    router.push("/auditors/checklists");
   };
 
   const handleViewAudit = (auditId: string) => {
@@ -124,7 +164,7 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
   };
 
   const handleViewChecklist = (checklistId: string) => {
-    router.push(`/audits/checklists/${checklistId}`);
+    router.push(`/auditors/checklists?checklistId=${checklistId}`);
   };
 
   const handleMarkAsRead = (notificationId: string) => {
@@ -156,11 +196,14 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
     title: checklist.title,
     type: checklist.type,
     status: checklist.status,
-    auditNo: String(checklist.auditPlan.audit.auditNo || ''),
+    auditNo: String(checklist.auditPlan?.audit?.auditNo || ''),
     totalItems: checklist.items?.length || 0,
     completedItems: checklist.items?.filter((item: any) => item.completed).length || 0,
     progress: checklist.items?.length > 0 ? 
-      Math.round((checklist.items.filter((item: any) => item.completed).length / checklist.items.length) * 100) : 0
+      Math.round((checklist.items.filter((item: any) => item.completed).length / checklist.items.length) * 100) : 0,
+    auditPlanId: checklist.auditPlan?.id || '',
+    auditId: checklist.auditPlan?.audit?.id || '',
+    programId: checklist.auditPlan?.audit?.auditProgramId || checklist.auditPlan?.audit?.auditProgram?.id || ''
   })) || [];
 
   const [notifications, setNotifications] = useState<any[]>([]);

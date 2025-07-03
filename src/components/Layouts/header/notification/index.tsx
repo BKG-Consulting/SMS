@@ -10,7 +10,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
 import { BellIcon } from "./icons";
-import { io, Socket } from "socket.io-client";
+import { useSocket } from "@/context/SocketContext";
 import { debounce } from "lodash";
 import { toast } from "react-toastify";
 
@@ -32,7 +32,7 @@ export function Notification() {
   const [error, setError] = useState<string | null>(null);
   const accessToken = useAuthStore((s) => s.accessToken);
   const user = useAuthStore((s) => s.user);
-  const socketRef = useRef<Socket | null>(null);
+  const socket = useSocket();
   const hasFetched = useRef(false);
   const isMobile = useIsMobile();
   const notificationServiceUrl = 'https://auth-mfby.onrender.com';
@@ -60,35 +60,9 @@ export function Notification() {
 
   // Setup WebSocket connection
   useEffect(() => {
-    if (!user?.tenantId || !accessToken || !user?.id) return;
+    if (!socket || !user?.tenantId || !user?.id) return;
 
-    // Disconnect previous socket if it exists
-    if (socketRef.current) {
-      socketRef.current.disconnect();
-    }
-
-    console.log("Socket connecting with token:", accessToken);
-
-    if (!notificationServiceUrl) {
-      console.error("NEXT_PUBLIC_NOTIFICATION_SERVICE_URL is not defined");
-      return;
-    }
-
-    const socket = io(notificationServiceUrl, {
-      transports: ["websocket"],
-      reconnection: true,
-      reconnectionAttempts: 5,
-      reconnectionDelay: 1000,
-      auth: { token: accessToken },
-    });
-    socketRef.current = socket;
-
-    socket.on("connect", () => {
-      console.log("WebSocket connected for user:", user.id);
-      // The backend will automatically join user and tenant rooms based on JWT token
-    });
-
-    socket.on("notificationCreated", (notification: Notification) => {
+    const onNotificationCreated = (notification: Notification) => {
       console.log("Received notification:", notification);
       
       // Show toast for document-related notifications
@@ -147,10 +121,9 @@ export function Notification() {
           return [notificationWithId, ...prev];
         });
       }
-    });
+    };
 
-    // Listen for document update events
-    socket.on("documentUpdated", (data: any) => {
+    const onDocumentUpdated = (data: any) => {
       console.log("Received document update event:", data);
       
       // Show toast notification for immediate feedback
@@ -187,27 +160,40 @@ export function Notification() {
         if (prev.some((n) => n.id === notification.id)) return prev;
         return [notification, ...prev];
       });
-    });
+    };
 
-    socket.on("connect_error", (error) => {
+    const onConnect = () => {
+      console.log("WebSocket connected for user:", user.id);
+    };
+
+    const onConnectError = (error: any) => {
       console.error("WebSocket connection error:", error.message);
-    });
+    };
 
-    socket.on("disconnect", (reason) => {
+    const onDisconnect = (reason: any) => {
       console.log("WebSocket disconnected:", reason);
-    });
+    };
 
-    socket.on("reconnect", (attempt) => {
+    const onReconnect = (attempt: any) => {
       console.log("WebSocket reconnected after attempt:", attempt);
-      // Backend will automatically rejoin rooms based on JWT token
-    });
+    };
+
+    socket.on("connect", onConnect);
+    socket.on("notificationCreated", onNotificationCreated);
+    socket.on("documentUpdated", onDocumentUpdated);
+    socket.on("connect_error", onConnectError);
+    socket.on("disconnect", onDisconnect);
+    socket.on("reconnect", onReconnect);
 
     return () => {
-      if (socketRef.current) {
-        socketRef.current.disconnect();
-      }
+      socket.off("connect", onConnect);
+      socket.off("notificationCreated", onNotificationCreated);
+      socket.off("documentUpdated", onDocumentUpdated);
+      socket.off("connect_error", onConnectError);
+      socket.off("disconnect", onDisconnect);
+      socket.off("reconnect", onReconnect);
     };
-  }, [user?.tenantId, user?.id, accessToken]);
+  }, [socket, user?.tenantId, user?.id]);
 
   // Fetch initial notifications on mount
   useEffect(() => {

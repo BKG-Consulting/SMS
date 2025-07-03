@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { MessageIcon } from "./icons";
 import { Dropdown, DropdownContent, DropdownTrigger } from "@/components/ui/dropdown";
 import { useAuthStore } from '@/store/authStore';
-import { io, Socket } from "socket.io-client";
+import { useSocket } from "@/context/SocketContext";
 
 interface Message {
   id: string;
@@ -22,7 +22,7 @@ export function MessageDropdown() {
   const [error, setError] = useState<string | null>(null);
   const accessToken = useAuthStore((s) => s.accessToken);
   const user = useAuthStore((s) => s.user);
-  const socketRef = useRef<Socket | null>(null);
+  const socket = useSocket();
   const router = useRouter();
   const messageServiceUrl = process.env.NEXT_PUBLIC_API_URL || 'https://auth-mfby.onrender.com';
 
@@ -32,33 +32,15 @@ export function MessageDropdown() {
 
   // Setup WebSocket connection for messages
   useEffect(() => {
-    if (!user?.tenantId || !accessToken || !user?.id) return;
-    if (socketRef.current) {
-      socketRef.current.disconnect();
-    }
-    const socket = io(messageServiceUrl, {
-      query: {
-        tenantId: user.tenantId,
-        userId: user.id,
-      },
-      transports: ["websocket"],
-      reconnection: true,
-      reconnectionAttempts: 5,
-      reconnectionDelay: 1000,
-      auth: { token: accessToken },
-    });
-    socketRef.current = socket;
-    socket.on("connect", () => {
+    if (!socket || !user?.tenantId || !user?.id) return;
+
+    const onConnect = () => {
       socket.emit("join", { tenantId: user.tenantId, userId: user.id });
-    });
-    
-    // Listen for new messages
-    socket.on("messageCreated", (message: any) => {
-      // Only add if for this user
+    };
+    const onMessageCreated = (message: any) => {
       if (message.recipientId === user.id) {
         setMessages((prev) => {
           if (prev.some((m) => m.id === message.id)) return prev;
-          // Minimal message object
           const minimal = {
             id: message.id || `message-${Date.now()}-${Math.random()}`,
             subject: message.subject,
@@ -69,28 +51,30 @@ export function MessageDropdown() {
           return [minimal, ...prev].slice(0, 5);
         });
       }
-    });
-
-    // Listen for message updates (read, starred, etc.)
-    socket.on("messageUpdated", (updatedMessage: any) => {
-      setMessages((prev) => prev.map(msg => 
-        msg.id === updatedMessage.id 
+    };
+    const onMessageUpdated = (updatedMessage: any) => {
+      setMessages((prev) => prev.map(msg =>
+        msg.id === updatedMessage.id
           ? { ...msg, ...updatedMessage }
           : msg
       ));
-    });
-
-    // Listen for message deletions
-    socket.on("messageDeleted", (messageId: string) => {
+    };
+    const onMessageDeleted = (messageId: string) => {
       setMessages((prev) => prev.filter(msg => msg.id !== messageId));
-    });
+    };
+
+    socket.on("connect", onConnect);
+    socket.on("messageCreated", onMessageCreated);
+    socket.on("messageUpdated", onMessageUpdated);
+    socket.on("messageDeleted", onMessageDeleted);
 
     return () => {
-      if (socketRef.current) {
-        socketRef.current.disconnect();
-      }
+      socket.off("connect", onConnect);
+      socket.off("messageCreated", onMessageCreated);
+      socket.off("messageUpdated", onMessageUpdated);
+      socket.off("messageDeleted", onMessageDeleted);
     };
-  }, [user?.tenantId, user?.id, accessToken, messageServiceUrl]);
+  }, [socket, user?.tenantId, user?.id]);
 
   // Fetch initial messages
   useEffect(() => {

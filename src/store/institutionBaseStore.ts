@@ -64,7 +64,10 @@ export const useInstitutionBaseStore = create<InstitutionState>()(
   devtools(
     subscribeWithSelector(
       persist(
-        () => ({ ...initialState }),
+        (set, get) => ({
+          ...initialState,
+          setUsers: (users: User[]) => set({ users }),
+        }),
         {
           name: 'institution-base-store',
           partialize: (state) => ({

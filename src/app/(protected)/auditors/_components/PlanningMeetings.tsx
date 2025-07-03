@@ -280,18 +280,8 @@ export default function PlanningMeetings({
   };
 
   // Handle join meeting action
-  const handleJoinMeeting = async (meeting: PlanningMeeting) => {
-    setIsLoading(true);
-    try {
-      const { joinPlanningMeeting } = await import('@/api/auditService');
-      await joinPlanningMeeting(meeting.id, accessToken || '');
-      toast.success("Joined meeting successfully!");
-      router.push(`/audits/${meeting.programId}/${meeting.auditId}/planning-meeting`);
-    } catch (error: any) {
-      toast.error(error.message || "Failed to join meeting");
-    } finally {
-      setIsLoading(false);
-    }
+  const handleJoinMeeting = (meeting: PlanningMeeting) => {
+    router.push(`/audits/${meeting.programId}/${meeting.auditId}/planning-meeting`);
   };
 
   const getMeetingAction = (meeting: PlanningMeeting) => {

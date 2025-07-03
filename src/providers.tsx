@@ -3,20 +3,27 @@
 import { SidebarProvider } from "@/components/Layouts/sidebar/sidebar-context";
 import { ThemeProvider } from "next-themes";
 import { AuthProvider } from "@/context/auth-context";
-
+import { SocketProvider } from "@/context/SocketContext";
+import { useAuthStore } from "@/store/authStore";
 import { TooltipProvider } from "@/components/ui/tooltip";
+
+function InnerProviders({ children }: { readonly children: React.ReactNode }) {
+  const { accessToken } = useAuthStore();
+  const url = "https://auth-mfby.onrender.com"; // Your socket server URL
+  return (
+    <SocketProvider url={url} token={accessToken || ""}>
+      <SidebarProvider>
+        <TooltipProvider>{children}</TooltipProvider>
+      </SidebarProvider>
+    </SocketProvider>
+  );
+}
 
 export function Providers({ children }: { readonly children: React.ReactNode }) {
   return (
     <ThemeProvider defaultTheme="light" attribute="class">
       <AuthProvider>
-      
-          <SidebarProvider>
-            <TooltipProvider>
-              {children}
-            </TooltipProvider>
-          </SidebarProvider>
-   
+        <InnerProviders>{children}</InnerProviders>
       </AuthProvider>
     </ThemeProvider>
   );

@@ -44,6 +44,7 @@ interface AuditStoreState {
   eligibleUsersByAuditId: { [auditId: string]: EligibleUsersCache };
   setEligibleUsersForAudit: (auditId: string, users: EligibleUsers) => void;
   clearEligibleUsersForAudit: (auditId: string) => void;
+  addChecklist: (checklist: any) => void;
 }
 
 export const useAuditStore = create<AuditStoreState>((set, get) => ({
@@ -82,4 +83,12 @@ export const useAuditStore = create<AuditStoreState>((set, get) => ({
     delete copy[auditId];
     return { eligibleUsersByAuditId: copy };
   }),
+  addChecklist: (checklist) => set((state) => ({
+    overviewData: {
+      ...state.overviewData,
+      checklists: state.overviewData?.checklists
+        ? [checklist, ...state.overviewData.checklists]
+        : [checklist],
+    },
+  })),
 })); 

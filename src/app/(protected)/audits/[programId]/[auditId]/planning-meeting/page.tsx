@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useMemo } from "react";
-import { useRouter, useParams } from "next/navigation";
+import { useRouter, useParams, useSearchParams } from "next/navigation";
 import { useAuditPlanningMeeting } from "@/hooks/useAuditPlanningMeeting";
 import { useAuthStore } from "@/store/authStore";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
@@ -14,6 +14,9 @@ import { auditProgramService } from "@/api/auditProgramService";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { useMeetingsStore } from "@/store/meetingsStore";
+import { useAuditStore } from "@/store/auditStore";
+import ChecklistTab from "./_components/ChecklistTab";
 
 // Try to import Switch, fallback to checkbox if not available
 let SwitchComponent: any = undefined;
@@ -27,13 +30,12 @@ try {
 export default function PlanningMeetingPage() {
   const router = useRouter();
   const params = useParams();
+  const searchParams = useSearchParams();
   const { user, accessToken } = useAuthStore();
   const auditIdRaw = params?.auditId;
   const programIdRaw = params?.programId;
   const auditId: string = typeof auditIdRaw === 'string' ? auditIdRaw : Array.isArray(auditIdRaw) ? auditIdRaw[0] : '';
   const programId: string = typeof programIdRaw === 'string' ? programIdRaw : Array.isArray(programIdRaw) ? programIdRaw[0] : '';
-  const [program, setProgram] = useState<any>(null);
-  const [audit, setAudit] = useState<any>(null);
   const [agendaInput, setAgendaInput] = useState("");
   const [agendaOrder, setAgendaOrder] = useState(1);
   const [localNotes, setLocalNotes] = useState("");
@@ -42,11 +44,25 @@ export default function PlanningMeetingPage() {
   const [saving, setSaving] = useState(false);
   const [closing, setClosing] = useState(false);
   const [isClosed, setIsClosed] = useState(false);
-  const [activeTab, setActiveTab] = useState<string>("minutes");
+  const [activeTab, setActiveTab] = useState<string>(searchParams.get("tab") || "minutes");
   const [localAgendas, setLocalAgendas] = useState<any[]>([]);
+  const [localMeetingId, setLocalMeetingId] = useState<string | null>(null);
+
+  // Zustand meetings store
+  const meetingsStore = useMeetingsStore();
+  const meetings = meetingsStore.meetings;
+  const meetingsLoading = meetingsStore.loading;
+  const meetingsError = meetingsStore.error;
+
+  // Zustand audit store
+  const {
+    audit,
+    program,
+    setAudit,
+    setProgram,
+  } = useAuditStore();
 
   const {
-    meetings,
     meeting,
     attendances,
     agendas,
@@ -63,22 +79,40 @@ export default function PlanningMeetingPage() {
     fetchAgendas,
   } = useAuditPlanningMeeting(accessToken ?? '');
 
-  // Fetch program and audit context
+  // Fetch program and audit context only if not in store
   useEffect(() => {
     if (!programId || !auditId) return;
-    auditProgramService.getAuditProgramById(programId).then(res => setProgram(res.auditProgram));
-    auditProgramService.getAuditById(auditId).then(res => setAudit(res.audit));
-    if (accessToken) {
+    if (!program || program.id !== programId) {
+      auditProgramService.getAuditProgramById(programId).then(res => setProgram(res.auditProgram));
+    }
+    if (!audit || audit.id !== auditId) {
+      auditProgramService.getAuditById(auditId).then(res => setAudit(res.audit));
+    }
+  }, [programId, auditId, program, audit, setProgram, setAudit]);
+
+  // Fetch meetings only if not already in store for this auditId
+  useEffect(() => {
+    if (!auditId) return;
+    const meetingsForAudit = meetings.filter(m => m.auditId === auditId);
+    if (meetingsForAudit.length === 0 && accessToken) {
       fetchMeetings(auditId);
     }
-  }, [programId, auditId, fetchMeetings, accessToken]);
+  }, [auditId, meetings, fetchMeetings, accessToken]);
 
-  // Fetch latest meeting if exists
+  // Set latest meeting in local state if not already set
   useEffect(() => {
-    if (meetings.length > 0 && typeof meetings[0].id === 'string') {
-      fetchMeeting(meetings[0].id);
+    const meetingsForAudit = meetings.filter(m => m.auditId === auditId);
+    if (meetingsForAudit.length > 0 && !localMeetingId) {
+      setLocalMeetingId(meetingsForAudit[0].id);
     }
-  }, [meetings, fetchMeeting]);
+  }, [meetings, auditId, localMeetingId]);
+
+  // Fetch meeting details only if not already loaded
+  useEffect(() => {
+    if (localMeetingId && (!meeting || meeting.id !== localMeetingId)) {
+      fetchMeeting(localMeetingId);
+    }
+  }, [localMeetingId, meeting, fetchMeeting]);
 
   // Sync local state with fetched meeting/attendance
   useEffect(() => {
@@ -238,6 +272,14 @@ export default function PlanningMeetingPage() {
     </div>
   ) : null;
 
+  // Keep activeTab in sync with query string
+  useEffect(() => {
+    const tabParam = searchParams.get("tab");
+    if (tabParam && tabParam !== activeTab) {
+      setActiveTab(tabParam);
+    }
+  }, [searchParams, activeTab]);
+
   if (loading || !program || !audit) {
     return (
       <div className="flex items-center justify-center h-[60vh]">
@@ -281,7 +323,17 @@ export default function PlanningMeetingPage() {
                       <SwitchComponent
                         checked={!!localAttendance[member.user.id]}
                         disabled={!isTeamLeader}
-                        onCheckedChange={(checked: boolean) => setLocalAttendance(prev => ({ ...prev, [member.user.id]: checked }))}
+                        onCheckedChange={async (checked: boolean) => {
+                          setLocalAttendance(prev => ({ ...prev, [member.user.id]: checked })); // Optimistic UI
+                          if (isTeamLeader && meeting && typeof meeting.id === 'string') {
+                            try {
+                              await addOrUpdateAttendance(meeting.id, { userId: member.user.id, present: checked });
+                            } catch (e: any) {
+                              toast.error(e.message || 'Failed to update attendance');
+                              // Optionally revert local state if needed
+                            }
+                          }
+                        }}
                       />
                     ) : (
                       <input
@@ -366,14 +418,7 @@ export default function PlanningMeetingPage() {
         </TabsContent>
         {/* Checklist Tab */}
         <TabsContent value="checklist">
-          <Card>
-            <CardHeader>
-              <CardTitle>Audit Checklist</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-gray-500">Checklist management coming soon. Auditors will be able to track criteria, findings, evidence, and status here.</div>
-            </CardContent>
-          </Card>
+          <ChecklistTab meeting={meeting} audit={meeting?.audit} />
         </TabsContent>
         {/* Attachments Tab */}
         <TabsContent value="attachments">

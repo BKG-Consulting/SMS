@@ -265,6 +265,38 @@ export default function QuickActions({
             </div>
           )}
 
+          {/* Start Opening Meeting - Team Leaders */}
+          {teamLeaderAssignments.length > 0 && (
+            <div className="space-y-3">
+              <div className="flex items-center gap-2">
+                <Play className="h-4 w-4 text-indigo-600" />
+                <h3 className="font-medium text-sm">Start Opening Meeting</h3>
+                <Badge variant="outline" className="text-xs">
+                  {teamLeaderAssignments.length} audits
+                </Badge>
+              </div>
+              <div className="space-y-2">
+                {teamLeaderAssignments.slice(0, 3).map((assignment) => (
+                  <Button
+                    key={assignment.id + '-opening'}
+                    variant="outline"
+                    size="sm"
+                    className="w-full justify-start"
+                    onClick={() => router.push(`/audits/${assignment.programId}/${assignment.auditId}/opening-meeting`)}
+                  >
+                    <Play className="h-3 w-3 mr-2" />
+                    {String(assignment.auditNo || '')} - {String(assignment.type || '').replace(/_/g, ' ')}
+                  </Button>
+                ))}
+                {teamLeaderAssignments.length > 3 && (
+                  <p className="text-xs text-gray-500">
+                    +{teamLeaderAssignments.length - 3} more audits
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* No Assignments */}
           {auditAssignments.length === 0 && (
             <div className="col-span-full text-center py-8 text-gray-500">

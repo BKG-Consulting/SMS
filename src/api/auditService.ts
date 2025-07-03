@@ -78,7 +78,7 @@ export async function getAuditProgramById(programId: string, token: string) {
 
 export async function createPlanningMeeting(
   auditId: string,
-  data: { scheduledAtLocal: string; timeZone: string; notes?: string },
+  data: { scheduledAtLocal: string; timeZone: string; notes?: string; type?: string },
   token: string
 ) {
   const res = await fetch(`${API_BASE_URL}/audits/${auditId}/planning-meetings`, {
@@ -545,5 +545,77 @@ export async function rejectAuditPlan(planId: string, token: string, reason: str
     body: JSON.stringify({ reason }),
   });
   if (!res.ok) throw new Error((await res.json()).message || 'Failed to reject audit plan');
+  return res.json();
+}
+
+export async function createChecklistWithAssigneesAndItems(planId: string, data: {
+  title: string;
+  description?: string;
+  type: string;
+  department?: string;
+  assigneeIds: string[];
+  items: Array<{
+    title: string;
+    description?: string;
+    clauseNumber?: string;
+    isRequired?: boolean;
+    order?: number;
+    attachments?: string[];
+  }>;
+}, token: string) {
+  const res = await fetch(`${API_BASE_URL}/audits/plans/${planId}/checklists/full`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || "Failed to create checklist");
+  }
+  return res.json();
+}
+
+export async function getUserChecklists(userId: string, params: { planId?: string; department?: string }, token: string) {
+  const url = new URL(`${API_BASE_URL}/users/${userId}/checklists`);
+  if (params.planId) url.searchParams.append("planId", params.planId);
+  if (params.department) url.searchParams.append("department", params.department);
+  const res = await fetch(url.toString(), {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) throw new Error((await res.json()).message || "Failed to fetch user checklists");
+  return res.json();
+}
+
+export async function updateChecklistWithAssigneesAndItems(checklistId: string, data: {
+  title: string;
+  description?: string;
+  type: string;
+  department?: string;
+  assigneeIds: string[];
+  items: Array<{
+    id?: string;
+    title: string;
+    description?: string;
+    clauseNumber?: string;
+    isRequired?: boolean;
+    order?: number;
+    attachments?: string[];
+  }>;
+}, token: string) {
+  const res = await fetch(`${API_BASE_URL}/audits/checklists/${checklistId}/full`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || "Failed to update checklist");
+  }
   return res.json();
 }

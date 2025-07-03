@@ -35,11 +35,18 @@ export default function AuditTimetablePage() {
       setError(null);
       try {
         const auditId = Array.isArray(params.auditId) ? params.auditId[0] : (params.auditId ?? "") || "";
-        // 1. Fetch audit plan
+        // 1. Fetch audit plan(s)
         const plansRes = await getAuditPlansByAudit(auditId, accessToken || "");
-        const plan = plansRes?.auditPlans?.[0] || null;
+        // Plan selection logic
+        const planIdParam = searchParams.get('planId');
+        let plan = null;
+        if (planIdParam) {
+          plan = plansRes?.auditPlans?.find((p: any) => p.id === planIdParam) || null;
+        } else {
+          plan = plansRes?.auditPlans?.find((p: any) => p.status === 'APPROVED') || plansRes?.auditPlans?.[0] || null;
+        }
         setAuditPlan(plan);
-        // 2. Fetch audit (using auditPlan.auditId if available, else params.auditId)
+        // 2. Fetch audit (using plan.auditId if available, else params.auditId)
         let auditRes = null;
         if (plan && plan.auditId) {
           auditRes = await auditProgramService.getAuditById(plan.auditId);
@@ -69,7 +76,7 @@ export default function AuditTimetablePage() {
       }
     };
     if (params.auditId && accessToken) fetchData();
-  }, [params.auditId, accessToken]);
+  }, [params.auditId, accessToken, searchParams]);
 
   if (loading) {
     return (
@@ -93,10 +100,26 @@ export default function AuditTimetablePage() {
         <AuditHeader tenant={tenant} program={program} auditPlan={auditPlan} notificationDate={notificationDate} audit={audit} />
         <AuditTeam team={team} />
         <PlanReferencePanel
-          objectives={auditPlan?.objectives || []}
-          scope={auditPlan?.scope || []}
-          criteria={auditPlan?.criteria || []}
-          methods={auditPlan?.methods || []}
+          objectives={
+            auditPlan?.objectives && auditPlan.objectives.length > 0
+              ? auditPlan.objectives
+              : audit?.objectives ?? []
+          }
+          scope={
+            auditPlan?.scope && auditPlan.scope.length > 0
+              ? auditPlan.scope
+              : audit?.scope ?? []
+          }
+          criteria={
+            auditPlan?.criteria && auditPlan.criteria.length > 0
+              ? auditPlan.criteria
+              : audit?.criteria ?? []
+          }
+          methods={
+            auditPlan?.methods && auditPlan.methods.length > 0
+              ? auditPlan.methods
+              : audit?.methods ?? []
+          }
         />
         <TimetableEditor
           team={team}

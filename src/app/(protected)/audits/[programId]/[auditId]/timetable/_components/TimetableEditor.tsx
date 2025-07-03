@@ -90,6 +90,7 @@ function TimetableEditor({ team, auditPlan, planId: initialPlanId, auditDates, n
 
   // Determine if in review mode and can approve/decline
   const canReview = isReview && isMR && auditPlan?.status === "SUBMITTED";
+  const isApproved = auditPlan?.status === 'APPROVED';
 
   const validateNewSlot = () => {
     const newErrors: { [key: string]: string } = {};
@@ -453,8 +454,8 @@ function TimetableEditor({ team, auditPlan, planId: initialPlanId, auditDates, n
         <RequirementsSection value={displayRequirements} onChange={setRequirements} maxLength={1000} />
       </div>
 
-      {/* Render Save/Commit buttons only if not in review mode (not MR reviewing) */}
-      {!canReview && (
+      {/* Render Save/Commit buttons only if not in review mode (not MR reviewing) and not approved */}
+      {!canReview && !isApproved && (
         <div className="mt-8 flex justify-end gap-4">
           <Button
             className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 font-semibold"
