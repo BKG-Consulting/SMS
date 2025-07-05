@@ -25,7 +25,7 @@ import { useDocumentUpload } from "@/hooks/useDocumentUpload";
 pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
 
 export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boolean, setUploadOpen: (open: boolean) => void }) {
-  const { token } = useAuth();
+  const { token, user } = useAuth();
   const router = useRouter();
   const { documents, setDocuments, addDocument, updateDocument } = useDocumentsStore();
   const [loading, setLoading] = useState(true);
@@ -35,6 +35,9 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
   const [confirmResubmitId, setConfirmResubmitId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
+  
+  // Check if user is MR (Management Representative)
+  const isMR = user?.primaryRole === 'MANAGEMENT_REP';
 
   // Use the custom hook for upload logic
   const { handleUpload, uploading, formError, setFormError } = useDocumentUpload(token);
@@ -176,33 +179,50 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
         {/* Header with Upload Button and Filter Toggle */}
         <div className="flex justify-between items-center">
           <div className="flex items-center gap-2">
-            <Button
-              variant={showArchived ? "default" : "outline"}
-              size="sm"
-              onClick={() => setShowArchived(!showArchived)}
-              className="flex items-center gap-2"
-            >
-              <Archive className="h-4 w-4" />
-              {showArchived ? "Hide Archived" : "Show Archived"}
-            </Button>
-            {!showArchived && documents.some(doc => doc.status === 'OBSOLETE') && (
-              <span className="text-sm text-gray-500">
-                ({documents.filter(doc => doc.status === 'OBSOLETE').length} archived)
-              </span>
+            {isMR && (
+              <>
+                <Button
+                  variant={showArchived ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setShowArchived(!showArchived)}
+                  className="flex items-center gap-2"
+                >
+                  <Archive className="h-4 w-4" />
+                  {showArchived ? "Hide Archived" : "Show Archived"}
+                </Button>
+                {!showArchived && documents.some(doc => doc.status === 'OBSOLETE') && (
+                  <span className="text-sm text-gray-500">
+                    ({documents.filter(doc => doc.status === 'OBSOLETE').length} archived)
+                  </span>
+                )}
+              </>
+            )}
+            {!isMR && (
+              <div className="text-sm text-gray-600 dark:text-gray-400">
+                Showing published documents only
+              </div>
             )}
           </div>
-          <Button
-            onClick={() => setUploadOpen(true)}
-            className="bg-primary hover:bg-primary/90 text-white"
-          >
-            Upload Document
-          </Button>
+          {isMR && (
+            <Button
+              onClick={() => setUploadOpen(true)}
+              className="bg-primary hover:bg-primary/90 text-white"
+            >
+              Upload Document
+            </Button>
+          )}
         </div>
 
         {/* Conditional Rendering for Documents */}
         {!filteredDocuments.length ? (
           <div className="py-8 text-center text-gray-500 dark:text-gray-400">
-            {showArchived ? "No documents found (including archived)." : "No active documents found."}
+            {!isMR ? (
+              "No published documents available. Documents will appear here once they are published by the Management Representative."
+            ) : showArchived ? (
+              "No documents found (including archived)."
+            ) : (
+              "No active documents found."
+            )}
           </div>
         ) : (
           <div className="rounded-lg border bg-white dark:bg-gray-900 shadow-sm overflow-x-auto">
@@ -211,8 +231,11 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
                 <TableRow className="bg-gray-50 dark:bg-gray-800">
                   <TableHead className="px-6 py-3 text-left text-sm font-medium text-gray-900 dark:text-gray-100">
                     Title
-                    {showArchived && (
+                    {isMR && showArchived && (
                       <span className="ml-2 text-xs text-gray-500">(including archived)</span>
+                    )}
+                    {!isMR && (
+                      <span className="ml-2 text-xs text-gray-500">(published only)</span>
                     )}
                   </TableHead>
                   <TableHead className="px-6 py-3 text-left text-sm font-medium text-gray-900 dark:text-gray-100">Type</TableHead>
@@ -282,8 +305,8 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
                         </TooltipContent>
                       </Tooltip>
 
-                      {/* Status-based Actions */}
-                      {doc.status === "DRAFT" && (
+                      {/* Status-based Actions - Only for MR users */}
+                      {isMR && doc.status === "DRAFT" && (
                         <Tooltip>
                           <TooltipTrigger asChild>
                             <Button
@@ -301,69 +324,71 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
                         </Tooltip>
                       )}
 
-                      {/* Dropdown Menu for Additional Actions */}
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon" className="h-8 w-8">
-                            <MoreHorizontal className="h-4 w-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-48">
-                          {/* For rejected documents - show specific actions */}
-                          {doc.status === "REJECTED" ? (
-                            <>
-                              <DropdownMenuItem onClick={() => setConfirmResubmitId(doc.id)}>
-                                <Send className="mr-2 h-4 w-4" />
-                                Resubmit for Approval
-                              </DropdownMenuItem>
-                              <DropdownMenuItem onClick={() => setConfirmArchive(doc.id)}>
-                                <Archive className="mr-2 h-4 w-4" />
-                                Archive Document
-                              </DropdownMenuItem>
-                              <DropdownMenuSeparator />
-                              <DropdownMenuItem 
-                                onClick={() => setConfirmDeleteId(doc.id)}
-                                className="text-red-600 focus:text-red-600"
-                              >
-                                <Archive className="mr-2 h-4 w-4" />
-                                Delete Document
-                              </DropdownMenuItem>
-                            </>
-                          ) : doc.status === "OBSOLETE" ? (
-                            <>
-                              <DropdownMenuItem onClick={() => handleEdit(doc.id)}>
-                                <Edit className="mr-2 h-4 w-4" />
-                                View Details
-                              </DropdownMenuItem>
-                              <DropdownMenuSeparator />
-                              <DropdownMenuItem 
-                                onClick={() => setConfirmDeleteId(doc.id)}
-                                className="text-red-600 focus:text-red-600"
-                              >
-                                <Archive className="mr-2 h-4 w-4" />
-                                Delete Permanently
-                              </DropdownMenuItem>
-                            </>
-                          ) : (
-                            <>
-                              <DropdownMenuItem onClick={() => handleEdit(doc.id)}>
-                                <Edit className="mr-2 h-4 w-4" />
-                                Edit Document
-                              </DropdownMenuItem>
-                              <DropdownMenuSeparator />
-                              {doc.status !== "OBSOLETE" && (
-                                <DropdownMenuItem 
-                                  onClick={() => setConfirmArchive(doc.id)}
-                                  className="text-red-600 focus:text-red-600"
-                                >
+                      {/* Dropdown Menu for Additional Actions - Only for MR users */}
+                      {isMR && (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon" className="h-8 w-8">
+                              <MoreHorizontal className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-48">
+                            {/* For rejected documents - show specific actions */}
+                            {doc.status === "REJECTED" ? (
+                              <>
+                                <DropdownMenuItem onClick={() => setConfirmResubmitId(doc.id)}>
+                                  <Send className="mr-2 h-4 w-4" />
+                                  Resubmit for Approval
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => setConfirmArchive(doc.id)}>
                                   <Archive className="mr-2 h-4 w-4" />
                                   Archive Document
                                 </DropdownMenuItem>
-                              )}
-                            </>
-                          )}
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem 
+                                  onClick={() => setConfirmDeleteId(doc.id)}
+                                  className="text-red-600 focus:text-red-600"
+                                >
+                                  <Archive className="mr-2 h-4 w-4" />
+                                  Delete Document
+                                </DropdownMenuItem>
+                              </>
+                            ) : doc.status === "OBSOLETE" ? (
+                              <>
+                                <DropdownMenuItem onClick={() => handleEdit(doc.id)}>
+                                  <Edit className="mr-2 h-4 w-4" />
+                                  View Details
+                                </DropdownMenuItem>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem 
+                                  onClick={() => setConfirmDeleteId(doc.id)}
+                                  className="text-red-600 focus:text-red-600"
+                                >
+                                  <Archive className="mr-2 h-4 w-4" />
+                                  Delete Permanently
+                                </DropdownMenuItem>
+                              </>
+                            ) : (
+                              <>
+                                <DropdownMenuItem onClick={() => handleEdit(doc.id)}>
+                                  <Edit className="mr-2 h-4 w-4" />
+                                  Edit Document
+                                </DropdownMenuItem>
+                                <DropdownMenuSeparator />
+                                {doc.status !== "OBSOLETE" && (
+                                  <DropdownMenuItem 
+                                    onClick={() => setConfirmArchive(doc.id)}
+                                    className="text-red-600 focus:text-red-600"
+                                  >
+                                    <Archive className="mr-2 h-4 w-4" />
+                                    Archive Document
+                                  </DropdownMenuItem>
+                                )}
+                              </>
+                            )}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -372,8 +397,9 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
           </div>
         )}
 
-        {/* Upload Modal */}
-        <Dialog open={uploadOpen} onOpenChange={setUploadOpen}>
+        {/* Upload Modal - Only for MR users */}
+        {isMR && (
+          <Dialog open={uploadOpen} onOpenChange={setUploadOpen}>
           <DialogContent className="sm:max-w-md">
             <DialogTitle>Upload New Document</DialogTitle>
             <form onSubmit={onSubmit} className="space-y-4">
@@ -426,9 +452,11 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
             </form>
           </DialogContent>
         </Dialog>
+        )}
 
-        {/* Archive Confirmation Modal */}
-        <Dialog open={!!confirmArchive} onOpenChange={() => setConfirmArchive(null)}>
+        {/* Archive Confirmation Modal - Only for MR users */}
+        {isMR && (
+          <Dialog open={!!confirmArchive} onOpenChange={() => setConfirmArchive(null)}>
           <DialogContent>
             <DialogTitle>Archive Document</DialogTitle>
             <DialogDescription>
@@ -447,8 +475,10 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
             </DialogFooter>
           </DialogContent>
         </Dialog>
+        )}
 
-        {/* Submit Confirmation Modal */}
+        {/* Submit Confirmation Modal - Only for MR users */}
+        {isMR && (
         <Dialog open={!!confirmSubmitId} onOpenChange={() => setConfirmSubmitId(null)}>
           <DialogContent>
             <DialogTitle>Submit Document for Approval</DialogTitle>
@@ -468,8 +498,10 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
             </DialogFooter>
           </DialogContent>
         </Dialog>
+        )}
 
-        {/* Resubmit Confirmation Modal */}
+        {/* Resubmit Confirmation Modal - Only for MR users */}
+        {isMR && (
         <Dialog open={!!confirmResubmitId} onOpenChange={() => setConfirmResubmitId(null)}>
           <DialogContent>
             <DialogTitle>Resubmit Document for Approval</DialogTitle>
@@ -489,8 +521,10 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
             </DialogFooter>
           </DialogContent>
         </Dialog>
+        )}
 
-        {/* Delete Confirmation Modal */}
+        {/* Delete Confirmation Modal - Only for MR users */}
+        {isMR && (
         <Dialog open={!!confirmDeleteId} onOpenChange={() => setConfirmDeleteId(null)}>
           <DialogContent>
             <DialogTitle>Delete Document</DialogTitle>
@@ -510,6 +544,7 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
             </DialogFooter>
           </DialogContent>
         </Dialog>
+        )}
       </div>
     </TooltipProvider>
   );
