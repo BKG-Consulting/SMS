@@ -7,17 +7,16 @@ import { MrOverviewCardsClient } from "./_components/MrOverviewCardsClient";
 import { OverviewCardsSkeleton } from "./_components/overview-cards/skeleton";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { ClipboardList, Plus, Calendar, BarChart3 } from "lucide-react";
+import { ClipboardList, Plus, Calendar, BarChart3, RefreshCw, AlertCircle } from "lucide-react";
 import { AuditProgramTable } from "./_components/AuditProgramTable";
 import { AuditProgramFormModal } from "@/components/InstitutionManagement/AuditProgramFormModal";
-import { auditProgramService, CreateAuditProgramData } from "@/api/auditProgramService";
+import { CreateAuditProgramData } from "@/api/auditProgramService";
 import { useAuthStore } from "@/store/authStore";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose } from "@/components/ui/dialog";
-import { Select } from "@/components/ui/select";
 import { Loader2 } from "lucide-react";
-import { useAuditStore } from "@/store/auditStore";
+import { useAuditPrograms } from "@/hooks/useAuditPrograms";
 
 type PropsType = {
   searchParams: Promise<{
@@ -28,16 +27,20 @@ type PropsType = {
 export default function AuditsPage({ searchParams }: PropsType) {
   const [selected_time_frame, setSelectedTimeFrame] = useState<string | undefined>();
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-  const [isCreating, setIsCreating] = useState(false);
-  const { user } = useAuthStore();
-  const router = useRouter();
   const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
   const [selectedProgramId, setSelectedProgramId] = useState<string>("");
   const [selectedAuditId, setSelectedAuditId] = useState<string>("");
-  const [loadingPrograms, setLoadingPrograms] = useState(false);
-  const [loadingAudits, setLoadingAudits] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { setProgram, addProgram, programs } = useAuditStore();
+  
+  const { user } = useAuthStore();
+  const router = useRouter();
+  const { 
+    programs, 
+    loading: programsLoading, 
+    error: programsError, 
+    createProgram, 
+    refresh 
+  } = useAuditPrograms();
 
   // Extract time frame from search params
   useEffect(() => {
@@ -49,40 +52,19 @@ export default function AuditsPage({ searchParams }: PropsType) {
   const extractTimeFrame = createTimeFrameExtractor(selected_time_frame);
 
   const handleCreateAuditProgram = async (data: CreateAuditProgramData) => {
-    if (!user?.tenantId) {
-      toast.error("User context not available");
-      return;
-    }
-
     try {
-      setIsCreating(true);
-      const response = await auditProgramService.createAuditProgram(data);
-      toast.success("Audit program created successfully!");
+      const newProgram = await createProgram(data);
       setIsCreateModalOpen(false);
-      // Set the program in Zustand store to avoid redundant fetch
-      setProgram(response.auditProgram);
-      addProgram(response.auditProgram); // Add to global list for table
+      
       // Navigate to the new audit program for audit creation
-      router.push(`/audits/${response.auditProgram.id}`);
+      router.push(`/audits/${newProgram.id}`);
     } catch (error: any) {
       console.error('Error creating audit program:', error);
-      toast.error(error.response?.data?.message || "Failed to create audit program");
-    } finally {
-      setIsCreating(false);
+      // Error is already handled in the hook
     }
   };
 
-  // Fetch programs with audits when modal opens
-  useEffect(() => {
-    if (!isScheduleModalOpen) return;
-    setLoadingPrograms(true);
-    setError(null);
-    auditProgramService.getAuditPrograms({ includeAudits: true })
-      .catch(e => setError(e.message || "Failed to load programs"))
-      .finally(() => setLoadingPrograms(false));
-  }, [isScheduleModalOpen]);
-
-  // Get audits for selected program from global store
+  // Get audits for selected program
   const audits = programs.find((p: any) => p.id === selectedProgramId)?.audits || [];
 
   // Only show to auditors
@@ -93,6 +75,11 @@ export default function AuditsPage({ searchParams }: PropsType) {
       router.push(`/audits/${selectedProgramId}/${selectedAuditId}/planning-meeting`);
       setIsScheduleModalOpen(false);
     }
+  };
+
+  const handleRefresh = () => {
+    setError(null);
+    refresh();
   };
 
   return (
@@ -138,12 +125,12 @@ export default function AuditsPage({ searchParams }: PropsType) {
           <DialogHeader>
             <DialogTitle>Schedule Audit Planning Meeting</DialogTitle>
           </DialogHeader>
-          {loadingPrograms ? (
+          {programsLoading ? (
             <div className="flex items-center justify-center py-8">
               <Loader2 className="h-6 w-6 animate-spin mr-2" /> Loading programs...
             </div>
-          ) : error ? (
-            <div className="text-red-500 py-8">{error}</div>
+          ) : programsError ? (
+            <div className="text-red-500 py-8">{programsError}</div>
           ) : (
             <>
               <div className="mb-4">
@@ -202,6 +189,28 @@ export default function AuditsPage({ searchParams }: PropsType) {
 
       {/* Audit Programs Table */}
       <div className="mb-8">
+        {programsError && (
+          <Card className="mb-4 border-red-200 bg-red-50">
+            <CardContent className="pt-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center space-x-2 text-red-600">
+                  <AlertCircle className="h-5 w-5" />
+                  <span>Failed to load audit programs</span>
+                </div>
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  onClick={handleRefresh}
+                  className="border-red-300 text-red-600 hover:bg-red-100"
+                >
+                  <RefreshCw className="mr-2 h-4 w-4" />
+                  Retry
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+        
         <AuditProgramTable />
       </div>
 
@@ -229,7 +238,7 @@ export default function AuditsPage({ searchParams }: PropsType) {
         isOpen={isCreateModalOpen}
         onClose={() => setIsCreateModalOpen(false)}
         onSubmit={handleCreateAuditProgram}
-        loading={isCreating}
+        loading={false} // Loading state is handled in the hook
       />
     </>
   );

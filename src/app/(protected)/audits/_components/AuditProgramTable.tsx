@@ -1,178 +1,146 @@
 "use client";
 
-import { useEffect } from "react";
+import { useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { MoreHorizontal, Eye, Edit, Trash2, Play, Pause, CheckCircle, XCircle } from "lucide-react";
-import { auditProgramService, AuditProgram } from "@/api/auditProgramService";
-import { useAuthStore } from "@/store/authStore";
-import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { 
+  FileText, 
+  Users, 
+  Calendar, 
+  CheckCircle, 
+  XCircle, 
+  Clock, 
+  AlertTriangle,
+  Eye,
+  Edit,
+  Trash2,
+  Loader2,
+  RefreshCw,
+  AlertCircle
+} from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useAuditStore } from "@/store/auditStore";
+import { useAuthStore } from "@/store/authStore";
+import { useAuditStore, selectActionState } from "@/store/auditStore";
+import { useAuditPrograms } from "@/hooks/useAuditPrograms";
+import { toast } from "sonner";
+import { motion, AnimatePresence } from "framer-motion";
 
-interface UserRole {
-  id: string;
-  name: string;
+interface AuditProgramTableProps {
+  className?: string;
 }
 
-export function AuditProgramTable() {
-  const { user } = useAuthStore();
+export function AuditProgramTable({ className }: AuditProgramTableProps) {
   const router = useRouter();
-  const {
-    programs: auditPrograms,
-    setPrograms,
-    addProgram,
-    updateProgram,
-    removeProgram,
-    isLoading: loading,
-    setIsLoading,
-    error,
-    setError
-  } = useAuditStore();
+  const { user } = useAuthStore();
+  const { programs, loading, error, commitProgram, approveProgram, rejectProgram, deleteProgram, refresh } = useAuditPrograms();
+  const { actionStates } = useAuditStore();
+  
+  const [selectedProgram, setSelectedProgram] = useState<any>(null);
+  const [approvalComment, setApprovalComment] = useState("");
+  const [rejectionComment, setRejectionComment] = useState("");
+  const [isApprovalDialogOpen, setIsApprovalDialogOpen] = useState(false);
+  const [isRejectionDialogOpen, setIsRejectionDialogOpen] = useState(false);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
 
-  useEffect(() => {
-    if (!auditPrograms || auditPrograms.length === 0) {
-      fetchAuditPrograms();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const fetchAuditPrograms = async () => {
-    try {
-      setIsLoading(true);
-      const response = await auditProgramService.getAuditPrograms({
-        includeAudits: true,
-        includeCreator: true
-      });
-      setPrograms(response.auditPrograms);
-    } catch (err: any) {
-      setError(err.response?.data?.message || "Failed to fetch audit programs");
-      console.error("Error fetching audit programs:", err);
-      toast.error("Failed to load audit programs");
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  const isMR = user?.roles?.some((role: any) => role.name === 'MR');
+  const isPrincipal = user?.roles?.some((role: any) => role.name === 'Principal');
 
   const getStatusBadge = (status: string) => {
     const statusConfig = {
-      DRAFT: { variant: "secondary" as const, label: "Draft", color: "bg-gray-100 text-gray-800" },
-      UNDER_REVIEW: { variant: "outline" as const, label: "Under Review", color: "bg-yellow-100 text-yellow-800" },
-      APPROVED: { variant: "default" as const, label: "Approved", color: "bg-green-100 text-green-800" },
-      REJECTED: { variant: "destructive" as const, label: "Rejected", color: "bg-red-100 text-red-800" }
+      DRAFT: { variant: "secondary", icon: FileText, text: "Draft" },
+      UNDER_REVIEW: { variant: "default", icon: Clock, text: "Under Review" },
+      APPROVED: { variant: "default", icon: CheckCircle, text: "Approved" },
+      REJECTED: { variant: "destructive", icon: XCircle, text: "Rejected" },
     };
-    
+
     const config = statusConfig[status as keyof typeof statusConfig] || statusConfig.DRAFT;
-    return <Badge variant={config.variant} className={config.color}>{config.label}</Badge>;
+    const IconComponent = config.icon;
+
+    return (
+      <Badge variant={config.variant as any} className="flex items-center gap-1">
+        <IconComponent className="h-3 w-3" />
+        {config.text}
+      </Badge>
+    );
   };
 
-  const handleView = (program: AuditProgram) => {
+  const handleProgramClick = (program: any) => {
     router.push(`/audits/${program.id}`);
   };
 
-  const handleEdit = (program: AuditProgram) => {
-    if (program.status !== 'DRAFT') {
-      toast.error("Only draft programs can be edited");
-      return;
-    }
-    router.push(`/audits/${program.id}/edit`);
-  };
-
-  const handleDelete = async (program: AuditProgram) => {
-    if (program.status !== 'DRAFT') {
-      toast.error("Only draft programs can be deleted");
-      return;
-    }
-    if (confirm(`Are you sure you want to delete "${program.title}"?`)) {
-      try {
-        // TODO: Implement delete API call
-        // await auditProgramService.deleteAuditProgram(program.id);
-        removeProgram(program.id);
-        toast.success("Audit program deleted successfully");
-      } catch (error: any) {
-        toast.error(error.response?.data?.message || "Failed to delete audit program");
-      }
-    }
-  };
-
-  const handleCommit = async (program: AuditProgram) => {
-    if (program.status !== 'DRAFT') {
-      toast.error("Only draft programs can be committed");
-      return;
-    }
+  const handleCommit = async (program: any) => {
     try {
-      await auditProgramService.commitAuditProgram(program.id);
-      toast.success("Audit program committed for approval");
-      updateProgram({ ...program, status: 'UNDER_REVIEW' });
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || "Failed to commit audit program");
+      await commitProgram(program.id);
+    } catch (error) {
+      console.error('Error committing program:', error);
     }
   };
 
-  const handleApprove = async (program: AuditProgram) => {
-    if (program.status !== 'UNDER_REVIEW') {
-      toast.error("Only programs under review can be approved");
-      return;
-    }
-    const approvalComment = prompt("Please provide an approval comment (optional):");
+  const handleApprove = async () => {
+    if (!selectedProgram) return;
+    
     try {
-      await auditProgramService.approveAuditProgram(program.id, approvalComment || undefined);
-      toast.success("Audit program approved successfully");
-      updateProgram({ ...program, status: 'APPROVED' });
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || "Failed to approve audit program");
+      await approveProgram(selectedProgram.id, approvalComment);
+      setIsApprovalDialogOpen(false);
+      setApprovalComment("");
+      setSelectedProgram(null);
+    } catch (error) {
+      console.error('Error approving program:', error);
     }
   };
 
-  const handleReject = async (program: AuditProgram) => {
-    if (program.status !== 'UNDER_REVIEW') {
-      toast.error("Only programs under review can be rejected");
+  const handleReject = async () => {
+    if (!selectedProgram || !rejectionComment.trim()) {
+      toast.error("Please provide a rejection reason");
       return;
     }
-    const rejectionComment = prompt("Please provide a rejection reason:");
-    if (!rejectionComment) {
-      toast.error("Rejection reason is required");
-      return;
-    }
+    
     try {
-      await auditProgramService.rejectAuditProgram(program.id, rejectionComment);
-      toast.success("Audit program rejected");
-      updateProgram({ ...program, status: 'REJECTED' });
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || "Failed to reject audit program");
+      await rejectProgram(selectedProgram.id, rejectionComment);
+      setIsRejectionDialogOpen(false);
+      setRejectionComment("");
+      setSelectedProgram(null);
+    } catch (error) {
+      console.error('Error rejecting program:', error);
     }
   };
 
-  const canEdit = (program: AuditProgram) => {
-    return program.status === 'DRAFT' && user?.roles?.some((role: UserRole) => role.name === 'MR');
+  const handleDelete = async () => {
+    if (!selectedProgram) return;
+    
+    try {
+      await deleteProgram(selectedProgram.id);
+      setIsDeleteDialogOpen(false);
+      setSelectedProgram(null);
+    } catch (error) {
+      console.error('Error deleting program:', error);
+    }
   };
 
-  const canCommit = (program: AuditProgram) => {
-    return program.status === 'DRAFT' && user?.roles?.some((role: UserRole) => role.name === 'MR');
-  };
-
-  const canApprove = (program: AuditProgram) => {
-    return program.status === 'UNDER_REVIEW' && user?.roles?.some((role: UserRole) => role.name === 'PRINCIPAL');
-  };
-
-  const canReject = (program: AuditProgram) => {
-    return program.status === 'UNDER_REVIEW' && user?.roles?.some((role: UserRole) => role.name === 'PRINCIPAL');
+  const getActionState = (programId: string, action: string) => {
+    return actionStates[`${action}-program-${programId}`];
   };
 
   if (loading) {
     return (
-      <Card>
+      <Card className={className}>
         <CardHeader>
-          <CardTitle>Audit Programs</CardTitle>
+          <CardTitle className="flex items-center gap-2">
+            <FileText className="h-5 w-5" />
+            Audit Programs
+          </CardTitle>
           <CardDescription>Loading audit programs...</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="animate-pulse space-y-4">
-            {[...Array(3)].map((_, i) => (
-              <div key={i} className="h-16 bg-gray-200 rounded"></div>
+          <div className="space-y-4">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="animate-pulse">
+                <div className="h-20 bg-gray-200 rounded-lg"></div>
+              </div>
             ))}
           </div>
         </CardContent>
@@ -182,131 +150,350 @@ export function AuditProgramTable() {
 
   if (error) {
     return (
-      <Card>
+      <Card className={className}>
         <CardHeader>
-          <CardTitle>Audit Programs</CardTitle>
-          <CardDescription>Error loading audit programs</CardDescription>
+          <CardTitle className="flex items-center gap-2">
+            <FileText className="h-5 w-5" />
+            Audit Programs
+          </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="text-red-600 mb-4">{error}</div>
-          <Button onClick={fetchAuditPrograms}>
-            Retry
-          </Button>
+          <div className="text-center py-8">
+            <AlertCircle className="h-12 w-12 text-red-500 mx-auto mb-4" />
+            <h3 className="text-lg font-medium text-gray-900 mb-2">Failed to Load Programs</h3>
+            <p className="text-gray-500 mb-4">{error}</p>
+            <Button onClick={refresh} variant="outline">
+              <RefreshCw className="mr-2 h-4 w-4" />
+              Try Again
+            </Button>
+          </div>
         </CardContent>
       </Card>
     );
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Audit Programs</CardTitle>
-        <CardDescription>
-          Manage your audit programs and schedules
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        {auditPrograms.length === 0 ? (
-          <div className="text-center py-8">
-            <p className="text-gray-500 mb-4">No audit programs found</p>
-            <Button onClick={() => router.push('/audits')}>
-              Create New Audit Program
+    <>
+      <Card className={className}>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                <FileText className="h-5 w-5" />
+                Audit Programs ({programs.length})
+              </CardTitle>
+              <CardDescription>
+                Manage and track audit programs for your institution
+              </CardDescription>
+            </div>
+            <Button variant="outline" size="sm" onClick={refresh}>
+              <RefreshCw className="mr-2 h-4 w-4" />
+              Refresh
             </Button>
           </div>
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Title</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Created By</TableHead>
-                <TableHead>Created Date</TableHead>
-                <TableHead>Audits</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {auditPrograms.map((program) => (
-                <TableRow key={program.id}>
-                  <TableCell>
-                    <div>
-                      <div className="font-medium">{program.title}</div>
-                      <div className="text-sm text-gray-500 truncate max-w-xs">
-                        {program.objectives}
+        </CardHeader>
+        <CardContent>
+          <AnimatePresence>
+            {programs.length === 0 ? (
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="text-center py-12"
+              >
+                <FileText className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+                <h3 className="text-lg font-medium text-gray-900 mb-2">No Audit Programs</h3>
+                <p className="text-gray-500 mb-4">
+                  {isMR 
+                    ? "Create your first audit program to get started with audit management."
+                    : "No audit programs have been created yet."
+                  }
+                </p>
+                {isMR && (
+                  <Button onClick={() => router.push('/audits')}>
+                    <FileText className="mr-2 h-4 w-4" />
+                    Create Program
+                  </Button>
+                )}
+              </motion.div>
+            ) : (
+              <div className="space-y-4">
+                {programs.map((program: any, index: number) => {
+                  const commitState = getActionState(program.id, 'commit');
+                  const approveState = getActionState(program.id, 'approve');
+                  const rejectState = getActionState(program.id, 'reject');
+                  const deleteState = getActionState(program.id, 'delete');
+
+                  return (
+                    <motion.div
+                      key={program.id}
+                      initial={{ opacity: 0, y: 20 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: index * 0.1 }}
+                      className="border rounded-lg p-4 hover:bg-gray-50 transition-colors"
+                    >
+                      <div className="flex items-start justify-between">
+                        <div className="flex-1">
+                          <div className="flex items-center gap-3 mb-2">
+                            <h3 className="font-semibold text-lg cursor-pointer hover:text-blue-600" 
+                                onClick={() => handleProgramClick(program)}>
+                              {program.title}
+                            </h3>
+                            {getStatusBadge(program.status)}
+                          </div>
+                          
+                          <p className="text-gray-600 mb-3 line-clamp-2">
+                            {program.objectives}
+                          </p>
+                          
+                          <div className="flex items-center gap-4 text-sm text-gray-500">
+                            <div className="flex items-center gap-1">
+                              <Users className="h-4 w-4" />
+                              <span>{program.audits?.length || 0} audits</span>
+                            </div>
+                            <div className="flex items-center gap-1">
+                              <Calendar className="h-4 w-4" />
+                              <span>Created {new Date(program.createdAt).toLocaleDateString()}</span>
+                            </div>
+                            {program.createdBy && (
+                              <div className="flex items-center gap-1">
+                                <span>by {program.createdBy.firstName} {program.createdBy.lastName}</span>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                        
+                        <div className="flex items-center gap-2 ml-4">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleProgramClick(program)}
+                          >
+                            <Eye className="h-4 w-4" />
+                          </Button>
+                          
+                          {/* MR Actions */}
+                          {isMR && program.status === 'DRAFT' && (
+                            <Button
+                              variant="default"
+                              size="sm"
+                              onClick={() => handleCommit(program)}
+                              disabled={commitState?.loading}
+                            >
+                              {commitState?.loading ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : (
+                                <CheckCircle className="h-4 w-4" />
+                              )}
+                              Commit
+                            </Button>
+                          )}
+                          
+                          {/* Principal Actions */}
+                          {isPrincipal && program.status === 'UNDER_REVIEW' && (
+                            <>
+                              <Button
+                                variant="default"
+                                size="sm"
+                                onClick={() => {
+                                  setSelectedProgram(program);
+                                  setIsApprovalDialogOpen(true);
+                                }}
+                                disabled={approveState?.loading}
+                              >
+                                {approveState?.loading ? (
+                                  <Loader2 className="h-4 w-4 animate-spin" />
+                                ) : (
+                                  <CheckCircle className="h-4 w-4" />
+                                )}
+                                Approve
+                              </Button>
+                              
+                              <Button
+                                variant="destructive"
+                                size="sm"
+                                onClick={() => {
+                                  setSelectedProgram(program);
+                                  setIsRejectionDialogOpen(true);
+                                }}
+                                disabled={rejectState?.loading}
+                              >
+                                {rejectState?.loading ? (
+                                  <Loader2 className="h-4 w-4 animate-spin" />
+                                ) : (
+                                  <XCircle className="h-4 w-4" />
+                                )}
+                                Reject
+                              </Button>
+                            </>
+                          )}
+                          
+                          {/* Delete Action (MR only for DRAFT programs) */}
+                          {isMR && program.status === 'DRAFT' && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                setSelectedProgram(program);
+                                setIsDeleteDialogOpen(true);
+                              }}
+                              disabled={deleteState?.loading}
+                            >
+                              {deleteState?.loading ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : (
+                                <Trash2 className="h-4 w-4" />
+                              )}
+                            </Button>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  </TableCell>
-                  <TableCell>{getStatusBadge(program.status)}</TableCell>
-                  <TableCell>
-                    <div className="text-sm">
-                      <div>{program.createdBy?.firstName} {program.createdBy?.lastName}</div>
-                      <div className="text-gray-500">{program.createdBy?.email}</div>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    {new Date(program.createdAt).toLocaleDateString()}
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant="outline">
-                      {program.audits?.length || 0} audit{(program.audits?.length || 0) !== 1 ? 's' : ''}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" className="h-8 w-8 p-0">
-                          <MoreHorizontal className="h-4 w-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => handleView(program)}>
-                          <Eye className="mr-2 h-4 w-4" />
-                          View Details
-                        </DropdownMenuItem>
-                        
-                        {canEdit(program) && (
-                          <DropdownMenuItem onClick={() => handleEdit(program)}>
-                            <Edit className="mr-2 h-4 w-4" />
-                            Edit Program
-                          </DropdownMenuItem>
+                      
+                      {/* Action Status Messages */}
+                      <AnimatePresence>
+                        {commitState?.success && (
+                          <motion.div
+                            initial={{ opacity: 0, height: 0 }}
+                            animate={{ opacity: 1, height: 'auto' }}
+                            exit={{ opacity: 0, height: 0 }}
+                            className="mt-2 p-2 bg-green-50 border border-green-200 rounded text-green-700 text-sm"
+                          >
+                            {commitState.success}
+                          </motion.div>
                         )}
                         
-                        {canCommit(program) && (
-                          <DropdownMenuItem onClick={() => handleCommit(program)}>
-                            <CheckCircle className="mr-2 h-4 w-4" />
-                            Commit for Approval
-                          </DropdownMenuItem>
+                        {approveState?.success && (
+                          <motion.div
+                            initial={{ opacity: 0, height: 0 }}
+                            animate={{ opacity: 1, height: 'auto' }}
+                            exit={{ opacity: 0, height: 0 }}
+                            className="mt-2 p-2 bg-green-50 border border-green-200 rounded text-green-700 text-sm"
+                          >
+                            {approveState.success}
+                          </motion.div>
                         )}
                         
-                        {canApprove(program) && (
-                          <DropdownMenuItem onClick={() => handleApprove(program)}>
-                            <CheckCircle className="mr-2 h-4 w-4" />
-                            Approve
-                          </DropdownMenuItem>
+                        {rejectState?.success && (
+                          <motion.div
+                            initial={{ opacity: 0, height: 0 }}
+                            animate={{ opacity: 1, height: 'auto' }}
+                            exit={{ opacity: 0, height: 0 }}
+                            className="mt-2 p-2 bg-red-50 border border-red-200 rounded text-red-700 text-sm"
+                          >
+                            {rejectState.success}
+                          </motion.div>
                         )}
                         
-                        {canReject(program) && (
-                          <DropdownMenuItem onClick={() => handleReject(program)}>
-                            <XCircle className="mr-2 h-4 w-4" />
-                            Reject
-                          </DropdownMenuItem>
+                        {(commitState?.error || approveState?.error || rejectState?.error) && (
+                          <motion.div
+                            initial={{ opacity: 0, height: 0 }}
+                            animate={{ opacity: 1, height: 'auto' }}
+                            exit={{ opacity: 0, height: 0 }}
+                            className="mt-2 p-2 bg-red-50 border border-red-200 rounded text-red-700 text-sm"
+                          >
+                            {commitState?.error || approveState?.error || rejectState?.error}
+                          </motion.div>
                         )}
-                        
-                        {canEdit(program) && (
-                          <DropdownMenuItem onClick={() => handleDelete(program)} className="text-red-600">
-                            <Trash2 className="mr-2 h-4 w-4" />
-                            Delete
-                          </DropdownMenuItem>
-                        )}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-      </CardContent>
-    </Card>
+                      </AnimatePresence>
+                    </motion.div>
+                  );
+                })}
+              </div>
+            )}
+          </AnimatePresence>
+        </CardContent>
+      </Card>
+
+      {/* Approval Dialog */}
+      <Dialog open={isApprovalDialogOpen} onOpenChange={setIsApprovalDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Approve Audit Program</DialogTitle>
+            <DialogDescription>
+              Approve "{selectedProgram?.title}" for execution. You can add an optional comment.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label htmlFor="approval-comment">Approval Comment (Optional)</Label>
+              <Textarea
+                id="approval-comment"
+                placeholder="Add any comments or conditions for approval..."
+                value={approvalComment}
+                onChange={(e) => setApprovalComment(e.target.value)}
+                rows={3}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsApprovalDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleApprove}>
+              Approve Program
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Rejection Dialog */}
+      <Dialog open={isRejectionDialogOpen} onOpenChange={setIsRejectionDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Reject Audit Program</DialogTitle>
+            <DialogDescription>
+              Reject "{selectedProgram?.title}". Please provide a reason for rejection.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label htmlFor="rejection-comment">Rejection Reason *</Label>
+              <Textarea
+                id="rejection-comment"
+                placeholder="Please provide a detailed reason for rejection..."
+                value={rejectionComment}
+                onChange={(e) => setRejectionComment(e.target.value)}
+                rows={3}
+                required
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsRejectionDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button 
+              variant="destructive" 
+              onClick={handleReject}
+              disabled={!rejectionComment.trim()}
+            >
+              Reject Program
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirmation Dialog */}
+      <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete Audit Program</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to delete "{selectedProgram?.title}"? This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsDeleteDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button 
+              variant="destructive" 
+              onClick={handleDelete}
+            >
+              Delete Program
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 } 

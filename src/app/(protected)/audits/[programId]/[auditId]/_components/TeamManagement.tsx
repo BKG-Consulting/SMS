@@ -1,8 +1,8 @@
 "use client";
 
 import { useTeamManagement } from "./useTeamManagement";
-import TeamLeaderSection from "./TeamLeaderSection";
-import TeamMembersSection from "./TeamMembersSection";
+import OptimizedTeamManagement from "./OptimizedTeamManagement";
+import TeamAppointmentScheduler from "./TeamAppointmentScheduler";
 import AppointmentResponseSection from "./AppointmentResponseSection";
 
 interface TeamManagementProps {
@@ -17,31 +17,23 @@ export default function TeamManagement({ audit, program, currentUser, onUpdate, 
   const team = useTeamManagement(audit, program, currentUser);
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-      <TeamLeaderSection
-        teamLeader={team.teamLeader}
-        eligibleLeaders={team.eligibleUsers.leaders}
-        leaderEnabled={team.leaderEnabled}
-        leaderTooltip={team.leaderTooltip}
-        isLoadingUsers={team.isLoadingUsers}
-        isUpdating={team.isUpdating}
+    <div className="space-y-6">
+      {/* Team Appointment Scheduler - Only show if no dates are set or if can edit */}
+      {(canEdit || !audit.teamLeaderAppointmentDate || !audit.teamMemberAppointmentDate) && (
+        <TeamAppointmentScheduler audit={audit} canEdit={canEdit} />
+      )}
+      
+      {/* Optimized Team Management */}
+      <OptimizedTeamManagement
+        audit={audit}
+        program={program}
+        currentUser={currentUser}
+        onUpdate={onUpdate}
         canEdit={canEdit}
-        handleAssignTeamLeader={team.handleAssignTeamLeader}
       />
-      <TeamMembersSection
-        teamMembers={team.teamMembers}
-        eligibleMembers={team.eligibleUsers.members}
-        memberEnabled={team.memberEnabled}
-        memberTooltip={team.memberTooltip}
-        isLoadingUsers={team.isLoadingUsers}
-        isUpdating={team.isUpdating}
-        canEdit={canEdit}
-        selectedOptions={team.selectedOptions}
-        setSelectedOptions={team.setSelectedOptions}
-        handleAddTeamMembers={team.handleAddTeamMembers}
-        handleRemoveTeamMember={team.handleRemoveTeamMember}
-      />
-      <div className="col-span-2">
+      
+      {/* Appointment Response Section */}
+      {team.myTeamMembership && (
         <AppointmentResponseSection
           myTeamMembership={team.myTeamMembership}
           declineReason={team.declineReason}
@@ -49,7 +41,7 @@ export default function TeamManagement({ audit, program, currentUser, onUpdate, 
           responding={team.responding}
           handleRespond={team.handleRespond}
         />
-      </div>
+      )}
     </div>
   );
 } 

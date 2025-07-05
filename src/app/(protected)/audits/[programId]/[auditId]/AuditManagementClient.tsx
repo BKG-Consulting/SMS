@@ -372,64 +372,33 @@ export default function AuditManagementClient({ params, initialAudit, initialPro
         </Card>
       )}
 
-      {/* Pending Appointment Response */}
+      {/* Pending Appointment Banner */}
       {hasPendingAppointment && (
-        <Card className="border-blue-200 bg-blue-50">
-          <CardContent className="pt-6">
-            <div className="flex flex-col gap-4">
-              <div className="flex items-center gap-2">
-                <AlertTriangle className="h-5 w-5 text-blue-600" />
-                <h3 className="text-lg font-semibold text-blue-900">
-                  Team Appointment Pending Response
-                </h3>
-              </div>
-              <p className="text-blue-800">
-                You have been appointed as a {myTeamMembership?.role === "TEAM_LEADER" ? "Team Leader" : "Team Member"} for this audit. 
-                Please accept or decline this appointment.
-              </p>
-              <div className="flex flex-col sm:flex-row gap-3 items-start">
-                <Button
-                  onClick={() => handleRespond("ACCEPTED")}
-                  disabled={responding}
-                  className="bg-green-600 hover:bg-green-700"
-                >
-                  {responding ? (
-                    <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      Accepting...
-                    </>
-                  ) : (
-                    "Accept Appointment"
-                  )}
-                </Button>
-                <div className="flex flex-col sm:flex-row gap-2 flex-1">
-                  <Input
-                    type="text"
-                    placeholder="Reason (required if declining)"
-                    value={declineReason}
-                    onChange={e => setDeclineReason(e.target.value)}
-                    disabled={responding}
-                    className="flex-1"
-                  />
-                  <Button
-                    variant="destructive"
-                    onClick={() => handleRespond("DECLINED")}
-                    disabled={responding || !declineReason.trim()}
-                  >
-                    {responding ? (
-                      <>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        Declining...
-                      </>
-                    ) : (
-                      "Decline Appointment"
-                    )}
-                  </Button>
-                </div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+        <div className="flex items-center gap-3 bg-blue-50 border border-blue-200 rounded-lg px-4 py-2 mb-2">
+          <AlertTriangle className="h-5 w-5 text-blue-600" />
+          <span className="text-blue-900 font-medium">
+            You have a pending team invitation. Please respond in the <b>Team</b> tab.
+          </span>
+          <Button
+            size="sm"
+            variant="outline"
+            className="ml-auto"
+            onClick={() => {
+              const tab = document.querySelector('[data-state="active"][role="tab"]');
+              const teamTab = document.querySelector('[role="tab"][data-value="team"]');
+              if (teamTab && tab !== teamTab) {
+                (teamTab as HTMLElement).click();
+              }
+              // Optionally scroll to the section
+              setTimeout(() => {
+                const el = document.getElementById('appointment-response-section');
+                if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              }, 200);
+            }}
+          >
+            Respond Now
+          </Button>
+        </div>
       )}
 
       <Tabs defaultValue="details" className="w-full">

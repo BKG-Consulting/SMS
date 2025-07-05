@@ -41,6 +41,7 @@ import { useAuditProgramActions } from "./_components/useAuditProgramActions";
 import ProgramHistoryModal from "./_components/ProgramHistoryModal";
 import { ApproveProgramDialog } from "./_components/ApproveProgramDialog";
 import { DeclineProgramDialog } from "./_components/DeclineProgramDialog";
+import { AuditDetailsModal } from "./_components/AuditDetailsModal";
 
 interface AuditProgramDetailsClientProps {
   program: any;
@@ -57,6 +58,8 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
   const [isDeclineModalOpen, setIsDeclineModalOpen] = useState(false);
   const [declineComment, setDeclineComment] = useState("");
   const [notifyAuditId, setNotifyAuditId] = useState<string | null>(null);
+  const [selectedAuditForReview, setSelectedAuditForReview] = useState<any>(null);
+  const [isAuditDetailsModalOpen, setIsAuditDetailsModalOpen] = useState(false);
   const {
     isCommitting,
     isApproving,
@@ -74,9 +77,16 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
   const isMR = userRoles.includes('MR');
   const isPrincipal = userRoles.includes('Principal');
 
- 
-
- 
+  const handleAuditClick = (audit: any) => {
+    if (isPrincipal && program.status === 'UNDER_REVIEW') {
+      // For Principal reviewing, show audit details modal
+      setSelectedAuditForReview(audit);
+      setIsAuditDetailsModalOpen(true);
+    } else {
+      // For MR and AUDITOR, navigate to audit details page
+      router.push(`/audits/${program.id}/${audit.id}`);
+    }
+  };
 
   return (
     <div className="container mx-auto py-6 space-y-6">
@@ -105,8 +115,9 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
             program={program}
             userRoles={userRoles}
             isMR={isMR}
+            isPrincipal={isPrincipal}
             onAddAudit={() => setIsAddAuditModalOpen(true)}
-            onAuditClick={audit => router.push(`/audits/${program.id}/${audit.id}`)}
+            onAuditClick={handleAuditClick}
             onGeneralNotification={audit => handleGeneralAuditNotification(audit, () => setNotifyAuditId(null))}
             notifyAuditId={notifyAuditId}
             setNotifyAuditId={setNotifyAuditId}
@@ -145,6 +156,7 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
           setIsApproveModalOpen(false);
           setApprovalComment("");
         })}
+        program={program}
       />
       <DeclineProgramDialog
         open={isDeclineModalOpen}
@@ -156,6 +168,18 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
           setIsDeclineModalOpen(false);
           setDeclineComment("");
         })}
+        program={program}
+      />
+      
+      {/* Audit Details Modal for Principal Review */}
+      <AuditDetailsModal
+        isOpen={isAuditDetailsModalOpen}
+        onClose={() => {
+          setIsAuditDetailsModalOpen(false);
+          setSelectedAuditForReview(null);
+        }}
+        audit={selectedAuditForReview}
+        program={program}
       />
     </div>
   );

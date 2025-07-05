@@ -8,7 +8,7 @@ export const NAV_DATA: SidebarNavSection[] = [
       {
         title: "Dashboard",
         icon: Icons.HomeIcon,
-        roles: ["SUPER_ADMIN", "SYSTEM_ADMIN", "HOD", "MR", "Principal"],
+        roles: ["SUPER_ADMIN", "SYSTEM_ADMIN", "HOD", "MR", "Principal", "AUDITOR"],
         items: [
           {
             title: "Analytics",

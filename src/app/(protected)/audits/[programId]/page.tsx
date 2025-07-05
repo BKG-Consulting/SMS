@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { AlertCircle, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { useAuditStore } from "@/store/auditStore";
+import { useAuditPrograms } from "@/hooks/useAuditPrograms";
 
 const STALE_MS = 2 * 60 * 1000; // 2 minutes
 
@@ -20,14 +21,15 @@ export default function AuditProgramDetailsPage() {
   const {
     program,
     programLastFetched,
-    isLoading,
-    error,
+    programLoading: isLoading,
+    programError: error,
     setProgram,
     setProgramWithTimestamp,
-    setIsLoading,
-    setError,
-    clearAuditDetailsState
+    setProgramLoading: setIsLoading,
+    setProgramError: setError,
+    clearProgramState: clearAuditDetailsState
   } = useAuditStore();
+  const { programs } = useAuditPrograms();
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
@@ -35,6 +37,8 @@ export default function AuditProgramDetailsPage() {
   }, []);
 
   useEffect(() => {
+    console.debug('[AuditProgramDetailsPage] useEffect triggered:', { programId, accessToken: !!accessToken });
+    
     if (!programId || !accessToken) {
       setIsLoading(false);
       if (!accessToken) {
@@ -43,41 +47,47 @@ export default function AuditProgramDetailsPage() {
       return;
     }
 
-    // Only fetch if program is not in store, does not match programId, or is stale
-    const isStale = !programLastFetched || (Date.now() - programLastFetched > STALE_MS);
-    if (!program || program.id !== programId || isStale) {
-      console.debug('[AuditProgramDetailsPage] Fetching program:', {
-        reason: !program ? 'missing' : (program.id !== programId ? 'mismatched' : 'stale'),
-        program,
-        programId,
-        programLastFetched,
-        now: Date.now(),
-        isStale
-      });
-      const fetchProgramDetails = async () => {
-        try {
-          setIsLoading(true);
-          setError(null);
-          const response = await auditProgramService.getAuditProgramById(programId);
-          setProgramWithTimestamp(response.auditProgram);
-        } catch (e) {
-          setError((e as any).message || 'Failed to fetch audit program details');
-          toast.error('Failed to load audit program details');
-        } finally {
-          setIsLoading(false);
-        }
-      };
-      fetchProgramDetails();
-    } else {
-      console.debug('[AuditProgramDetailsPage] Using cached program:', {
-        program,
-        programId,
-        programLastFetched,
-        now: Date.now(),
-        isStale
-      });
+    // Check if we already have the correct program loaded
+    if (program && program.id === programId) {
+      console.debug('[AuditProgramDetailsPage] Using current program from store:', program);
+      return;
     }
-  }, [programId, accessToken, program, programLastFetched, setProgramWithTimestamp, setIsLoading, setError]);
+
+    // First, try to find the program in the cached programs list
+    const cachedProgram = programs.find(p => p.id === programId);
+    if (cachedProgram) {
+      console.debug('[AuditProgramDetailsPage] Using cached program from programs list:', cachedProgram);
+      setProgramWithTimestamp(cachedProgram);
+      return;
+    }
+
+    // Only fetch if we don't have the program
+    console.debug('[AuditProgramDetailsPage] Fetching program:', {
+      reason: 'not found in cache or store',
+      programId,
+      programLastFetched,
+      now: Date.now()
+    });
+    
+    const fetchProgramDetails = async () => {
+      try {
+        setIsLoading(true);
+        setError(null);
+        console.debug('[AuditProgramDetailsPage] Making API call to fetch program:', programId);
+        const response = await auditProgramService.getAuditProgramById(programId);
+        console.debug('[AuditProgramDetailsPage] Fetched program:', response.auditProgram);
+        setProgramWithTimestamp(response.auditProgram);
+      } catch (e) {
+        console.error('[AuditProgramDetailsPage] Error fetching program:', e);
+        setError((e as any).message || 'Failed to fetch audit program details');
+        toast.error('Failed to load audit program details');
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    
+    fetchProgramDetails();
+  }, [programId, accessToken, programs]); // Removed program and programLastFetched from dependencies
 
   if (!hydrated || isLoading) {
     return (
@@ -129,6 +139,15 @@ export default function AuditProgramDetailsPage() {
               <h2 className="text-lg font-semibold">No data available</h2>
             </div>
             <p className="text-blue-600">No audit program details found.</p>
+            <p className="text-sm text-gray-500 mt-2">Program ID: {programId}</p>
+            <Button 
+              onClick={() => window.location.reload()} 
+              variant="outline"
+              className="mt-4"
+            >
+              <RefreshCw className="h-4 w-4 mr-2" />
+              <span>Retry</span>
+            </Button>
           </CardContent>
         </Card>
       </div>

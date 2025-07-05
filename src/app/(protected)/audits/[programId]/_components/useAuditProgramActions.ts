@@ -45,6 +45,27 @@ export function useAuditProgramActions(program: any) {
       toast.error("Cannot commit program without audits");
       return;
     }
+
+    // Validate that audits have required information
+    const incompleteAudits = program.audits.filter((audit: any) => {
+      const hasObjectives = audit.objectives && 
+        (Array.isArray(audit.objectives) ? audit.objectives.length > 0 : audit.objectives.trim());
+      const hasScope = audit.scope && 
+        (Array.isArray(audit.scope) ? audit.scope.length > 0 : audit.scope.trim());
+      const hasCriteria = audit.criteria && 
+        (Array.isArray(audit.criteria) ? audit.criteria.length > 0 : audit.criteria.trim());
+      const hasMethods = audit.methods && 
+        (Array.isArray(audit.methods) ? audit.methods.length > 0 : audit.methods.trim());
+      const hasDates = audit.auditDateFrom && audit.auditDateTo;
+
+      return !hasObjectives || !hasScope || !hasCriteria || !hasMethods || !hasDates;
+    });
+
+    if (incompleteAudits.length > 0) {
+      toast.error(`Cannot commit program. ${incompleteAudits.length} audit(s) are incomplete. Please fill in all required fields.`);
+      return;
+    }
+
     try {
       setIsCommitting(true);
       const response = await auditProgramService.commitAuditProgram(program.id);

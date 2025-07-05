@@ -187,14 +187,17 @@ export function useTeamManagement(audit: any, program: any, currentUser: any) {
   };
 
   // Handler: Add team members
-  const handleAddTeamMembers = async () => {
-    const userIds = selectedOptions.map((opt: Option) => opt.value);
+  const handleAddTeamMembers = async (userIds: string[]) => {
     if (!userIds.length) return;
     try {
       setIsUpdating(true);
       await auditProgramService.addTeamMembers(audit.id, userIds);
       toast.success("Team members added successfully.");
       setSelectedOptions([]);
+      // Optionally, refresh audit state if onUpdate is provided
+      if (typeof audit.refresh === 'function') {
+        await audit.refresh();
+      }
     } catch (error: unknown) {
       let msg = "Failed to add team members.";
       if (error && typeof error === "object" && "response" in error && (error as any).response?.data?.message) {
