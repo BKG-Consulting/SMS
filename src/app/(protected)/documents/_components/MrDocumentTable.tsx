@@ -37,7 +37,19 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
   const [showArchived, setShowArchived] = useState(false);
   
   // Check if user is MR (Management Representative)
-  const isMR = user?.primaryRole === 'MANAGEMENT_REP';
+  const isMR = user?.roles?.some((role: any) => {
+    if (typeof role === 'string') {
+      return role.toUpperCase() === 'MR';
+    }
+    if (typeof role === 'object' && role.name) {
+      return role.name.toUpperCase() === 'MR';
+    }
+    return false;
+  }) || false;
+
+  // Debug logging
+  console.log('Is MR:', isMR);
+  console.log('Documents count:', documents.length);
 
   // Use the custom hook for upload logic
   const { handleUpload, uploading, formError, setFormError } = useDocumentUpload(token);
@@ -47,19 +59,27 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
       const res = await fetch("https://auth-mfby.onrender.com/api/documents", {
         headers: { Authorization: `Bearer ${token}` },
       });
-      if (!res.ok) throw new Error("Failed to fetch documents");
+      
+      if (!res.ok) {
+        throw new Error("Failed to fetch documents");
+      }
+      
       const data = await res.json();
       setDocuments(Array.isArray(data.documents) ? data.documents : []);
     } catch (err: any) {
+      console.error('Error fetching documents:', err);
       toast.error(err.message || "Failed to load documents");
+      setDocuments([]);
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    if (token) fetchDocuments();
-  }, [token, setDocuments]);
+    if (token) {
+      fetchDocuments();
+    }
+  }, [token]);
 
   // Poll for document updates every 30 seconds to catch status changes
   useEffect(() => {

@@ -25,6 +25,7 @@ interface AuditStoreState {
   isLoading: boolean;
   error: string | null;
   overviewData: any;
+  overviewDataLastFetched: number | null;
   setOverviewData: (data: any) => void;
   overviewLoading: boolean;
   setOverviewLoading: (loading: boolean) => void;
@@ -41,11 +42,14 @@ interface AuditStoreState {
   setError: (error: string | null) => void;
   clearAuditState: () => void;
   clearAuditDetailsState: () => void;
+  clearOverviewData: () => void;
   eligibleUsersByAuditId: { [auditId: string]: EligibleUsersCache };
   setEligibleUsersForAudit: (auditId: string, users: EligibleUsers) => void;
   clearEligibleUsersForAudit: (auditId: string) => void;
   addChecklist: (checklist: any) => void;
 }
+
+const CACHE_DURATION = 5 * 60 * 1000; // 5 minutes
 
 export const useAuditStore = create<AuditStoreState>((set, get) => ({
   audit: null,
@@ -55,7 +59,11 @@ export const useAuditStore = create<AuditStoreState>((set, get) => ({
   isLoading: false,
   error: null,
   overviewData: null,
-  setOverviewData: (data) => set({ overviewData: data }),
+  overviewDataLastFetched: null,
+  setOverviewData: (data) => set({ 
+    overviewData: data, 
+    overviewDataLastFetched: Date.now() 
+  }),
   overviewLoading: false,
   setOverviewLoading: (loading) => set({ overviewLoading: loading }),
   overviewError: null,
@@ -69,8 +77,25 @@ export const useAuditStore = create<AuditStoreState>((set, get) => ({
   removeProgram: (id) => set((state) => ({ programs: state.programs.filter((p) => p.id !== id) })),
   setIsLoading: (isLoading) => set({ isLoading }),
   setError: (error) => set({ error }),
-  clearAuditState: () => set({ audit: null, program: null, programLastFetched: null, programs: [], isLoading: false, error: null, overviewData: null, overviewLoading: false, overviewError: null }),
+  clearAuditState: () => set({ 
+    audit: null, 
+    program: null, 
+    programLastFetched: null, 
+    programs: [], 
+    isLoading: false, 
+    error: null, 
+    overviewData: null, 
+    overviewLoading: false, 
+    overviewError: null,
+    overviewDataLastFetched: null 
+  }),
   clearAuditDetailsState: () => set({ audit: null, program: null, programLastFetched: null, isLoading: false, error: null }),
+  clearOverviewData: () => set({ 
+    overviewData: null, 
+    overviewDataLastFetched: null, 
+    overviewLoading: false, 
+    overviewError: null 
+  }),
   eligibleUsersByAuditId: {},
   setEligibleUsersForAudit: (auditId, users) => set(state => ({
     eligibleUsersByAuditId: {

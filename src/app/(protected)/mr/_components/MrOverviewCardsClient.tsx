@@ -1,69 +1,73 @@
 "use client";
 import { useAuth } from "@/context/auth-context";
 import { OverviewCardsGroup } from "./overview-cards";
+import { OverviewCardsSkeleton } from "./overview-cards/skeleton";
 import { useEffect, useState } from "react";
-import { getOverviewData } from "../fetch";
+import { useMRDashboardStore } from "@/store/mrDashboardStore";
+import { Button } from "@/components/ui/button";
+import { RefreshCw } from "lucide-react";
 
 export function MrOverviewCardsClient() {
   const { token } = useAuth();
-  const [data, setData] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { data, loading, error, fetchData } = useMRDashboardStore();
+  const [isInitialLoad, setIsInitialLoad] = useState(true);
 
   useEffect(() => {
-    if (!token) {
-      console.log('No token available, skipping data fetch');
-      setLoading(false);
-      return;
+    if (token) {
+      fetchData(token);
+      setIsInitialLoad(false);
     }
+  }, [token, fetchData]);
 
-    setLoading(true);
-    setError(null);
-    
-    console.log('Fetching MR dashboard data...');
-    
-    getOverviewData(token)
-      .then((result) => {
-        console.log('MR dashboard data received:', result);
-        setData(result);
-      })
-      .catch((err) => {
-        console.error('Error fetching MR dashboard data:', err);
-        setError(err.message);
-        // Set default data structure on error
-        setData({
-          totalAuditPrograms: { value: 0, growthRate: 0 },
-          activeAuditPrograms: { value: 0, growthRate: 0 },
-          totalAudits: { value: 0, growthRate: 0 },
-          completedAudits: { value: 0, growthRate: 0 },
-          pendingAudits: { value: 0, growthRate: 0 },
-          totalDocuments: { value: 0, growthRate: 0 },
-          documentsUnderReview: { value: 0, growthRate: 0 },
-          changeRequests: { value: 0, growthRate: 0 },
-          pendingChangeRequests: { value: 0, growthRate: 0 },
-        });
-      })
-      .finally(() => {
-        setLoading(false);
-      });
-  }, [token]);
+  const handleRefresh = () => {
+    if (token) {
+      fetchData(token, true); // Force refresh
+    }
+  };
 
-  if (loading) {
+  // Show skeleton during initial load or when loading without data
+  if (isInitialLoad || (loading && !data)) {
     return (
-      <div className="grid gap-4 sm:grid-cols-2 sm:gap-6 xl:grid-cols-4 2xl:gap-7.5">
-        {[...Array(8)].map((_, i) => (
-          <div key={i} className="animate-pulse">
-            <div className="h-32 bg-gray-200 rounded-lg"></div>
-          </div>
-        ))}
+      <div className="space-y-4">
+        <div className="flex justify-between items-center">
+          <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
+            Overview
+          </h2>
+          <Button variant="outline" size="sm" disabled>
+            <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+            Loading...
+          </Button>
+        </div>
+        <OverviewCardsSkeleton />
       </div>
     );
   }
 
-  if (error) {
-    console.error('MR dashboard error:', error);
-  }
-
-  // Always render the cards with data (or empty object as fallback)
-  return <OverviewCardsGroup data={data || {}} />;
+  return (
+    <div className="space-y-4">
+      <div className="flex justify-between items-center">
+        <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
+          Overview
+        </h2>
+        <Button 
+          variant="outline" 
+          size="sm" 
+          onClick={handleRefresh}
+          disabled={loading}
+        >
+          <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
+          {loading ? 'Refreshing...' : 'Refresh'}
+        </Button>
+      </div>
+      
+      {error && (
+        <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
+          <p className="text-red-600 text-sm">Error: {error}</p>
+        </div>
+      )}
+      
+      {/* Always render the cards with data (or empty object as fallback) */}
+      <OverviewCardsGroup data={data || {}} />
+    </div>
+  );
 }

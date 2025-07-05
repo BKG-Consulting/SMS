@@ -129,6 +129,26 @@ export const AuthProvider = ({ children }) => {
         logoutStore();
         setUser(null); // Clear local context user
         deleteCookie("accessToken");
+        
+        // Clear other stores on logout
+        try {
+          // Dynamically import and clear MR dashboard store
+          import("@/store/mrDashboardStore").then(({ useMRDashboardStore }) => {
+            useMRDashboardStore.getState().clearData();
+          });
+        } catch (error) {
+          console.log('MR dashboard store not available for cleanup');
+        }
+        
+        try {
+          // Dynamically import and clear audit store
+          import("@/store/auditStore").then(({ useAuditStore }) => {
+            useAuditStore.getState().clearOverviewData();
+          });
+        } catch (error) {
+          console.log('Audit store not available for cleanup');
+        }
+        
         setLoading(false);
       }, 100);
     }
