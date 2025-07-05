@@ -144,7 +144,7 @@ export default function AuditManagementClient({ params, initialAudit, initialPro
       setIsDeleting(true);
       await auditProgramService.deleteAudit(audit.id);
       toast.success('Audit deleted successfully');
-      router.push(`/audits/${program.id}`);
+      router.push(`/audits/${program?.id || params.programId}`);
     } catch (error: any) {
       toast.error(error.response?.data?.message || 'Failed to delete audit');
     } finally {
@@ -154,6 +154,10 @@ export default function AuditManagementClient({ params, initialAudit, initialPro
   
   // Approve handler
   const handleApprove = async () => {
+    if (!program) {
+      toast.error("Program data not available");
+      return;
+    }
     setIsApproving(true);
     try {
       await auditProgramService.approveAuditProgram(program.id, approvalComment);
@@ -170,6 +174,10 @@ export default function AuditManagementClient({ params, initialAudit, initialPro
 
   // Respond to appointment
   const handleRespond = async (status: "ACCEPTED" | "DECLINED") => {
+    if (!audit) {
+      toast.error("Audit data not available");
+      return;
+    }
     try {
       setResponding(true);
       await auditProgramService.respondToTeamAppointment(audit.id, currentUser.id, status, status === "DECLINED" ? declineReason : undefined);

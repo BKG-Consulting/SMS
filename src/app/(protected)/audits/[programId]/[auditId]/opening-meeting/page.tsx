@@ -89,7 +89,7 @@ export default function OpeningMeetingPage() {
           if (!cancelled) setProgram(res.auditProgram || res.program);
         }
         // Fetch users for tenant if not already in store
-        if ((!users || users.length === 0) && audit && audit.tenantId && accessToken) {
+        if ((!users || users.length === 0) && audit?.tenantId && accessToken) {
           const fetched = await fetchUsers(audit.tenantId, accessToken);
           if (!cancelled) setUsers(fetched.users || fetched);
         }

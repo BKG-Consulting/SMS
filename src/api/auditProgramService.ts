@@ -35,6 +35,7 @@ export interface AuditProgram {
 export interface Audit {
   id: string;
   auditProgramId: string;
+  tenantId: string;
   auditNo: number;
   type: 'FIRST_INTERNAL' | 'SECOND_INTERNAL' | 'FIRST_SURVEILLANCE' | 'SECOND_SURVEILLANCE' | 'THIRD_INTERNAL' | 'RECERTIFICATION';
   
@@ -69,7 +70,11 @@ export interface Audit {
   teamMembers?: Array<{
     id: string;
     userId: string;
+    role: string;
     appointedAt?: string;
+    status?: string;
+    responseAt?: string;
+    declineReason?: string;
     user: {
       id: string;
       firstName: string;

@@ -21,6 +21,7 @@ interface EligibleUsersCache {
 interface Audit {
   id: string;
   auditNo: number;
+  tenantId: string;
   type: string;
   objectives: string[];
   scope: string[];
@@ -147,6 +148,7 @@ interface AuditStoreState {
   setOverviewData: (data: any) => void;
   setOverviewLoading: (loading: boolean) => void;
   setOverviewError: (error: string | null) => void;
+  addChecklist: (checklist: any) => void;
   
   // Eligible Users Actions
   setEligibleUsersForAudit: (auditId: string, users: EligibleUsers) => void;
@@ -337,6 +339,15 @@ export const useAuditStore = create<AuditStoreState>()(
       
       setOverviewLoading: (loading) => set({ overviewLoading: loading }),
       setOverviewError: (error) => set({ overviewError: error }),
+      
+      addChecklist: (checklist) => set((state) => ({
+        overviewData: {
+          ...state.overviewData,
+          checklists: [...(state.overviewData?.checklists || []), checklist]
+        },
+        overviewDataLastFetched: Date.now(),
+        overviewError: null
+      })),
       
       // Eligible Users Actions
       setEligibleUsersForAudit: (auditId, users) => set(state => ({

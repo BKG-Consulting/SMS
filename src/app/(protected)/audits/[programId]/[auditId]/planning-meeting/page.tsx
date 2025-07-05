@@ -189,10 +189,10 @@ export default function PlanningMeetingPage() {
     try {
       // Save attendance
       await Promise.all(
-        audit.teamMembers.map((member: any) => {
+        audit?.teamMembers?.map((member: any) => {
           const present = !!localAttendance[member.user.id];
           return addOrUpdateAttendance(meeting.id as string, { userId: member.user.id, present });
-        })
+        }) || []
       );
       // Save notes
       await updateMeeting(meeting.id as string, { notes: localNotes });
@@ -349,8 +349,8 @@ export default function PlanningMeetingPage() {
               </div>
               {isTeamLeader && (
                 <div className="flex gap-2 mt-4">
-                  <Button size="sm" variant="outline" onClick={() => setLocalAttendance(audit.teamMembers.reduce((acc: any, m: any) => ({ ...acc, [m.user.id]: true }), {}))}>Mark All Present</Button>
-                  <Button size="sm" variant="outline" onClick={() => setLocalAttendance(audit.teamMembers.reduce((acc: any, m: any) => ({ ...acc, [m.user.id]: false }), {}))}>Mark All Absent</Button>
+                  <Button size="sm" variant="outline" onClick={() => setLocalAttendance(audit?.teamMembers?.reduce((acc: any, m: any) => ({ ...acc, [m.user.id]: true }), {}) || {})}>Mark All Present</Button>
+                  <Button size="sm" variant="outline" onClick={() => setLocalAttendance(audit?.teamMembers?.reduce((acc: any, m: any) => ({ ...acc, [m.user.id]: false }), {}) || {})}>Mark All Absent</Button>
                 </div>
               )}
             </CardContent>
