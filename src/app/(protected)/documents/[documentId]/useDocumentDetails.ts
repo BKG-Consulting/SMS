@@ -1,4 +1,4 @@
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "https://auth-mfby.onrender.com/api";
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "https://auth-mfby.onrender.com";
 import { useEffect, useState, useCallback } from "react";
 
 export function useDocumentDetails(documentId: string | null, token: string | null) {
