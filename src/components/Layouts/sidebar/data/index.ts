@@ -8,12 +8,12 @@ export const NAV_DATA: SidebarNavSection[] = [
       {
         title: "Dashboard",
         icon: Icons.HomeIcon,
-        roles: ["SUPER_ADMIN", "SYSTEM_ADMIN", "USER", "MR", "Principal"],
+        roles: ["SUPER_ADMIN", "SYSTEM_ADMIN", "HOD", "MR", "Principal"],
         items: [
           {
             title: "Analytics",
             url: "", // Will be set dynamically in the sidebar component based on user role
-            roles: ["SUPER_ADMIN", "SYSTEM_ADMIN", "MR", "USER", "Principal", "AUDITOR"],
+            roles: ["SUPER_ADMIN", "SYSTEM_ADMIN", "MR", "HOD", "Principal", "AUDITOR"],
           },
         ],
       },
@@ -25,7 +25,7 @@ export const NAV_DATA: SidebarNavSection[] = [
           {
             title: "Audit Programs",
             url: "/audits",
-            roles: ["SYSTEM_ADMIN", "MR", "Principal", "AUDITOR"],
+            roles: ["SYSTEM_ADMIN", "MR", "Principal", "AUDITOR", "HOD"],
           },
           {
             title: "Planning Meetings",
@@ -37,12 +37,12 @@ export const NAV_DATA: SidebarNavSection[] = [
       {
         title: "Document",
         icon: Icons.Folder,
-        roles: ["SYSTEM_ADMIN", "MR", "Principal", "AUDITOR"],
+        roles: ["SYSTEM_ADMIN", "MR", "Principal", "AUDITOR", "HOD"],
         items: [
           {
             title: "Document",
             url: "/documents",
-            roles: ["SYSTEM_ADMIN", "MR", "Principal", "AUDITOR"],
+            roles: ["SYSTEM_ADMIN", "MR", "Principal", "AUDITOR", "HOD"],
           },
         ],
       },
@@ -50,24 +50,24 @@ export const NAV_DATA: SidebarNavSection[] = [
       {
         title: "Feedback",
         icon: Icons.Message,
-        roles: ["SYSTEM_ADMIN", "MR", "Principal"],
+        roles: ["SYSTEM_ADMIN", "MR", "Principal", "HOD"],
         items: [
           {
             title: "Feedback",
             url: "/feedback",
-            roles: ["SYSTEM_ADMIN", "MR", "Principal"],
+            roles: ["SYSTEM_ADMIN", "MR", "Principal", "HOD"],
           },
         ],
       },
       {
         title: "Risk Management",
         icon: Icons.Shield,
-        roles: ["SYSTEM_ADMIN", "MR", "Principal"],
+        roles: ["SYSTEM_ADMIN", "MR", "Principal", "HOD"],
         items: [
           {
             title: "Risk Management",
             url: "/risk-management",
-            roles: ["SYSTEM_ADMIN", "MR", "Principal"],
+            roles: ["SYSTEM_ADMIN", "MR", "Principal", "HOD"],
           },
         ],
       },
@@ -87,12 +87,12 @@ export const NAV_DATA: SidebarNavSection[] = [
       {
         title: "Help",
         icon: Icons.HelpCircle,
-        roles: ["SYSTEM_ADMIN", "MR", "Principal"],
+        roles: ["SYSTEM_ADMIN", "MR", "Principal", "HOD"],
         items: [
           {
             title: "Help",
             url: "/help",
-            roles: ["SYSTEM_ADMIN", "MR", "Principal"],
+            roles: ["SYSTEM_ADMIN", "MR", "Principal", "HOD"],
           },
         ],
       },
@@ -100,14 +100,14 @@ export const NAV_DATA: SidebarNavSection[] = [
         title: "Calendar",
         icon: Icons.Calendar,
         url: "/calendar",
-        roles: ["SUPER_ADMIN","SYSTEM_ADMIN", "USER", "MR", "Principal"],
+        roles: ["SUPER_ADMIN","SYSTEM_ADMIN", "HOD", "MR", "Principal"],
         items: [],
       },
       {
         title: "Profile",
         icon: Icons.User,
         url: "/profile",
-        roles: ["SYSTEM_ADMIN", "USER", "MR", "Principal"],
+        roles: ["SYSTEM_ADMIN", "HOD", "MR", "Principal"],
         items: [],
       },
       {
@@ -139,7 +139,7 @@ export const NAV_DATA: SidebarNavSection[] = [
         title: "Manage Institution",
         icon: Icons.Table, // Or choose a more appropriate icon if you have one
         url: "/manage-institution",
-        roles: ["SYSTEM_ADMIN",  "Principal"],
+        roles: ["SYSTEM_ADMIN",  "Principal", "HOD"],
         items: [],
       }
     ],

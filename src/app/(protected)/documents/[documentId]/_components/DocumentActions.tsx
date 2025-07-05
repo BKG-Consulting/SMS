@@ -5,7 +5,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { FileText } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Badge } from "@/components/ui/badge";
+import { FileText, AlertTriangle, CheckCircle, User, Building, Calendar } from "lucide-react";
 import { toast } from "react-toastify";
 import { Document } from "@/store/documentsStore";
 import { useAuth } from "@/context/auth-context";
@@ -31,6 +33,7 @@ export function DocumentActions({ document, documentId, token, onSuccess, change
   
   // Change request form state
   const [showChangeRequestForm, setShowChangeRequestForm] = useState(false);
+  const [showConfirmation, setShowConfirmation] = useState(false);
   const [changeRequestForm, setChangeRequestForm] = useState({
     clauseNumber: '',
     currentClause: '',
@@ -123,7 +126,14 @@ export function DocumentActions({ document, documentId, token, onSuccess, change
       return;
     }
 
+    // Show confirmation dialog instead of submitting immediately
+    setShowConfirmation(true);
+  };
+
+  const handleConfirmChangeRequest = async () => {
     setSubmittingChangeRequest(true);
+    setShowConfirmation(false);
+    
     try {
       const res = await fetch(`https://auth-mfby.onrender.com/api/documents/${documentId}/change-request`, {
         method: 'POST',
@@ -155,18 +165,45 @@ export function DocumentActions({ document, documentId, token, onSuccess, change
     }
   };
 
+  const resetChangeRequestForm = () => {
+    setChangeRequestForm({
+      clauseNumber: '',
+      currentClause: '',
+      proposedChange: '',
+      justification: ''
+    });
+    setShowChangeRequestForm(false);
+    setShowConfirmation(false);
+  };
+
   if (!canReview && !canPublish && !canRequestChanges) {
     return (
-      <div className="mt-8 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg text-gray-600 dark:text-gray-300">
-        {document?.status === "UNDER_REVIEW"
-          ? "This document is pending review by the Principal."
-          : document?.status === "APPROVED"
-          ? "This document has been approved and is ready for publishing."
-          : document?.status === "REJECTED"
-          ? "This document was rejected."
-          : document?.status === "PUBLISHED"
-          ? "This document has been published and is available to all users."
-          : null}
+      <div className="mt-8 p-6 bg-gradient-to-r from-gray-50 to-gray-100 dark:from-gray-800 dark:to-gray-900 rounded-lg border border-gray-200 dark:border-gray-700">
+        <div className="text-center">
+          <div className="text-gray-400 text-4xl mb-4">📄</div>
+          <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
+            {document?.status === "UNDER_REVIEW"
+              ? "Document Under Review"
+              : document?.status === "APPROVED"
+              ? "Document Approved"
+              : document?.status === "REJECTED"
+              ? "Document Rejected"
+              : document?.status === "PUBLISHED"
+              ? "Document Published"
+              : "Document Status"}
+          </h3>
+          <p className="text-gray-600 dark:text-gray-400">
+            {document?.status === "UNDER_REVIEW"
+              ? "This document is pending review by the Principal."
+              : document?.status === "APPROVED"
+              ? "This document has been approved and is ready for publishing."
+              : document?.status === "REJECTED"
+              ? "This document was rejected and needs to be resubmitted."
+              : document?.status === "PUBLISHED"
+              ? "This document has been published and is available to all users."
+              : "No actions available for this document status."}
+          </p>
+        </div>
       </div>
     );
   }
@@ -175,7 +212,7 @@ export function DocumentActions({ document, documentId, token, onSuccess, change
     <div className="mt-8 space-y-6">
       {/* MR Notification for Approved Change Requests */}
       {hasApprovedChangeRequests && (
-        <Card className="border-purple-200 dark:border-purple-800 bg-purple-50 dark:bg-purple-900/20">
+        <Card className="border-purple-200 dark:border-purple-800 bg-gradient-to-r from-purple-50 to-indigo-50 dark:from-purple-900/20 dark:to-indigo-900/20">
           <CardHeader>
             <CardTitle className="text-purple-800 dark:text-purple-200 flex items-center gap-2">
               <FileText className="h-5 w-5" />
@@ -187,12 +224,17 @@ export function DocumentActions({ document, documentId, token, onSuccess, change
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="space-y-2">
+            <div className="space-y-3">
               {approvedChangeRequests.map((cr) => (
-                <div key={cr.id} className="flex items-center justify-between p-3 bg-white dark:bg-gray-800 rounded-lg border">
-                  <div>
-                    <span className="font-medium">Clause {cr.clauseNumber}</span>
-                    <span className="text-sm text-gray-600 dark:text-gray-400 ml-2">- Approved and ready for implementation</span>
+                <div key={cr.id} className="flex items-center justify-between p-4 bg-white dark:bg-gray-800 rounded-lg border border-purple-200 dark:border-purple-800">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
+                      <CheckCircle className="h-4 w-4 text-purple-600 dark:text-purple-400" />
+                    </div>
+                    <div>
+                      <span className="font-medium text-gray-900 dark:text-white">Clause {cr.clauseNumber}</span>
+                      <span className="text-sm text-gray-600 dark:text-gray-400 ml-2">- Approved and ready for implementation</span>
+                    </div>
                   </div>
                   <Button
                     size="sm"
@@ -213,10 +255,13 @@ export function DocumentActions({ document, documentId, token, onSuccess, change
 
       {/* Principal Review Panel */}
       {canReview && (
-        <Card>
+        <Card className="border-yellow-200 dark:border-yellow-800 bg-gradient-to-r from-yellow-50 to-orange-50 dark:from-yellow-900/20 dark:to-orange-900/20">
           <CardHeader>
-            <CardTitle>Review Document</CardTitle>
-            <CardDescription>
+            <CardTitle className="text-yellow-800 dark:text-yellow-200 flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5" />
+              Review Document
+            </CardTitle>
+            <CardDescription className="text-yellow-700 dark:text-yellow-300">
               Review and approve or reject this document submission
             </CardDescription>
           </CardHeader>
@@ -224,24 +269,27 @@ export function DocumentActions({ document, documentId, token, onSuccess, change
             <Textarea
               value={reviewComment}
               onChange={e => setReviewComment(e.target.value)}
-              placeholder="Add a comment or reason (required)"
+              placeholder="Add a comment or reason for your decision (required)"
               rows={3}
               required
+              className="border-yellow-300 focus:border-yellow-500"
             />
-            {reviewError && <div className="text-red-500 text-sm">{reviewError}</div>}
-            {reviewSuccess && <div className="text-green-600 text-sm">{reviewSuccess}</div>}
+            {reviewError && <div className="text-red-500 text-sm bg-red-50 dark:bg-red-900/20 p-3 rounded-lg">{reviewError}</div>}
+            {reviewSuccess && <div className="text-green-600 text-sm bg-green-50 dark:bg-green-900/20 p-3 rounded-lg">{reviewSuccess}</div>}
             <div className="flex gap-3">
               <Button
-                variant="destructive"
+                variant="outline"
                 disabled={reviewLoading || !reviewComment.trim()}
                 onClick={() => handleReviewAction("reject")}
+                className="border-red-300 text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-900/20"
               >
-                {reviewLoading ? "Processing..." : "Decline"}
+                {reviewLoading ? "Processing..." : "Reject"}
               </Button>
               <Button
                 variant="default"
                 disabled={reviewLoading || !reviewComment.trim()}
                 onClick={() => handleReviewAction("approve")}
+                className="bg-green-600 hover:bg-green-700 text-white"
               >
                 {reviewLoading ? "Processing..." : "Approve"}
               </Button>
@@ -252,16 +300,19 @@ export function DocumentActions({ document, documentId, token, onSuccess, change
 
       {/* MR Publish Panel */}
       {canPublish && (
-        <Card className="border-green-200 dark:border-green-800">
+        <Card className="border-green-200 dark:border-green-800 bg-gradient-to-r from-green-50 to-emerald-50 dark:from-green-900/20 dark:to-emerald-900/20">
           <CardHeader>
-            <CardTitle className="text-green-800 dark:text-green-200">Publish Document</CardTitle>
+            <CardTitle className="text-green-800 dark:text-green-200 flex items-center gap-2">
+              <CheckCircle className="h-5 w-5" />
+              Publish Document
+            </CardTitle>
             <CardDescription className="text-green-700 dark:text-green-300">
               Your document has been approved by the Principal. You can now publish it to make it available to all users in the system.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            {reviewError && <div className="text-red-500 text-sm">{reviewError}</div>}
-            {reviewSuccess && <div className="text-green-600 text-sm">{reviewSuccess}</div>}
+            {reviewError && <div className="text-red-500 text-sm bg-red-50 dark:bg-red-900/20 p-3 rounded-lg">{reviewError}</div>}
+            {reviewSuccess && <div className="text-green-600 text-sm bg-green-50 dark:bg-green-900/20 p-3 rounded-lg">{reviewSuccess}</div>}
             <Button
               variant="default"
               disabled={reviewLoading}
@@ -276,54 +327,80 @@ export function DocumentActions({ document, documentId, token, onSuccess, change
 
       {/* Change Request Section for Published Documents */}
       {canRequestChanges && (
-        <Card>
+        <Card className="border-blue-200 dark:border-blue-800 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20">
           {!showChangeRequestForm ? (
             <>
               <CardHeader>
-                <CardTitle className="flex items-center gap-2">
+                <CardTitle className="text-blue-800 dark:text-blue-200 flex items-center gap-2">
                   <FileText className="h-5 w-5" />
                   Request Changes
                 </CardTitle>
-                <CardDescription>
-                  Submit a change request for this document. Your request will be reviewed by your HOD and system administrators.
+                <CardDescription className="text-blue-700 dark:text-blue-300">
+                  Submit a change request for this document. Your request will be reviewed by your HOD and then by the Principal.
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <Button
-                  onClick={() => setShowChangeRequestForm(true)}
-                  className="bg-blue-600 hover:bg-blue-700 text-white"
-                >
-                  Submit Change Request
-                </Button>
+                <div className="space-y-4">
+                  <div className="p-4 bg-white dark:bg-gray-800 rounded-lg border border-blue-200 dark:border-blue-800">
+                    <h4 className="font-medium text-gray-900 dark:text-white mb-2">Change Request Workflow</h4>
+                    <div className="space-y-2 text-sm text-gray-600 dark:text-gray-400">
+                      <div className="flex items-center gap-2">
+                        <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
+                        <span>Submit your change request</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <div className="w-2 h-2 bg-yellow-500 rounded-full"></div>
+                        <span>HOD reviews and approves/declines</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <div className="w-2 h-2 bg-purple-500 rounded-full"></div>
+                        <span>Principal verifies the approval</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+                        <span>MR implements the changes</span>
+                      </div>
+                    </div>
+                  </div>
+                  <Button
+                    onClick={() => setShowChangeRequestForm(true)}
+                    className="bg-blue-600 hover:bg-blue-700 text-white w-full"
+                  >
+                    Submit Change Request
+                  </Button>
+                </div>
               </CardContent>
             </>
           ) : (
             <>
               <CardHeader>
-                <CardTitle className="flex items-center gap-2">
+                <CardTitle className="text-blue-800 dark:text-blue-200 flex items-center gap-2">
                   <FileText className="h-5 w-5" />
                   Submit Change Request
                 </CardTitle>
-                <CardDescription>
+                <CardDescription className="text-blue-700 dark:text-blue-300">
                   Fill in the details below to request changes to this document.
                 </CardDescription>
               </CardHeader>
               <CardContent>
                 <form onSubmit={handleChangeRequestSubmit} className="space-y-6">
-                  <div>
-                    <Label htmlFor="clauseNumber">
-                      Clause Number <span className="text-red-500">*</span>
-                    </Label>
-                    <Input
-                      id="clauseNumber"
-                      placeholder="e.g., 1.3, 2.1, 3.4.2"
-                      value={changeRequestForm.clauseNumber}
-                      onChange={(e) => setChangeRequestForm(prev => ({ ...prev, clauseNumber: e.target.value }))}
-                      required
-                    />
-                    <p className="text-xs text-gray-500 mt-1">
-                      Enter the specific clause number you want to change
-                    </p>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <Label htmlFor="clauseNumber">
+                        Clause Number <span className="text-red-500">*</span>
+                      </Label>
+                      <Input
+                        id="clauseNumber"
+                        placeholder="e.g., 1.3, 2.1, 3.4.2"
+                        value={changeRequestForm.clauseNumber}
+                        onChange={(e) => setChangeRequestForm(prev => ({ ...prev, clauseNumber: e.target.value }))}
+                        required
+                        className="border-blue-300 focus:border-blue-500"
+                      />
+                      <p className="text-xs text-gray-500 mt-1">
+                        Enter the specific clause number you want to change
+                      </p>
+                    </div>
                   </div>
 
                   <div>
@@ -337,6 +414,7 @@ export function DocumentActions({ document, documentId, token, onSuccess, change
                       onChange={(e) => setChangeRequestForm(prev => ({ ...prev, currentClause: e.target.value }))}
                       rows={4}
                       required
+                      className="border-blue-300 focus:border-blue-500"
                     />
                   </div>
 
@@ -351,6 +429,7 @@ export function DocumentActions({ document, documentId, token, onSuccess, change
                       onChange={(e) => setChangeRequestForm(prev => ({ ...prev, proposedChange: e.target.value }))}
                       rows={4}
                       required
+                      className="border-blue-300 focus:border-blue-500"
                     />
                   </div>
 
@@ -365,6 +444,7 @@ export function DocumentActions({ document, documentId, token, onSuccess, change
                       onChange={(e) => setChangeRequestForm(prev => ({ ...prev, justification: e.target.value }))}
                       rows={4}
                       required
+                      className="border-blue-300 focus:border-blue-500"
                     />
                   </div>
 
@@ -372,7 +452,7 @@ export function DocumentActions({ document, documentId, token, onSuccess, change
                     <Button
                       type="button"
                       variant="outline"
-                      onClick={() => setShowChangeRequestForm(false)}
+                      onClick={resetChangeRequestForm}
                       disabled={submittingChangeRequest}
                       className="flex-1"
                     >
@@ -383,7 +463,7 @@ export function DocumentActions({ document, documentId, token, onSuccess, change
                       disabled={submittingChangeRequest}
                       className="flex-1 bg-blue-600 hover:bg-blue-700 text-white"
                     >
-                      {submittingChangeRequest ? 'Submitting...' : 'Submit Change Request'}
+                      {submittingChangeRequest ? 'Submitting...' : 'Review & Submit'}
                     </Button>
                   </div>
                 </form>
@@ -392,6 +472,73 @@ export function DocumentActions({ document, documentId, token, onSuccess, change
           )}
         </Card>
       )}
+
+      {/* Change Request Confirmation Dialog */}
+      <Dialog open={showConfirmation} onOpenChange={setShowConfirmation}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-yellow-600" />
+              Confirm Change Request
+            </DialogTitle>
+            <DialogDescription>
+              Please review your change request details before submitting. This action will notify your HOD for approval.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4">
+            <div className="p-4 bg-gray-50 dark:bg-gray-800 rounded-lg space-y-3">
+              <div>
+                <Label className="text-sm font-medium text-gray-700 dark:text-gray-300">Clause Number</Label>
+                <p className="text-sm text-gray-900 dark:text-white font-medium">{changeRequestForm.clauseNumber}</p>
+              </div>
+              
+              <div>
+                <Label className="text-sm font-medium text-gray-700 dark:text-gray-300">Current Clause</Label>
+                <p className="text-sm text-gray-600 dark:text-gray-400 bg-white dark:bg-gray-700 p-2 rounded border">
+                  {changeRequestForm.currentClause}
+                </p>
+              </div>
+              
+              <div>
+                <Label className="text-sm font-medium text-gray-700 dark:text-gray-300">Proposed Change</Label>
+                <p className="text-sm text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 p-2 rounded border">
+                  {changeRequestForm.proposedChange}
+                </p>
+              </div>
+              
+              <div>
+                <Label className="text-sm font-medium text-gray-700 dark:text-gray-300">Justification</Label>
+                <p className="text-sm text-gray-600 dark:text-gray-400 bg-white dark:bg-gray-700 p-2 rounded border">
+                  {changeRequestForm.justification}
+                </p>
+              </div>
+            </div>
+            
+            <div className="p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
+              <div className="flex items-start gap-2">
+                <User className="h-4 w-4 text-blue-600 dark:text-blue-400 mt-0.5" />
+                <div className="text-sm">
+                  <p className="font-medium text-blue-800 dark:text-blue-200">Requesting User</p>
+                  <p className="text-blue-700 dark:text-blue-300">{user?.firstName} {user?.lastName}</p>
+                  {user?.department && (
+                    <p className="text-blue-600 dark:text-blue-400">{user.department.name}</p>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+          
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowConfirmation(false)} disabled={submittingChangeRequest}>
+              Cancel
+            </Button>
+            <Button onClick={handleConfirmChangeRequest} disabled={submittingChangeRequest} className="bg-blue-600 hover:bg-blue-700 text-white">
+              {submittingChangeRequest ? 'Submitting...' : 'Submit Change Request'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 } 

@@ -6,7 +6,7 @@ export interface ChangeRequest {
   currentClause: string;
   proposedChange: string;
   justification: string;
-  status: 'UNDER_REVIEW' | 'HOD_APPROVED' | 'APPROVED' | 'REJECTED' | 'VERIFICATION_DECLINED' | 'APPLIED';
+  status: 'UNDER_REVIEW' | 'APPROVED' | 'REJECTED' | 'APPLIED';
   createdAt: string;
   updatedAt: string;
   document?: {
@@ -28,7 +28,7 @@ export interface ChangeRequest {
   approvals?: Array<{
     id: string;
     approvedById: string;
-    status: 'APPROVED' | 'REJECTED' | 'VERIFIED' | 'VERIFICATION_DECLINED';
+    status: 'APPROVED' | 'REJECTED';
     comment?: string;
     createdAt: string;
     approvedBy?: {

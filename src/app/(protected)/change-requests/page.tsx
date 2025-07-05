@@ -14,16 +14,25 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "react-toastify";
 import { getChangeRequests, approveChangeRequest, rejectChangeRequest, applyChangeRequest, ChangeRequest } from "@/api/changeRequest";
 
-const getStatusBadge = (status: string) => {
+const getStatusBadge = (status: string, approvals?: any[]) => {
+  // Check if there are any HOD approvals
+  const hasHODApproval = approvals?.some(approval => 
+    approval.status === 'APPROVED' && 
+    approval.approvedBy?.role?.name === 'HOD'
+  );
+
   switch (status) {
     case 'UNDER_REVIEW':
+      if (hasHODApproval) {
+        return <Badge variant="secondary" className="bg-blue-100 text-blue-800"><Clock className="w-3 h-3 mr-1" />HOD Approved - Awaiting Principal</Badge>;
+      }
       return <Badge variant="secondary" className="bg-yellow-100 text-yellow-800"><Clock className="w-3 h-3 mr-1" />Under Review</Badge>;
     case 'APPROVED':
-      return <Badge variant="default" className="bg-green-100 text-green-800"><CheckCircle className="w-3 h-3 mr-1" />Approved</Badge>;
+      return <Badge variant="default" className="bg-green-100 text-green-800"><CheckCircle className="w-3 h-3 mr-1" />Fully Approved</Badge>;
+    case 'APPLIED':
+      return <Badge variant="default" className="bg-purple-100 text-purple-800"><FileText className="w-3 h-3 mr-1" />Applied</Badge>;
     case 'REJECTED':
       return <Badge variant="destructive" className="bg-red-100 text-red-800"><XCircle className="w-3 h-3 mr-1" />Rejected</Badge>;
-    case 'APPLIED':
-      return <Badge variant="outline" className="bg-blue-100 text-blue-800"><FileText className="w-3 h-3 mr-1" />Applied</Badge>;
     default:
       return <Badge variant="outline">{status}</Badge>;
   }
@@ -45,6 +54,12 @@ export default function ChangeRequestsManagementPage() {
   const isPrincipal = userRoles.includes('Principal');
   const isHOD = userRoles.includes('HOD');
   const isMR = userRoles.includes('MR');
+
+  // Debug logging
+  console.log('ChangeRequests - User roles:', userRoles);
+  console.log('ChangeRequests - Is HOD:', isHOD);
+  console.log('ChangeRequests - Is Principal:', isPrincipal);
+  console.log('ChangeRequests - User department:', user?.department);
 
   useEffect(() => {
     if (token) {
@@ -75,7 +90,10 @@ export default function ChangeRequestsManagementPage() {
     try {
       if (approvalDialog.action === 'approve') {
         await approveChangeRequest(selectedRequest.id, comment, token);
-        toast.success('Change request approved successfully');
+        toast.success(isPrincipal 
+          ? 'Change request approved! MR will be notified to implement changes.'
+          : 'Change request approved! Principal will be notified for final review.'
+        );
       } else {
         await rejectChangeRequest(selectedRequest.id, comment, token);
         toast.success('Change request rejected');
@@ -127,8 +145,8 @@ export default function ChangeRequestsManagementPage() {
 
   const pendingRequests = filteredRequests.filter(r => r.status === 'UNDER_REVIEW');
   const approvedRequests = filteredRequests.filter(r => r.status === 'APPROVED');
-  const rejectedRequests = filteredRequests.filter(r => r.status === 'REJECTED');
   const appliedRequests = filteredRequests.filter(r => r.status === 'APPLIED');
+  const rejectedRequests = filteredRequests.filter(r => r.status === 'REJECTED');
 
   if (loading) {
     return (
@@ -164,23 +182,77 @@ export default function ChangeRequestsManagementPage() {
               <h3 className="font-medium text-blue-900 dark:text-blue-100 mb-1">Workflow Instructions</h3>
               {isPrincipal && (
                 <p className="text-sm text-blue-700 dark:text-blue-300">
-                  As a Principal, you can approve or reject change requests. Approved requests will be forwarded to the MR (document custodian) for implementation.
+                  As a Principal, you review change requests that have been approved by HOD. Your approval makes them ready for MR implementation.
                 </p>
               )}
               {isHOD && (
                 <p className="text-sm text-blue-700 dark:text-blue-300">
-                  As an HOD, you can review change requests from your department. Final approval is required from the Principal.
+                  As an HOD, you review change requests from your department. Your approval sends them to the Principal for final review.
                 </p>
               )}
               {isMR && (
                 <p className="text-sm text-blue-700 dark:text-blue-300">
-                  As an MR (document custodian), you can apply approved changes to your documents and upload updated versions.
+                  As an MR (document custodian), you implement approved changes by uploading updated document versions.
                 </p>
               )}
             </div>
           </div>
         </CardContent>
       </Card>
+
+      {/* Workflow Summary */}
+      <Card className="bg-gray-50 dark:bg-gray-900/20 border-gray-200 dark:border-gray-800">
+        <CardContent className="pt-6">
+          <div className="flex items-start gap-3">
+            <div className="w-2 h-2 bg-gray-500 rounded-full mt-2 flex-shrink-0"></div>
+            <div>
+              <h3 className="font-medium text-gray-900 dark:text-gray-100 mb-2">Change Request Workflow</h3>
+              <div className="text-sm text-gray-700 dark:text-gray-300 space-y-1">
+                <div className="flex items-center gap-2">
+                  <span className="w-4 h-4 bg-yellow-500 rounded-full flex-shrink-0"></span>
+                  <span><strong>1. Under Review:</strong> Initial submission or HOD approval pending</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="w-4 h-4 bg-blue-500 rounded-full flex-shrink-0"></span>
+                  <span><strong>2. HOD Approved:</strong> Awaiting Principal review</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="w-4 h-4 bg-green-500 rounded-full flex-shrink-0"></span>
+                  <span><strong>3. Fully Approved:</strong> Ready for MR implementation</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="w-4 h-4 bg-purple-500 rounded-full flex-shrink-0"></span>
+                  <span><strong>4. Applied:</strong> Changes implemented and new version created</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="w-4 h-4 bg-red-500 rounded-full flex-shrink-0"></span>
+                  <span><strong>5. Rejected:</strong> Change request declined</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Debug Information */}
+      {(isHOD || isPrincipal) && (
+        <Card className="bg-yellow-50 dark:bg-yellow-900/20 border-yellow-200 dark:border-yellow-800">
+          <CardContent className="pt-6">
+            <div className="flex items-start gap-3">
+              <div className="w-2 h-2 bg-yellow-500 rounded-full mt-2 flex-shrink-0"></div>
+              <div>
+                <h3 className="font-medium text-yellow-900 dark:text-yellow-100 mb-1">Debug Information</h3>
+                <div className="text-sm text-yellow-700 dark:text-yellow-300 space-y-1">
+                  <div>• Your roles: {userRoles.join(', ')}</div>
+                  <div>• Your department: {user?.department?.name || 'Not set'} (ID: {user?.department?.id || 'Not set'})</div>
+                  <div>• Can approve as Principal: {isPrincipal ? 'Yes' : 'No'}</div>
+                  <div>• Can approve as HOD: {isHOD ? 'Yes' : 'No'}</div>
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Filters */}
       <div className="flex gap-4 items-center">
@@ -203,8 +275,8 @@ export default function ChangeRequestsManagementPage() {
             <SelectItem value="all">All Requests</SelectItem>
             <SelectItem value="UNDER_REVIEW">Under Review</SelectItem>
             <SelectItem value="APPROVED">Approved</SelectItem>
-            <SelectItem value="REJECTED">Rejected</SelectItem>
             <SelectItem value="APPLIED">Applied</SelectItem>
+            <SelectItem value="REJECTED">Rejected</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -214,11 +286,11 @@ export default function ChangeRequestsManagementPage() {
         <TabsList>
           <TabsTrigger value="pending" className="flex items-center gap-2">
             <Clock className="w-4 h-4" />
-            Pending ({pendingRequests.length})
+            {isPrincipal ? 'Awaiting Review' : 'Pending'} ({pendingRequests.length})
           </TabsTrigger>
           <TabsTrigger value="approved" className="flex items-center gap-2">
             <CheckCircle className="w-4 h-4" />
-            Approved ({approvedRequests.length})
+            {isPrincipal ? 'Ready for MR' : 'Approved'} ({approvedRequests.length})
           </TabsTrigger>
           <TabsTrigger value="rejected" className="flex items-center gap-2">
             <XCircle className="w-4 h-4" />
@@ -231,11 +303,40 @@ export default function ChangeRequestsManagementPage() {
         </TabsList>
 
         <TabsContent value="pending" className="space-y-4">
+          {/* Tab Description */}
+          <Card className="bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800">
+            <CardContent className="pt-4">
+              <div className="flex items-start gap-3">
+                <Clock className="w-5 h-5 text-blue-600 dark:text-blue-400 mt-0.5 flex-shrink-0" />
+                <div>
+                  <h4 className="font-medium text-blue-900 dark:text-blue-100 mb-1">
+                    {isPrincipal ? 'Awaiting Principal Review' : isHOD ? 'Pending HOD Approval' : 'Under Review'}
+                  </h4>
+                  <p className="text-sm text-blue-700 dark:text-blue-300">
+                    {isPrincipal 
+                      ? 'Change requests that have been approved by HOD and are waiting for your final review and approval.'
+                      : isHOD 
+                      ? 'Change requests from your department that need your approval before being sent to the Principal.'
+                      : 'Change requests that are currently being reviewed by HOD or Principal.'
+                    }
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
           {pendingRequests.length === 0 ? (
             <Card>
               <CardContent className="text-center py-8">
                 <Clock className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-                <p className="text-gray-500">No pending change requests</p>
+                <p className="text-gray-500">
+                  {isPrincipal 
+                    ? 'No change requests awaiting your review' 
+                    : isHOD 
+                    ? 'No change requests pending HOD approval'
+                    : 'No pending change requests'
+                  }
+                </p>
               </CardContent>
             </Card>
           ) : (
@@ -253,7 +354,7 @@ export default function ChangeRequestsManagementPage() {
                     setSelectedRequest(request);
                     setApprovalDialog({ open: true, action: 'reject' });
                   }}
-                  canApprove={isPrincipal}
+                  canApprove={isPrincipal || (isHOD && user?.department?.id === request.requestedBy?.department?.id)}
                 />
               ))}
             </div>
@@ -261,11 +362,40 @@ export default function ChangeRequestsManagementPage() {
         </TabsContent>
 
         <TabsContent value="approved" className="space-y-4">
+          {/* Tab Description */}
+          <Card className="bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800">
+            <CardContent className="pt-4">
+              <div className="flex items-start gap-3">
+                <CheckCircle className="w-5 h-5 text-green-600 dark:text-green-400 mt-0.5 flex-shrink-0" />
+                <div>
+                  <h4 className="font-medium text-green-900 dark:text-green-100 mb-1">
+                    {isPrincipal ? 'Ready for MR Implementation' : isMR ? 'Ready for Implementation' : 'Approved'}
+                  </h4>
+                  <p className="text-sm text-green-700 dark:text-green-300">
+                    {isPrincipal 
+                      ? 'Change requests that have been fully approved and are ready for MR to implement the changes.'
+                      : isMR 
+                      ? 'Change requests that have been approved by Principal and are ready for you to implement.'
+                      : 'Change requests that have been approved and are ready for implementation.'
+                    }
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
           {approvedRequests.length === 0 ? (
             <Card>
               <CardContent className="text-center py-8">
                 <CheckCircle className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-                <p className="text-gray-500">No approved change requests</p>
+                <p className="text-gray-500">
+                  {isPrincipal 
+                    ? 'No change requests ready for MR implementation' 
+                    : isMR 
+                    ? 'No approved change requests ready for implementation'
+                    : 'No approved change requests'
+                  }
+                </p>
               </CardContent>
             </Card>
           ) : (
@@ -305,6 +435,21 @@ export default function ChangeRequestsManagementPage() {
         </TabsContent>
 
         <TabsContent value="applied" className="space-y-4">
+          {/* Tab Description */}
+          <Card className="bg-purple-50 dark:bg-purple-900/20 border-purple-200 dark:border-purple-800">
+            <CardContent className="pt-4">
+              <div className="flex items-start gap-3">
+                <FileText className="w-5 h-5 text-purple-600 dark:text-purple-400 mt-0.5 flex-shrink-0" />
+                <div>
+                  <h4 className="font-medium text-purple-900 dark:text-purple-100 mb-1">Successfully Applied</h4>
+                  <p className="text-sm text-purple-700 dark:text-purple-300">
+                    Change requests that have been implemented by the MR and new document versions have been created.
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
           {appliedRequests.length === 0 ? (
             <Card>
               <CardContent className="text-center py-8">
@@ -344,7 +489,10 @@ export default function ChangeRequestsManagementPage() {
                   </p>
                   {approvalDialog.action === 'approve' && (
                     <p className="text-sm text-blue-600 dark:text-blue-400 mb-4">
-                      Approved requests will be forwarded to the MR (document custodian) for implementation.
+                      {isPrincipal 
+                        ? 'Approved requests will be forwarded to the MR (document custodian) for implementation.'
+                        : 'Approved requests will be sent to the Principal for final review and approval.'
+                      }
                     </p>
                   )}
                 </>
@@ -417,7 +565,7 @@ function ChangeRequestCard({
             </CardDescription>
           </div>
           <div className="flex items-center gap-2">
-            {getStatusBadge(request.status)}
+            {getStatusBadge(request.status, request.approvals)}
           </div>
         </div>
       </CardHeader>

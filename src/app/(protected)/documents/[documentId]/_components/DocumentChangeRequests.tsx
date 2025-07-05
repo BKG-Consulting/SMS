@@ -10,7 +10,24 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { toast } from "react-toastify";
 import { useAuth } from "@/context/auth-context";
-import { CheckCircle, XCircle, Eye, Clock, AlertCircle, CheckSquare, Upload, FileText } from "lucide-react";
+import { 
+  CheckCircle, 
+  XCircle, 
+  Eye, 
+  Clock, 
+  AlertCircle, 
+  CheckSquare, 
+  Upload, 
+  FileText,
+  User,
+  Calendar,
+  Building,
+  MessageSquare,
+  Activity,
+  ArrowRight,
+  Check,
+  X
+} from "lucide-react";
 import { approveChangeRequest, rejectChangeRequest, verifyChangeRequest, applyChangeRequest } from "@/api/changeRequest";
 
 interface ChangeRequest {
@@ -74,19 +91,67 @@ export function DocumentChangeRequests({ changeRequests, loading, highlightId, o
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'UNDER_REVIEW':
-        return <Badge variant="secondary" className="flex items-center gap-1"><Clock className="h-3 w-3" />Under Review</Badge>;
+        return (
+          <Badge className="bg-yellow-100 text-yellow-800 border-yellow-200 dark:bg-yellow-900/20 dark:text-yellow-400 dark:border-yellow-800">
+            <Clock className="h-3 w-3 mr-1" />
+            Under Review
+          </Badge>
+        );
       case 'HOD_APPROVED':
-        return <Badge variant="outline" className="flex items-center gap-1"><CheckSquare className="h-3 w-3" />HOD Approved</Badge>;
+        return (
+          <Badge className="bg-blue-100 text-blue-800 border-blue-200 dark:bg-blue-900/20 dark:text-blue-400 dark:border-blue-800">
+            <CheckSquare className="h-3 w-3 mr-1" />
+            HOD Approved
+          </Badge>
+        );
       case 'APPROVED':
-        return <Badge variant="default" className="flex items-center gap-1"><CheckCircle className="h-3 w-3" />Approved</Badge>;
+        return (
+          <Badge className="bg-green-100 text-green-800 border-green-200 dark:bg-green-900/20 dark:text-green-400 dark:border-green-800">
+            <CheckCircle className="h-3 w-3 mr-1" />
+            Approved
+          </Badge>
+        );
       case 'REJECTED':
-        return <Badge variant="destructive" className="flex items-center gap-1"><XCircle className="h-3 w-3" />Rejected</Badge>;
+        return (
+          <Badge className="bg-red-100 text-red-800 border-red-200 dark:bg-red-900/20 dark:text-red-400 dark:border-red-800">
+            <XCircle className="h-3 w-3 mr-1" />
+            Rejected
+          </Badge>
+        );
       case 'VERIFICATION_DECLINED':
-        return <Badge variant="destructive" className="flex items-center gap-1"><AlertCircle className="h-3 w-3" />Verification Declined</Badge>;
+        return (
+          <Badge className="bg-red-100 text-red-800 border-red-200 dark:bg-red-900/20 dark:text-red-400 dark:border-red-800">
+            <AlertCircle className="h-3 w-3 mr-1" />
+            Verification Declined
+          </Badge>
+        );
       case 'APPLIED':
-        return <Badge variant="secondary" className="flex items-center gap-1"><CheckCircle className="h-3 w-3" />Applied</Badge>;
+        return (
+          <Badge className="bg-purple-100 text-purple-800 border-purple-200 dark:bg-purple-900/20 dark:text-purple-400 dark:border-purple-800">
+            <CheckCircle className="h-3 w-3 mr-1" />
+            Applied
+          </Badge>
+        );
       default:
         return <Badge variant="outline">{status}</Badge>;
+    }
+  };
+
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case 'UNDER_REVIEW':
+        return 'border-l-yellow-500 bg-yellow-50 dark:bg-yellow-900/10';
+      case 'HOD_APPROVED':
+        return 'border-l-blue-500 bg-blue-50 dark:bg-blue-900/10';
+      case 'APPROVED':
+        return 'border-l-green-500 bg-green-50 dark:bg-green-900/10';
+      case 'REJECTED':
+      case 'VERIFICATION_DECLINED':
+        return 'border-l-red-500 bg-red-50 dark:bg-red-900/10';
+      case 'APPLIED':
+        return 'border-l-purple-500 bg-purple-50 dark:bg-purple-900/10';
+      default:
+        return 'border-l-gray-500 bg-gray-50 dark:bg-gray-900/10';
     }
   };
 
@@ -181,163 +246,298 @@ export function DocumentChangeRequests({ changeRequests, loading, highlightId, o
   };
 
   if (loading) {
-    return <Skeleton className="h-32 w-full rounded" />;
+    return (
+      <div className="space-y-4">
+        <div className="flex items-center gap-2">
+          <Skeleton className="h-6 w-40 rounded" />
+          <Skeleton className="h-6 w-16 rounded" />
+        </div>
+        <div className="space-y-4">
+          {[1, 2, 3].map((i) => (
+            <Card key={i} className="border-0 shadow-sm">
+              <CardContent className="p-6">
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <Skeleton className="h-6 w-32 rounded" />
+                    <Skeleton className="h-6 w-24 rounded" />
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <Skeleton className="h-4 w-full rounded" />
+                    <Skeleton className="h-4 w-full rounded" />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </div>
+    );
   }
 
   if (!changeRequests || changeRequests.length === 0) {
-    return <div className="text-gray-400 italic">No change requests found for this document.</div>;
+    return (
+      <div className="text-center py-12">
+        <div className="text-gray-400 text-4xl mb-4">📝</div>
+        <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
+          No Change Requests
+        </h3>
+        <p className="text-gray-600 dark:text-gray-400">
+          No change requests have been submitted for this document yet.
+        </p>
+      </div>
+    );
   }
 
   return (
-    <div className="space-y-4">
-      {changeRequests.map((request) => (
-        <Card
-          key={request.id}
-          ref={el => { cardRefs.current[request.id] = el; }}
-          className={`border-l-4 border-l-blue-500 transition-all duration-300 ${
-            highlightId === request.id ? 'ring-2 ring-primary ring-offset-2 bg-blue-50 dark:bg-blue-900/30' : ''
-          }`}
-        >
-          <CardHeader>
-            <div className="flex justify-between items-start">
-              <div>
-                <CardTitle className="text-lg">Clause {request.clauseNumber}</CardTitle>
-                <p className="text-sm text-gray-600">
-                  Requested by {request.requestedBy.firstName} {request.requestedBy.lastName}
-                  {request.requestedBy.department && ` (${request.requestedBy.department.name})`}
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                {getStatusBadge(request.status)}
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-              <div>
-                <Label className="text-sm font-medium">Current Clause</Label>
-                <p className="text-sm text-gray-600 mt-1 line-clamp-3">{request.currentClause}</p>
-              </div>
-              <div>
-                <Label className="text-sm font-medium">Proposed Change</Label>
-                <p className="text-sm text-gray-600 mt-1 line-clamp-3">{request.proposedChange}</p>
-              </div>
-            </div>
-            <div className="mb-4">
-              <Label className="text-sm font-medium">Justification</Label>
-              <p className="text-sm text-gray-600 mt-1">{request.justification}</p>
-            </div>
-            {/* Action Buttons */}
-            <div className="flex gap-2">
-              {canApprove(request) && (
-                <Button
-                  size="sm"
-                  onClick={() => {
-                    setSelectedRequest(request);
-                    setActionDialog('approve');
-                  }}
-                  className="bg-green-600 hover:bg-green-700"
-                >
-                  <CheckCircle className="h-4 w-4 mr-1" />
-                  Approve
-                </Button>
-              )}
-              {canReject(request) && (
-                <Button
-                  size="sm"
-                  variant="destructive"
-                  onClick={() => {
-                    setSelectedRequest(request);
-                    setActionDialog('reject');
-                  }}
-                >
-                  <XCircle className="h-4 w-4 mr-1" />
-                  Reject
-                </Button>
-              )}
-              {canVerify(request) && (
-                <>
-                  <Button
-                    size="sm"
-                    onClick={() => {
-                      setSelectedRequest(request);
-                      setActionDialog('verify');
-                    }}
-                    className="bg-blue-600 hover:bg-blue-700"
-                  >
-                    <CheckSquare className="h-4 w-4 mr-1" />
-                    Verify
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="destructive"
-                    onClick={() => {
-                      setSelectedRequest(request);
-                      setActionDialog('verify');
-                    }}
-                  >
-                    <XCircle className="h-4 w-4 mr-1" />
-                    Decline
-                  </Button>
-                </>
-              )}
-              {canApply(request) && (
-                <Button
-                  size="sm"
-                  onClick={() => {
-                    setSelectedRequest(request);
-                    setActionDialog('apply');
-                  }}
-                  className="bg-purple-600 hover:bg-purple-700"
-                >
-                  <Upload className="h-4 w-4 mr-1" />
-                  Apply Changes
-                </Button>
-              )}
-            </div>
-            {/* Approval History */}
-            {request.approvals && request.approvals.length > 0 && (
-              <div className="mt-4 pt-4 border-t">
-                <Label className="text-sm font-medium">Approval History</Label>
-                <div className="space-y-2 mt-2">
-                  {request.approvals.map((approval, index) => (
-                    <div key={index} className="flex items-center gap-2 text-sm">
-                      <Badge variant={approval.status === 'APPROVED' ? 'default' : 'destructive'}>
-                        {approval.role.name}
-                      </Badge>
-                      <span>{approval.approvedBy.firstName} {approval.approvedBy.lastName}</span>
-                      <span className="text-gray-500">
-                        {new Date(approval.createdAt).toLocaleDateString()}
-                      </span>
-                      {approval.comment && (
-                        <span className="text-gray-600">- {approval.comment}</span>
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div className="p-2 bg-orange-100 dark:bg-orange-900/30 rounded-lg">
+            <Activity className="h-5 w-5 text-orange-600 dark:text-orange-400" />
+          </div>
+          <div>
+            <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
+              Change Requests
+            </h3>
+            <p className="text-sm text-gray-600 dark:text-gray-400">
+              Track and manage document change requests
+            </p>
+          </div>
+        </div>
+        <Badge variant="outline" className="text-sm">
+          {changeRequests.length} request{changeRequests.length !== 1 ? 's' : ''}
+        </Badge>
+      </div>
+
+      {/* Change Requests List */}
+      <div className="space-y-4">
+        {changeRequests.map((request) => (
+          <Card
+            key={request.id}
+            ref={el => { cardRefs.current[request.id] = el; }}
+            className={`border-l-4 transition-all duration-300 hover:shadow-md ${
+              getStatusColor(request.status)
+            } ${
+              highlightId === request.id ? 'ring-2 ring-primary ring-offset-2' : ''
+            }`}
+          >
+            <CardContent className="p-6">
+              <div className="space-y-4">
+                {/* Header */}
+                <div className="flex items-start justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
+                      <MessageSquare className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                    </div>
+                    <div>
+                      <h4 className="text-lg font-semibold text-gray-900 dark:text-white">
+                        Clause {request.clauseNumber}
+                      </h4>
+                      <div className="flex items-center gap-2 mt-1">
+                        {getStatusBadge(request.status)}
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <div className="flex items-center gap-2">
+                    {canApprove(request) && (
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          setSelectedRequest(request);
+                          setActionDialog('approve');
+                        }}
+                        className="bg-green-600 hover:bg-green-700 text-white"
+                      >
+                        <Check className="h-4 w-4 mr-1" />
+                        Approve
+                      </Button>
+                    )}
+                    {canReject(request) && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setSelectedRequest(request);
+                          setActionDialog('reject');
+                        }}
+                        className="border-red-200 text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-900/20"
+                      >
+                        <X className="h-4 w-4 mr-1" />
+                        Reject
+                      </Button>
+                    )}
+                    {canVerify(request) && (
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          setSelectedRequest(request);
+                          setActionDialog('verify');
+                        }}
+                        className="bg-blue-600 hover:bg-blue-700 text-white"
+                      >
+                        <CheckCircle className="h-4 w-4 mr-1" />
+                        Verify
+                      </Button>
+                    )}
+                    {canApply(request) && (
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          setSelectedRequest(request);
+                          setActionDialog('apply');
+                        }}
+                        className="bg-purple-600 hover:bg-purple-700 text-white"
+                      >
+                        <Upload className="h-4 w-4 mr-1" />
+                        Apply
+                      </Button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Request Details */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  <div className="space-y-4">
+                    <div>
+                      <h5 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                        Current Clause
+                      </h5>
+                      <div className="p-3 bg-gray-50 dark:bg-gray-800 rounded-lg text-sm text-gray-600 dark:text-gray-400">
+                        {request.currentClause}
+                      </div>
+                    </div>
+                    
+                    <div>
+                      <h5 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                        Proposed Change
+                      </h5>
+                      <div className="p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg text-sm text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                        {request.proposedChange}
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <div className="space-y-4">
+                    <div>
+                      <h5 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                        Justification
+                      </h5>
+                      <div className="p-3 bg-gray-50 dark:bg-gray-800 rounded-lg text-sm text-gray-600 dark:text-gray-400">
+                        {request.justification}
+                      </div>
+                    </div>
+                    
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="flex items-center gap-2 p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
+                        <User className="h-4 w-4 text-gray-500" />
+                        <div>
+                          <div className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                            Requested By
+                          </div>
+                          <div className="text-sm text-gray-600 dark:text-gray-400">
+                            {request.requestedBy.firstName} {request.requestedBy.lastName}
+                          </div>
+                        </div>
+                      </div>
+                      
+                      {request.requestedBy.department && (
+                        <div className="flex items-center gap-2 p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
+                          <Building className="h-4 w-4 text-gray-500" />
+                          <div>
+                            <div className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                              Department
+                            </div>
+                            <div className="text-sm text-gray-600 dark:text-gray-400">
+                              {request.requestedBy.department.name}
+                            </div>
+                          </div>
+                        </div>
                       )}
                     </div>
-                  ))}
+                  </div>
                 </div>
+
+                {/* Approval History */}
+                {request.approvals && request.approvals.length > 0 && (
+                  <div className="pt-4 border-t border-gray-200 dark:border-gray-700">
+                    <h5 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
+                      Approval History
+                    </h5>
+                    <div className="space-y-2">
+                      {request.approvals.map((approval, index) => (
+                        <div key={index} className="flex items-center gap-3 p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
+                          <div className={`p-1 rounded-full ${
+                            approval.status === 'APPROVED' ? 'bg-green-100 dark:bg-green-900/30' :
+                            approval.status === 'REJECTED' ? 'bg-red-100 dark:bg-red-900/30' :
+                            'bg-gray-100 dark:bg-gray-800'
+                          }`}>
+                            {approval.status === 'APPROVED' ? (
+                              <CheckCircle className="h-3 w-3 text-green-600 dark:text-green-400" />
+                            ) : approval.status === 'REJECTED' ? (
+                              <XCircle className="h-3 w-3 text-red-600 dark:text-red-400" />
+                            ) : (
+                              <Clock className="h-3 w-3 text-gray-600 dark:text-gray-400" />
+                            )}
+                          </div>
+                          <div className="flex-1">
+                            <div className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                              {approval.approvedBy.firstName} {approval.approvedBy.lastName}
+                              <span className="text-gray-500 ml-2">({approval.role.name})</span>
+                            </div>
+                            {approval.comment && (
+                              <div className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+                                "{approval.comment}"
+                              </div>
+                            )}
+                          </div>
+                          <div className="text-xs text-gray-500">
+                            {new Date(approval.createdAt).toLocaleDateString()}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
-            )}
-          </CardContent>
-        </Card>
-      ))}
-      {/* Action Dialog */}
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      {/* Action Dialogs */}
       <Dialog open={!!actionDialog} onOpenChange={() => setActionDialog(null)}>
-        <DialogContent>
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>
               {actionDialog === 'approve' && 'Approve Change Request'}
               {actionDialog === 'reject' && 'Reject Change Request'}
               {actionDialog === 'verify' && 'Verify Change Request'}
-              {actionDialog === 'apply' && 'Apply Changes & Upload Updated Document'}
+              {actionDialog === 'apply' && 'Apply Change Request'}
             </DialogTitle>
             <DialogDescription>
-              {actionDialog === 'approve' && 'This will approve the change request and send it to the Principal for review.'}
-              {actionDialog === 'reject' && 'This will reject the change request and notify the requester.'}
-              {actionDialog === 'verify' && 'This will verify the HOD approval and send it to MR for implementation.'}
-              {actionDialog === 'apply' && 'Upload the updated document with the approved changes. This will create a new version and mark the change request as applied.'}
+              {actionDialog === 'approve' && 'Are you sure you want to approve this change request?'}
+              {actionDialog === 'reject' && 'Are you sure you want to reject this change request?'}
+              {actionDialog === 'verify' && 'Are you sure you want to verify this change request?'}
+              {actionDialog === 'apply' && 'Upload the updated document with the approved changes.'}
             </DialogDescription>
           </DialogHeader>
+          
           <div className="space-y-4">
+            {(actionDialog === 'approve' || actionDialog === 'reject' || actionDialog === 'verify') && (
+              <div>
+                <Label htmlFor="comment">Comment (optional)</Label>
+                <Textarea
+                  id="comment"
+                  value={comment}
+                  onChange={(e) => setComment(e.target.value)}
+                  placeholder="Add a comment..."
+                  rows={3}
+                />
+              </div>
+            )}
+            
             {actionDialog === 'apply' && (
               <div>
                 <Label htmlFor="file">Updated Document (PDF)</Label>
@@ -346,56 +546,29 @@ export function DocumentChangeRequests({ changeRequests, loading, highlightId, o
                   type="file"
                   accept="application/pdf"
                   onChange={handleFileChange}
-                  className="mt-1"
+                  required
                 />
-                {selectedFile && (
-                  <div className="mt-2 flex items-center gap-2 text-sm text-green-600">
-                    <FileText className="h-4 w-4" />
-                    {selectedFile.name}
-                  </div>
-                )}
               </div>
             )}
-            <div>
-              <Label htmlFor="comment">Comment (Optional)</Label>
-              <Textarea
-                id="comment"
-                value={comment}
-                onChange={(e) => setComment(e.target.value)}
-                placeholder="Add a comment explaining your decision..."
-                rows={3}
-              />
-            </div>
           </div>
+          
           <DialogFooter>
             <Button variant="outline" onClick={() => setActionDialog(null)} disabled={processing}>
               Cancel
             </Button>
-            {actionDialog === 'verify' ? (
-              <>
-                <Button
-                  variant="destructive"
-                  onClick={handleVerifyDecline}
-                  disabled={processing}
-                >
-                  Decline
-                </Button>
-                <Button onClick={handleAction} disabled={processing}>
-                  Verify
-                </Button>
-              </>
-            ) : (
-              <Button
-                variant={actionDialog === 'reject' ? 'destructive' : 'default'}
-                onClick={handleAction}
-                disabled={processing || (actionDialog === 'apply' && !selectedFile)}
-              >
-                {processing ? 'Processing...' : 
-                 actionDialog === 'approve' ? 'Approve' : 
-                 actionDialog === 'reject' ? 'Reject' : 
-                 actionDialog === 'apply' ? 'Apply Changes' : 'Confirm'}
+            {actionDialog === 'verify' && (
+              <Button variant="destructive" onClick={handleVerifyDecline} disabled={processing}>
+                Decline
               </Button>
             )}
+            <Button onClick={handleAction} disabled={processing}>
+              {processing ? 'Processing...' : 
+                actionDialog === 'approve' ? 'Approve' :
+                actionDialog === 'reject' ? 'Reject' :
+                actionDialog === 'verify' ? 'Verify' :
+                actionDialog === 'apply' ? 'Apply' : 'Confirm'
+              }
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
