@@ -64,8 +64,10 @@ export default function AuditsPage({ searchParams }: PropsType) {
     }
   };
 
+  // Defensive: ensure programs is always an array
+  const safePrograms = Array.isArray(programs) ? programs : [];
   // Get audits for selected program
-  const audits = (programs || []).find((p: any) => p.id === selectedProgramId)?.audits || [];
+  const audits = safePrograms.find((p: any) => p.id === selectedProgramId)?.audits || [];
 
   // Only show to auditors
   const isAuditor = user?.roles?.some((role: any) => role.name === 'AUDITOR');
@@ -144,7 +146,7 @@ export default function AuditsPage({ searchParams }: PropsType) {
                   }}
                 >
                   <option value="">-- Select Program --</option>
-                  {(programs || []).map((p: any) => (
+                  {safePrograms.map((p: any) => (
                     <option key={p.id} value={p.id}>{p.title}</option>
                   ))}
                 </select>

@@ -27,7 +27,7 @@ const getRedirectRoute = (role) => {
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [showOtpModal, setShowOtpModal] = useState(false);
   const [otpEmail, setOtpEmail] = useState("");
   const router = useRouter();
@@ -76,51 +76,34 @@ export const AuthProvider = ({ children }) => {
   }, [accessToken]);
 
   const login = async (email, password) => {
-    setLoading(true);
     try {
       console.log('Login attempt for:', email);
       const response = await loginApi(email, password);
       console.log('Login response:', response);
-      
       if (response.data.requiresVerification) {
         setOtpEmail(email);
         setShowOtpModal(true);
         toast.info("Please verify your email with the OTP sent.");
-        setLoading(false);
         return;
       }
-      
       const { accessToken: token, user: userData, sessionInfo } = response.data;
       const primaryRole = userData.roles?.[0]?.name || "default";
-      
       console.log('Login successful - token:', token.substring(0, 20) + '...', 'role:', primaryRole);
-      
-      // Store in Zustand
       setAccessToken(token);
       setAuthUser(userData);
-      
-      // Also set cookie for compatibility
       setCookie("accessToken", token, { httpOnly: false, secure: true, sameSite: "strict" });
-      
       setUser({ ...userData, primaryRole });
-      
-      // Show session info if available
       if (sessionInfo) {
         console.log('Session info:', sessionInfo);
         if (sessionInfo.currentSessions >= sessionInfo.maxSessions) {
           toast.warning(`You have ${sessionInfo.currentSessions} active sessions (max: ${sessionInfo.maxSessions}). Consider logging out from other devices.`);
         }
       }
-      
       router.push(getRedirectRoute(primaryRole));
-      // Only set loading to false after navigation
-      // Use a timeout to ensure the navigation has started
-      setTimeout(() => setLoading(false), 300);
     } catch (error) {
       console.error("Login failed:", error);
       const errorMessage = error.response?.data?.error?.message || error.message || "Login failed. Please check your credentials.";
       toast.error(errorMessage);
-      setLoading(false);
     }
   };
 

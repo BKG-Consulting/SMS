@@ -116,7 +116,7 @@ export function useTeamManagement(audit: any, program: any, currentUser: any) {
   // Find my team membership
   useEffect(() => {
     if (!audit || !currentUser) return;
-    const found = audit.teamMembers?.find((tm: TeamMember) => tm.userId === currentUser.id) || null;
+    const found = audit.teamMembers?.find((tm: TeamMember) => (tm.userId === currentUser.id || tm.user?.id === currentUser.id)) || null;
     setMyTeamMembership(found);
   }, [audit, currentUser]);
 
