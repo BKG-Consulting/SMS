@@ -9,6 +9,14 @@ import { useAuthStore } from "@/store/authStore";
 import { setCookie } from "cookies-next";
 import { deleteCookie } from "cookies-next";
 
+// Import session context
+let sessionContext = null;
+try {
+  sessionContext = require("@/context/session-context");
+} catch (error) {
+  console.log("Session context not available");
+}
+
 const AuthContext = createContext();
 
 const roleRoutes = {
@@ -92,7 +100,7 @@ export const AuthProvider = ({ children }) => {
         return;
       }
       
-      const { accessToken: token, user: userData } = response.data;
+      const { accessToken: token, user: userData, sessionInfo } = response.data;
       const primaryRole = userData.roles?.[0]?.name || "default";
       
       console.log('Login successful - token:', token.substring(0, 20) + '...', 'role:', primaryRole);
@@ -105,13 +113,23 @@ export const AuthProvider = ({ children }) => {
       setCookie("accessToken", token, { httpOnly: false, secure: true, sameSite: "strict" });
       
       setUser({ ...userData, primaryRole });
+      
+      // Show session info if available
+      if (sessionInfo) {
+        console.log('Session info:', sessionInfo);
+        if (sessionInfo.currentSessions >= sessionInfo.maxSessions) {
+          toast.warning(`You have ${sessionInfo.currentSessions} active sessions (max: ${sessionInfo.maxSessions}). Consider logging out from other devices.`);
+        }
+      }
+      
       router.push(getRedirectRoute(primaryRole));
       // Only set loading to false after navigation
       // Use a timeout to ensure the navigation has started
       setTimeout(() => setLoading(false), 300);
     } catch (error) {
       console.error("Login failed:", error);
-      toast.error(error.response?.data?.error?.message || "Login failed. Please check your credentials.");
+      const errorMessage = error.response?.data?.error?.message || error.message || "Login failed. Please check your credentials.";
+      toast.error(errorMessage);
       setLoading(false);
     }
   };

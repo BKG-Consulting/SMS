@@ -129,7 +129,7 @@ export default function AuditTimetablePage() {
           notificationDate={notificationDate}
           isReview={isReview}
           isMR={isMR}
-          userId={user?.id}
+          userId={user?.userId}
           router={router}
         />
       </div>

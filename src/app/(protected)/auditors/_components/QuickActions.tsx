@@ -6,27 +6,13 @@ import { Badge } from "@/components/ui/badge";
 import { 
   Calendar, 
   Target, 
-  FileText, 
-  AlertTriangle,
   Plus,
   Play,
-  Users
+  Clock
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-
-interface AuditAssignment {
-  id: string;
-  auditNo: string;
-  type: string;
-  programTitle: string;
-  status: string;
-  role: 'TEAM_LEADER' | 'TEAM_MEMBER';
-  startDate: string;
-  endDate: string;
-  progress: number;
-  auditId: string;
-  programId: string;
-}
+import { useMemo } from "react";
+import { type AuditAssignment } from "./utils/dataTransformers";
 
 interface QuickActionsProps {
   auditAssignments: AuditAssignment[];
@@ -39,41 +25,50 @@ export default function QuickActions({
 }: QuickActionsProps) {
   const router = useRouter();
 
-  console.log('🔍 QuickActions: Received auditAssignments:', auditAssignments);
-
-  // Filter team leader assignments
-  const teamLeaderAssignments = auditAssignments.filter(
-    assignment => assignment.role === 'TEAM_LEADER'
-  );
-
-  console.log('🔍 QuickActions: Team leader assignments:', teamLeaderAssignments);
-
-  // Filter team member assignments
-  const teamMemberAssignments = auditAssignments.filter(
-    assignment => assignment.role === 'TEAM_MEMBER'
+  // Filter team leader assignments only (since these are the core actions for team leaders)
+  const teamLeaderAssignments = useMemo(() => 
+    auditAssignments.filter(assignment => assignment.role === 'TEAM_LEADER'),
+    [auditAssignments]
   );
 
   const handleScheduleMeeting = (assignment: AuditAssignment) => {
-    console.log('🔍 QuickActions: handleScheduleMeeting called with:', assignment);
     if (onScheduleMeeting) {
-      console.log('🔍 QuickActions: Calling onScheduleMeeting...');
       onScheduleMeeting(assignment);
-    } else {
-      console.log('🔍 QuickActions: onScheduleMeeting is not provided!');
     }
   };
 
-  const handleStartExecution = (assignment: AuditAssignment) => {
-    router.push(`/audits/${assignment.programId}/${assignment.auditId}/execution`);
+  const handleStartOpeningMeeting = (assignment: AuditAssignment) => {
+    router.push(`/audits/${assignment.programId}/${assignment.auditId}/opening-meeting`);
   };
 
-  const handleViewAudit = (assignment: AuditAssignment) => {
-    router.push(`/audits/${assignment.programId}/${assignment.auditId}`);
+  const handleCreateAuditPlan = (assignment: AuditAssignment) => {
+    router.push(`/audits/${assignment.programId}/${assignment.auditId}/create-plan`);
   };
 
-  const handleViewPlanningMeetings = () => {
-    router.push('/auditors/planning-meetings');
+  const handleCreateAuditTimetable = (assignment: AuditAssignment) => {
+    router.push(`/audits/${assignment.programId}/${assignment.auditId}/timetable`);
   };
+
+  // If no team leader assignments, show empty state
+  if (teamLeaderAssignments.length === 0) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Target className="h-5 w-5" />
+            Quick Actions
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="text-center py-8 text-gray-500">
+            <Target className="h-12 w-12 mx-auto mb-4 opacity-50" />
+            <p className="font-medium mb-2">No Team Leader Assignments</p>
+            <p className="text-sm">Quick actions will appear here when you're assigned as a team leader</p>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
     <Card>
@@ -81,230 +76,140 @@ export default function QuickActions({
         <CardTitle className="flex items-center gap-2">
           <Target className="h-5 w-5" />
           Quick Actions
+          <Badge variant="outline" className="ml-2">
+            {teamLeaderAssignments.length} audit{teamLeaderAssignments.length !== 1 ? 's' : ''}
+          </Badge>
         </CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {/* Schedule Meeting - Team Leaders */}
-          {teamLeaderAssignments.length > 0 && (
-            <div className="space-y-3">
-              <div className="flex items-center gap-2">
-                <Calendar className="h-4 w-4 text-blue-600" />
-                <h3 className="font-medium text-sm">Schedule Planning Meeting</h3>
-                <Badge variant="outline" className="text-xs">
-                  {teamLeaderAssignments.length} audits
-                </Badge>
-              </div>
-              <div className="space-y-2">
-                {teamLeaderAssignments.slice(0, 3).map((assignment) => (
-                  <Button
-                    key={assignment.id}
-                    variant="outline"
-                    size="sm"
-                    className="w-full justify-start"
-                    onClick={() => {
-                      console.log('🔍 QuickActions: Button clicked for assignment:', assignment);
-                      handleScheduleMeeting(assignment);
-                    }}
-                  >
-                    <Plus className="h-3 w-3 mr-2" />
-                    {String(assignment.auditNo || '')} - {String(assignment.type || '').replace(/_/g, ' ')}
-                  </Button>
-                ))}
-                {teamLeaderAssignments.length > 3 && (
-                  <p className="text-xs text-gray-500">
-                    +{teamLeaderAssignments.length - 3} more audits
-                  </p>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* Start Execution - Team Leaders */}
-          {teamLeaderAssignments.length > 0 && (
-            <div className="space-y-3">
-              <div className="flex items-center gap-2">
-                <Play className="h-4 w-4 text-green-600" />
-                <h3 className="font-medium text-sm">Start Audit Execution</h3>
-                <Badge variant="outline" className="text-xs">
-                  {teamLeaderAssignments.length} audits
-                </Badge>
-              </div>
-              <div className="space-y-2">
-                {teamLeaderAssignments.slice(0, 3).map((assignment) => (
-                  <Button
-                    key={assignment.id}
-                    variant="outline"
-                    size="sm"
-                    className="w-full justify-start"
-                    onClick={() => handleStartExecution(assignment)}
-                  >
-                    <Play className="h-3 w-3 mr-2" />
-                    {String(assignment.auditNo || '')} - {String(assignment.type || '').replace(/_/g, ' ')}
-                  </Button>
-                ))}
-                {teamLeaderAssignments.length > 3 && (
-                  <p className="text-xs text-gray-500">
-                    +{teamLeaderAssignments.length - 3} more audits
-                  </p>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* View Planning Meetings */}
-          <div className="space-y-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {/* Schedule Planning Meeting */}
+          <div className="space-y-4">
             <div className="flex items-center gap-2">
-              <Users className="h-4 w-4 text-purple-600" />
-              <h3 className="font-medium text-sm">Planning Meetings</h3>
+              <Calendar className="h-5 w-5 text-blue-600" />
+              <h3 className="font-semibold text-base">Schedule Planning Meeting</h3>
             </div>
-            <Button
-              variant="outline"
-              size="sm"
-              className="w-full justify-start"
-              onClick={handleViewPlanningMeetings}
-            >
-              <Calendar className="h-3 w-3 mr-2" />
-              View All Meetings
-            </Button>
+            <div className="space-y-2">
+              {teamLeaderAssignments.slice(0, 3).map((assignment) => (
+                <Button
+                  key={`schedule-${assignment.id}`}
+                  variant="outline"
+                  size="sm"
+                  className="w-full justify-start h-10"
+                  onClick={() => handleScheduleMeeting(assignment)}
+                >
+                  <Plus className="h-4 w-4 mr-2" />
+                  <div className="text-left">
+                    <div className="font-medium">{assignment.auditNo}</div>
+                    <div className="text-xs text-gray-500">
+                      {assignment.type.replace(/_/g, ' ')}
+                    </div>
+                  </div>
+                </Button>
+              ))}
+              {teamLeaderAssignments.length > 3 && (
+                <p className="text-xs text-gray-500 text-center">
+                  +{teamLeaderAssignments.length - 3} more audit{teamLeaderAssignments.length - 3 !== 1 ? 's' : ''}
+                </p>
+              )}
+            </div>
           </div>
 
-          {/* View Audit Details */}
-          {auditAssignments.length > 0 && (
-            <div className="space-y-3">
-              <div className="flex items-center gap-2">
-                <FileText className="h-4 w-4 text-orange-600" />
-                <h3 className="font-medium text-sm">View Audit Details</h3>
-                <Badge variant="outline" className="text-xs">
-                  {auditAssignments.length} total
-                </Badge>
-              </div>
-              <div className="space-y-2">
-                {auditAssignments.slice(0, 3).map((assignment) => (
-                  <Button
-                    key={assignment.id}
-                    variant="outline"
-                    size="sm"
-                    className="w-full justify-start"
-                    onClick={() => handleViewAudit(assignment)}
-                  >
-                    <FileText className="h-3 w-3 mr-2" />
-                    {String(assignment.auditNo || '')} - {String(assignment.type || '').replace(/_/g, ' ')}
-                  </Button>
-                ))}
-                {auditAssignments.length > 3 && (
-                  <p className="text-xs text-gray-500">
-                    +{auditAssignments.length - 3} more audits
-                  </p>
-                )}
-              </div>
+          {/* Start Opening Meeting */}
+          <div className="space-y-4">
+            <div className="flex items-center gap-2">
+              <Play className="h-5 w-5 text-green-600" />
+              <h3 className="font-semibold text-base">Start Opening Meeting</h3>
             </div>
-          )}
+            <div className="space-y-2">
+              {teamLeaderAssignments.slice(0, 3).map((assignment) => (
+                <Button
+                  key={`opening-${assignment.id}`}
+                  variant="outline"
+                  size="sm"
+                  className="w-full justify-start h-10"
+                  onClick={() => handleStartOpeningMeeting(assignment)}
+                >
+                  <Play className="h-4 w-4 mr-2" />
+                  <div className="text-left">
+                    <div className="font-medium">{assignment.auditNo}</div>
+                    <div className="text-xs text-gray-500">
+                      {assignment.type.replace(/_/g, ' ')}
+                    </div>
+                  </div>
+                </Button>
+              ))}
+              {teamLeaderAssignments.length > 3 && (
+                <p className="text-xs text-gray-500 text-center">
+                  +{teamLeaderAssignments.length - 3} more audit{teamLeaderAssignments.length - 3 !== 1 ? 's' : ''}
+                </p>
+              )}
+            </div>
+          </div>
 
-          {/* Create Audit Plan - Team Leaders */}
-          {teamLeaderAssignments.length > 0 && (
-            <div className="space-y-3">
-              <div className="flex items-center gap-2">
-                <Plus className="h-4 w-4 text-indigo-600" />
-                <h3 className="font-medium text-sm">Create Audit Plan</h3>
-                <Badge variant="outline" className="text-xs">
-                  {teamLeaderAssignments.length} audits
-                </Badge>
-              </div>
-              <div className="space-y-2">
-                {teamLeaderAssignments.slice(0, 3).map((assignment) => (
-                  <Button
-                    key={assignment.id + "-create-plan"}
-                    variant="outline"
-                    size="sm"
-                    className="w-full justify-start"
-                    onClick={() => router.push(`/audits/${assignment.programId}/${assignment.auditId}/create-plan`)}
-                  >
-                    <Plus className="h-3 w-3 mr-2" />
-                    {String(assignment.auditNo || '')} - {String(assignment.type || '').replace(/_/g, ' ')}
-                  </Button>
-                ))}
-                {teamLeaderAssignments.length > 3 && (
-                  <p className="text-xs text-gray-500">
-                    +{teamLeaderAssignments.length - 3} more audits
-                  </p>
-                )}
-              </div>
+          {/* Create Audit Plan */}
+          <div className="space-y-4">
+            <div className="flex items-center gap-2">
+              <Plus className="h-5 w-5 text-indigo-600" />
+              <h3 className="font-semibold text-base">Create Audit Plan</h3>
             </div>
-          )}
+            <div className="space-y-2">
+              {teamLeaderAssignments.slice(0, 3).map((assignment) => (
+                <Button
+                  key={`plan-${assignment.id}`}
+                  variant="outline"
+                  size="sm"
+                  className="w-full justify-start h-10"
+                  onClick={() => handleCreateAuditPlan(assignment)}
+                >
+                  <Plus className="h-4 w-4 mr-2" />
+                  <div className="text-left">
+                    <div className="font-medium">{assignment.auditNo}</div>
+                    <div className="text-xs text-gray-500">
+                      {assignment.type.replace(/_/g, ' ')}
+                    </div>
+                  </div>
+                </Button>
+              ))}
+              {teamLeaderAssignments.length > 3 && (
+                <p className="text-xs text-gray-500 text-center">
+                  +{teamLeaderAssignments.length - 3} more audit{teamLeaderAssignments.length - 3 !== 1 ? 's' : ''}
+                </p>
+              )}
+            </div>
+          </div>
 
-          {/* Create Audit Timetable - Team Leaders */}
-          {teamLeaderAssignments.length > 0 && (
-            <div className="space-y-3">
-              <div className="flex items-center gap-2">
-                <Calendar className="h-4 w-4 text-indigo-600" />
-                <h3 className="font-medium text-sm">Create Audit Timetable</h3>
-                <Badge variant="outline" className="text-xs">
-                  {teamLeaderAssignments.length} audits
-                </Badge>
-              </div>
-              <div className="space-y-2">
-                {teamLeaderAssignments.slice(0, 3).map((assignment) => (
-                  <Button
-                    key={assignment.id + '-timetable'}
-                    variant="outline"
-                    size="sm"
-                    className="w-full justify-start"
-                    onClick={() => router.push(`/audits/${assignment.programId}/${assignment.auditId}/timetable`)}
-                  >
-                    <Calendar className="h-3 w-3 mr-2" />
-                    {String(assignment.auditNo || '')} - {String(assignment.type || '').replace(/_/g, ' ')}
-                  </Button>
-                ))}
-                {teamLeaderAssignments.length > 3 && (
-                  <p className="text-xs text-gray-500">
-                    +{teamLeaderAssignments.length - 3} more audits
-                  </p>
-                )}
-              </div>
+          {/* Create Audit Timetable */}
+          <div className="space-y-4">
+            <div className="flex items-center gap-2">
+              <Clock className="h-5 w-5 text-orange-600" />
+              <h3 className="font-semibold text-base">Create Audit Timetable</h3>
             </div>
-          )}
-
-          {/* Start Opening Meeting - Team Leaders */}
-          {teamLeaderAssignments.length > 0 && (
-            <div className="space-y-3">
-              <div className="flex items-center gap-2">
-                <Play className="h-4 w-4 text-indigo-600" />
-                <h3 className="font-medium text-sm">Start Opening Meeting</h3>
-                <Badge variant="outline" className="text-xs">
-                  {teamLeaderAssignments.length} audits
-                </Badge>
-              </div>
-              <div className="space-y-2">
-                {teamLeaderAssignments.slice(0, 3).map((assignment) => (
-                  <Button
-                    key={assignment.id + '-opening'}
-                    variant="outline"
-                    size="sm"
-                    className="w-full justify-start"
-                    onClick={() => router.push(`/audits/${assignment.programId}/${assignment.auditId}/opening-meeting`)}
-                  >
-                    <Play className="h-3 w-3 mr-2" />
-                    {String(assignment.auditNo || '')} - {String(assignment.type || '').replace(/_/g, ' ')}
-                  </Button>
-                ))}
-                {teamLeaderAssignments.length > 3 && (
-                  <p className="text-xs text-gray-500">
-                    +{teamLeaderAssignments.length - 3} more audits
-                  </p>
-                )}
-              </div>
+            <div className="space-y-2">
+              {teamLeaderAssignments.slice(0, 3).map((assignment) => (
+                <Button
+                  key={`timetable-${assignment.id}`}
+                  variant="outline"
+                  size="sm"
+                  className="w-full justify-start h-10"
+                  onClick={() => handleCreateAuditTimetable(assignment)}
+                >
+                  <Clock className="h-4 w-4 mr-2" />
+                  <div className="text-left">
+                    <div className="font-medium">{assignment.auditNo}</div>
+                    <div className="text-xs text-gray-500">
+                      {assignment.type.replace(/_/g, ' ')}
+                    </div>
+                  </div>
+                </Button>
+              ))}
+              {teamLeaderAssignments.length > 3 && (
+                <p className="text-xs text-gray-500 text-center">
+                  +{teamLeaderAssignments.length - 3} more audit{teamLeaderAssignments.length - 3 !== 1 ? 's' : ''}
+                </p>
+              )}
             </div>
-          )}
-
-          {/* No Assignments */}
-          {auditAssignments.length === 0 && (
-            <div className="col-span-full text-center py-8 text-gray-500">
-              <Target className="h-12 w-12 mx-auto mb-4 opacity-50" />
-              <p>No audit assignments found</p>
-              <p className="text-sm">You'll see quick actions here once you're assigned to audits</p>
-            </div>
-          )}
+          </div>
         </div>
       </CardContent>
     </Card>

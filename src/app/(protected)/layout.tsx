@@ -13,6 +13,7 @@ import NextTopLoader from "nextjs-toploader";
 import type { PropsWithChildren } from "react";
 import { Providers } from "../../providers";
 import ProtectedRoute from "./ProtectedRoute";
+import SessionManager from "@/components/Auth/SessionManager";
 
 export const metadata: Metadata = {
   title: {
@@ -48,6 +49,7 @@ export default function RootLayout({ children }: PropsWithChildren) {
             </main>
           </div>
         </div>
+        <SessionManager />
       </ProtectedRoute>
     </Providers>
   );

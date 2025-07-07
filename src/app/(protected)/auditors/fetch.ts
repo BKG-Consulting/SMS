@@ -1,20 +1,111 @@
 const API_BASE_URL = "https://auth-mfby.onrender.com/api";
 
+// Request deduplication cache
+const pendingRequests = new Map<string, Promise<any>>();
+
+// Retry configuration
+const RETRY_CONFIG = {
+  maxRetries: 3,
+  baseDelay: 1000,
+  maxDelay: 10000,
+};
+
+// Helper to generate request key for deduplication
+const getRequestKey = (url: string, options: RequestInit) => {
+  return `${url}_${JSON.stringify(options)}`;
+};
+
+// Helper to calculate exponential backoff delay
+const calculateDelay = (attempt: number) => {
+  const delay = RETRY_CONFIG.baseDelay * Math.pow(2, attempt);
+  return Math.min(delay, RETRY_CONFIG.maxDelay);
+};
+
+// Enhanced fetch with retry logic
+async function fetchWithRetry(url: string, options: RequestInit, retryCount = 0): Promise<Response> {
+  try {
+    const response = await fetch(url, options);
+    
+    // If successful, return immediately
+    if (response.ok) {
+      return response;
+    }
+    
+    // If we've exhausted retries, throw the error
+    if (retryCount >= RETRY_CONFIG.maxRetries) {
+      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+    }
+    
+    // Don't retry on client errors (4xx) except for 429 (rate limit)
+    if (response.status >= 400 && response.status < 500 && response.status !== 429) {
+      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+    }
+    
+    // Wait before retrying
+    await new Promise(resolve => setTimeout(resolve, calculateDelay(retryCount)));
+    
+    // Retry the request
+    return fetchWithRetry(url, options, retryCount + 1);
+  } catch (error) {
+    // If we've exhausted retries, throw the error
+    if (retryCount >= RETRY_CONFIG.maxRetries) {
+      throw error;
+    }
+    
+    // Wait before retrying network errors
+    await new Promise(resolve => setTimeout(resolve, calculateDelay(retryCount)));
+    
+    // Retry the request
+    return fetchWithRetry(url, options, retryCount + 1);
+  }
+}
+
+// Generic fetch wrapper with deduplication
+async function fetchWithDeduplication(url: string, options: RequestInit): Promise<any> {
+  const requestKey = getRequestKey(url, options);
+  
+  // If there's already a pending request for this key, return it
+  if (pendingRequests.has(requestKey)) {
+    return pendingRequests.get(requestKey);
+  }
+  
+  // Create new request promise
+  const requestPromise = fetchWithRetry(url, options)
+    .then(async (response) => {
+      const text = await response.text();
+      
+      // Try to parse as JSON, fallback to text
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch {
+        throw new Error(`Invalid JSON response: ${text.slice(0, 200)}`);
+      }
+      
+      if (!data.success && data.message) {
+        throw new Error(data.message);
+      }
+      
+      return data;
+    })
+    .finally(() => {
+      // Clean up the pending request
+      pendingRequests.delete(requestKey);
+    });
+  
+  // Store the pending request
+  pendingRequests.set(requestKey, requestPromise);
+  
+  return requestPromise;
+}
+
 export async function getAuditorDashboardData(token: string) {
   try {
-    const res = await fetch(`${API_BASE_URL}/dashboard/auditor`, {
+    const data = await fetchWithDeduplication(`${API_BASE_URL}/dashboard/auditor`, {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
     });
 
-    if (!res.ok) {
-      const text = await res.text();
-      console.error(`Failed to fetch auditor dashboard data: ${res.status} ${text.slice(0, 200)}`);
-      return getDefaultAuditorData();
-    }
-
-    const data = await res.json();
-    
     if (!data.success || !data.data) {
       console.error('Invalid response format from auditor dashboard API');
       return getDefaultAuditorData();
@@ -29,13 +120,11 @@ export async function getAuditorDashboardData(token: string) {
 
 export async function getAuditorAssignments(token: string) {
   try {
-    const res = await fetch(`${API_BASE_URL}/dashboard/auditor/assignments`, {
+    const data = await fetchWithDeduplication(`${API_BASE_URL}/dashboard/auditor/assignments`, {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
     });
 
-    if (!res.ok) throw new Error("Failed to fetch auditor assignments");
-    const data = await res.json();
     return data.data || [];
   } catch (error) {
     console.error('Error fetching auditor assignments:', error);
@@ -45,13 +134,11 @@ export async function getAuditorAssignments(token: string) {
 
 export async function getAuditorFindings(token: string) {
   try {
-    const res = await fetch(`${API_BASE_URL}/dashboard/auditor/findings`, {
+    const data = await fetchWithDeduplication(`${API_BASE_URL}/dashboard/auditor/findings`, {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
     });
 
-    if (!res.ok) throw new Error("Failed to fetch auditor findings");
-    const data = await res.json();
     return data.data || [];
   } catch (error) {
     console.error('Error fetching auditor findings:', error);
@@ -61,13 +148,11 @@ export async function getAuditorFindings(token: string) {
 
 export async function getAuditorCorrectiveActions(token: string) {
   try {
-    const res = await fetch(`${API_BASE_URL}/dashboard/auditor/corrective-actions`, {
+    const data = await fetchWithDeduplication(`${API_BASE_URL}/dashboard/auditor/corrective-actions`, {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
     });
 
-    if (!res.ok) throw new Error("Failed to fetch auditor corrective actions");
-    const data = await res.json();
     return data.data || [];
   } catch (error) {
     console.error('Error fetching auditor corrective actions:', error);
@@ -77,13 +162,11 @@ export async function getAuditorCorrectiveActions(token: string) {
 
 export async function getAuditorChecklists(token: string) {
   try {
-    const res = await fetch(`${API_BASE_URL}/dashboard/auditor/checklists`, {
+    const data = await fetchWithDeduplication(`${API_BASE_URL}/dashboard/auditor/checklists`, {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
     });
 
-    if (!res.ok) throw new Error("Failed to fetch auditor checklists");
-    const data = await res.json();
     return data.data || [];
   } catch (error) {
     console.error('Error fetching auditor checklists:', error);
@@ -93,18 +176,13 @@ export async function getAuditorChecklists(token: string) {
 
 export async function getAuditorPlanningMeetings(token: string) {
   try {
-    const response = await fetch(`${API_BASE_URL}/auditor/planning-meetings`, {
+    const data = await fetchWithDeduplication(`${API_BASE_URL}/auditor/planning-meetings`, {
       headers: {
         'Authorization': `Bearer ${token}`,
         'Content-Type': 'application/json',
       },
     });
 
-    if (!response.ok) {
-      throw new Error('Failed to fetch planning meetings');
-    }
-
-    const data = await response.json();
     return data.meetings || [];
   } catch (error) {
     console.error('Error fetching planning meetings:', error);

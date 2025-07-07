@@ -3,6 +3,7 @@
 import { SidebarProvider } from "@/components/Layouts/sidebar/sidebar-context";
 import { ThemeProvider } from "next-themes";
 import { AuthProvider } from "@/context/auth-context";
+import { SessionProvider } from "@/context/session-context";
 import { SocketProvider } from "@/context/SocketContext";
 import { useAuthStore } from "@/store/authStore";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -23,7 +24,9 @@ export function Providers({ children }: { readonly children: React.ReactNode }) 
   return (
     <ThemeProvider defaultTheme="light" attribute="class">
       <AuthProvider>
-        <InnerProviders>{children}</InnerProviders>
+        <SessionProvider>
+          <InnerProviders>{children}</InnerProviders>
+        </SessionProvider>
       </AuthProvider>
     </ThemeProvider>
   );

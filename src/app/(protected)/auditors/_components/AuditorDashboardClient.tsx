@@ -1,20 +1,22 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { useRouter } from "next/navigation";
-
 
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {  
   Settings, 
   Loader2,  
+  RefreshCw,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuthStore } from "@/store/authStore";
 
 import { useMeetingsStore } from '@/store/meetingsStore';
 import { useAuditorDashboardData } from "./hooks/useAuditorDashboardData";
+import { transformDashboardData, type AuditAssignment, type PlanningMeeting, type Finding, type CorrectiveAction, type Checklist } from "./utils/dataTransformers";
+import { subscribeToDashboardRefresh } from "./hooks/useAuditorDashboardData";
 
 import { usePlanningMeetingsData } from "./hooks/usePlanningMeetingsData";
 import { useFindingsData } from "./hooks/useFindingsData";
@@ -41,46 +43,6 @@ interface AuditorDashboardClientProps {
   selectedTimeFrame: string;
 }
 
-// Helper to map backend auditAssignments to flat AuditAssignment shape
-function mapAuditAssignments(rawAssignments: any[], auditPlans: any[] = []): any[] {
-  return (rawAssignments || []).map((item: any) => {
-    const audit = item.audit || {};
-    const auditProgram = audit.auditProgram || {};
-    // Try to find a related auditPlan for this audit assignment
-    const plan = auditPlans.find((p: any) => p.audit && p.audit.auditNo === audit.auditNo);
-    return {
-      id: item.id,
-      auditId: item.auditId ?? '',
-      programId: auditProgram.id ?? '',
-      role: item.role ?? '',
-      status: item.status ?? '',
-      auditNo: String(audit.auditNo ?? ''),
-      type: audit.type ?? '',
-      programTitle: auditProgram.title ?? '',
-      programStatus: auditProgram.status ?? '',
-      auditStatus: audit.status ?? '',
-      startDate: audit.auditDateFrom ?? '',
-      endDate: audit.auditDateTo ?? '',
-      progress: plan ? calculatePlanProgress(plan) : calculateAuditProgress(audit),
-      teamMembers: audit.teamMembers ?? [],
-      teamLeaderAppointmentDate: item.teamLeaderAppointmentDate ?? '',
-      teamMemberAppointmentDate: item.teamMemberAppointmentDate ?? '',
-      appointedAt: item.appointedAt ?? '',
-      responseAt: item.responseAt ?? '',
-      declineReason: item.declineReason ?? '',
-      criteria: item.criteria ?? [],
-      objectives: item.objectives ?? [],
-      methods: item.methods ?? [],
-      scope: item.scope ?? [],
-      notes: item.notes ?? '',
-      requirements: item.requirements ?? '',
-      timetable: item.timetable ?? null,
-      createdAt: item.createdAt ?? '',
-      updatedAt: item.updatedAt ?? '',
-    };
-  });
-}
-
 export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDashboardClientProps) {
   const router = useRouter();
   const { user: currentUser, accessToken, isAuthenticated, hydrated } = useAuthStore();
@@ -88,128 +50,140 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
   // UI State management
   const [activeTab, setActiveTab] = useState("overview");
   const [showMeetingModal, setShowMeetingModal] = useState(false);
-  const [selectedAuditAssignment, setSelectedAuditAssignment] = useState<any>(null);
+  const [selectedAuditAssignment, setSelectedAuditAssignment] = useState<AuditAssignment | null>(null);
   const { setMeetings } = useMeetingsStore();
 
-  // Use custom hook for dashboard data
-  const { data: dashboardData, isLoading, error, reload } = useAuditorDashboardData(
+  // Use optimized hook for dashboard data
+  const { data: rawDashboardData, isLoading, error, reload, isStale } = useAuditorDashboardData(
     accessToken || '',
     hydrated,
     isAuthenticated,
     selectedTimeFrame
   );
 
-  // Log dashboard data for inspection
-  useEffect(() => {
-    if (dashboardData) {
-      // eslint-disable-next-line no-console
-      console.log('Auditor Dashboard Data:', dashboardData);
-    }
-  }, [dashboardData]);
+  // Transform data using memoized transformer
+  const dashboardData = useMemo(() => {
+    return transformDashboardData(rawDashboardData);
+  }, [rawDashboardData]);
 
-  // Map audit assignments to flat structure for QuickActions and AuditAssignmentsSection
-  const auditAssignments = mapAuditAssignments(dashboardData?.auditAssignments, dashboardData?.auditPlans);
+  // Memoized derived data to prevent unnecessary recalculations
+  const auditAssignments = useMemo(() => 
+    dashboardData?.auditAssignments || [], 
+    [dashboardData?.auditAssignments]
+  );
 
-  // Map planning meetings to include programId, auditId, auditNo, and programTitle at the top level
-  const planningMeetings = (dashboardData?.planningMeetings || []).map((meeting: any) => {
-    const mapped = {
-      ...meeting,
-      programId: meeting.programId || meeting.audit?.auditProgramId || meeting.audit?.auditProgram?.id || '',
-      auditId: meeting.auditId || meeting.audit?.id || '',
-      auditNo: meeting.auditNo || meeting.audit?.auditNo || '',
-      programTitle: meeting.programTitle || meeting.audit?.auditProgram?.title || '',
-    };
-    // eslint-disable-next-line no-console
-    console.log('DEBUG mapped planning meeting:', mapped, 'RAW:', meeting);
-    return mapped;
-  });
+  const planningMeetings = useMemo(() => 
+    dashboardData?.planningMeetings || [], 
+    [dashboardData?.planningMeetings]
+  );
 
-  // Use hook to transform findings
-  const findings = useFindingsData(dashboardData?.findings);
+  const findings = useMemo(() => 
+    dashboardData?.findings || [], 
+    [dashboardData?.findings]
+  );
 
-  // Event handlers
-  const handleCreateMeeting = (auditAssignment: any) => {
+  const correctiveActions = useMemo(() => 
+    dashboardData?.correctiveActions || [], 
+    [dashboardData?.correctiveActions]
+  );
+
+  const checklists = useMemo(() => 
+    dashboardData?.checklists || [], 
+    [dashboardData?.checklists]
+  );
+
+  const notifications = useMemo(() => 
+    dashboardData?.notifications || [], 
+    [dashboardData?.notifications]
+  );
+
+  // Optimized event handlers using useCallback
+  const handleCreateMeeting = useCallback((auditAssignment: AuditAssignment) => {
     setSelectedAuditAssignment(auditAssignment);
     setShowMeetingModal(true);
-  };
+  }, []);
 
-
-
-  const handleCreateFinding = () => {
+  const handleCreateFinding = useCallback(() => {
     toast.info("Create finding functionality");
-    // router.push("/audits/findings/create");
-  };
+  }, []);
 
-  const handleCreateAction = () => {
+  const handleCreateAction = useCallback(() => {
     toast.info("Create action functionality");
-    // router.push("/audits/actions/create");
-  };
+  }, []);
 
-  const handleCreateChecklist = () => {
+  const handleCreateChecklist = useCallback(() => {
     router.push("/auditors/checklists");
-  };
+  }, [router]);
 
-  const handleViewAudit = (auditId: string) => {
+  const handleViewAudit = useCallback((auditId: string) => {
     router.push(`/audits/${auditId}`);
-  };
+  }, [router]);
 
-
-
-  const handleViewFinding = (findingId: string) => {
+  const handleViewFinding = useCallback((findingId: string) => {
     router.push(`/audits/findings/${findingId}`);
-  };
+  }, [router]);
 
-  const handleViewAction = (actionId: string) => {
+  const handleViewAction = useCallback((actionId: string) => {
     router.push(`/audits/actions/${actionId}`);
-  };
+  }, [router]);
 
-  const handleViewChecklist = (checklistId: string) => {
+  const handleViewChecklist = useCallback((checklistId: string) => {
     router.push(`/auditors/checklists?checklistId=${checklistId}`);
-  };
+  }, [router]);
 
-  const handleMarkAsRead = (notificationId: string) => {
+  const handleMarkAsRead = useCallback((notificationId: string) => {
     // Implementation needed
-  };
+    toast.info("Mark as read functionality");
+  }, []);
 
-  const handleViewNotification = (notification: any) => {
+  const handleViewNotification = useCallback((notification: any) => {
     if (notification.link) {
       router.push(notification.link);
     }
-  };
+  }, [router]);
 
-  const correctiveActions = dashboardData?.correctiveActions?.map((action: any) => ({
-    id: action.id,
-    title: action.title,
-    actionType: action.actionType,
-    priority: action.priority,
-    status: action.status,
-    progress: action.progress,
-    dueDate: action.dueDate,
-    assignedTo: action.assignedTo ? `${action.assignedTo.firstName} ${action.assignedTo.lastName}` : 'Unassigned',
-    auditNo: String(action.auditPlan.audit.auditNo || ''),
-    description: action.description,
-    nonConformity: action.nonConformity?.title
-  })) || [];
+  const handleRefresh = useCallback(() => {
+    reload();
+    toast.success("Dashboard refreshed");
+  }, [reload]);
 
-  const checklists = dashboardData?.checklists?.map((checklist: any) => ({
-    id: checklist.id,
-    title: checklist.title,
-    type: checklist.type,
-    status: checklist.status,
-    auditNo: String(checklist.auditPlan?.audit?.auditNo || ''),
-    totalItems: checklist.items?.length || 0,
-    completedItems: checklist.items?.filter((item: any) => item.completed).length || 0,
-    progress: checklist.items?.length > 0 ? 
-      Math.round((checklist.items.filter((item: any) => item.completed).length / checklist.items.length) * 100) : 0,
-    auditPlanId: checklist.auditPlan?.id || '',
-    auditId: checklist.auditPlan?.audit?.id || '',
-    programId: checklist.auditPlan?.audit?.auditProgramId || checklist.auditPlan?.audit?.auditProgram?.id || ''
-  })) || [];
+  // Handle meeting creation success
+  const handleMeetingCreated = useCallback(() => {
+    setShowMeetingModal(false);
+    setSelectedAuditAssignment(null);
+    reload();
+    toast.success("Planning meeting scheduled successfully!");
+  }, [reload]);
 
-  const [notifications, setNotifications] = useState<any[]>([]);
+  // Auto-refresh when component becomes visible again (e.g., when navigating back from planning meetings)
   useEffect(() => {
-    setNotifications(dashboardData?.notifications || []);
-  }, [dashboardData?.notifications]);
+    const handleVisibilityChange = () => {
+      if (!document.hidden && isStale) {
+        reload();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [isStale, reload]);
+
+  // Also refresh when the component mounts if data is stale
+  useEffect(() => {
+    if (isStale && !isLoading) {
+      reload();
+    }
+  }, [isStale, isLoading, reload]);
+
+  // Subscribe to dashboard refresh events
+  useEffect(() => {
+    const unsubscribe = subscribeToDashboardRefresh(() => {
+      reload();
+    });
+    
+    return unsubscribe;
+  }, [reload]);
 
   if (!hydrated) {
     return (
@@ -232,7 +206,13 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
   if (error) {
     return (
       <div className="flex items-center justify-center h-[calc(100vh-200px)]">
-        <span className="text-red-500">Failed to load dashboard data.</span>
+        <div className="text-center">
+          <span className="text-red-500 block mb-4">Failed to load dashboard data.</span>
+          <Button onClick={handleRefresh} variant="outline">
+            <RefreshCw className="h-4 w-4 mr-2" />
+            Retry
+          </Button>
+        </div>
       </div>
     );
   }
@@ -245,11 +225,24 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
           <p className="text-gray-600 dark:text-gray-400">
             Welcome back, {currentUser?.firstName} {currentUser?.lastName}
           </p>
+          {isStale && (
+            <p className="text-sm text-yellow-600 mt-1">
+              Showing cached data. Click refresh to get latest updates.
+            </p>
+          )}
         </div>
         <div className="flex items-center gap-2">
           <Badge variant="outline">
             {selectedTimeFrame}
           </Badge>
+          <Button 
+            variant="outline" 
+            size="sm" 
+            onClick={handleRefresh}
+            disabled={isLoading}
+          >
+            <RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
+          </Button>
           <Button variant="outline" size="sm">
             <Settings className="h-4 w-4" />
           </Button>
@@ -266,7 +259,11 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
       <PlanningMeetingsSection
         meetings={planningMeetings.slice(0, 3)}
         auditAssignments={auditAssignments}
-        onCreateMeeting={() => handleCreateMeeting(null)}
+        onCreateMeeting={() => {
+          // For general meeting creation, we don't have a specific audit assignment
+          // This will be handled by the planning meetings page
+          router.push('/auditors/planning-meetings');
+        }}
       />
 
       {/* Audit Assignments */}
@@ -281,21 +278,14 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
       )}
 
       {/* Quick Schedule Meeting Modal */}
-      {(() => {
-        return showMeetingModal && selectedAuditAssignment && (
-          <QuickScheduleMeeting
-            auditAssignment={selectedAuditAssignment}
-            accessToken={accessToken || ''}
-            autoOpen={true}
-            onMeetingCreated={() => {
-              setShowMeetingModal(false);
-              setSelectedAuditAssignment(null);
-              reload(); // Refresh data
-              toast.success("Planning meeting scheduled successfully!");
-            }}
-          />
-        );
-      })()}
+      {showMeetingModal && selectedAuditAssignment && (
+        <QuickScheduleMeeting
+          auditAssignment={selectedAuditAssignment}
+          accessToken={accessToken || ''}
+          autoOpen={true}
+          onMeetingCreated={handleMeetingCreated}
+        />
+      )}
 
       {/* Findings and Non-Conformities */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useAuditStore, isCacheValid, selectPrograms, selectProgramsLoading, selectProgramsError } from '@/store/auditStore';
 import { auditProgramService, CreateAuditProgramData } from '@/api/auditProgramService';
 import { useAuthStore } from '@/store/authStore';
@@ -22,17 +22,21 @@ export const useAuditPrograms = () => {
     invalidateProgramsCache
   } = useAuditStore();
 
+  // Use ref to track if we're currently fetching to prevent multiple simultaneous requests
+  const isFetchingRef = useRef(false);
+
   // Fetch programs with caching
   const fetchPrograms = useCallback(async (force = false) => {
-    if (!accessToken) return;
+    if (!accessToken || isFetchingRef.current) return;
 
     const cacheValid = isCacheValid(programsLastFetched);
-    if (!force && cacheValid && programs.length > 0) {
+    if (!force && cacheValid) {
       console.debug('[useAuditPrograms] Using cached programs');
       return;
     }
 
     try {
+      isFetchingRef.current = true;
       setProgramsLoading(true);
       setProgramsError(null);
       
@@ -49,8 +53,9 @@ export const useAuditPrograms = () => {
       console.error('Error fetching audit programs:', error);
     } finally {
       setProgramsLoading(false);
+      isFetchingRef.current = false;
     }
-  }, [accessToken, programsLastFetched, programs.length, setPrograms, setProgramsLoading, setProgramsError]);
+  }, [accessToken, programsLastFetched, setPrograms, setProgramsLoading, setProgramsError]);
 
   // Create new audit program with optimistic update
   const createProgram = useCallback(async (data: CreateAuditProgramData) => {
@@ -270,8 +275,41 @@ export const useAuditPrograms = () => {
 
   // Auto-fetch on mount
   useEffect(() => {
-    fetchPrograms();
-  }, [fetchPrograms]);
+    if (accessToken) {
+      const doFetch = async () => {
+        if (isFetchingRef.current) return;
+
+        const cacheValid = isCacheValid(programsLastFetched);
+        if (cacheValid) {
+          console.debug('[useAuditPrograms] Using cached programs');
+          return;
+        }
+
+        try {
+          isFetchingRef.current = true;
+          setProgramsLoading(true);
+          setProgramsError(null);
+          
+          const response = await auditProgramService.getAuditPrograms({
+            includeAudits: true,
+            includeCreator: true
+          });
+          
+          setPrograms(response.auditPrograms);
+        } catch (error: any) {
+          const errorMessage = error.response?.data?.message || "Failed to fetch audit programs";
+          setProgramsError(errorMessage);
+          toast.error(errorMessage);
+          console.error('Error fetching audit programs:', error);
+        } finally {
+          setProgramsLoading(false);
+          isFetchingRef.current = false;
+        }
+      };
+
+      doFetch();
+    }
+  }, [accessToken, programsLastFetched, setPrograms, setProgramsLoading, setProgramsError]);
 
   return {
     programs,
