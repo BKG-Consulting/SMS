@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import { OverviewCardsGroup } from "./_components/overview-cards";
 import { RecentTenantsCard } from "./_components/recent-tenants-card";
 import { OverviewCardsSkeleton } from "./_components/overview-cards/skeleton";
-import { RegionLabels } from "./_components/region-labels";
+
 import { ErrorBoundary } from "./_components/error-boundary";
 
 type PropsType = {
@@ -46,7 +46,6 @@ export default async function Home({ searchParams }: PropsType) {
           timeFrame={extractTimeFrame("used_devices")?.split(":")[1]}
         />
 
-        <RegionLabels />
 
         <Suspense fallback={null}>
           <RecentTenantsCard />

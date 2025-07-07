@@ -228,15 +228,12 @@ export const useAuditPlanStore = create<AuditPlanStoreState>()(
         // Submit audit plan
         submitPlan: async (auditId: string, accessToken: string) => {
           const { formData, validateForm } = get();
-          
           if (!validateForm()) {
             throw new Error('Please fix validation errors before submitting');
           }
-          
           set({ isSubmitting: true });
-          
           try {
-            await createAuditPlan(auditId, {
+            const auditPlan = await createAuditPlan(auditId, {
               title: formData.title || `Audit Plan for ${get().context?.audit?.auditNo}`,
               description: formData.description,
               objectives: formData.objectives.filter(obj => obj.trim()),
@@ -249,15 +246,13 @@ export const useAuditPlanStore = create<AuditPlanStoreState>()(
               requirements: formData.requirements,
               timetable: formData.timetable
             }, accessToken);
-            
             // Clear draft after successful submission
             get().clearDraft(auditId);
-            
             set({
               isSubmitting: false,
               isDirty: false
             });
-            
+            return auditPlan;
           } catch (error) {
             set({ isSubmitting: false });
             throw error;

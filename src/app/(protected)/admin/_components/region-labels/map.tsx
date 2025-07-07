@@ -24,54 +24,58 @@ export default function Map({ data = [] }: MapProps) {
       regionData[regionId] = item.tenantCount;
     });
 
-    // Initialize the map
-    mapRef.current = new jsVectorMap({
-      selector: "#kenyaMap",
-      map: "kenya_counties",
-      zoomButtons: true,
-      regionStyle: {
-        initial: {
-          fill: "#C8D0D8",
-          stroke: "#ffffff",
-          strokeWidth: 1,
-        },
-        hover: {
-          fillOpacity: 1,
-          fill: "#3056D3",
-        },
-      },
-      regionLabelStyle: {
-        initial: {
-          fontWeight: "semibold",
-          fill: "#333",
-          fontSize: "10px",
-        },
-        hover: {
-          cursor: "pointer",
-          fill: "#fff",
-        },
-      },
-      series: {
-        regions: [{
-          values: regionData,
-          scale: ["#C8D0D8", "#E8F0FE", "#C7D3FF", "#9BA9FF", "#3056D3"],
-          normalizeFunction: "polynomial"
-        }]
-      },
-      onRegionTipShow: function(e: any, el: any, code: string) {
-        const countyName = el.getAttribute('data-name') || code.replace(/_/g, ' ');
-        const tenantCount = regionData[code] || 0;
-        el.innerHTML = `${countyName}: ${tenantCount} tenants`;
-      },
-      labels: {
-        regions: {
-          render(code: string) {
-            const countyName = code.replace(/_/g, ' ');
-            return countyName.length > 8 ? countyName.substring(0, 8) + '...' : countyName;
+    // Initialize the map only if the element exists
+    const mapElement = document.getElementById("kenyaMap");
+    if (mapElement) {
+      mapRef.current = new jsVectorMap({
+        selector: "#kenyaMap",
+        container: mapElement,
+        map: "kenya_counties",
+        zoomButtons: true,
+        regionStyle: {
+          initial: {
+            fill: "#C8D0D8",
+            stroke: "#ffffff",
+            strokeWidth: 1,
+          },
+          hover: {
+            fillOpacity: 1,
+            fill: "#3056D3",
           },
         },
-      },
-    });
+        regionLabelStyle: {
+          initial: {
+            fontWeight: "semibold",
+            fill: "#333",
+            fontSize: "10px",
+          },
+          hover: {
+            cursor: "pointer",
+            fill: "#fff",
+          },
+        },
+        series: {
+          regions: [{
+            values: regionData,
+            scale: ["#C8D0D8", "#E8F0FE", "#C7D3FF", "#9BA9FF", "#3056D3"],
+            normalizeFunction: "polynomial"
+          }]
+        },
+        onRegionTipShow: function(e: any, el: any, code: string) {
+          const countyName = el.getAttribute('data-name') || code.replace(/_/g, ' ');
+          const tenantCount = regionData[code] || 0;
+          el.innerHTML = `${countyName}: ${tenantCount} tenants`;
+        },
+        labels: {
+          regions: {
+            render(code: string) {
+              const countyName = code.replace(/_/g, ' ');
+              return countyName.length > 8 ? countyName.substring(0, 8) + '...' : countyName;
+            },
+          },
+        },
+      });
+    }
 
     // Cleanup function
     return () => {

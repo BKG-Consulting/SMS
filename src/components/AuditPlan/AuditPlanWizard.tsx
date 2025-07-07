@@ -37,7 +37,7 @@ interface AuditPlanWizardProps {
   auditId: string;
   programId: string;
   accessToken: string;
-  onComplete: () => void;
+  onComplete: (plan: any) => void;
   onCancel: () => void;
 }
 
@@ -115,10 +115,10 @@ export const AuditPlanWizard: React.FC<AuditPlanWizardProps> = ({
 
   const handleSubmit = async () => {
     try {
-      await submitPlan(auditId, accessToken);
+      const plan = await submitPlan(auditId, accessToken);
       clearDraft(auditId);
       toast.success('Audit plan created successfully!');
-      onComplete();
+      onComplete(plan);
     } catch (error: any) {
       toast.error(error.message || 'Failed to create audit plan');
     }
