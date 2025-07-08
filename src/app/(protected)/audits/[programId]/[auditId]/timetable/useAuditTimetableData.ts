@@ -1,0 +1,140 @@
+import { useEffect, useState } from "react";
+import { useParams, useSearchParams, useRouter } from "next/navigation";
+import { auditProgramService } from "@/api/auditProgramService";
+import { getAuditPlansByAudit, fetchGeneralAuditNotificationDate, approveAuditPlan, rejectAuditPlan } from "@/api/auditService";
+import { useAuthStore } from "@/store/authStore";
+import { toast } from "sonner";
+
+export default function useAuditTimetableData() {
+  const params = useParams();
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const { accessToken, user } = useAuthStore();
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [audit, setAudit] = useState<any>(null);
+  const [program, setProgram] = useState<any>(null);
+  const [tenant, setTenant] = useState<any>(null);
+  const [auditPlan, setAuditPlan] = useState<any>(null);
+  const [notificationDate, setNotificationDate] = useState<string | null>(null);
+  const [team, setTeam] = useState<any[]>([]);
+  const [auditDates, setAuditDates] = useState<{ from?: string; to?: string }>({});
+  const isReview = searchParams.get("review") === "1";
+  const isMR = user?.roles?.some((role: any) => role.name === "MR");
+  const [reviewing, setReviewing] = useState(false);
+  const [declineModal, setDeclineModal] = useState(false);
+  const [declineReason, setDeclineReason] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const auditId = Array.isArray(params.auditId) ? params.auditId[0] : (params.auditId ?? "") || "";
+        // 1. Fetch audit plan(s)
+        const plansRes = await getAuditPlansByAudit(auditId, accessToken || "");
+        // Plan selection logic
+        const planIdParam = searchParams.get('planId');
+        let plan = null;
+        if (planIdParam) {
+          plan = plansRes?.auditPlans?.find((p: any) => p.id === planIdParam) || null;
+        } else {
+          plan = plansRes?.auditPlans?.find((p: any) => p.status === 'APPROVED') || plansRes?.auditPlans?.[0] || null;
+        }
+        setAuditPlan(plan);
+        // 2. Fetch audit (using plan.auditId if available, else params.auditId)
+        let auditRes = null;
+        if (plan && plan.auditId) {
+          auditRes = await auditProgramService.getAuditById(plan.auditId);
+        } else {
+          auditRes = await auditProgramService.getAuditById(auditId);
+        }
+        setAudit(auditRes.audit);
+        setTeam(auditRes.audit?.teamMembers || []);
+        setAuditDates({
+          from: auditRes.audit?.auditDateFrom || undefined,
+          to: auditRes.audit?.auditDateTo || undefined,
+        });
+        // 3. Fetch program and tenant
+        if (auditRes.audit?.auditProgramId) {
+          const programRes = await auditProgramService.getAuditProgramById(auditRes.audit.auditProgramId);
+          setProgram(programRes.auditProgram);
+          setTenant(programRes.auditProgram.tenant);
+        }
+        // 4. Fetch notification date
+        const notifRes = await fetchGeneralAuditNotificationDate(auditId, accessToken || "");
+        setNotificationDate(notifRes.date ? new Date(notifRes.date).toLocaleDateString() : null);
+      } catch (e: any) {
+        setError(e && typeof e === 'object' && 'message' in e ? e.message : "Failed to load audit timetable data");
+        toast.error(e && typeof e === 'object' && 'message' in e ? e.message : "Failed to load audit timetable data");
+      } finally {
+        setLoading(false);
+      }
+    };
+    if (params.auditId && accessToken) fetchData();
+  }, [params.auditId, accessToken, searchParams]);
+
+  // Approve handler
+  const handleApprove = async () => {
+    if (!auditPlan?.id || !accessToken) return;
+    setSubmitting(true);
+    try {
+      await approveAuditPlan(auditPlan.id, accessToken);
+      toast.success("Audit plan approved successfully.");
+      setAuditPlan({ ...auditPlan, status: "APPROVED" });
+      setReviewing(false);
+    } catch (e: any) {
+      toast.error(e?.message || "Failed to approve audit plan");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // Decline handler
+  const handleDecline = async () => {
+    if (!auditPlan?.id || !accessToken) return;
+    if (!declineReason.trim()) {
+      toast.error("Please provide a reason for rejection.");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await rejectAuditPlan(auditPlan.id, accessToken, declineReason);
+      toast.success("Audit plan rejected.");
+      setAuditPlan({ ...auditPlan, status: "REJECTED" });
+      setDeclineModal(false);
+      setReviewing(false);
+      setDeclineReason("");
+    } catch (e: any) {
+      toast.error(e?.message || "Failed to reject audit plan");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return {
+    loading,
+    error,
+    audit,
+    program,
+    tenant,
+    auditPlan,
+    notificationDate,
+    team,
+    auditDates,
+    isReview,
+    isMR,
+    reviewing,
+    setReviewing,
+    declineModal,
+    setDeclineModal,
+    declineReason,
+    setDeclineReason,
+    submitting,
+    handleApprove,
+    handleDecline,
+    user,
+    router,
+  };
+} 

@@ -7,7 +7,7 @@ function safeDateString(date: any) {
 }
 
 function AuditHeader({ tenant, program, auditPlan, notificationDate, audit }: any) {
-  const auditTypeStr = audit?.type ? audit.type.replace(/_/g, " ").replace(/\b\w/g, (c: string) => c.toUpperCase()) : "Audit";
+  const auditTypeStr = (audit?.type || '').replace(/_/g, " ").replace(/\b\w/g, (c: string) => c.toUpperCase()) || "Audit";
   const programTitle = program?.title || "";
   const auditPlanTitle = auditPlan?.title || `Audit Plan for the ${auditTypeStr} - ${programTitle}`;
   const auditDateFromStr = safeDateString(audit?.auditDateFrom ?? undefined);
