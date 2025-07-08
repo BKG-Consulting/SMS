@@ -49,6 +49,8 @@ interface PlanningMeeting {
     firstName: string;
     lastName: string;
   };
+  meetingType?: string;
+  type?: string;
 }
 
 interface PlanningMeetingsProps {
@@ -243,7 +245,9 @@ export default function PlanningMeetings({
   const canStartMeeting = (meeting: PlanningMeeting) => {
     const userRole = getUserRoleForMeeting(meeting);
     const meetingStatus = getMeetingStatus(meeting);
-    return userRole === 'TEAM_LEADER' && meetingStatus !== 'COMPLETED';
+    // Never allow start for opening meetings
+    const isOpeningMeeting = (meeting.meetingType || meeting.type) === 'OPENING';
+    return userRole === 'TEAM_LEADER' && meetingStatus !== 'COMPLETED' && !isOpeningMeeting;
   };
 
   const canCloseMeeting = (meeting: PlanningMeeting) => {
@@ -286,6 +290,20 @@ export default function PlanningMeetings({
 
   const getMeetingAction = (meeting: PlanningMeeting) => {
     const meetingStatus = getMeetingStatus(meeting);
+    const isOpeningMeeting = (meeting.meetingType || meeting.type) === 'OPENING';
+    if (isOpeningMeeting) {
+      // Route to opening meeting page
+      return (
+        <Button
+          onClick={() => {
+            router.push(`/audits/${meeting.programId}/${meeting.auditId}/opening-meeting`);
+          }}
+          variant="default"
+        >
+          View Opening Meeting
+        </Button>
+      );
+    }
     if (canStartMeeting(meeting)) {
       return (
         <Button onClick={() => handleStartMeeting(meeting)} variant="default">Start Meeting</Button>
@@ -371,8 +389,13 @@ export default function PlanningMeetings({
             const userRole = getUserRoleForMeeting(meeting);
             const canStart = canStartMeeting(meeting);
             const canJoin = canJoinMeeting(meeting);
-            console.log('DEBUG meeting card:', { canStart, userRole, meetingStatus, meeting });
-            
+            // Meeting type badge
+            const meetingType = (meeting.meetingType || meeting.type || '').toUpperCase();
+            const typeBadge = meetingType === 'CLOSING'
+              ? <span className="ml-2 px-2 py-0.5 rounded text-xs font-semibold bg-purple-100 text-purple-700 border border-purple-200">Closing</span>
+              : meetingType === 'OPENING'
+                ? <span className="ml-2 px-2 py-0.5 rounded text-xs font-semibold bg-green-100 text-green-700 border border-green-200">Opening</span>
+                : <span className="ml-2 px-2 py-0.5 rounded text-xs font-semibold bg-blue-100 text-blue-700 border border-blue-200">Planning</span>;
             // Get badge color and text based on status
             const getBadgeInfo = (status: string) => {
               switch (status) {
@@ -381,19 +404,28 @@ export default function PlanningMeetings({
                 case 'ACTIVE':
                   return { variant: "default" as const, text: "Active", className: "bg-green-100 text-green-800" };
                 case 'COMPLETED':
-                  return { variant: "secondary" as const, text: "Completed", className: "bg-gray-100 text-gray-800" };
+                  return { variant: "default" as const, text: "Completed", className: "bg-gray-100 text-gray-800" };
                 default:
-                  return { variant: "default" as const, text: "Upcoming", className: "" };
+                  return { variant: "default" as const, text: status, className: "bg-gray-100 text-gray-800" };
               }
             };
             
             const badgeInfo = getBadgeInfo(meetingStatus);
             
+            // Determine if this is an opening meeting
+            const isOpeningMeeting = (meeting.meetingType || meeting.type) === 'OPENING';
+            
             return (
-              <Card key={meeting.id} className="hover:shadow-md transition-shadow">
+              <Card
+                key={meeting.id}
+                className={`hover:shadow-md transition-shadow ${isOpeningMeeting ? 'bg-yellow-50 border-yellow-200' : ''}`}
+              >
                 <CardHeader className="pb-3">
                   <div className="flex items-center justify-between gap-2">
                     <CardTitle className="text-lg">{meeting.auditNo}</CardTitle>
+                    {isOpeningMeeting && (
+                      <Badge variant="outline" className="bg-yellow-100 text-yellow-800 border-yellow-300 mr-2">Opening Meeting</Badge>
+                    )}
                     <Badge 
                       variant={badgeInfo.variant}
                       className={badgeInfo.className}

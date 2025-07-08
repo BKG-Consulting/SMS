@@ -252,6 +252,7 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
       {/* Quick Actions */}
       <QuickActions
         auditAssignments={auditAssignments}
+        currentUser={currentUser}
         onScheduleMeeting={handleCreateMeeting}
       />
 

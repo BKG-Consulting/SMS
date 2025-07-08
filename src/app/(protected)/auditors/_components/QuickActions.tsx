@@ -8,26 +8,34 @@ import {
   Target, 
   Plus,
   Play,
-  Clock
+  Clock,
+  StopCircle
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo } from "react";
 import { type AuditAssignment } from "./utils/dataTransformers";
 
+// Utility: is user team leader for assignment
+function isUserTeamLeader(assignment: AuditAssignment) {
+  return assignment.role === 'TEAM_LEADER';
+}
+
 interface QuickActionsProps {
   auditAssignments: AuditAssignment[];
+  currentUser: any;
   onScheduleMeeting?: (auditAssignment: AuditAssignment) => void;
 }
 
 export default function QuickActions({ 
   auditAssignments, 
+  currentUser,
   onScheduleMeeting 
 }: QuickActionsProps) {
   const router = useRouter();
 
-  // Filter team leader assignments only (since these are the core actions for team leaders)
-  const teamLeaderAssignments = useMemo(() => 
-    auditAssignments.filter(assignment => assignment.role === 'TEAM_LEADER'),
+  // Filter assignments where current user is team leader
+  const teamLeaderAssignments = useMemo(() =>
+    auditAssignments.filter(a => isUserTeamLeader(a)),
     [auditAssignments]
   );
 
@@ -47,6 +55,10 @@ export default function QuickActions({
 
   const handleCreateAuditTimetable = (assignment: AuditAssignment) => {
     router.push(`/audits/${assignment.programId}/${assignment.auditId}/timetable`);
+  };
+
+  const handleStartClosingMeeting = (assignment: AuditAssignment) => {
+    router.push(`/audits/${assignment.programId}/${assignment.auditId}/closing-meeting`);
   };
 
   // If no team leader assignments, show empty state
@@ -131,6 +143,38 @@ export default function QuickActions({
                   onClick={() => handleStartOpeningMeeting(assignment)}
                 >
                   <Play className="h-4 w-4 mr-2" />
+                  <div className="text-left">
+                    <div className="font-medium">{assignment.auditNo}</div>
+                    <div className="text-xs text-gray-500">
+                      {assignment.type.replace(/_/g, ' ')}
+                    </div>
+                  </div>
+                </Button>
+              ))}
+              {teamLeaderAssignments.length > 3 && (
+                <p className="text-xs text-gray-500 text-center">
+                  +{teamLeaderAssignments.length - 3} more audit{teamLeaderAssignments.length - 3 !== 1 ? 's' : ''}
+                </p>
+              )}
+            </div>
+          </div>
+
+          {/* Start Closing Meeting */}
+          <div className="space-y-4">
+            <div className="flex items-center gap-2">
+              <StopCircle className="h-5 w-5 text-purple-600" />
+              <h3 className="font-semibold text-base">Start Closing Meeting</h3>
+            </div>
+            <div className="space-y-2">
+              {teamLeaderAssignments.slice(0, 3).map((assignment) => (
+                <Button
+                  key={`closing-${assignment.id}`}
+                  variant="outline"
+                  size="sm"
+                  className="w-full justify-start h-10"
+                  onClick={() => handleStartClosingMeeting(assignment)}
+                >
+                  <StopCircle className="h-4 w-4 mr-2" />
                   <div className="text-left">
                     <div className="font-medium">{assignment.auditNo}</div>
                     <div className="text-xs text-gray-500">

@@ -44,6 +44,7 @@ export interface PlanningMeeting {
   duration: number;
   status: string;
   meetingType: string;
+  type: string;
   attendances: any[];
   agendas: any[];
   audit: any;
@@ -149,7 +150,8 @@ const transformers = {
       scheduledAt: meeting.scheduledAt || '',
       duration: meeting.duration || 0,
       status: meeting.status || '',
-      meetingType: meeting.meetingType || '',
+      meetingType: meeting.meetingType || meeting.type || '',
+      type: meeting.type || meeting.meetingType || '',
       attendances: meeting.attendances || [],
       agendas: meeting.agendas || [],
       audit: meeting.audit || {},
