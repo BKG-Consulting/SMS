@@ -4,12 +4,12 @@ import React, { useState, ChangeEvent, FormEvent } from "react";
 import { useAuth } from "@/context/auth-context";
 import { motion } from "framer-motion";
 import AccountLockoutModal from "./AccountLockoutModal";
+import { EmailIcon, PasswordIcon } from "@/assets/icons";
+import { Eye, EyeOff } from "lucide-react";
 
 function Spinner() {
   return (
-    <div className="flex justify-center items-center p-6">
-      <div className="h-8 w-8 animate-spin rounded-full border-4 border-blue-500 border-t-transparent" />
-    </div>
+    <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
   );
 }
 
@@ -24,11 +24,13 @@ export default function SigninWithPassword() {
   const [showLockoutModal, setShowLockoutModal] = useState(false);
   const [lockoutRemainingSeconds, setLockoutRemainingSeconds] = useState(0);
   const { login, loading: authLoading } = useAuth();
+  const [showPassword, setShowPassword] = useState(false);
 
   // Wait for the AuthProvider to finish its initial check
-  if (authLoading) {
-    return <Spinner />;
-  }
+  // Remove the full-page spinner; always show the form
+  // if (authLoading) {
+  //   return <Spinner />;
+  // }
 
   const validateForm = () => {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) {
@@ -102,44 +104,69 @@ export default function SigninWithPassword() {
     <>
       <motion.form
         onSubmit={handleSubmit}
-        className="space-y-6 max-w-md mx-auto p-6 bg-white dark:bg-gray-800 rounded-lg shadow-md"
+        className="space-y-6 max-w-md mx-auto p-8 bg-white dark:bg-gray-800 rounded-2xl shadow-xl border border-gray-100 dark:border-gray-700"
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3 }}
         role="form"
         aria-labelledby="signin-form"
       >
+        <h2 className="text-2xl font-bold text-center mb-6 text-gray-900 dark:text-white tracking-tight">Sign in to your account</h2>
         <div>
-          <label htmlFor="email" className="block text-sm font-medium text-gray-700 dark:text-gray-200">
+          <label htmlFor="email" className="block text-sm font-semibold text-gray-700 dark:text-gray-200 mb-1">
             Email
           </label>
-          <input
-            type="email"
-            id="email"
-            name="email"
-            value={data.email}
-            onChange={handleChange}
-            placeholder="Enter your email"
-            className="mt-1 w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white"
-            required
-            aria-required="true"
-          />
+          <div className="relative">
+            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
+              <EmailIcon className="w-5 h-5" />
+            </span>
+            <input
+              type="email"
+              id="email"
+              name="email"
+              value={data.email}
+              onChange={handleChange}
+              placeholder="Enter your email"
+              className="mt-1 w-full pl-10 pr-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-[#00A79D] dark:bg-gray-700 dark:text-white text-base disabled:bg-gray-100 disabled:dark:bg-gray-800"
+              required
+              aria-required="true"
+              disabled={isSubmitting || authLoading}
+              autoComplete="email"
+            />
+          </div>
         </div>
         <div>
-          <label htmlFor="password" className="block text-sm font-medium text-gray-700 dark:text-gray-200">
+          <label htmlFor="password" className="block text-sm font-semibold text-gray-700 dark:text-gray-200 mb-1">
             Password
           </label>
-          <input
-            type="password"
-            id="password"
-            name="password"
-            value={data.password}
-            onChange={handleChange}
-            placeholder="Enter your password"
-            className="mt-1 w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white"
-            required
-            aria-required="true"
-          />
+          <div className="relative">
+            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
+              <PasswordIcon className="w-5 h-5" />
+            </span>
+            <input
+              type={showPassword ? "text" : "password"}
+              id="password"
+              name="password"
+              value={data.password}
+              onChange={handleChange}
+              placeholder="Enter your password"
+              className="mt-1 w-full pl-10 pr-10 py-2 border border-gray-300 dark:border-gray-600 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-[#00A79D] dark:bg-gray-700 dark:text-white text-base disabled:bg-gray-100 disabled:dark:bg-gray-800"
+              required
+              aria-required="true"
+              disabled={isSubmitting || authLoading}
+              autoComplete="current-password"
+            />
+            <button
+              type="button"
+              tabIndex={-1}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 focus:outline-none"
+              onClick={() => setShowPassword((v) => !v)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              disabled={isSubmitting || authLoading}
+            >
+              {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+            </button>
+          </div>
         </div>
         <div className="flex items-center justify-between">
           <div className="flex items-center">
@@ -149,8 +176,9 @@ export default function SigninWithPassword() {
               name="remember"
               checked={data.remember}
               onChange={handleChange}
-              className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded dark:bg-gray-700 dark:border-gray-600"
+              className="h-4 w-4 text-[#00A79D] focus:ring-[#00A79D] border-gray-300 rounded dark:bg-gray-700 dark:border-gray-600"
               aria-label="Remember me"
+              disabled={isSubmitting || authLoading}
             />
             <label htmlFor="remember" className="ml-2 block text-sm text-gray-700 dark:text-gray-200">
               Remember me
@@ -158,7 +186,8 @@ export default function SigninWithPassword() {
           </div>
           <Link
             href="/auth/forgot-password"
-            className="text-sm text-blue-600 hover:underline dark:text-blue-400"
+            className="text-sm font-medium hover:underline"
+            style={{ color: '#EF8201' }}
           >
             Forgot Password?
           </Link>
@@ -176,14 +205,12 @@ export default function SigninWithPassword() {
         )}
         <button
           type="submit"
-          className="w-full flex justify-center items-center gap-2 px-4 py-2 bg-blue-600 text-white font-medium rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-          disabled={isSubmitting}
-          aria-disabled={isSubmitting}
+          className="w-full flex justify-center items-center gap-2 px-4 py-2 bg-[#00A79D] text-white font-semibold rounded-lg shadow-md hover:bg-[#009688] focus:outline-none focus:ring-2 focus:ring-[#00A79D] focus:ring-offset-2 disabled:opacity-60 disabled:cursor-not-allowed transition-colors text-base"
+          disabled={isSubmitting || authLoading}
+          aria-disabled={isSubmitting || authLoading}
         >
-          Sign In
-          {isSubmitting && (
-            <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-          )}
+          {isSubmitting || authLoading ? <Spinner /> : null}
+          {isSubmitting || authLoading ? 'Signing In...' : 'Sign In'}
         </button>
       </motion.form>
 

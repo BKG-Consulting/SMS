@@ -31,6 +31,7 @@ interface AuditAssignment {
   progress: number;
   auditId: string;
   programId: string;
+  tenantId: string;
 }
 
 interface QuickScheduleMeetingProps {

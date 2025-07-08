@@ -342,15 +342,24 @@ export async function updateCorrectiveAction(actionId: string, data: {
   return res.json();
 }
 
-// --- AUDIT CHECKLIST API ---
+// --- AUDIT CHECKLIST API (NEW LOGIC, AUDIT-CENTRIC) ---
 
-export async function createChecklist(planId: string, data: {
+export async function createChecklist(auditId: string, data: {
   title: string;
   description?: string;
   type: string;
   department?: string;
+  assigneeIds?: string[];
+  items?: Array<{
+    title: string;
+    description?: string;
+    clauseNumber?: string;
+    isRequired?: boolean;
+    order?: number;
+    attachments?: string[];
+  }>;
 }, token: string) {
-  const res = await fetch(`${API_BASE_URL}/audits/plans/${planId}/checklists`, {
+  const res = await fetch(`${API_BASE_URL}/audits/${auditId}/checklists`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -362,8 +371,8 @@ export async function createChecklist(planId: string, data: {
   return res.json();
 }
 
-export async function getChecklistsByPlan(planId: string, token: string) {
-  const res = await fetch(`${API_BASE_URL}/audits/plans/${planId}/checklists`, {
+export async function getChecklistsByAudit(auditId: string, token: string) {
+  const res = await fetch(`${API_BASE_URL}/audits/${auditId}/checklists`, {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!res.ok) throw new Error((await res.json()).message || 'Failed to fetch checklists');
@@ -371,7 +380,7 @@ export async function getChecklistsByPlan(planId: string, token: string) {
 }
 
 export async function getChecklistById(checklistId: string, token: string) {
-  const res = await fetch(`${API_BASE_URL}/audits/checklists/${checklistId}`, {
+  const res = await fetch(`${API_BASE_URL}/checklists/${checklistId}`, {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!res.ok) throw new Error((await res.json()).message || 'Failed to fetch checklist');
@@ -385,7 +394,7 @@ export async function updateChecklist(checklistId: string, data: {
   department?: string;
   status?: string;
 }, token: string) {
-  const res = await fetch(`${API_BASE_URL}/audits/checklists/${checklistId}`, {
+  const res = await fetch(`${API_BASE_URL}/checklists/${checklistId}`, {
     method: 'PUT',
     headers: {
       'Content-Type': 'application/json',
@@ -398,7 +407,7 @@ export async function updateChecklist(checklistId: string, data: {
 }
 
 export async function deleteChecklist(checklistId: string, token: string) {
-  const res = await fetch(`${API_BASE_URL}/audits/checklists/${checklistId}`, {
+  const res = await fetch(`${API_BASE_URL}/checklists/${checklistId}`, {
     method: 'DELETE',
     headers: { Authorization: `Bearer ${token}` },
   });
@@ -413,7 +422,7 @@ export async function addChecklistItem(checklistId: string, data: {
   isRequired?: boolean;
   order?: number;
 }, token: string) {
-  const res = await fetch(`${API_BASE_URL}/audits/checklists/${checklistId}/items`, {
+  const res = await fetch(`${API_BASE_URL}/checklists/${checklistId}/items`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -432,7 +441,7 @@ export async function updateChecklistItem(itemId: string, data: {
   isRequired?: boolean;
   order?: number;
 }, token: string) {
-  const res = await fetch(`${API_BASE_URL}/audits/checklist-items/${itemId}`, {
+  const res = await fetch(`${API_BASE_URL}/checklist-items/${itemId}`, {
     method: 'PUT',
     headers: {
       'Content-Type': 'application/json',
@@ -450,7 +459,7 @@ export async function completeChecklistItem(itemId: string, data: {
   evidence?: string;
   attachments?: string[];
 }, token: string) {
-  const res = await fetch(`${API_BASE_URL}/audits/checklist-items/${itemId}/complete`, {
+  const res = await fetch(`${API_BASE_URL}/checklist-items/${itemId}/complete`, {
     method: 'PATCH',
     headers: {
       'Content-Type': 'application/json',
@@ -463,7 +472,7 @@ export async function completeChecklistItem(itemId: string, data: {
 }
 
 export async function deleteChecklistItem(itemId: string, token: string) {
-  const res = await fetch(`${API_BASE_URL}/audits/checklist-items/${itemId}`, {
+  const res = await fetch(`${API_BASE_URL}/checklist-items/${itemId}`, {
     method: 'DELETE',
     headers: { Authorization: `Bearer ${token}` },
   });
@@ -472,7 +481,7 @@ export async function deleteChecklistItem(itemId: string, token: string) {
 }
 
 export async function getChecklistProgress(checklistId: string, token: string) {
-  const res = await fetch(`${API_BASE_URL}/audits/checklists/${checklistId}/progress`, {
+  const res = await fetch(`${API_BASE_URL}/checklists/${checklistId}/progress`, {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!res.ok) throw new Error((await res.json()).message || 'Failed to fetch checklist progress');
@@ -617,5 +626,14 @@ export async function updateChecklistWithAssigneesAndItems(checklistId: string, 
     const err = await res.json().catch(() => ({}));
     throw new Error(err.message || "Failed to update checklist");
   }
+  return res.json();
+}
+
+export async function getAuditById(auditId: string, token: string) {
+  const res = await fetch(`${API_BASE_URL}/audits/${auditId}`, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: 'no-store',
+  });
+  if (!res.ok) throw new Error('Failed to fetch audit details');
   return res.json();
 }

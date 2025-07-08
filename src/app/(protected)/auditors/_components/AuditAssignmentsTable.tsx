@@ -7,9 +7,13 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Progress } from "@/components/ui/progress";
-import { Target, Filter, Eye, Calendar } from "lucide-react";
+import { Target, Filter, Eye, Calendar, ClipboardList } from "lucide-react";
 import QuickScheduleMeeting from "./QuickScheduleMeeting";
 import { useAuthStore } from "@/store/authStore";
+import { useRouter } from "next/navigation";
+import { useAuditStore } from "@/store/auditStore";
+import type { BackendAudit, BackendAuditTeamMember } from "@/types/audit";
+import type { Audit } from "@/store/auditStore";
 
 interface AuditAssignment {
   id: string;
@@ -23,6 +27,24 @@ interface AuditAssignment {
   progress: number;
   auditId: string;
   programId: string;
+  programStatus: string;
+  tenantId: string;
+  scope?: string[];
+  teamMembers?: Array<{
+    id: string;
+    userId: string;
+    role: string;
+    appointedAt?: string;
+    status?: string;
+    responseAt?: string;
+    declineReason?: string;
+    user: {
+      id: string;
+      firstName: string;
+      lastName: string;
+      email: string;
+    };
+  }>;
 }
 
 interface AuditAssignmentsTableProps {
@@ -37,6 +59,8 @@ export default function AuditAssignmentsTable({
   const { accessToken } = useAuthStore();
   const [searchTerm, setSearchTerm] = useState("");
   const [filterRole, setFilterRole] = useState<"all" | "TEAM_LEADER" | "TEAM_MEMBER">("all");
+  const router = useRouter();
+  const { setAudit } = useAuditStore();
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -142,6 +166,64 @@ export default function AuditAssignmentsTable({
                       onClick={() => onViewAudit(assignment.id)}
                     >
                       <Eye className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        setAudit({
+                          id: assignment.auditId,
+                          auditNo: Number(assignment.auditNo),
+                          tenantId: assignment.tenantId || '',
+                          type: assignment.type,
+                          objectives: [],
+                          scope: assignment.scope || [],
+                          criteria: [],
+                          methods: [],
+                          status: assignment.status || '',
+                          auditProgramId: assignment.programId,
+                          teamMembers: assignment.teamMembers || [],
+                          auditProgram: {
+                            id: assignment.programId,
+                            title: assignment.programTitle,
+                            status: assignment.programStatus,
+                          },
+                        });
+                        router.push(`/auditors/checklists?auditId=${assignment.auditId}`);
+                      }}
+                      title="Manage Checklist"
+                    >
+                      <ClipboardList className="h-4 w-4" />
+                    </Button>
+                    {/* New Findings action */}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setAudit({
+                          id: assignment.auditId,
+                          auditNo: Number(assignment.auditNo),
+                          tenantId: assignment.tenantId || '',
+                          type: assignment.type,
+                          objectives: [],
+                          scope: assignment.scope || [],
+                          criteria: [],
+                          methods: [],
+                          status: assignment.status || '',
+                          auditProgramId: assignment.programId,
+                          teamMembers: assignment.teamMembers || [],
+                          auditProgram: {
+                            id: assignment.programId,
+                            title: assignment.programTitle,
+                            status: assignment.programStatus,
+                          },
+                        });
+                        router.push(`/auditors/findings?auditId=${assignment.auditId}`);
+                      }}
+                      title="Manage Findings"
+                    >
+                      <span className="inline-block w-4 h-4 mr-1 align-middle">🔍</span>
+                      Findings
                     </Button>
                     {/* Quick Schedule Meeting for Team Leaders */}
                     {assignment.role === 'TEAM_LEADER' && accessToken && (

@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
+import type { Finding } from "@/types/audit";
 
 interface User {
   id: string;
@@ -18,7 +19,7 @@ interface EligibleUsersCache {
   fetchedAt: number;
 }
 
-interface Audit {
+export interface Audit {
   id: string;
   auditNo: number;
   tenantId: string;
@@ -169,6 +170,17 @@ interface AuditStoreState {
   clearProgramState: () => void;
   clearIndividualAuditState: () => void;
   clearOverviewData: () => void;
+
+  findings: Finding[];
+  findingsLoading: boolean;
+  findingsError: string | null;
+
+  setFindings: (findings: Finding[]) => void;
+  addFinding: (finding: Finding) => void;
+  updateFinding: (finding: Finding) => void;
+  removeFinding: (id: string) => void;
+  setFindingsLoading: (loading: boolean) => void;
+  setFindingsError: (error: string | null) => void;
 }
 
 const CACHE_DURATION = 5 * 60 * 1000; // 5 minutes
@@ -203,6 +215,10 @@ export const useAuditStore = create<AuditStoreState>()(
       
       eligibleUsersByAuditId: {},
       actionStates: {},
+
+      findings: [],
+      findingsLoading: false,
+      findingsError: null,
 
       // Program Actions
       setPrograms: (programs) => set({ 
@@ -440,7 +456,10 @@ export const useAuditStore = create<AuditStoreState>()(
         overviewLoading: false, 
         overviewError: null,
         eligibleUsersByAuditId: {},
-        actionStates: {}
+        actionStates: {},
+        findings: [],
+        findingsLoading: false,
+        findingsError: null
       }),
       
       clearProgramState: () => set({ 
@@ -463,6 +482,17 @@ export const useAuditStore = create<AuditStoreState>()(
         overviewLoading: false, 
         overviewError: null 
       }),
+
+      setFindings: (findings) => set({ findings }),
+      addFinding: (finding) => set((state) => ({ findings: [...state.findings, finding] })),
+      updateFinding: (finding) => set((state) => ({
+        findings: state.findings.map(f => f.id === finding.id ? finding : f)
+      })),
+      removeFinding: (id) => set((state) => ({
+        findings: state.findings.filter(f => f.id !== id)
+      })),
+      setFindingsLoading: (loading) => set({ findingsLoading: loading }),
+      setFindingsError: (error) => set({ findingsError: error }),
     }),
     {
       name: 'audit-store',
@@ -495,4 +525,9 @@ export const selectCurrentAuditError = (state: AuditStoreState) => state.auditEr
 export const selectOverviewData = (state: AuditStoreState) => state.overviewData;
 export const selectOverviewLoading = (state: AuditStoreState) => state.overviewLoading;
 export const selectOverviewError = (state: AuditStoreState) => state.overviewError;
-export const selectActionState = (actionId: string) => (state: AuditStoreState) => state.actionStates[actionId]; 
+export const selectActionState = (actionId: string) => (state: AuditStoreState) => state.actionStates[actionId];
+
+// ... existing code ...
+// (Remove the following line)
+// export type { Audit };
+// ... existing code ... 

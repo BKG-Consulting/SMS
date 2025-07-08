@@ -5,6 +5,7 @@ export interface AuditAssignment {
   id: string;
   auditId: string;
   programId: string;
+  tenantId: string;
   role: 'TEAM_LEADER' | 'TEAM_MEMBER';
   status: string;
   auditNo: string;
@@ -106,6 +107,7 @@ const transformers = {
         id: item.id || '',
         auditId: item.auditId || '',
         programId: auditProgram.id || '',
+        tenantId: auditProgram.tenantId || '',
         role: item.role || 'TEAM_MEMBER',
         status: item.status || '',
         auditNo: String(audit.auditNo || ''),
@@ -116,7 +118,7 @@ const transformers = {
         startDate: audit.auditDateFrom || '',
         endDate: audit.auditDateTo || '',
         progress: plan ? calculatePlanProgress(plan) : calculateAuditProgress(audit),
-        teamMembers: audit.teamMembers || [],
+        teamMembers: Array.isArray(audit.teamMembers) ? audit.teamMembers : [],
         teamLeaderAppointmentDate: item.teamLeaderAppointmentDate || '',
         teamMemberAppointmentDate: item.teamMemberAppointmentDate || '',
         appointedAt: item.appointedAt || '',
@@ -125,7 +127,7 @@ const transformers = {
         criteria: item.criteria || [],
         objectives: item.objectives || [],
         methods: item.methods || [],
-        scope: item.scope || [],
+        scope: audit.scope || [],
         notes: item.notes || '',
         requirements: item.requirements || '',
         timetable: item.timetable || null,

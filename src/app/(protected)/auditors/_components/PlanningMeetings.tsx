@@ -291,6 +291,7 @@ export default function PlanningMeetings({
   const getMeetingAction = (meeting: PlanningMeeting) => {
     const meetingStatus = getMeetingStatus(meeting);
     const isOpeningMeeting = (meeting.meetingType || meeting.type) === 'OPENING';
+    const isClosingMeeting = (meeting.meetingType || meeting.type) === 'CLOSING';
     if (isOpeningMeeting) {
       // Route to opening meeting page
       return (
@@ -301,6 +302,19 @@ export default function PlanningMeetings({
           variant="default"
         >
           View Opening Meeting
+        </Button>
+      );
+    }
+    if (isClosingMeeting) {
+      // Route to closing meeting page
+      return (
+        <Button
+          onClick={() => {
+            router.push(`/audits/${meeting.programId}/${meeting.auditId}/closing-meeting`);
+          }}
+          variant="default"
+        >
+          View Closing Meeting
         </Button>
       );
     }
@@ -391,9 +405,11 @@ export default function PlanningMeetings({
             const canJoin = canJoinMeeting(meeting);
             // Meeting type badge
             const meetingType = (meeting.meetingType || meeting.type || '').toUpperCase();
-            const typeBadge = meetingType === 'CLOSING'
+            const isOpeningMeeting = meetingType === 'OPENING';
+            const isClosingMeeting = meetingType === 'CLOSING';
+            const typeBadge = isClosingMeeting
               ? <span className="ml-2 px-2 py-0.5 rounded text-xs font-semibold bg-purple-100 text-purple-700 border border-purple-200">Closing</span>
-              : meetingType === 'OPENING'
+              : isOpeningMeeting
                 ? <span className="ml-2 px-2 py-0.5 rounded text-xs font-semibold bg-green-100 text-green-700 border border-green-200">Opening</span>
                 : <span className="ml-2 px-2 py-0.5 rounded text-xs font-semibold bg-blue-100 text-blue-700 border border-blue-200">Planning</span>;
             // Get badge color and text based on status
@@ -412,19 +428,19 @@ export default function PlanningMeetings({
             
             const badgeInfo = getBadgeInfo(meetingStatus);
             
-            // Determine if this is an opening meeting
-            const isOpeningMeeting = (meeting.meetingType || meeting.type) === 'OPENING';
-            
             return (
               <Card
                 key={meeting.id}
-                className={`hover:shadow-md transition-shadow ${isOpeningMeeting ? 'bg-yellow-50 border-yellow-200' : ''}`}
+                className={`hover:shadow-md transition-shadow ${isOpeningMeeting ? 'bg-yellow-50 border-yellow-200' : isClosingMeeting ? 'bg-purple-50 border-purple-200' : ''}`}
               >
                 <CardHeader className="pb-3">
                   <div className="flex items-center justify-between gap-2">
                     <CardTitle className="text-lg">{meeting.auditNo}</CardTitle>
                     {isOpeningMeeting && (
                       <Badge variant="outline" className="bg-yellow-100 text-yellow-800 border-yellow-300 mr-2">Opening Meeting</Badge>
+                    )}
+                    {isClosingMeeting && (
+                      <Badge variant="outline" className="bg-purple-100 text-purple-800 border-purple-300 mr-2">Closing Meeting</Badge>
                     )}
                     <Badge 
                       variant={badgeInfo.variant}

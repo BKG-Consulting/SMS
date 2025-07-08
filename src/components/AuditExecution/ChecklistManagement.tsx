@@ -29,7 +29,7 @@ import {
 import { toast } from "sonner";
 import { 
   createChecklist, 
-  getChecklistsByPlan, 
+  getChecklistsByAudit, 
   updateChecklist, 
   deleteChecklist,
   addChecklistItem,
@@ -51,10 +51,10 @@ import {
   CompleteChecklistItemData
 } from "@/types/audit";
 
-interface ChecklistManagementProps {
-  planId: string;
+type ChecklistManagementProps = {
+  auditId: string;
   canEdit?: boolean;
-}
+};
 
 const CHECKLIST_TYPES: { value: ChecklistType; label: string; description: string }[] = [
   { value: 'PRE_AUDIT', label: 'Pre-Audit', description: 'Preparation and planning checklist' },
@@ -66,7 +66,7 @@ const CHECKLIST_TYPES: { value: ChecklistType; label: string; description: strin
   { value: 'GENERAL', label: 'General', description: 'General audit checklist' },
 ];
 
-export default function ChecklistManagement({ planId, canEdit = true }: ChecklistManagementProps) {
+export default function ChecklistManagement({ auditId, canEdit = true }: ChecklistManagementProps) {
   const { accessToken } = useAuthStore();
   const [checklists, setChecklists] = useState<Checklist[]>([]);
   const [loading, setLoading] = useState(true);
@@ -111,15 +111,15 @@ export default function ChecklistManagement({ planId, canEdit = true }: Checklis
   const [completing, setCompleting] = useState(false);
 
   useEffect(() => {
-    if (planId && accessToken) {
+    if (auditId && accessToken) {
       fetchChecklists();
     }
-  }, [planId, accessToken]);
+  }, [auditId, accessToken]);
 
   const fetchChecklists = async () => {
     try {
       setLoading(true);
-      const response = await getChecklistsByPlan(planId, accessToken!);
+      const response = await getChecklistsByAudit(auditId, accessToken!);
       setChecklists(response.checklists || []);
       
       // Fetch progress for each checklist
@@ -146,7 +146,7 @@ export default function ChecklistManagement({ planId, canEdit = true }: Checklis
   const handleCreateChecklist = async () => {
     try {
       setCreating(true);
-      await createChecklist(planId, createForm, accessToken!);
+      await createChecklist(auditId, createForm, accessToken!);
       toast.success('Checklist created successfully');
       setIsCreateModalOpen(false);
       setCreateForm({ title: '', description: '', type: 'GENERAL', department: '' });
@@ -160,15 +160,25 @@ export default function ChecklistManagement({ planId, canEdit = true }: Checklis
 
   const handleUpdateChecklist = async () => {
     if (!selectedChecklist) return;
-    
+
+    setUpdating(true);
     try {
-      setUpdating(true);
       await updateChecklist(selectedChecklist.id, editForm, accessToken!);
       toast.success('Checklist updated successfully');
       setIsEditModalOpen(false);
       setSelectedChecklist(null);
       setEditForm({});
-      fetchChecklists();
+
+      // Try to refresh, but don't show a red error if it fails
+      try {
+        await fetchChecklists();
+      } catch (fetchError: any) {
+        toast.warning(
+          fetchError.message
+            ? `Checklist updated, but failed to refresh: ${fetchError.message}`
+            : 'Checklist updated, but latest data could not be loaded. Please refresh.'
+        );
+      }
     } catch (error: any) {
       toast.error(error.message || 'Failed to update checklist');
     } finally {

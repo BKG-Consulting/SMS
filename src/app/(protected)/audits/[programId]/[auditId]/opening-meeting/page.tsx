@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect, useState, Fragment } from "react";
+import React, { useEffect, useState, Fragment, useMemo } from "react";
 import { useParams } from "next/navigation";
 import { useAuditStore } from "@/store/auditStore";
 import { auditProgramService } from "@/api/auditProgramService";
@@ -16,6 +16,131 @@ import { toast } from "sonner";
 import { planningMeetingService } from '@/api/planningMeetingService';
 import { usePlanningMeetingStore } from '@/store/planningMeetingStore';
 
+// --- Custom hook for optimized data fetching ---
+function useOpeningMeetingData({ auditId, programId, accessToken, setAudit, setProgram, setUsers, audit, program, users }: {
+  auditId: string;
+  programId: string;
+  accessToken: string;
+  setAudit: (audit: any) => void;
+  setProgram: (program: any) => void;
+  setUsers: (users: any) => void;
+  audit: any;
+  program: any;
+  users: any[];
+}) {
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [initialLoaded, setInitialLoaded] = useState(false);
+  const [meetingId, setMeetingId] = useState<string>('');
+  const [agendas, setAgendas] = useState<any[]>([]);
+  const [attendances, setAttendances] = useState<any[]>([]);
+  const planningMeetingStore = usePlanningMeetingStore();
+
+  useEffect(() => {
+    let cancelled = false;
+    async function fetchAll() {
+      setLoading(true);
+      setError(null);
+      try {
+        // Parallel fetches
+        const auditPromise = (!audit || audit.id !== auditId) && auditId ? auditProgramService.getAuditById(auditId) : null;
+        const programPromise = (!program || program.id !== programId) && programId && accessToken ? getAuditProgramById(programId, accessToken) : null;
+        const usersPromise = ((!users || users.length === 0) && audit?.tenantId && accessToken) ? fetchUsers(audit.tenantId, accessToken) : null;
+        const meetingsPromise = (auditId && accessToken) ? getPlanningMeetingsByAudit(auditId, accessToken) : null;
+        const [auditRes, programRes, usersRes, meetingsRes] = await Promise.all([
+          auditPromise,
+          programPromise,
+          usersPromise,
+          meetingsPromise,
+        ]);
+        if (!cancelled) {
+          if (auditRes) setAudit(auditRes.audit);
+          if (programRes) setProgram(programRes.auditProgram || programRes.program);
+          if (usersRes) setUsers(usersRes.users || usersRes);
+          if (meetingsRes) planningMeetingStore.setMeetings(meetingsRes.meetings || meetingsRes || []);
+          // Find opening meeting
+          const meetings = meetingsRes ? (meetingsRes.meetings || meetingsRes || []) : planningMeetingStore.meetings;
+          const opening = meetings.find((m: any) => m.auditId === auditId && m.type === 'OPENING');
+          if (opening) {
+            setMeetingId(opening.id || '');
+            setAgendas(opening.agendas || []);
+            setAttendances(opening.attendances || []);
+          }
+          setInitialLoaded(true);
+        }
+      } catch (e: any) {
+        if (!cancelled) setError(e?.message || "Failed to load data");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    fetchAll();
+    return () => { cancelled = true; };
+  }, [auditId, programId, accessToken]);
+
+  // Keep agendas/attendances in sync with store
+  useEffect(() => {
+    if (!meetingId) return;
+    const meeting = planningMeetingStore.getMeetingById(meetingId);
+    if (meeting) {
+      setAgendas(meeting.agendas || []);
+      setAttendances(meeting.attendances || []);
+    }
+  }, [planningMeetingStore.meetings, meetingId]);
+
+  return { loading, error, initialLoaded, agendas, attendances, meetingId, setAgendas, setAttendances };
+}
+
+// --- SKELETON COMPONENTS ---
+function HeaderSkeleton() {
+  return (
+    <div className="bg-gradient-to-r from-[#00A79D] to-[#009688] rounded-2xl shadow-lg p-6 animate-pulse flex flex-col gap-3 mb-2">
+      <div className="h-6 w-1/3 bg-white/40 rounded mb-2" />
+      <div className="flex gap-4">
+        <div className="h-4 w-1/4 bg-white/30 rounded" />
+        <div className="h-4 w-1/4 bg-white/30 rounded" />
+        <div className="h-4 w-1/4 bg-white/30 rounded" />
+        <div className="h-4 w-1/4 bg-white/30 rounded" />
+      </div>
+    </div>
+  );
+}
+function AttendanceSkeleton() {
+  return (
+    <div className="bg-white rounded-2xl shadow-lg p-6 flex flex-col gap-4 animate-pulse">
+      <div className="h-5 w-1/3 bg-gray-200 rounded mb-4" />
+      {[...Array(3)].map((_, i) => (
+        <div key={i} className="flex items-center gap-4 mb-2">
+          <div className="w-9 h-9 rounded-full bg-gray-200" />
+          <div className="flex-1 h-4 bg-gray-200 rounded" />
+          <div className="w-16 h-4 bg-gray-100 rounded" />
+          <div className="w-10 h-5 bg-gray-100 rounded" />
+        </div>
+      ))}
+    </div>
+  );
+}
+function AgendaSkeleton() {
+  return (
+    <div className="bg-white rounded-2xl shadow-lg p-6 flex flex-col gap-4 animate-pulse">
+      <div className="h-5 w-1/4 bg-gray-200 rounded mb-4" />
+      {[...Array(4)].map((_, i) => (
+        <div key={i} className="flex items-center gap-4 mb-2">
+          <div className="w-6 h-6 bg-gray-200 rounded" />
+          <div className="flex-1 h-4 bg-gray-200 rounded" />
+        </div>
+      ))}
+    </div>
+  );
+}
+function SaveButtonSkeleton() {
+  return (
+    <div className="flex justify-end sticky bottom-0 bg-gray-50 py-4 z-10 animate-pulse">
+      <div className="w-48 h-12 bg-gray-200 rounded-xl" />
+    </div>
+  );
+}
+
 export default function OpeningMeetingPage() {
   const params = useParams();
   const programId = Array.isArray(params.programId) ? params.programId[0] : params.programId;
@@ -30,20 +155,43 @@ export default function OpeningMeetingPage() {
   const users = useInstitutionBaseStore((s) => s.users);
   const setUsers = useInstitutionBaseStore((s: any) => s.setUsers);
 
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // Use optimized hook
+  const {
+    loading,
+    error,
+    initialLoaded,
+    agendas,
+    attendances,
+    meetingId,
+    setAgendas,
+    setAttendances,
+  } = useOpeningMeetingData({
+    auditId: auditId || '',
+    programId: programId || '',
+    accessToken: accessToken || '',
+    setAudit,
+    setProgram,
+    setUsers,
+    audit,
+    program,
+    users
+  });
+
+  // Filter users to only auditors
+  const filteredAuditors = (users || []).filter(
+    (user: any) =>
+      Array.isArray(user.roles) &&
+      user.roles.some((role: any) => role.name === "AUDITOR")
+  );
+
   // Local state for pending changes (optional, for editing before save)
   const [pendingAttendance, setPendingAttendance] = useState<Record<string, boolean>>({});
   const [pendingAgenda, setPendingAgenda] = useState<Record<number, boolean>>({});
 
   // --- Meeting state ---
-  const [meetingId, setMeetingId] = useState<string>('');
   const [savingAttendance, setSavingAttendance] = useState(false);
   const [savingAgenda, setSavingAgenda] = useState(false);
   const planningMeetingStore = usePlanningMeetingStore();
-  const [initialLoaded, setInitialLoaded] = useState(false);
-  const [agendas, setAgendas] = useState<any[]>([]);
-  const [attendances, setAttendances] = useState<any[]>([]);
 
   const PREDEFINED_AGENDAS = [
     "Introduction and registration",
@@ -84,88 +232,6 @@ export default function OpeningMeetingPage() {
   const handleAgendaToggle = (idx: number, checked: boolean) => {
     setPendingAgenda((prev) => ({ ...prev, [idx]: checked }));
   };
-
-  useEffect(() => {
-    let cancelled = false;
-    async function fetchData() {
-      setLoading(true);
-      setError(null);
-      try {
-        if ((!audit || audit.id !== auditId) && auditId) {
-          const res = await auditProgramService.getAuditById(auditId);
-          if (!cancelled) setAudit(res.audit);
-        }
-        if ((!program || program.id !== programId) && programId && accessToken) {
-          // Try Zustand first, fallback to API
-          const res = await getAuditProgramById(programId, accessToken);
-          if (!cancelled) setProgram(res.auditProgram || res.program);
-        }
-        // Fetch users for tenant if not already in store
-        if ((!users || users.length === 0) && audit?.tenantId && accessToken) {
-          const fetched = await fetchUsers(audit.tenantId, accessToken);
-          if (!cancelled) setUsers(fetched.users || fetched);
-        }
-      } catch (e: any) {
-        if (!cancelled) setError(e?.message || "Failed to load audit, program, or users");
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
-    fetchData();
-    return () => { cancelled = true; };
-  }, [auditId, programId, accessToken, audit, program, setAudit, setProgram, users, setUsers]);
-
-  // Filter users to only auditors
-  const filteredAuditors = (users || []).filter(
-    (user: any) =>
-      Array.isArray(user.roles) &&
-      user.roles.some((role: any) => role.name === "AUDITOR")
-  );
-
-  // On mount, try to get opening meeting from store, else fetch and update store
-  useEffect(() => {
-    if (!auditId || !accessToken) return;
-    let cancelled = false;
-    async function loadMeeting() {
-      // Try to get from store
-      const meetings = planningMeetingStore.meetings;
-      let opening = meetings.find((m: any) => m.auditId === auditId && m.type === 'OPENING');
-      if (opening) {
-        setMeetingId(opening.id || '');
-        setAgendas(opening.agendas || []);
-        setAttendances(opening.attendances || []);
-        setInitialLoaded(true);
-      } else {
-        // Fetch from backend and update store
-        try {
-          const res = await getPlanningMeetingsByAudit(auditId, accessToken);
-          const fetchedMeetings = res.meetings || res || [];
-          planningMeetingStore.setMeetings(fetchedMeetings);
-          opening = fetchedMeetings.find((m: any) => m.type === 'OPENING');
-          if (opening) {
-            setMeetingId(opening.id || '');
-            setAgendas(opening.agendas || []);
-            setAttendances(opening.attendances || []);
-          }
-          setInitialLoaded(true);
-        } catch (e: any) {
-          toast.error(e?.message || 'Failed to fetch opening meeting');
-        }
-      }
-    }
-    loadMeeting();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [auditId, accessToken]);
-
-  // When store updates, update local agendas/attendances if meetingId is set
-  useEffect(() => {
-    if (!meetingId) return;
-    const meeting = planningMeetingStore.getMeetingById(meetingId);
-    if (meeting) {
-      setAgendas(meeting.agendas || []);
-      setAttendances(meeting.attendances || []);
-    }
-  }, [planningMeetingStore.meetings, meetingId]);
 
   // --- Save Attendance & Agenda Handler (BATCH) ---
   const handleSaveBatch = async () => {
@@ -253,7 +319,16 @@ export default function OpeningMeetingPage() {
 
   // --- UI logic ---
   if (!initialLoaded || loading || !users || users.length === 0) {
-    return <div className="flex items-center justify-center h-64">Loading audit, program, and users...</div>;
+    return (
+      <div className="min-h-screen bg-gray-50 py-10 px-2 sm:px-8">
+        <div className="max-w-4xl mx-auto flex flex-col gap-8">
+          <HeaderSkeleton />
+          <AttendanceSkeleton />
+          <AgendaSkeleton />
+          <SaveButtonSkeleton />
+        </div>
+      </div>
+    );
   }
   if (error) {
     return <div className="flex items-center justify-center h-64 text-red-500">{error}</div>;
@@ -274,14 +349,15 @@ export default function OpeningMeetingPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 py-10 px-2 sm:px-8">
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-[#e6f7f6] py-10 px-2 sm:px-8">
       <div className="max-w-4xl mx-auto flex flex-col gap-8">
         {/* Header */}
-        <div className="flex flex-col gap-2 items-center text-center mb-2">
-          <h1 className="text-3xl font-extrabold text-gray-900 tracking-tight flex items-center gap-2">
-            <span className="inline-block align-middle">📝</span> Opening Meeting
-          </h1>
-          <div className="text-md text-gray-600 font-medium flex flex-col gap-1">
+        <div className="bg-gradient-to-r from-[#00A79D] to-[#009688] rounded-2xl shadow-lg p-8 flex flex-col gap-3 mb-2 text-white">
+          <div className="flex items-center gap-3 mb-2">
+            <span className="inline-block text-3xl align-middle">📝</span>
+            <h1 className="text-3xl font-extrabold tracking-tight">Opening Meeting</h1>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-base font-medium">
             {program?.title && <span><b>Program:</b> {program.title}</span>}
             {audit?.type && <span><b>Audit Type:</b> {audit.type.replace(/_/g, ' ')}</span>}
             {audit?.auditNo && <span><b>Audit No:</b> {audit.auditNo}</span>}
@@ -295,94 +371,69 @@ export default function OpeningMeetingPage() {
         </div>
 
         {/* Attendance Section */}
-        <div className="bg-white rounded-2xl shadow-lg p-6 mb-8 flex flex-col gap-4">
+        <div className="bg-white rounded-2xl shadow-lg p-8 flex flex-col gap-6 border border-gray-100">
           <div className="flex items-center justify-between mb-2">
-            <h2 className="text-xl font-semibold">Attendance <span className="text-sm text-gray-400">(Auditors Only)</span></h2>
+            <h2 className="text-xl font-bold text-gray-900">Attendance <span className="text-sm text-gray-400 font-normal">(Auditors Only)</span></h2>
             <div className="flex items-center gap-2">
               <span className="text-xs text-gray-500">{presentCount}/{totalAuditors} Present</span>
               <div className="w-32 h-2 bg-gray-200 rounded-full overflow-hidden">
-                <div className="h-2 bg-green-500 rounded-full" style={{ width: `${attendanceProgress}%` }} />
+                <div className="h-2 bg-[#00A79D] rounded-full transition-all duration-300" style={{ width: `${attendanceProgress}%` }} />
               </div>
             </div>
           </div>
-          <div className="overflow-x-auto">
-            <table className="min-w-full border rounded-lg text-sm">
-              <thead className="bg-gray-50">
-                <tr>
-                  <th className="p-3 border-b text-left font-semibold">Auditor</th>
-                  <th className="p-3 border-b text-left font-semibold">Department</th>
-                  <th className="p-3 border-b text-center font-semibold">Present</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredAuditors.map((user: any) => {
-                  const safeId = String(user.id ?? '');
-                  return (
-                    <tr key={safeId} className="hover:bg-gray-50 transition">
-                      <td className="p-3 border-b font-medium text-gray-900 flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-700 font-bold text-lg shadow-sm">
-                          {getInitials(user)}
-                        </div>
-                        <span>{user.firstName} {user.lastName}</span>
-                      </td>
-                      <td className="p-3 border-b text-gray-700">{user.department?.name || "No Department"}</td>
-                      <td className="p-3 border-b text-center">
-                        <Switch
-                          checked={pendingAttendance[safeId] || false}
-                          onCheckedChange={(checked) => handleAttendanceChange(safeId, !!checked)}
-                          className="mx-auto"
-                          aria-label={`Mark ${user.firstName} ${user.lastName} as present`}
-                        />
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {filteredAuditors.map((user: any) => {
+              const safeId = String(user.id ?? '');
+              return (
+                <div key={safeId} className="flex items-center gap-4 bg-gray-50 rounded-xl p-4 shadow-sm border border-gray-100">
+                  <div className="w-12 h-12 rounded-full bg-[#00A79D]/10 flex items-center justify-center text-[#00A79D] font-bold text-xl shadow">
+                    {getInitials(user)}
+                  </div>
+                  <div className="flex-1">
+                    <div className="font-semibold text-gray-900">{user.firstName} {user.lastName}</div>
+                    <div className="text-xs text-gray-500">{user.department?.name || "No Department"}</div>
+                  </div>
+                  <Switch
+                    checked={pendingAttendance[safeId] || false}
+                    onCheckedChange={(checked) => handleAttendanceChange(safeId, !!checked)}
+                    className="mx-auto"
+                    aria-label={`Mark ${user.firstName} ${user.lastName} as present`}
+                  />
+                </div>
+              );
+            })}
           </div>
         </div>
 
         {/* Agenda Section */}
-        <div className="bg-white rounded-2xl shadow-lg p-6 mb-8 flex flex-col gap-4">
+        <div className="bg-white rounded-2xl shadow-lg p-8 flex flex-col gap-6 border border-gray-100">
           <div className="flex items-center justify-between mb-2">
-            <h2 className="text-xl font-semibold">Meeting Agenda</h2>
+            <h2 className="text-xl font-bold text-gray-900">Meeting Agenda</h2>
             <div className="flex items-center gap-2">
               <span className="text-xs text-gray-500">{agendaDiscussed}/{PREDEFINED_AGENDAS.length} Discussed</span>
               <div className="w-32 h-2 bg-gray-200 rounded-full overflow-hidden">
-                <div className="h-2 bg-blue-500 rounded-full" style={{ width: `${agendaProgress}%` }} />
+                <div className="h-2 bg-[#EF8201] rounded-full transition-all duration-300" style={{ width: `${agendaProgress}%` }} />
               </div>
             </div>
           </div>
-          <div className="overflow-x-auto">
-            <table className="min-w-full text-sm">
-              <thead>
-                <tr>
-                  <th className="p-3 text-left font-semibold">Discussed</th>
-                  <th className="p-3 text-left font-semibold">Agenda Item</th>
-                </tr>
-              </thead>
-              <tbody>
-                {PREDEFINED_AGENDAS.map((agenda, idx) => (
-                  <tr key={idx} className="hover:bg-gray-50 transition">
-                    <td className="p-3">
-                      <Switch
-                        checked={pendingAgenda[idx] || false}
-                        onCheckedChange={(checked) => handleAgendaToggle(idx, !!checked)}
-                        aria-label={`Mark agenda ${idx + 1} as discussed`}
-                      />
-                    </td>
-                    <td className="p-3 text-gray-800">{idx + 1}.) {agenda}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="flex flex-col gap-2">
+            {PREDEFINED_AGENDAS.map((agenda, idx) => (
+              <div key={idx} className="flex items-center gap-4 bg-gray-50 rounded-xl p-4 shadow-sm border border-gray-100">
+                <Switch
+                  checked={pendingAgenda[idx] || false}
+                  onCheckedChange={(checked) => handleAgendaToggle(idx, !!checked)}
+                  aria-label={`Mark agenda ${idx + 1} as discussed`}
+                />
+                <div className="flex-1 text-gray-800 text-base"><span className="font-semibold text-gray-700 mr-2">{idx + 1}.</span> {agenda}</div>
+              </div>
+            ))}
           </div>
         </div>
 
         {/* Save Button */}
-        <div className="flex justify-end sticky bottom-0 bg-gray-50 py-4 z-10">
+        <div className="flex justify-end sticky bottom-0 bg-gradient-to-r from-white to-[#e6f7f6] py-6 z-10 rounded-b-2xl shadow-lg">
           <Button
-            className="bg-indigo-600 text-white px-8 py-3 font-semibold rounded-xl shadow-lg hover:bg-indigo-700 transition text-lg"
+            className="bg-[#00A79D] text-white px-10 py-4 font-bold rounded-xl shadow-lg hover:bg-[#009688] transition text-lg"
             onClick={handleSaveBatch}
             disabled={savingAttendance || savingAgenda}
           >

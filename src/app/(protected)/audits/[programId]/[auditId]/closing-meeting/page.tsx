@@ -49,6 +49,7 @@ const ClosingMeetingPage = () => {
 
   // Zustand selectors for audit and users
   const audit = useAuditStore((s) => s.audit);
+  const programFromStore = useAuditStore((s) => s.program);
   const users = useInstitutionBaseStore((s) => s.users) || [];
   const setUsers = useInstitutionBaseStore((s: any) => s.setUsers);
 
@@ -280,9 +281,71 @@ const ClosingMeetingPage = () => {
   const agendaDiscussed = PREDEFINED_AGENDAS.filter((_, idx) => pendingAgenda[idx]).length;
   const agendaProgress = PREDEFINED_AGENDAS.length > 0 ? Math.round((agendaDiscussed / PREDEFINED_AGENDAS.length) * 100) : 0;
 
+  // Use program from store if available, else fallback to audit.program
+  const program = programFromStore || audit?.auditProgram;
+
+  // --- SKELETON COMPONENTS ---
+  function HeaderSkeleton() {
+    return (
+      <div className="bg-gradient-to-r from-[#00A79D] to-[#009688] rounded-2xl shadow-lg p-6 animate-pulse flex flex-col gap-3 mb-2">
+        <div className="h-6 w-1/3 bg-white/40 rounded mb-2" />
+        <div className="flex gap-4">
+          <div className="h-4 w-1/4 bg-white/30 rounded" />
+          <div className="h-4 w-1/4 bg-white/30 rounded" />
+          <div className="h-4 w-1/4 bg-white/30 rounded" />
+          <div className="h-4 w-1/4 bg-white/30 rounded" />
+        </div>
+      </div>
+    );
+  }
+  function AttendanceSkeleton() {
+    return (
+      <div className="bg-white rounded-2xl shadow-lg p-6 flex flex-col gap-4 animate-pulse">
+        <div className="h-5 w-1/3 bg-gray-200 rounded mb-4" />
+        {[...Array(3)].map((_, i) => (
+          <div key={i} className="flex items-center gap-4 mb-2">
+            <div className="w-9 h-9 rounded-full bg-gray-200" />
+            <div className="flex-1 h-4 bg-gray-200 rounded" />
+            <div className="w-16 h-4 bg-gray-100 rounded" />
+            <div className="w-10 h-5 bg-gray-100 rounded" />
+          </div>
+        ))}
+      </div>
+    );
+  }
+  function AgendaSkeleton() {
+    return (
+      <div className="bg-white rounded-2xl shadow-lg p-6 flex flex-col gap-4 animate-pulse">
+        <div className="h-5 w-1/4 bg-gray-200 rounded mb-4" />
+        {[...Array(4)].map((_, i) => (
+          <div key={i} className="flex items-center gap-4 mb-2">
+            <div className="w-6 h-6 bg-gray-200 rounded" />
+            <div className="flex-1 h-4 bg-gray-200 rounded" />
+          </div>
+        ))}
+      </div>
+    );
+  }
+  function SaveButtonSkeleton() {
+    return (
+      <div className="flex justify-end sticky bottom-0 bg-gray-50 py-4 z-10 animate-pulse">
+        <div className="w-48 h-12 bg-gray-200 rounded-xl" />
+      </div>
+    );
+  }
+
   // --- UI logic ---
   if (loading || !users || users.length === 0) {
-    return <div className="flex items-center justify-center h-64">Loading meeting and users...</div>;
+    return (
+      <div className="min-h-screen bg-gray-50 py-10 px-2 sm:px-8">
+        <div className="max-w-4xl mx-auto flex flex-col gap-8">
+          <HeaderSkeleton />
+          <AttendanceSkeleton />
+          <AgendaSkeleton />
+          <SaveButtonSkeleton />
+        </div>
+      </div>
+    );
   }
   if (error) {
     return <div className="flex items-center justify-center h-64 text-red-500">{error}</div>;
@@ -303,91 +366,97 @@ const ClosingMeetingPage = () => {
   }
 
   return (
-    <div className="max-w-4xl mx-auto p-6 bg-white rounded-lg shadow-lg mt-8">
-      <h1 className="text-2xl font-bold mb-2">Closing Meeting</h1>
-      <p className="text-gray-600 mb-6">Manage attendance and agenda for the closing meeting.</p>
-      {loading && <Loader />}
-      {error && <div className="text-red-500 mb-4">{error}</div>}
-      {/* Attendance Section */}
-      <section className="mb-8">
-        <h2 className="text-lg font-semibold mb-2">Attendance</h2>
-        <div className="flex items-center gap-4 mb-2">
-          <span className="text-sm text-gray-700">Present: {presentCount}/{totalAttendees}</span>
-          <div className="w-48 bg-gray-200 rounded-full h-2">
-            <div
-              className="bg-green-500 h-2 rounded-full"
-              style={{ width: `${attendanceProgress}%` }}
-            />
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-[#e6f7f6] py-10 px-2 sm:px-8">
+      <div className="max-w-4xl mx-auto flex flex-col gap-8">
+        {/* Header */}
+        <div className="bg-gradient-to-r from-[#00A79D] to-[#009688] rounded-2xl shadow-lg p-8 flex flex-col gap-3 mb-2 text-white">
+          <div className="flex items-center gap-3 mb-2">
+            <span className="inline-block text-3xl align-middle">✅</span>
+            <h1 className="text-3xl font-extrabold tracking-tight">Closing Meeting</h1>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-base font-medium">
+            {program?.title && <span><b>Program:</b> {program.title}</span>}
+            {audit?.type && <span><b>Audit Type:</b> {audit.type.replace(/_/g, ' ')}</span>}
+            {audit?.auditNo && <span><b>Audit No:</b> {audit.auditNo}</span>}
+            {audit?.teamMembers && audit.teamMembers.find((tm: any) => tm.role === 'TEAM_LEADER') && (
+              <span><b>Team Leader:</b> {(() => {
+                const leader = audit.teamMembers.find((tm: any) => tm.role === 'TEAM_LEADER');
+                return leader ? `${leader.user.firstName} ${leader.user.lastName}` : "-";
+              })()}</span>
+            )}
           </div>
         </div>
-        <table className="w-full text-sm">
-          <thead>
-            <tr>
-              <th className="p-3 text-left">Name</th>
-              <th className="p-3 text-left">Department</th>
-              <th className="p-3 text-center">Present</th>
-            </tr>
-          </thead>
-          <tbody>
+
+        {/* Attendance Section */}
+        <div className="bg-white rounded-2xl shadow-lg p-8 flex flex-col gap-6 border border-gray-100">
+          <div className="flex items-center justify-between mb-2">
+            <h2 className="text-xl font-bold text-gray-900">Attendance <span className="text-sm text-gray-400 font-normal">(All Attendees)</span></h2>
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-gray-500">{presentCount}/{totalAttendees} Present</span>
+              <div className="w-32 h-2 bg-gray-200 rounded-full overflow-hidden">
+                <div className="h-2 bg-[#00A79D] rounded-full transition-all duration-300" style={{ width: `${attendanceProgress}%` }} />
+              </div>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {attendees.map((user: any) => {
               const safeId = String(user.id ?? '');
               return (
-                <tr key={safeId} className="hover:bg-gray-50 transition">
-                  <td className="p-3 border-b font-medium text-gray-900 flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-700 font-bold text-lg shadow-sm">
-                      {user.firstName?.[0]}{user.lastName?.[0]}
-                    </div>
-                    <span>{user.firstName} {user.lastName}</span>
-                  </td>
-                  <td className="p-3 border-b text-gray-700">{user.department?.name || "No Department"}</td>
-                  <td className="p-3 border-b text-center">
-                    <Switch
-                      checked={pendingAttendance[safeId] || false}
-                      onCheckedChange={(checked) => handleAttendanceChange(safeId, !!checked)}
-                      className="mx-auto"
-                      aria-label={`Mark ${user.firstName} ${user.lastName} as present`}
-                    />
-                  </td>
-                </tr>
+                <div key={safeId} className="flex items-center gap-4 bg-gray-50 rounded-xl p-4 shadow-sm border border-gray-100">
+                  <div className="w-12 h-12 rounded-full bg-[#00A79D]/10 flex items-center justify-center text-[#00A79D] font-bold text-xl shadow">
+                    {user.firstName?.[0]}{user.lastName?.[0]}
+                  </div>
+                  <div className="flex-1">
+                    <div className="font-semibold text-gray-900">{user.firstName} {user.lastName}</div>
+                    <div className="text-xs text-gray-500">{user.department?.name || "No Department"}</div>
+                  </div>
+                  <Switch
+                    checked={pendingAttendance[safeId] || false}
+                    onCheckedChange={(checked) => handleAttendanceChange(safeId, !!checked)}
+                    className="mx-auto"
+                    aria-label={`Mark ${user.firstName} ${user.lastName} as present`}
+                  />
+                </div>
               );
             })}
-          </tbody>
-        </table>
-      </section>
-      {/* Agenda Section */}
-      <section className="mb-8">
-        <h2 className="text-lg font-semibold mb-2">Agenda</h2>
-        <div className="flex items-center gap-4 mb-2">
-          <span className="text-sm text-gray-700">Discussed: {agendaDiscussed}/{PREDEFINED_AGENDAS.length}</span>
-          <div className="w-48 bg-gray-200 rounded-full h-2">
-            <div
-              className="bg-blue-500 h-2 rounded-full"
-              style={{ width: `${agendaProgress}%` }}
-            />
           </div>
         </div>
-        <table className="w-full text-sm">
-          <tbody>
+
+        {/* Agenda Section */}
+        <div className="bg-white rounded-2xl shadow-lg p-8 flex flex-col gap-6 border border-gray-100">
+          <div className="flex items-center justify-between mb-2">
+            <h2 className="text-xl font-bold text-gray-900">Meeting Agenda</h2>
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-gray-500">{agendaDiscussed}/{PREDEFINED_AGENDAS.length} Discussed</span>
+              <div className="w-32 h-2 bg-gray-200 rounded-full overflow-hidden">
+                <div className="h-2 bg-[#EF8201] rounded-full transition-all duration-300" style={{ width: `${agendaProgress}%` }} />
+              </div>
+            </div>
+          </div>
+          <div className="flex flex-col gap-2">
             {PREDEFINED_AGENDAS.map((agenda, idx) => (
-              <tr key={idx} className="hover:bg-gray-50 transition">
-                <td className="p-3">
-                  <Switch
-                    checked={pendingAgenda[idx] || false}
-                    onCheckedChange={(checked) => handleAgendaToggle(idx, !!checked)}
-                    aria-label={`Mark agenda ${idx + 1} as discussed`}
-                  />
-                </td>
-                <td className="p-3 text-gray-800">{idx + 1}.) {agenda}</td>
-              </tr>
+              <div key={idx} className="flex items-center gap-4 bg-gray-50 rounded-xl p-4 shadow-sm border border-gray-100">
+                <Switch
+                  checked={pendingAgenda[idx] || false}
+                  onCheckedChange={(checked) => handleAgendaToggle(idx, !!checked)}
+                  aria-label={`Mark agenda ${idx + 1} as discussed`}
+                />
+                <div className="flex-1 text-gray-800 text-base"><span className="font-semibold text-gray-700 mr-2">{idx + 1}.</span> {agenda}</div>
+              </div>
             ))}
-          </tbody>
-        </table>
-      </section>
-      {/* Save Button */}
-      <div className="flex justify-end">
-        <Button onClick={handleSaveBatch} disabled={savingAttendance || savingAgenda}>
-          {(savingAttendance || savingAgenda) ? 'Saving...' : 'Save'}
-        </Button>
+          </div>
+        </div>
+
+        {/* Save Button */}
+        <div className="flex justify-end sticky bottom-0 bg-gradient-to-r from-white to-[#e6f7f6] py-6 z-10 rounded-b-2xl shadow-lg">
+          <Button
+            className="bg-[#00A79D] text-white px-10 py-4 font-bold rounded-xl shadow-lg hover:bg-[#009688] transition text-lg"
+            onClick={handleSaveBatch}
+            disabled={savingAttendance || savingAgenda}
+          >
+            {(savingAttendance || savingAgenda) ? 'Saving...' : 'Save Attendance & Agenda'}
+          </Button>
+        </div>
       </div>
     </div>
   );

@@ -261,3 +261,30 @@ export interface BackendAuditProgram {
   title: string;
   status: string;
 }
+
+// --- AUDIT FINDINGS TYPES ---
+export type FindingCategory = 'COMPLIANCE' | 'IMPROVEMENT' | 'NON_CONFORMITY';
+
+export interface Finding {
+  id: string;
+  auditId: string;
+  department: string;
+  sn: number;
+  finding: string;
+  criteria: string;
+  status: 'PENDING' | 'ACCEPTED' | 'REFUSED';
+  hodFeedback?: string;
+  category?: FindingCategory;
+  reviewed?: boolean;
+  reviewedAt?: string;
+  categorizationFinished?: boolean;
+  categorizationFinishedAt?: string;
+  createdBy?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  createdAt: string;
+  updatedAt: string;
+}
