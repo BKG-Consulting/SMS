@@ -152,7 +152,7 @@ class AuditProgramService {
   }
 
   // Get all audit programs for current tenant
-  async getAuditPrograms(options: GetAuditProgramsOptions = {}): Promise<{ message: string; auditPrograms: AuditProgram[]; count: number }> {
+  async getAuditPrograms(options: GetAuditProgramsOptions = {}): Promise<{ message: string; data: AuditProgram[]; total: number; totalPages: number; page: number; limit: number }> {
     try {
       const params = new URLSearchParams();
       if (options.status) params.append('status', options.status);
@@ -241,7 +241,7 @@ class AuditProgramService {
   async getAuditProgramsByStatus(status: string): Promise<AuditProgram[]> {
     try {
       const response = await this.getAuditPrograms({ status });
-      return response.auditPrograms;
+      return response.data;
     } catch (error) {
       console.error('Error fetching audit programs by status:', error);
       throw error;
@@ -272,7 +272,7 @@ class AuditProgramService {
   async getAuditProgramsWithAudits(): Promise<AuditProgram[]> {
     try {
       const response = await this.getAuditPrograms({ includeAudits: true });
-      return response.auditPrograms;
+      return response.data;
     } catch (error) {
       console.error('Error fetching audit programs with audits:', error);
       throw error;

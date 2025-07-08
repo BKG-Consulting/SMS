@@ -45,7 +45,7 @@ export const useAuditPrograms = () => {
         includeCreator: true
       });
       
-      setPrograms(response.auditPrograms);
+      setPrograms(response.data);
     } catch (error: any) {
       const errorMessage = error.response?.data?.message || "Failed to fetch audit programs";
       setProgramsError(errorMessage);
@@ -295,7 +295,7 @@ export const useAuditPrograms = () => {
             includeCreator: true
           });
           
-          setPrograms(response.auditPrograms);
+          setPrograms(response.data);
         } catch (error: any) {
           const errorMessage = error.response?.data?.message || "Failed to fetch audit programs";
           setProgramsError(errorMessage);

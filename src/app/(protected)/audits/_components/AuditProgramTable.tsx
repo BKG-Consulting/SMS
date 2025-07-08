@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -28,6 +28,7 @@ import { useAuditStore, selectActionState } from "@/store/auditStore";
 import { useAuditPrograms } from "@/hooks/useAuditPrograms";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
+import { auditProgramService } from "@/api/auditProgramService";
 
 interface AuditProgramTableProps {
   className?: string;
@@ -45,9 +46,38 @@ export function AuditProgramTable({ className }: AuditProgramTableProps) {
   const [isApprovalDialogOpen, setIsApprovalDialogOpen] = useState(false);
   const [isRejectionDialogOpen, setIsRejectionDialogOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [fallbackLoading, setFallbackLoading] = useState(false);
+  const [fallbackError, setFallbackError] = useState<string | null>(null);
 
   const isMR = user?.roles?.some((role: any) => role.name === 'MR');
   const isPrincipal = user?.roles?.some((role: any) => role.name === 'Principal');
+
+  // Debug logs
+  console.log('[AuditProgramTable] programs:', programs);
+  console.log('[AuditProgramTable] loading:', loading, 'error:', error);
+
+  // Fallback fetch if programs is empty and not loading
+  useEffect(() => {
+    if (!loading && (programs == null || programs.length === 0)) {
+      setFallbackLoading(true);
+      setFallbackError(null);
+      auditProgramService.getAuditPrograms({ includeAudits: true, includeCreator: true })
+        .then((response: any) => {
+          console.log('[AuditProgramTable] Fallback API response:', response);
+          if (response && response.data) {
+            console.log('[AuditProgramTable] Fallback fetch loaded:', response.data);
+            // Optionally update Zustand store here:
+            // setPrograms(response.data);
+          }
+        })
+        .catch((err: any) => {
+          setFallbackError(err?.message || 'Failed to fetch audit programs');
+        })
+        .finally(() => {
+          setFallbackLoading(false);
+        });
+    }
+  }, [loading, programs]);
 
   const getStatusBadge = (status: string) => {
     const statusConfig = {
@@ -125,7 +155,8 @@ export function AuditProgramTable({ className }: AuditProgramTableProps) {
     return actionStates[`${action}-program-${programId}`];
   };
 
-  if (loading) {
+  if (loading || fallbackLoading) {
+    console.log('[AuditProgramTable] Loading state active');
     return (
       <Card className={className}>
         <CardHeader>
@@ -148,7 +179,8 @@ export function AuditProgramTable({ className }: AuditProgramTableProps) {
     );
   }
 
-  if (error) {
+  if (error || fallbackError) {
+    console.log('[AuditProgramTable] Error state active:', error || fallbackError);
     return (
       <Card className={className}>
         <CardHeader>
@@ -161,10 +193,10 @@ export function AuditProgramTable({ className }: AuditProgramTableProps) {
           <div className="text-center py-8">
             <AlertCircle className="h-12 w-12 text-red-500 mx-auto mb-4" />
             <h3 className="text-lg font-medium text-gray-900 mb-2">Failed to Load Programs</h3>
-            <p className="text-gray-500 mb-4">{error}</p>
-            <Button onClick={refresh} variant="outline">
+            <p className="text-gray-500 mb-4">{error || fallbackError}</p>
+            <Button onClick={() => window.location.reload()} variant="outline">
               <RefreshCw className="mr-2 h-4 w-4" />
-              Try Again
+              Retry
             </Button>
           </div>
         </CardContent>
@@ -180,7 +212,7 @@ export function AuditProgramTable({ className }: AuditProgramTableProps) {
             <div>
               <CardTitle className="flex items-center gap-2">
                 <FileText className="h-5 w-5" />
-                Audit Programs ({programs.length})
+                Audit Programs (Debug: {(programs || []).length})
               </CardTitle>
               <CardDescription>
                 Manage and track audit programs for your institution
@@ -194,211 +226,212 @@ export function AuditProgramTable({ className }: AuditProgramTableProps) {
         </CardHeader>
         <CardContent>
           <AnimatePresence>
-            {programs.length === 0 ? (
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="text-center py-12"
-              >
-                <FileText className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-                <h3 className="text-lg font-medium text-gray-900 mb-2">No Audit Programs</h3>
-                <p className="text-gray-500 mb-4">
-                  {isMR 
-                    ? "Create your first audit program to get started with audit management."
-                    : "No audit programs have been created yet."
-                  }
-                </p>
-                {isMR && (
-                  <Button onClick={() => router.push('/audits')}>
-                    <FileText className="mr-2 h-4 w-4" />
-                    Create Program
-                  </Button>
-                )}
-              </motion.div>
-            ) : (
-              <div className="space-y-4">
-                {programs.map((program: any, index: number) => {
-                  const commitState = getActionState(program.id, 'commit');
-                  const approveState = getActionState(program.id, 'approve');
-                  const rejectState = getActionState(program.id, 'reject');
-                  const deleteState = getActionState(program.id, 'delete');
+            {((programs || []).length === 0
+              ? (console.log('[AuditProgramTable] No programs to display:', programs),
+                <motion.div
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="text-center py-12"
+                >
+                  <FileText className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+                  <h3 className="text-lg font-medium text-gray-900 mb-2">No Audit Programs</h3>
+                  <p className="text-gray-500 mb-4">
+                    {isMR 
+                      ? "Create your first audit program to get started with audit management."
+                      : "No audit programs have been created yet."
+                    }
+                  </p>
+                  {isMR && (
+                    <Button onClick={() => router.push('/audits')}>
+                      <FileText className="mr-2 h-4 w-4" />
+                      Create Program
+                    </Button>
+                  )}
+                </motion.div>)
+              : (console.log('[AuditProgramTable] Rendering programs:', programs),
+                <div className="space-y-4">
+                  {(programs || []).map((program: any, index: number) => {
+                    const commitState = getActionState(program.id, 'commit');
+                    const approveState = getActionState(program.id, 'approve');
+                    const rejectState = getActionState(program.id, 'reject');
+                    const deleteState = getActionState(program.id, 'delete');
 
-                  return (
-                    <motion.div
-                      key={program.id}
-                      initial={{ opacity: 0, y: 20 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: index * 0.1 }}
-                      className="border rounded-lg p-4 hover:bg-gray-50 transition-colors"
-                    >
-                      <div className="flex items-start justify-between">
-                        <div className="flex-1">
-                          <div className="flex items-center gap-3 mb-2">
-                            <h3 className="font-semibold text-lg cursor-pointer hover:text-blue-600" 
-                                onClick={() => handleProgramClick(program)}>
-                              {program.title}
-                            </h3>
-                            {getStatusBadge(program.status)}
-                          </div>
-                          
-                          <p className="text-gray-600 mb-3 line-clamp-2">
-                            {program.objectives}
-                          </p>
-                          
-                          <div className="flex items-center gap-4 text-sm text-gray-500">
-                            <div className="flex items-center gap-1">
-                              <Users className="h-4 w-4" />
-                              <span>{program.audits?.length || 0} audits</span>
+                    return (
+                      <motion.div
+                        key={program.id}
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: index * 0.1 }}
+                        className="border rounded-lg p-4 hover:bg-gray-50 transition-colors"
+                      >
+                        <div className="flex items-start justify-between">
+                          <div className="flex-1">
+                            <div className="flex items-center gap-3 mb-2">
+                              <h3 className="font-semibold text-lg cursor-pointer hover:text-blue-600" 
+                                  onClick={() => handleProgramClick(program)}>
+                                {program.title}
+                              </h3>
+                              {getStatusBadge(program.status)}
                             </div>
-                            <div className="flex items-center gap-1">
-                              <Calendar className="h-4 w-4" />
-                              <span>Created {new Date(program.createdAt).toLocaleDateString()}</span>
-                            </div>
-                            {program.createdBy && (
+                            
+                            <p className="text-gray-600 mb-3 line-clamp-2">
+                              {program.objectives}
+                            </p>
+                            
+                            <div className="flex items-center gap-4 text-sm text-gray-500">
                               <div className="flex items-center gap-1">
-                                <span>by {program.createdBy.firstName} {program.createdBy.lastName}</span>
+                                <Users className="h-4 w-4" />
+                                <span>{program.audits?.length || 0} audits</span>
                               </div>
-                            )}
-                          </div>
-                        </div>
-                        
-                        <div className="flex items-center gap-2 ml-4">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleProgramClick(program)}
-                          >
-                            <Eye className="h-4 w-4" />
-                          </Button>
-                          
-                          {/* MR Actions */}
-                          {isMR && program.status === 'DRAFT' && (
-                            <Button
-                              variant="default"
-                              size="sm"
-                              onClick={() => handleCommit(program)}
-                              disabled={commitState?.loading}
-                            >
-                              {commitState?.loading ? (
-                                <Loader2 className="h-4 w-4 animate-spin" />
-                              ) : (
-                                <CheckCircle className="h-4 w-4" />
+                              <div className="flex items-center gap-1">
+                                <Calendar className="h-4 w-4" />
+                                <span>Created {new Date(program.createdAt).toLocaleDateString()}</span>
+                              </div>
+                              {program.createdBy && (
+                                <div className="flex items-center gap-1">
+                                  <span>by {program.createdBy.firstName} {program.createdBy.lastName}</span>
+                                </div>
                               )}
-                              Commit
-                            </Button>
-                          )}
+                            </div>
+                          </div>
                           
-                          {/* Principal Actions */}
-                          {isPrincipal && program.status === 'UNDER_REVIEW' && (
-                            <>
+                          <div className="flex items-center gap-2 ml-4">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleProgramClick(program)}
+                            >
+                              <Eye className="h-4 w-4" />
+                            </Button>
+                            
+                            {/* MR Actions */}
+                            {isMR && program.status === 'DRAFT' && (
                               <Button
                                 variant="default"
                                 size="sm"
-                                onClick={() => {
-                                  setSelectedProgram(program);
-                                  setIsApprovalDialogOpen(true);
-                                }}
-                                disabled={approveState?.loading}
+                                onClick={() => handleCommit(program)}
+                                disabled={commitState?.loading}
                               >
-                                {approveState?.loading ? (
+                                {commitState?.loading ? (
                                   <Loader2 className="h-4 w-4 animate-spin" />
                                 ) : (
                                   <CheckCircle className="h-4 w-4" />
                                 )}
-                                Approve
+                                Commit
                               </Button>
-                              
+                            )}
+                            
+                            {/* Principal Actions */}
+                            {isPrincipal && program.status === 'UNDER_REVIEW' && (
+                              <>
+                                <Button
+                                  variant="default"
+                                  size="sm"
+                                  onClick={() => {
+                                    setSelectedProgram(program);
+                                    setIsApprovalDialogOpen(true);
+                                  }}
+                                  disabled={approveState?.loading}
+                                >
+                                  {approveState?.loading ? (
+                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                  ) : (
+                                    <CheckCircle className="h-4 w-4" />
+                                  )}
+                                  Approve
+                                </Button>
+                                
+                                <Button
+                                  variant="destructive"
+                                  size="sm"
+                                  onClick={() => {
+                                    setSelectedProgram(program);
+                                    setIsRejectionDialogOpen(true);
+                                  }}
+                                  disabled={rejectState?.loading}
+                                >
+                                  {rejectState?.loading ? (
+                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                  ) : (
+                                    <XCircle className="h-4 w-4" />
+                                  )}
+                                  Reject
+                                </Button>
+                              </>
+                            )}
+                            
+                            {/* Delete Action (MR only for DRAFT programs) */}
+                            {isMR && program.status === 'DRAFT' && (
                               <Button
-                                variant="destructive"
+                                variant="outline"
                                 size="sm"
                                 onClick={() => {
                                   setSelectedProgram(program);
-                                  setIsRejectionDialogOpen(true);
+                                  setIsDeleteDialogOpen(true);
                                 }}
-                                disabled={rejectState?.loading}
+                                disabled={deleteState?.loading}
                               >
-                                {rejectState?.loading ? (
+                                {deleteState?.loading ? (
                                   <Loader2 className="h-4 w-4 animate-spin" />
                                 ) : (
-                                  <XCircle className="h-4 w-4" />
+                                  <Trash2 className="h-4 w-4" />
                                 )}
-                                Reject
                               </Button>
-                            </>
+                            )}
+                          </div>
+                        </div>
+                        
+                        {/* Action Status Messages */}
+                        <AnimatePresence>
+                          {commitState?.success && (
+                            <motion.div
+                              initial={{ opacity: 0, height: 0 }}
+                              animate={{ opacity: 1, height: 'auto' }}
+                              exit={{ opacity: 0, height: 0 }}
+                              className="mt-2 p-2 bg-green-50 border border-green-200 rounded text-green-700 text-sm"
+                            >
+                              {commitState.success}
+                            </motion.div>
                           )}
                           
-                          {/* Delete Action (MR only for DRAFT programs) */}
-                          {isMR && program.status === 'DRAFT' && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => {
-                                setSelectedProgram(program);
-                                setIsDeleteDialogOpen(true);
-                              }}
-                              disabled={deleteState?.loading}
+                          {approveState?.success && (
+                            <motion.div
+                              initial={{ opacity: 0, height: 0 }}
+                              animate={{ opacity: 1, height: 'auto' }}
+                              exit={{ opacity: 0, height: 0 }}
+                              className="mt-2 p-2 bg-green-50 border border-green-200 rounded text-green-700 text-sm"
                             >
-                              {deleteState?.loading ? (
-                                <Loader2 className="h-4 w-4 animate-spin" />
-                              ) : (
-                                <Trash2 className="h-4 w-4" />
-                              )}
-                            </Button>
+                              {approveState.success}
+                            </motion.div>
                           )}
-                        </div>
-                      </div>
-                      
-                      {/* Action Status Messages */}
-                      <AnimatePresence>
-                        {commitState?.success && (
-                          <motion.div
-                            initial={{ opacity: 0, height: 0 }}
-                            animate={{ opacity: 1, height: 'auto' }}
-                            exit={{ opacity: 0, height: 0 }}
-                            className="mt-2 p-2 bg-green-50 border border-green-200 rounded text-green-700 text-sm"
-                          >
-                            {commitState.success}
-                          </motion.div>
-                        )}
-                        
-                        {approveState?.success && (
-                          <motion.div
-                            initial={{ opacity: 0, height: 0 }}
-                            animate={{ opacity: 1, height: 'auto' }}
-                            exit={{ opacity: 0, height: 0 }}
-                            className="mt-2 p-2 bg-green-50 border border-green-200 rounded text-green-700 text-sm"
-                          >
-                            {approveState.success}
-                          </motion.div>
-                        )}
-                        
-                        {rejectState?.success && (
-                          <motion.div
-                            initial={{ opacity: 0, height: 0 }}
-                            animate={{ opacity: 1, height: 'auto' }}
-                            exit={{ opacity: 0, height: 0 }}
-                            className="mt-2 p-2 bg-red-50 border border-red-200 rounded text-red-700 text-sm"
-                          >
-                            {rejectState.success}
-                          </motion.div>
-                        )}
-                        
-                        {(commitState?.error || approveState?.error || rejectState?.error) && (
-                          <motion.div
-                            initial={{ opacity: 0, height: 0 }}
-                            animate={{ opacity: 1, height: 'auto' }}
-                            exit={{ opacity: 0, height: 0 }}
-                            className="mt-2 p-2 bg-red-50 border border-red-200 rounded text-red-700 text-sm"
-                          >
-                            {commitState?.error || approveState?.error || rejectState?.error}
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
-                    </motion.div>
-                  );
-                })}
-              </div>
-            )}
+                          
+                          {rejectState?.success && (
+                            <motion.div
+                              initial={{ opacity: 0, height: 0 }}
+                              animate={{ opacity: 1, height: 'auto' }}
+                              exit={{ opacity: 0, height: 0 }}
+                              className="mt-2 p-2 bg-red-50 border border-red-200 rounded text-red-700 text-sm"
+                            >
+                              {rejectState.success}
+                            </motion.div>
+                          )}
+                          
+                          {(commitState?.error || approveState?.error || rejectState?.error) && (
+                            <motion.div
+                              initial={{ opacity: 0, height: 0 }}
+                              animate={{ opacity: 1, height: 'auto' }}
+                              exit={{ opacity: 0, height: 0 }}
+                              className="mt-2 p-2 bg-red-50 border border-red-200 rounded text-red-700 text-sm"
+                            >
+                              {commitState?.error || approveState?.error || rejectState?.error}
+                            </motion.div>
+                          )}
+                        </AnimatePresence>
+                      </motion.div>
+                    );
+                  })}
+                </div>
+              ))}
           </AnimatePresence>
         </CardContent>
       </Card>
