@@ -3,6 +3,7 @@ import { useAuditStore } from "@/store/auditStore";
 import { useAuthStore } from "@/store/authStore";
 import { createFinding, updateFinding } from "@/api/findingService";
 import type { Finding } from "@/types/audit";
+import { toast } from 'sonner';
 
 interface AddFindingModalProps {
   open: boolean;
@@ -64,7 +65,7 @@ const AddFindingModal: React.FC<AddFindingModalProps> = ({ open, onClose, depart
         onClose();
       }
     } catch (error: any) {
-      alert(error.message || 'Failed to save finding');
+      toast.error(error.message || 'Failed to save finding');
     } finally {
       setLoading(false);
     }

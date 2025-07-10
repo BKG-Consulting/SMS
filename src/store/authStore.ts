@@ -35,4 +35,10 @@ export const useAuthStore = create<AuthState>()(
       },
     }
   )
-); 
+);
+
+// Utility to check if a user has a specific role
+export function checkUserRole(user: any, roleName: string): boolean {
+  if (!user || !user.roles) return false;
+  return user.roles.some((role: any) => role.name === roleName);
+} 

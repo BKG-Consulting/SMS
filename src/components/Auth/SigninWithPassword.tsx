@@ -4,6 +4,7 @@ import React, { useState, ChangeEvent, FormEvent } from "react";
 import { useAuth } from "@/context/auth-context";
 import { motion } from "framer-motion";
 import AccountLockoutModal from "./AccountLockoutModal";
+import RateLimitModal from "./RateLimitModal";
 import { EmailIcon, PasswordIcon } from "@/assets/icons";
 import { Eye, EyeOff } from "lucide-react";
 
@@ -25,6 +26,8 @@ export default function SigninWithPassword() {
   const [lockoutRemainingSeconds, setLockoutRemainingSeconds] = useState(0);
   const { login, loading: authLoading } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
+  const [showRateLimitModal, setShowRateLimitModal] = useState(false);
+  const [rateLimitSeconds, setRateLimitSeconds] = useState(60 * 5); // default 5 min, can adjust
 
   // Wait for the AuthProvider to finish its initial check
   // Remove the full-page spinner; always show the form
@@ -54,6 +57,8 @@ export default function SigninWithPassword() {
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (isSubmitting || authLoading) return; // Prevent double submission
+    console.log('Login form submitted');
     if (!validateForm()) return;
 
     setIsSubmitting(true);
@@ -63,12 +68,21 @@ export default function SigninWithPassword() {
       // Token storage is now handled by Zustand in the auth context
     } catch (err) {
       let message = "An error occurred";
+      let errorCode = undefined;
       if (err && typeof err === "object") {
         if ("response" in err && err.response && typeof err.response === "object") {
           message = (err as any).response?.data?.error?.message || (err as any).message || message;
+          errorCode = (err as any).response?.data?.error?.code;
         } else if ("message" in err) {
           message = (err as any).message || message;
         }
+      }
+      if (errorCode === "RATE_LIMITED") {
+        // Optionally parse retry-after from headers or set a default
+        setRateLimitSeconds(60 * 5); // 5 minutes default
+        setShowRateLimitModal(true);
+        setError(null);
+        return;
       }
       
       // Handle account lockout scenarios
@@ -99,6 +113,16 @@ export default function SigninWithPassword() {
   const handleCloseLockoutModal = () => {
     setShowLockoutModal(false);
   };
+
+  if (showRateLimitModal) {
+    return (
+      <RateLimitModal
+        isOpen={showRateLimitModal}
+        seconds={rateLimitSeconds}
+        onClose={() => setShowRateLimitModal(false)}
+      />
+    );
+  }
 
   return (
     <>

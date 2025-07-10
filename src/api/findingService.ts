@@ -114,4 +114,34 @@ export async function finishCategorization(auditId: string, department: string, 
   });
   if (!res.ok) throw new Error((await res.json()).message || 'Failed to finish categorization');
   return res.json();
-} 
+}
+
+export async function getGlobalFindings(filters: Record<string, any>, token: string) {
+  const params = new URLSearchParams();
+  Object.entries(filters).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== "") {
+      params.append(key, value);
+    }
+  });
+  const res = await fetch(buildApiUrl(`/api/findings/global?${params.toString()}`), {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) throw new Error((await res.json()).message || 'Failed to fetch global findings');
+  return res.json(); // Return the full paginated response
+}
+
+export async function getNonConformities(token: string) {
+  const res = await fetch(buildApiUrl('/api/findings/non-conformities'), {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) throw new Error((await res.json()).message || 'Failed to fetch non-conformities');
+  const data = await res.json();
+  return data.nonConformities;
+}
+export async function getNonConformityById(id: string, token: string) {
+  const res = await fetch(buildApiUrl(`/api/findings/non-conformities/${id}`), {
+    headers: { Authorization: `Bearer ${token}` }
+  });
+  if (!res.ok) throw new Error('Failed to fetch non-conformity');
+  return (await res.json()).nonConformity;
+}

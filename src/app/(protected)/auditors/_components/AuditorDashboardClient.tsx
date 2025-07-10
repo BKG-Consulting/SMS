@@ -43,11 +43,18 @@ interface AuditorDashboardClientProps {
   selectedTimeFrame: string;
 }
 
+// Minimal UI type for audit selector
+interface AssignedAudit {
+  auditId: string;
+  title: string;
+  scope: string[];
+}
+
 export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDashboardClientProps) {
   const router = useRouter();
   const { user: currentUser, accessToken, isAuthenticated, hydrated } = useAuthStore();
   
-  // UI State management
+  // Map auditAssignments to AssignedAudit shape for FindingsSection
   const [activeTab, setActiveTab] = useState("overview");
   const [showMeetingModal, setShowMeetingModal] = useState(false);
   const [selectedAuditAssignment, setSelectedAuditAssignment] = useState<AuditAssignment | null>(null);
@@ -61,6 +68,11 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
     selectedTimeFrame
   );
 
+  // Log raw dashboard data for debugging
+  useEffect(() => {
+    console.log('rawDashboardData:', rawDashboardData);
+  }, [rawDashboardData]);
+
   // Transform data using memoized transformer
   const dashboardData = useMemo(() => {
     return transformDashboardData(rawDashboardData);
@@ -70,6 +82,19 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
   const auditAssignments = useMemo(() => 
     dashboardData?.auditAssignments || [], 
     [dashboardData?.auditAssignments]
+  );
+
+  // FIX: Move assignedAudits useMemo here, before any early returns
+  const assignedAudits: AssignedAudit[] = useMemo(() =>
+    auditAssignments.map(a => ({
+      auditId: a.auditId || (a as any).audit?.id || '',
+      title:
+        (a.auditNo ? `Audit #${a.auditNo}` : '') +
+        (a.programTitle ? ` (${a.programTitle})` : '') +
+        (a.type ? ` [${a.type}]` : ''),
+      scope: (a as any).audit?.scope || a.scope || [],
+    })),
+    [auditAssignments]
   );
 
   const planningMeetings = useMemo(() => 
@@ -290,11 +315,7 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
 
       {/* Findings and Non-Conformities */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <FindingsSection
-          findings={findings}
-          onCreateFinding={handleCreateFinding}
-          onViewFinding={handleViewFinding}
-        />
+        <FindingsSection assignedAudits={assignedAudits} />
         <NonConformitiesSection selectedTimeFrame={selectedTimeFrame} />
       </div>
 

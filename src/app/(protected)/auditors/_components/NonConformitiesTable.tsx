@@ -19,10 +19,15 @@ import {
   Eye, 
   Edit, 
   Plus,
-  XCircle
+  XCircle,
+  ClipboardCheck
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuthStore } from "@/store/authStore";
+import { getNonConformities } from '@/api/findingService';
+import { useRouter } from "next/navigation";
+import { useNonConformityStore } from "@/store/nonConformityStore";
+import { getOrCreateCorrectiveActionForNonConformity } from '@/api/correctiveActionService';
 
 interface NonConformitiesTableProps {
   selectedTimeFrame: string;
@@ -38,6 +43,9 @@ interface NonConformity {
   clauseNumber?: string;
   createdAt: string;
   auditNo: string;
+  auditProgram?: string;
+  auditType?: string;
+  department?: string;
 }
 
 export default function NonConformitiesTable({ selectedTimeFrame }: NonConformitiesTableProps) {
@@ -45,6 +53,9 @@ export default function NonConformitiesTable({ selectedTimeFrame }: NonConformit
   const [nonConformities, setNonConformities] = useState<NonConformity[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
+  const router = useRouter();
+  const { setSelectedNonConformity } = useNonConformityStore();
+  const [correctiveActionLoadingId, setCorrectiveActionLoadingId] = useState<string | null>(null);
 
   useEffect(() => {
     if (accessToken) {
@@ -55,33 +66,23 @@ export default function NonConformitiesTable({ selectedTimeFrame }: NonConformit
   const loadNonConformities = async () => {
     try {
       setIsLoading(true);
-      // Mock data for now
-      const mockNonConformities: NonConformity[] = [
-        {
-          id: "1",
-          title: "Document Control Non-Conformity",
-          description: "Quality manual not properly controlled and distributed",
-          type: "MAJOR",
-          severity: "HIGH",
-          status: "OPEN",
-          clauseNumber: "4.2.3",
-          createdAt: "2024-01-15T10:00:00Z",
-          auditNo: "AUD-2024-001"
-        },
-        {
-          id: "2",
-          title: "Training Records Non-Conformity",
-          description: "Incomplete training records for quality management system",
-          type: "MINOR",
-          severity: "MEDIUM",
-          status: "IN_PROGRESS",
-          clauseNumber: "6.2.2",
-          createdAt: "2024-01-10T14:30:00Z",
-          auditNo: "AUD-2024-002"
-        }
-      ];
-      
-      setNonConformities(mockNonConformities);
+      // Fetch real non-conformities from backend
+      const nonConformitiesRaw = await getNonConformities(accessToken || "");
+      // Map to table structure
+      const mapped = nonConformitiesRaw.map((nc: any) => ({
+        id: nc.id,
+        title: nc.finding?.title || '',
+        description: nc.finding?.description || '',
+        type: nc.type || 'MAJOR',
+        severity: nc.severity || 'MEDIUM',
+        status: nc.status,
+        clauseNumber: nc.finding?.criteria || '',
+        createdAt: nc.createdAt,
+        auditProgram: nc.finding?.audit?.auditProgram?.title || '',
+        auditType: nc.finding?.audit?.type || '',
+        department: nc.finding?.department || '',
+      }));
+      setNonConformities(mapped);
     } catch (error) {
       console.error('Error loading non-conformities:', error);
       toast.error('Failed to load non-conformities');
@@ -151,6 +152,37 @@ export default function NonConformitiesTable({ selectedTimeFrame }: NonConformit
     toast.info('Creating new non-conformity');
   };
 
+  const handleCorrectiveAction = async (nonConformity: NonConformity) => {
+    setSelectedNonConformity({
+      id: nonConformity.id,
+      auditProgram: nonConformity.auditProgram || "",
+      auditType: nonConformity.auditType || "",
+      department: nonConformity.department || "",
+      clauseNumber: nonConformity.clauseNumber || "",
+      title: nonConformity.title,
+      description: nonConformity.description,
+      type: nonConformity.type,
+      severity: nonConformity.severity,
+      status: nonConformity.status,
+      createdAt: nonConformity.createdAt,
+    });
+    if (!accessToken) return;
+    setCorrectiveActionLoadingId(nonConformity.id);
+    try {
+      const result = await getOrCreateCorrectiveActionForNonConformity(nonConformity.id, accessToken);
+      const correctiveActionId = result.correctiveAction?.id;
+      if (correctiveActionId) {
+        router.push(`/auditors/corrective-actions/${correctiveActionId}`);
+      } else {
+        throw new Error('No corrective action ID returned');
+      }
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to get or create corrective action');
+    } finally {
+      setCorrectiveActionLoadingId(null);
+    }
+  };
+
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-32">
@@ -182,64 +214,55 @@ export default function NonConformitiesTable({ selectedTimeFrame }: NonConformit
       </div>
 
       {/* Non-Conformities Table */}
-      <div className="border rounded-lg">
+      <div className="border rounded-lg overflow-x-auto">
         <Table>
           <TableHeader>
             <TableRow>
+              <TableHead>Program</TableHead>
+              <TableHead>Audit Type</TableHead>
+              <TableHead>Department</TableHead>
+              <TableHead>Clause</TableHead>
               <TableHead>Title</TableHead>
               <TableHead>Type</TableHead>
               <TableHead>Severity</TableHead>
               <TableHead>Status</TableHead>
-              <TableHead>Audit</TableHead>
-              <TableHead>Created</TableHead>
+              <TableHead>Date</TableHead>
               <TableHead>Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {filteredNonConformities.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={7} className="text-center py-8 text-gray-500">
+                <TableCell colSpan={10} className="text-center py-8 text-gray-500">
                   <XCircle className="h-8 w-8 mx-auto mb-2 text-gray-300" />
                   No non-conformities found
                 </TableCell>
               </TableRow>
             ) : (
-              filteredNonConformities.map((nonConformity) => (
-                <TableRow key={nonConformity.id}>
+              filteredNonConformities.map((nc) => (
+                <TableRow key={nc.id}>
+                  <TableCell>{nc.auditProgram || '-'}</TableCell>
+                  <TableCell>{nc.auditType || '-'}</TableCell>
+                  <TableCell>{nc.department || '-'}</TableCell>
+                  <TableCell>{nc.clauseNumber || '-'}</TableCell>
                   <TableCell>
-                    <div>
-                      <div className="font-medium text-sm">{nonConformity.title}</div>
-                      <div className="text-xs text-gray-500 mt-1">
-                        {nonConformity.description.substring(0, 60)}...
-                      </div>
-                      {nonConformity.clauseNumber && (
-                        <div className="text-xs text-blue-600 mt-1">
-                          Clause: {nonConformity.clauseNumber}
-                        </div>
-                      )}
+                    <div className="font-medium text-sm">{nc.title}</div>
+                    <div className="text-xs text-gray-500 mt-1 truncate max-w-xs" title={nc.description}>
+                      {nc.description}
                     </div>
                   </TableCell>
                   <TableCell>
-                    <Badge className={getTypeColor(nonConformity.type)}>
-                      {nonConformity.type}
-                    </Badge>
+                    <Badge className={getTypeColor(nc.type)}>{nc.type}</Badge>
                   </TableCell>
                   <TableCell>
-                    <Badge className={getSeverityColor(nonConformity.severity)}>
-                      {nonConformity.severity}
-                    </Badge>
+                    <Badge className={getSeverityColor(nc.severity)}>{nc.severity}</Badge>
                   </TableCell>
                   <TableCell>
-                    <Badge className={getStatusColor(nonConformity.status)}>
-                      {nonConformity.status.replace('_', ' ')}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    <div className="text-sm font-medium">{nonConformity.auditNo}</div>
+                    <Badge className={getStatusColor(nc.status)}>{nc.status.replace('_', ' ')}</Badge>
                   </TableCell>
                   <TableCell>
                     <div className="text-sm text-gray-500">
-                      {new Date(nonConformity.createdAt).toLocaleDateString()}
+                      {new Date(nc.createdAt).toLocaleDateString()}
                     </div>
                   </TableCell>
                   <TableCell>
@@ -247,16 +270,21 @@ export default function NonConformitiesTable({ selectedTimeFrame }: NonConformit
                       <Button
                         variant="ghost"
                         size="sm"
-                        onClick={() => handleViewNonConformity(nonConformity)}
+                        onClick={() => handleViewNonConformity(nc)}
                       >
                         <Eye className="h-4 w-4" />
                       </Button>
                       <Button
                         variant="ghost"
                         size="sm"
-                        onClick={() => handleEditNonConformity(nonConformity)}
+                        onClick={() => handleCorrectiveAction(nc)}
+                        disabled={correctiveActionLoadingId === nc.id}
                       >
-                        <Edit className="h-4 w-4" />
+                        {correctiveActionLoadingId === nc.id ? (
+                          <span className="animate-spin h-4 w-4 block">🔄</span>
+                        ) : (
+                          <ClipboardCheck className="h-4 w-4" />
+                        )}
                       </Button>
                     </div>
                   </TableCell>

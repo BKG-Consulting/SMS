@@ -63,8 +63,8 @@ const FindingsPage = () => {
   const [committed, setCommitted] = useState(false);
   const [deptLocked, setDeptLocked] = useState(false);
   const [reviewingId, setReviewingId] = useState<string | null>(null);
-  const [rejectModalId, setRejectModalId] = useState<string | null>(null);
-  const [rejectReason, setRejectReason] = useState('');
+  const [rejectModal, setRejectModal] = useState<{ open: boolean, findingId: string | null }>({ open: false, findingId: null });
+  const [rejectReasonInput, setRejectReasonInput] = useState('');
   const [reviewLoading, setReviewLoading] = useState(false);
   const [reviewFinished, setReviewFinished] = useState(false);
   const [finishing, setFinishing] = useState(false);
@@ -209,14 +209,14 @@ const FindingsPage = () => {
   };
 
   const handleReject = async () => {
-    if (!accessToken || !rejectModalId) return;
-    setReviewingId(rejectModalId);
+    if (!accessToken || !rejectModal.findingId) return;
+    setReviewingId(rejectModal.findingId);
     setReviewLoading(true);
     try {
-      await hodReviewFinding(rejectModalId, 'REFUSED', rejectReason, accessToken);
-      setFindings(prev => prev.map(f => f.id === rejectModalId ? { ...f, status: 'REFUSED', hodFeedback: rejectReason } : f));
-      setRejectModalId(null);
-      setRejectReason('');
+      await hodReviewFinding(rejectModal.findingId, 'REFUSED', rejectReasonInput, accessToken);
+      setFindings(prev => prev.map(f => f.id === rejectModal.findingId ? { ...f, status: 'REFUSED', hodFeedback: rejectReasonInput } : f));
+      setRejectModal({ open: false, findingId: null });
+      setRejectReasonInput('');
       toast.success('Finding rejected');
     } catch (err: any) {
       toast.error(err.message || 'Failed to reject finding');
@@ -294,11 +294,12 @@ const FindingsPage = () => {
     <div className="max-w-5xl mx-auto py-8 px-4">
       {/* Header: Audit context */}
       <div className="mb-6">
-        <h1 className="text-2xl font-bold mb-1">Audit Findings</h1>
+        <h1 className="text-2xl font-bold mb-1">Audit Findings - HOD Review</h1>
         <div className="text-gray-600 text-sm">
           <span className="font-medium">Program:</span> {audit?.auditProgram?.title || "-"} <span className="mx-2">|</span>
           <span className="font-medium">Type:</span> {audit?.type || "-"} <span className="mx-2">|</span>
-          <span className="font-medium">Scope:</span> {audit?.scope?.join(", ") || "-"}
+          <span className="font-medium">Audit #:</span> {audit?.auditNo || "-"} <span className="mx-2">|</span>
+          <span className="font-medium">Department:</span> {selectedDept}
         </div>
       </div>
 
@@ -327,7 +328,7 @@ const FindingsPage = () => {
       <div className="bg-white rounded shadow p-4">
         <div className="flex justify-between items-center mb-4">
           <h2 className="text-lg font-semibold">Findings for: <span className="text-blue-700">{selectedDept}</span></h2>
-          {!allReviewed && !categorizeOpen && (
+          {!allReviewed && !categorizeOpen && !isHOD && (
             <button
               className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 transition"
               onClick={() => setAddModalOpen(true)}
@@ -367,8 +368,9 @@ const FindingsPage = () => {
                     <td className="px-3 py-2">{f.criteria}</td>
                     <td className="px-3 py-2">
                       <span className={
-                        f.status === 'ACCEPTED' ? 'text-green-700 font-semibold' :
+                        f.status === 'ACCEPTED' ? 'text-teal-600 font-semibold' :
                         f.status === 'REFUSED' ? 'text-red-700 font-semibold' :
+                        f.status === 'UNDER_REVIEW' ? 'text-blue-700 font-semibold' :
                         'text-yellow-700 font-semibold'
                       }>
                         {f.status}
@@ -377,8 +379,8 @@ const FindingsPage = () => {
                     <td className="px-3 py-2">{f.hodFeedback || '-'}</td>
                     <td className="px-3 py-2">{f.category || '-'}</td>
                     <td className="px-3 py-2 flex gap-2">
-                      {/* Edit/Delete for non-HOD, Review for HOD */}
-                      {isHOD && f.status === 'PENDING' ? (
+                      {/* HOD Review Actions */}
+                      {isHOD && f.status === 'UNDER_REVIEW' && (
                         <>
                           <button
                             className="px-2 py-1 rounded bg-green-600 text-white hover:bg-green-700 disabled:opacity-60"
@@ -389,13 +391,18 @@ const FindingsPage = () => {
                           </button>
                           <button
                             className="px-2 py-1 rounded bg-red-600 text-white hover:bg-red-700 disabled:opacity-60"
-                            onClick={() => { setRejectModalId(f.id); setRejectReason(''); }}
+                            onClick={() => setRejectModal({ open: true, findingId: f.id })}
                             disabled={reviewingId === f.id || reviewLoading}
                           >
                             Reject
                           </button>
                         </>
-                      ) : (
+                      )}
+                      {isHOD && (f.status === 'ACCEPTED' || f.status === 'REFUSED') && (
+                        <span role="img" aria-label="Reviewed">✔️</span>
+                      )}
+                      {/* Non-HOD edit/delete actions */}
+                      {!isHOD && !committed && (
                         <>
                           <Button
                             variant="ghost"
@@ -424,30 +431,28 @@ const FindingsPage = () => {
           </table>
         )}
         {/* Commit/Finish Button and Info Box BELOW the table */}
-        {!allReviewed && !categorizeOpen && (
+        {!allReviewed && !categorizeOpen && !isHOD && (
           <div className="flex flex-col items-end mt-6">
             {reviewFinished && (
               <div className="mb-4 text-blue-700 bg-blue-100 border border-blue-300 rounded px-4 py-2 w-full">
                 Findings review for <span className="font-semibold">{selectedDept}</span> is finished. Team has been notified.
               </div>
             )}
-            {!isHOD && (
-              <button
-                className="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700 transition disabled:opacity-60"
-                onClick={handleCommit}
-                disabled={committing || committed || findings.length === 0}
-              >
-                {committing
-                  ? `Committing...`
-                  : committed
-                    ? `Findings for ${selectedDept} Committed`
-                    : `Commit Findings for ${selectedDept}`}
-              </button>
-            )}
+            <button
+              className="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700 transition disabled:opacity-60"
+              onClick={handleCommit}
+              disabled={committing || committed || findings.length === 0}
+            >
+              {committing
+                ? `Committing...`
+                : committed
+                  ? `Findings for ${selectedDept} Committed`
+                  : `Commit Findings for ${selectedDept}`}
+            </button>
           </div>
         )}
         {/* HOD Finish Review Action: always show when allReviewed and not finished */}
-        {isHOD && allReviewed && !reviewFinished && !categorizeOpen && (
+        {isHOD && findings.length > 0 && findings.every(f => f.status === 'ACCEPTED' || f.status === 'REFUSED') && !reviewFinished && !categorizeOpen && (
           <div className="flex flex-col items-end mt-6">
             <button
               className="bg-purple-700 text-white px-4 py-2 rounded hover:bg-purple-800 transition disabled:opacity-60"
@@ -498,15 +503,15 @@ const FindingsPage = () => {
         </div>
       )}
       {/* Reject Reason Modal */}
-      {rejectModalId && (
+      {rejectModal.open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-30">
           <div className="bg-white rounded shadow-lg p-6 w-full max-w-sm">
             <h3 className="text-lg font-semibold mb-2">Reject Finding</h3>
             <p className="mb-4 text-gray-700">Please provide a reason for rejection:</p>
             <textarea
               className="w-full border rounded px-3 py-2 mb-4"
-              value={rejectReason}
-              onChange={e => setRejectReason(e.target.value)}
+              value={rejectReasonInput}
+              onChange={e => setRejectReasonInput(e.target.value)}
               rows={3}
               placeholder="Reason for rejection..."
               disabled={reviewLoading}
@@ -514,7 +519,7 @@ const FindingsPage = () => {
             <div className="flex justify-end gap-2">
               <button
                 className="px-4 py-2 rounded bg-gray-200 hover:bg-gray-300"
-                onClick={() => setRejectModalId(null)}
+                onClick={() => setRejectModal({ open: false, findingId: null })}
                 disabled={reviewLoading}
               >
                 Cancel
@@ -522,7 +527,7 @@ const FindingsPage = () => {
               <button
                 className="px-4 py-2 rounded bg-red-600 text-white hover:bg-red-700 disabled:opacity-50"
                 onClick={handleReject}
-                disabled={reviewLoading || !rejectReason.trim()}
+                disabled={reviewLoading || !rejectReasonInput.trim()}
               >
                 {reviewLoading ? 'Rejecting...' : 'Reject'}
               </button>

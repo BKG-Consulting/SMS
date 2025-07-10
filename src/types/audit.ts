@@ -272,7 +272,7 @@ export interface Finding {
   sn: number;
   finding: string;
   criteria: string;
-  status: 'PENDING' | 'ACCEPTED' | 'REFUSED';
+  status: FindingStatus;
   hodFeedback?: string;
   category?: FindingCategory;
   reviewed?: boolean;
@@ -287,4 +287,60 @@ export interface Finding {
   };
   createdAt: string;
   updatedAt: string;
+}
+
+// Update or add this type to include all statuses used in the UI
+export type FindingStatus = "PENDING" | "UNDER_REVIEW" | "ACCEPTED" | "REFUSED";
+
+// If you have a Finding interface, update its status property:
+// export interface Finding {
+//   ...
+//   status: FindingStatus;
+//   ...
+// }
+
+// --- CORRECTIVE ACTION TYPES ---
+export interface AppropriatenessReview {
+  auditorId: string;
+  response: 'YES' | 'NO';
+  comment?: string;
+  respondedAt: string;
+}
+
+export type FollowUpActionStatus = 'ACTION_FULLY_COMPLETED' | 'ACTION_PARTIALLY_COMPLETED' | 'NO_ACTION_TAKEN';
+
+export interface FollowUpAction {
+  action: FollowUpActionStatus;
+  status: 'OPEN' | 'CLOSED';
+  updatedBy: string; // auditorId
+  updatedAt: string;
+}
+
+export interface ActionEffectiveness {
+  response: 'YES' | 'NO';
+  details: string;
+  status: string;
+  auditorId: string;
+  auditorName: string;
+  reviewedAt: string;
+}
+
+export interface CorrectiveAction {
+  id: string;
+  nonConformityId: string;
+  createdById: string;
+  title: string;
+  description: string;
+  actionType: string;
+  priority: string;
+  status: string; // e.g., 'OPEN', 'IN_PROGRESS', etc.
+  correctionRequirement?: any;
+  proposedAction?: any;
+  dueDate?: string;
+  assignedTo?: string;
+  auditNo?: string;
+  appropriatenessReview?: AppropriatenessReview;
+  followUpAction?: FollowUpAction;
+  actionEffectiveness?: ActionEffectiveness;
+  // Add more fields as needed
 }
