@@ -35,6 +35,7 @@ import ChecklistsSection from "./sections/ChecklistsSection";
 import NotificationsSection from "./sections/NotificationsSection";
 import NonConformitiesSection from "./sections/NonConformitiesSection";
 import AuditExecutionSection from "./sections/AuditExecutionSection";
+import ImprovementsSection from "./sections/ImprovementsSection";
 
 import { calculateAuditProgress, calculatePlanProgress } from "@/utils/auditUtils";
 import { getChecklistById } from "@/api/auditService";
@@ -317,6 +318,7 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <FindingsSection assignedAudits={assignedAudits} />
         <NonConformitiesSection selectedTimeFrame={selectedTimeFrame} />
+        <ImprovementsSection />
       </div>
 
       {/* Corrective Actions */}

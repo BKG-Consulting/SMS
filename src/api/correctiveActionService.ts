@@ -87,4 +87,17 @@ export async function submitActionEffectiveness(id: string, data: { response: 'Y
   });
   if (!res.ok) throw new Error((await res.json()).message || 'Failed to submit action effectiveness');
   return res.json();
+}
+
+export async function notifyMR(correctiveActionId: string, comment: string, token: string) {
+  const res = await fetch(buildApiUrl(`/api/corrective-actions/${correctiveActionId}/notify-mr`), {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ comment }),
+  });
+  if (!res.ok) throw new Error((await res.json()).message || 'Failed to notify MR');
+  return res.json();
 } 

@@ -15,9 +15,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { Calendar } from "@/components/ui/calendar";
 import { format } from "date-fns";
 import { toast } from 'sonner';
-import { getOrCreateCorrectiveActionForNonConformity, getCorrectiveActionById, updateCorrectiveAction, submitAppropriatenessReview, submitFollowUpAction, submitActionEffectiveness } from '@/api/correctiveActionService';
+import { getOrCreateCorrectiveActionForNonConformity, getCorrectiveActionById, updateCorrectiveAction, submitAppropriatenessReview, submitFollowUpAction, submitActionEffectiveness, notifyMR } from '@/api/correctiveActionService';
 import type { CorrectiveAction } from '@/types/audit';
 import { getNonConformityById } from '@/api/findingService';
+import { Dialog as NotifyDialog, DialogContent as NotifyDialogContent, DialogHeader as NotifyDialogHeader, DialogTitle as NotifyDialogTitle } from "@/components/ui/dialog";
+import { useRef } from "react";
 
 const steps = [
   {
@@ -82,6 +84,11 @@ export default function CorrectiveActionPage() {
   const [effectivenessDetails, setEffectivenessDetails] = useState('');
   const [effectivenessStatus, setEffectivenessStatus] = useState('');
   const [effectivenessSubmitting, setEffectivenessSubmitting] = useState(false);
+  // Add state for Notify MR modal
+  const [openNotifyMR, setOpenNotifyMR] = useState(false);
+  const [notifyMRComment, setNotifyMRComment] = useState("");
+  const [notifyMRSubmitting, setNotifyMRSubmitting] = useState(false);
+  const notifyMRButtonRef = useRef<HTMLButtonElement>(null);
 
   // Fetch corrective action on mount and after commit
   useEffect(() => {
@@ -144,6 +151,24 @@ export default function CorrectiveActionPage() {
   // Debug logs for status
   console.log('Corrective Action Status (raw):', correctiveAction?.status);
   console.log('Corrective Action Status (normalized):', normalizedStatus);
+  // Log FollowUpAction for debugging
+  console.log('FollowUpAction:', correctiveAction?.followUpAction);
+
+  // Add the Notify MR modal and logic
+  async function handleNotifyMR() {
+    if (!correctiveActionId) return;
+    setNotifyMRSubmitting(true);
+    try {
+      await notifyMR(correctiveActionId, notifyMRComment, accessToken || "");
+      toast.success("Message sent to Management Representative.");
+      // setNotifyMRSent(true); // This state is no longer needed
+      setOpenNotifyMR(false);
+    } catch (err: any) {
+      toast.error(String((err && typeof err.message === "string" && err.message) || "Failed to notify MR"));
+    } finally {
+      setNotifyMRSubmitting(false);
+    }
+  }
 
   return (
     <div className="max-w-4xl mx-auto py-8 px-2 md:px-6">
@@ -158,12 +183,11 @@ export default function CorrectiveActionPage() {
           </div>
           <div className="flex items-center gap-6 flex-wrap text-sm text-gray-500 dark:text-gray-400">
             <span>Department: <span className="font-medium text-gray-900 dark:text-white">{selectedNonConformity.department}</span></span>
-            <span>Auditor: <span className="font-medium text-gray-900 dark:text-white">{correctionRequirement?.auditor || "-"}</span></span>
+           
             <span>Date: <span className="font-medium text-gray-900 dark:text-white">{new Date(selectedNonConformity.createdAt).toLocaleDateString()}</span></span>
           </div>
         </div>
-        {/* Notification/Info Banner (placeholder) */}
-        {/* <div className="mt-4">[Notification banner here]</div> */}
+
       </div>
 
       {/* Stepper Workflow Section */}
@@ -448,7 +472,9 @@ export default function CorrectiveActionPage() {
                             <span className="font-semibold">Comment:</span> {correctiveAction.appropriatenessReview.comment}
                           </div>
                         )}
-                        <div className="text-xs text-gray-500">Auditor: {user?.firstName} {user?.lastName}</div>
+                        <div className="text-xs text-gray-500">
+                          Auditor: {correctiveAction.appropriatenessReview.auditor ? `${correctiveAction.appropriatenessReview.auditor.firstName} ${correctiveAction.appropriatenessReview.auditor.lastName}` : `${user?.firstName} ${user?.lastName}`}
+                        </div>
                       </div>
                     ) : (
                       checkUserRole(user, 'AUDITOR') && (
@@ -554,12 +580,74 @@ export default function CorrectiveActionPage() {
                           <div>
                             <span className="font-semibold">Status:</span> {correctiveAction.followUpAction.status}
                           </div>
-                          <div className="text-xs text-gray-500">Auditor: {user?.firstName} {user?.lastName}</div>
+                          <div className="text-xs text-gray-500">
+                            Auditor: {correctiveAction.followUpAction.auditor ? `${correctiveAction.followUpAction.auditor.firstName} ${correctiveAction.followUpAction.auditor.lastName}` : `${user?.firstName} ${user?.lastName}`}
+                          </div>
                         </div>
                         {/* Notify MR button (UI only) */}
                         <div className="mb-6">
-                          <Button className="bg-indigo-600 hover:bg-indigo-700 text-white">Notify Management Representative</Button>
+                          <Button
+                            className="bg-indigo-600 hover:bg-indigo-700 text-white"
+                            onClick={() => setOpenNotifyMR(true)}
+                            ref={notifyMRButtonRef}
+                            disabled={!!correctiveAction?.mrNotified}
+                          >
+                            {correctiveAction?.mrNotified ? "Notified" : "Notify Management Representative"}
+                          </Button>
                         </div>
+                        {/* Notify MR Modal */}
+                        <NotifyDialog open={openNotifyMR} onOpenChange={setOpenNotifyMR}>
+                          <NotifyDialogContent className="max-w-md rounded-2xl shadow-2xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 animate-fade-in p-0">
+                            <div className="flex items-center justify-between px-6 pt-6 pb-2">
+                              <NotifyDialogHeader className="p-0">
+                                <NotifyDialogTitle className="text-xl font-bold">
+                                  Notify Management Representative
+                                </NotifyDialogTitle>
+                                <p className="text-gray-500 text-sm mt-1">
+                                  Please provide a comment to include in the message to the MR.
+                                </p>
+                              </NotifyDialogHeader>
+                              <button
+                                className="text-gray-400 hover:text-gray-600 transition text-2xl ml-4"
+                                onClick={() => setOpenNotifyMR(false)}
+                                aria-label="Close"
+                                type="button"
+                              >
+                                <span aria-hidden="true">&times;</span>
+                              </button>
+                            </div>
+                            <hr className="mb-0 border-gray-200 dark:border-gray-700" />
+                            <div className="bg-gray-50 dark:bg-gray-800 p-6 rounded-b-2xl">
+                              <form
+                                onSubmit={e => {
+                                  e.preventDefault();
+                                  handleNotifyMR();
+                                }}
+                                className="space-y-4"
+                              >
+                                <div>
+                                  <label className="block text-xs font-medium text-gray-500 mb-1">Comment</label>
+                                  <Textarea
+                                    value={notifyMRComment}
+                                    onChange={e => setNotifyMRComment(e.target.value)}
+                                    required
+                                    minLength={3}
+                                    disabled={notifyMRSubmitting}
+                                    placeholder="Enter your comment for the MR"
+                                  />
+                                </div>
+                                <div className="flex justify-end gap-2 mt-4">
+                                  <Button type="button" variant="ghost" onClick={() => setOpenNotifyMR(false)}>
+                                    Cancel
+                                  </Button>
+                                  <Button type="submit" className="bg-indigo-600 hover:bg-indigo-700 text-white" disabled={notifyMRSubmitting}>
+                                    {notifyMRSubmitting ? "Sending..." : "Send"}
+                                  </Button>
+                                </div>
+                              </form>
+                            </div>
+                          </NotifyDialogContent>
+                        </NotifyDialog>
                       </>
                     ) : (
                       checkUserRole(user, 'AUDITOR') && (
@@ -623,7 +711,9 @@ export default function CorrectiveActionPage() {
                         <div><span className="font-semibold">Was corrective action effective?</span> {correctiveAction.actionEffectiveness.response}</div>
                         <div><span className="font-semibold">Details:</span> {correctiveAction.actionEffectiveness.details}</div>
                         <div><span className="font-semibold">Status:</span> {correctiveAction.actionEffectiveness.status}</div>
-                        <div className="text-xs text-gray-500">Auditor: {correctiveAction.actionEffectiveness.auditorName}</div>
+                        <div className="text-xs text-gray-500">
+                          Auditor: {correctiveAction.actionEffectiveness.auditor ? `${correctiveAction.actionEffectiveness.auditor.firstName} ${correctiveAction.actionEffectiveness.auditor.lastName}` : `${user?.firstName} ${user?.lastName}`}
+                        </div>
                       </div>
                     ) : (
                       checkUserRole(user, 'AUDITOR') && (

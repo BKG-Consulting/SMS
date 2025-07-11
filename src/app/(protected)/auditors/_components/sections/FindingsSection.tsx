@@ -10,6 +10,7 @@ import { getFindingsByAudit, updateFinding, deleteFinding, commitFindings, finis
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { useRouter } from "next/navigation";
 
 // Rename to avoid type conflict
 interface FindingsAssignedAudit {
@@ -22,8 +23,41 @@ interface FindingsSectionProps {
   assignedAudits?: FindingsAssignedAudit[];
 }
 
+// Helper function to compute analysis
+function computeAuditAnalysis(findings: any[], department?: string) {
+  // Filter findings by department if provided
+  const filtered = department ? findings.filter(f => f.department === department) : findings;
+  const total = filtered.length;
+  // Group by category
+  const categories = [
+    { key: 'COMPLIANCE', label: 'POSITIVES' },
+    { key: 'IMPROVEMENT', label: 'OBSERVATIONS' },
+    { key: 'NON_CONFORMITY', label: 'NON CONFORMITIES' },
+  ];
+  return categories.map(cat => {
+    const catFindings = filtered.filter(f => f.category === cat.key);
+    const count = catFindings.length;
+    const percent = total > 0 ? (count / total * 100) : 0;
+    // Closed and pending logic
+    let closed = null, pending = null;
+    if (cat.key === 'IMPROVEMENT' || cat.key === 'NON_CONFORMITY') {
+      closed = catFindings.filter(f => f.status === 'ACCEPTED' || f.status === 'CLOSED').length;
+      pending = catFindings.filter(f => f.status !== 'ACCEPTED' && f.status !== 'CLOSED').length;
+    }
+    return {
+      type: cat.label,
+      category: cat.key,
+      count,
+      percent: Number(percent.toFixed(2)),
+      closed,
+      pending,
+    };
+  });
+}
+
 export default function FindingsSection({ assignedAudits = [] }: FindingsSectionProps) {
   const { accessToken } = useAuthStore();
+  const router = useRouter();
   // Log assignedAudits for debugging
   useEffect(() => {
     console.log('assignedAudits:', assignedAudits);
@@ -242,6 +276,16 @@ export default function FindingsSection({ assignedAudits = [] }: FindingsSection
     }
   };
 
+  // Handler for Analyze (department or all)
+  const handleAnalyze = (dept?: string) => {
+    if (!selectedAudit) return;
+    // Pass auditId and department as query params
+    const params = new URLSearchParams();
+    params.set('auditId', selectedAudit.auditId);
+    if (dept) params.set('department', dept);
+    router.push(`/auditors/audit-analysis?${params.toString()}`);
+  };
+
   if (!assignedAudits || assignedAudits.length === 0) {
     return <div className="p-4 text-gray-500">No assigned audits found.</div>;
   }
@@ -273,6 +317,14 @@ export default function FindingsSection({ assignedAudits = [] }: FindingsSection
         {/* Department Findings Workflow Table */}
         {selectedAudit && (
           <div className="overflow-x-auto bg-slate-50 dark:bg-slate-900 rounded-lg shadow-sm border border-slate-200 mb-6">
+            {/* Analyze All Button */}
+            {findings.length > 0 && (
+              <div className="flex justify-end mb-2">
+                <Button variant="outline" onClick={() => handleAnalyze(undefined)}>
+                  Analyze All Findings
+                </Button>
+              </div>
+            )}
             <table className="min-w-full text-sm">
               <thead className="bg-slate-100 dark:bg-slate-800">
                 <tr>
@@ -362,6 +414,9 @@ export default function FindingsSection({ assignedAudits = [] }: FindingsSection
                             Categorize
                           </Button>
                         )}
+                        <Button size="sm" variant="outline" onClick={() => handleAnalyze(dept)}>
+                          Analyze
+                        </Button>
                         {!canAdd && !canCommit && !canCategorize && <span className="text-green-600">✔</span>}
                       </td>
                     </tr>

@@ -302,27 +302,42 @@ export type FindingStatus = "PENDING" | "UNDER_REVIEW" | "ACCEPTED" | "REFUSED";
 // --- CORRECTIVE ACTION TYPES ---
 export interface AppropriatenessReview {
   auditorId: string;
-  response: 'YES' | 'NO';
+  response: string;
   comment?: string;
   respondedAt: string;
+  auditor?: {
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
 }
 
 export type FollowUpActionStatus = 'ACTION_FULLY_COMPLETED' | 'ACTION_PARTIALLY_COMPLETED' | 'NO_ACTION_TAKEN';
 
 export interface FollowUpAction {
-  action: FollowUpActionStatus;
-  status: 'OPEN' | 'CLOSED';
-  updatedBy: string; // auditorId
+  action?: string;
+  status: string;
   updatedAt: string;
+  updatedBy: string;
+  auditor?: {
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
 }
 
 export interface ActionEffectiveness {
-  response: 'YES' | 'NO';
-  details: string;
   status: string;
+  details: string;
+  response: string;
   auditorId: string;
-  auditorName: string;
   reviewedAt: string;
+  auditorName?: string;
+  auditor?: {
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
 }
 
 export interface CorrectiveAction {
@@ -342,5 +357,6 @@ export interface CorrectiveAction {
   appropriatenessReview?: AppropriatenessReview;
   followUpAction?: FollowUpAction;
   actionEffectiveness?: ActionEffectiveness;
+  mrNotified?: boolean;
   // Add more fields as needed
 }
