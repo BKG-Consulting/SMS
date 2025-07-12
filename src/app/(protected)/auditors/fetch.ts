@@ -176,14 +176,16 @@ export async function getAuditorChecklists(token: string) {
 
 export async function getAuditorPlanningMeetings(token: string) {
   try {
-    const data = await fetchWithDeduplication(`${API_BASE_URL}/auditor/planning-meetings`, {
+    // Fetch all meetings for the user from the dashboard endpoint
+    const data = await fetchWithDeduplication(`${API_BASE_URL}/dashboard/auditor`, {
       headers: {
         'Authorization': `Bearer ${token}`,
         'Content-Type': 'application/json',
       },
+      cache: 'no-store',
     });
-
-    return data.meetings || [];
+    // Return all planning meetings (of any type)
+    return data.data?.planningMeetings || [];
   } catch (error) {
     console.error('Error fetching planning meetings:', error);
     throw error;

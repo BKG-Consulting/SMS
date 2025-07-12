@@ -248,15 +248,6 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
     );
   }
 
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center h-[calc(100vh-200px)]">
-        <Loader2 className="h-12 w-12 animate-spin text-gray-500" />
-        <span className="ml-4 text-lg text-gray-600">Loading Dashboard...</span>
-      </div>
-    );
-  }
-
   if (error) {
     return (
       <div className="flex items-center justify-center h-[calc(100vh-200px)]">
@@ -325,6 +316,7 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
               const auditTitle = assignment.programTitle || assignment.auditId || '';
               // Ensure auditNo is always a number
               const auditNo = typeof assignment.auditNo === 'number' ? assignment.auditNo : 0;
+              const isTeamLeader = assignment.role === 'TEAM_LEADER';
               return (
                 <div key={assignment.auditId} className="bg-white rounded-lg p-4 border border-blue-200 hover:border-blue-300 transition-colors">
                   <div className="flex items-center justify-between mb-2">
@@ -347,7 +339,7 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
                       <FileText className="h-4 w-4 mr-2" />
                       View Report
                     </Button>
-                  ) : (
+                  ) : isTeamLeader ? (
                     <Button
                       size="sm"
                       onClick={() => handleGenerateReport(assignment.auditId)}
@@ -355,6 +347,11 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
                     >
                       <FileText className="h-4 w-4 mr-2" />
                       Generate Report
+                    </Button>
+                  ) : (
+                    <Button size="sm" className="w-full" disabled>
+                      <FileText className="h-4 w-4 mr-2" />
+                      Only Team Leader can generate
                     </Button>
                   )}
                 </div>
@@ -381,6 +378,7 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
 
       {/* Planning Meetings Section */}
       <PlanningMeetingsSection
+        loading={isLoading}
         meetings={planningMeetings.slice(0, 3)}
         auditAssignments={auditAssignments}
         onCreateMeeting={() => {
@@ -392,6 +390,7 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
 
       {/* Audit Assignments */}
       <AuditAssignmentsSection
+        loading={isLoading}
         assignments={auditAssignments}
         onViewAudit={handleViewAudit}
       />

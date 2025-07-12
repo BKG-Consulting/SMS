@@ -242,6 +242,12 @@ export function useTeamManagement(audit: any, program: any, currentUser: any) {
       );
       toast.success("Response submitted.");
       setDeclineReason("");
+      // Update local myTeamMembership state so UI disables/hides buttons
+      setMyTeamMembership((prev) => prev ? { ...prev, status } : prev);
+      // Optionally, refresh parent data if audit.refresh exists
+      if (typeof audit.refresh === 'function') {
+        await audit.refresh();
+      }
     } catch (error: unknown) {
       let msg = "Failed to respond to appointment.";
       if (error && typeof error === "object" && "response" in error && (error as any).response?.data?.message) {

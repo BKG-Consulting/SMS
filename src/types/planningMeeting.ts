@@ -6,7 +6,7 @@ export interface PlanningMeeting {
   timeZone?: string;
   notes?: string;
   status: 'ACTIVE' | 'COMPLETED' | 'CANCELLED';
-  type: 'PLANNING' | 'OPENING' | 'CLOSING';
+  type: 'PLANNING' | 'OPENING' | 'CLOSING' | 'MANAGEMENT_REVIEW';
   archived: boolean;
   createdAt: string;
   updatedAt: string;

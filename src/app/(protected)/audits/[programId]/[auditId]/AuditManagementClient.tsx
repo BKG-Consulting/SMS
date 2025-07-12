@@ -64,6 +64,8 @@ export default function AuditManagementClient({ params, initialAudit, initialPro
   const [declineReason, setDeclineReason] = useState("");
   const [responding, setResponding] = useState(false);
   const socketRef = useRef<Socket | null>(null);
+  // Controlled tab state
+  const [tab, setTab] = useState("details");
 
   const userRoles = currentUser?.roles?.map((r: any) => r.name) || [];
   const isMR = userRoles.includes('MR');
@@ -409,7 +411,7 @@ export default function AuditManagementClient({ params, initialAudit, initialPro
         </div>
       )}
 
-      <Tabs defaultValue="details" className="w-full">
+      <Tabs value={tab} onValueChange={setTab} className="w-full">
         <TabsList className="grid w-full grid-cols-3">
           <TabsTrigger value="details"><Target className="mr-2 h-4 w-4"/>Details</TabsTrigger>
           <TabsTrigger value="team"><Users className="mr-2 h-4 w-4"/>Team</TabsTrigger>

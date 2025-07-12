@@ -96,6 +96,7 @@ const MeetingFiltersComponent = memo<MeetingFiltersProps>(({
                 <SelectItem value="PLANNING">Planning</SelectItem>
                 <SelectItem value="OPENING">Opening</SelectItem>
                 <SelectItem value="CLOSING">Closing</SelectItem>
+                <SelectItem value="MANAGEMENT_REVIEW">Management Review</SelectItem>
               </SelectContent>
             </Select>
 

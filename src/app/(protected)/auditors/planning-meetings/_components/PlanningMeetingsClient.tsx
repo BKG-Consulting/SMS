@@ -31,6 +31,7 @@ import { useAuditPlanningMeeting } from "@/hooks/useAuditPlanningMeeting";
 import { useAuthStore } from "@/store/authStore";
 import { useMeetingsStore } from '@/store/meetingsStore';
 import { utcToEatDisplay } from '@/utils/timezoneUtils';
+import { useSearchParams } from 'next/navigation';
 
 
 interface PlanningMeeting {
@@ -43,6 +44,7 @@ interface PlanningMeeting {
   notes?: string;
   auditId: string;
   programId: string;
+  type?: 'PLANNING' | 'OPENING' | 'CLOSING'; // Added type field
 }
 
 interface AuditAssignment {
@@ -99,13 +101,15 @@ export default function PlanningMeetingsClient({
   const [newAgendaItem, setNewAgendaItem] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const [filterStatus, setFilterStatus] = useState<"all" | "upcoming" | "completed">("all");
+  const [filterType, setFilterType] = useState<'all' | 'PLANNING' | 'OPENING' | 'CLOSING' | 'MANAGEMENT_REVIEW'>('all');
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [meetingToDelete, setMeetingToDelete] = useState<PlanningMeeting | null>(null);
   
   // Meeting form state
   const [meetingForm, setMeetingForm] = useState({
     scheduledAt: "",
-    notes: ""
+    notes: "",
+    type: 'PLANNING' as 'PLANNING' | 'OPENING' | 'CLOSING' | 'MANAGEMENT_REVIEW',
   });
 
   // Check if current user is team leader for the selected meeting
@@ -125,6 +129,15 @@ export default function PlanningMeetingsClient({
     }
   }, [preSelectedAudit]);
 
+  // Auto-open create modal if ?autoOpenCreate=1 is present
+  const searchParams = useSearchParams();
+  useEffect(() => {
+    if (searchParams?.get('autoOpenCreate') === '1') {
+      setIsCreateModalOpen(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const handleCreateMeeting = async () => {
     if (!selectedAudit) {
       toast.error("Please select an audit");
@@ -140,7 +153,7 @@ export default function PlanningMeetingsClient({
       });
       toast.success("Planning meeting created successfully!");
       setIsCreateModalOpen(false);
-      setMeetingForm({ scheduledAt: "", notes: "" });
+      setMeetingForm({ scheduledAt: "", notes: "", type: 'PLANNING' });
       setSelectedProgram("");
       setSelectedAudit("");
       if (reloadDashboardData) await reloadDashboardData();
@@ -231,26 +244,32 @@ export default function PlanningMeetingsClient({
     }
   };
 
-  // Filter meetings based on search and status
+  // Filter meetings based on search, status, and type
   const filteredMeetings = meetings.filter(meeting => {
     const matchesSearch = String(meeting.auditNo || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
                          meeting.programTitle.toLowerCase().includes(searchTerm.toLowerCase());
-    
     const meetingDate = new Date(meeting.scheduledAt);
     const now = new Date();
     let matchesStatus = true;
-    
     if (filterStatus === "upcoming") {
       matchesStatus = meetingDate > now;
     } else if (filterStatus === "completed") {
       matchesStatus = meetingDate <= now;
     }
-    
-    return matchesSearch && matchesStatus;
+    let matchesType = filterType === 'all' || (meeting.type && meeting.type === filterType);
+    return matchesSearch && matchesStatus && matchesType;
   });
 
   // Get selected audit details for display
   const selectedAuditDetails = userAssignments.find((a: any) => a.auditId === selectedAudit);
+
+  // Modular meeting type meta for easy extension
+  const MEETING_TYPE_META: Record<string, { label: string; badgeClass: string }> = {
+    PLANNING: { label: 'Planning', badgeClass: 'bg-blue-100 text-blue-700 border-blue-200' },
+    OPENING: { label: 'Opening', badgeClass: 'bg-green-100 text-green-700 border-green-200' },
+    CLOSING: { label: 'Closing', badgeClass: 'bg-purple-100 text-purple-700 border-purple-200' },
+    MANAGEMENT_REVIEW: { label: 'Management Review', badgeClass: 'bg-yellow-100 text-yellow-800 border-yellow-200' },
+  };
 
   if (meetingsLoading) {
     return (
@@ -290,6 +309,20 @@ export default function PlanningMeetingsClient({
                   <SelectItem value="completed">Completed</SelectItem>
                 </SelectContent>
               </Select>
+              {/* Meeting Type Filter */}
+              <Select value={filterType} onValueChange={(value: any) => setFilterType(value)}>
+                <SelectTrigger className="w-40">
+                  <Calendar className="h-4 w-4 mr-2" />
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Types</SelectItem>
+                  <SelectItem value="PLANNING">Planning</SelectItem>
+                  <SelectItem value="OPENING">Opening</SelectItem>
+                  <SelectItem value="CLOSING">Closing</SelectItem>
+                  <SelectItem value="MANAGEMENT_REVIEW">Management Review</SelectItem>
+                </SelectContent>
+              </Select>
               <Button onClick={() => setIsCreateModalOpen(true)}>
                 <Plus className="mr-2 h-4 w-4" />
                 Schedule Meeting
@@ -323,13 +356,17 @@ export default function PlanningMeetingsClient({
             const meetingDate = new Date(meeting.scheduledAt);
             const isUpcoming = meetingDate > new Date();
             const isToday = meetingDate.toDateString() === new Date().toDateString();
-            
+            // Meeting type badge
+            const typeMeta = meeting.type ? MEETING_TYPE_META[meeting.type] : undefined;
+            const typeBadge = typeMeta ? (
+              <span className={`ml-2 px-2 py-0.5 rounded text-xs font-semibold border ${typeMeta.badgeClass}`}>{typeMeta.label}</span>
+            ) : null;
             return (
               <Card key={meeting.id} className="hover:shadow-lg transition-all duration-200">
                 <CardHeader className="pb-3">
                   <div className="flex justify-between items-start">
                     <div>
-                      <CardTitle className="text-lg">{meeting.auditNo}</CardTitle>
+                      <CardTitle className="text-lg flex items-center">{meeting.auditNo} {typeBadge}</CardTitle>
                       <CardDescription>{meeting.programTitle}</CardDescription>
                     </div>
                     {isCreator && (
@@ -496,6 +533,28 @@ export default function PlanningMeetingsClient({
               />
             </div>
             
+            {/* Meeting Type */}
+            <div>
+              <Label htmlFor="type" className="flex items-center gap-2">
+                <Calendar className="h-4 w-4" />
+                Meeting Type
+              </Label>
+              <Select 
+                value={meetingForm.type} 
+                onValueChange={(type) => setMeetingForm(prev => ({ ...prev, type: type as any }))}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="PLANNING">Planning Meeting</SelectItem>
+                  <SelectItem value="OPENING">Opening Meeting</SelectItem>
+                  <SelectItem value="CLOSING">Closing Meeting</SelectItem>
+                  <SelectItem value="MANAGEMENT_REVIEW">Management Review</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
             <div>
               <Label htmlFor="notes" className="flex items-center gap-2">
                 <ClipboardList className="h-4 w-4" />

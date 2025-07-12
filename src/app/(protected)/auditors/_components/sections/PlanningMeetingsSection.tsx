@@ -2,14 +2,35 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/com
 import { Button } from "@/components/ui/button";
 import { Calendar } from "lucide-react";
 import PlanningMeetings from "../PlanningMeetings";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useRouter } from 'next/navigation';
 
 interface PlanningMeetingsSectionProps {
   meetings: any[];
   auditAssignments: any[];
   onCreateMeeting: () => void;
+  loading?: boolean;
 }
 
-export default function PlanningMeetingsSection({ meetings, auditAssignments, onCreateMeeting }: PlanningMeetingsSectionProps) {
+function PlanningMeetingsSkeleton() {
+  return (
+    <div className="rounded-lg border bg-white p-4">
+      <div className="mb-4 h-6 w-1/3"><Skeleton className="h-6 w-1/3" /></div>
+      <div className="space-y-2">
+        {Array.from({ length: 3 }).map((_, i) => (
+          <Skeleton key={i} className="h-8 w-full" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export default function PlanningMeetingsSection({ meetings, auditAssignments, onCreateMeeting, loading }: PlanningMeetingsSectionProps) {
+  const router = useRouter();
+  const handleScheduleMeeting = () => {
+    // Navigate to planning meetings page with ?autoOpenCreate=1 to trigger modal
+    router.push('/auditors/planning-meetings?autoOpenCreate=1');
+  };
   return (
     <Card>
       <CardHeader>
@@ -21,9 +42,9 @@ export default function PlanningMeetingsSection({ meetings, auditAssignments, on
           <Button 
             variant="outline" 
             size="sm"
-            onClick={() => window.location.href = '/auditors/planning-meetings'}
+            onClick={handleScheduleMeeting}
           >
-            View All Meetings
+            Schedule Meeting
           </Button>
         </CardTitle>
         <CardDescription>
@@ -31,11 +52,15 @@ export default function PlanningMeetingsSection({ meetings, auditAssignments, on
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <PlanningMeetings 
-          meetings={meetings} 
-          auditAssignments={auditAssignments}
-          onCreateMeeting={onCreateMeeting}
-        />
+        {loading ? (
+          <PlanningMeetingsSkeleton />
+        ) : (
+          <PlanningMeetings 
+            meetings={meetings} 
+            auditAssignments={auditAssignments}
+            onCreateMeeting={onCreateMeeting}
+          />
+        )}
       </CardContent>
     </Card>
   );

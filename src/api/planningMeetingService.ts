@@ -184,7 +184,7 @@ class PlanningMeetingService {
     try {
       // This would need to be implemented on the backend
       // For now, we'll calculate stats from the meetings data
-      const response = await api.get('/auditor-dashboard');
+      const response = await api.get('/dashboard/auditor');
       const meetings = response.data.planningMeetings || [];
       
       const now = new Date();

@@ -68,7 +68,7 @@ export function usePlanningMeeting(options: UsePlanningMeetingOptions = {}) {
 
     try {
       // Fetch from dashboard endpoint which includes planning meetings
-      const response = await fetch('/api/auditor-dashboard', {
+      const response = await fetch('/api/dashboard/auditor', {
         headers: {
           'Authorization': `Bearer ${accessToken}`,
         },

@@ -11,6 +11,10 @@ import { usePlanningMeetingStore } from '@/store/planningMeetingStore';
 import { planningMeetingService } from '@/api/planningMeetingService';
 
 import { ActiveMeetingModal } from '@/components/PlanningMeeting/ActiveMeetingModal';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Label } from '@/components/ui/label';
 
 import { toast } from 'sonner';
 
@@ -20,6 +24,18 @@ import { clearDashboardCacheAndNotify, subscribeToDashboardRefresh } from '../_c
 import MeetingStatsComponent from '@/components/PlanningMeeting/MeetingStats';
 import MeetingFiltersComponent from '@/components/PlanningMeeting/MeetingFilters';
 import { formatDateWithTimezone } from '@/utils/timezoneUtils';
+import { getAuditorDashboardData } from '../fetch';
+import { useRouter } from 'next/navigation';
+
+const meetingTypeBg = {
+  PLANNING: 'bg-blue-50',
+  OPENING: 'bg-green-50',
+  CLOSING: 'bg-yellow-50',
+  MANAGEMENT_REVIEW: 'bg-purple-50',
+};
+function getMeetingTypeBg(type: string) {
+  return meetingTypeBg[type as keyof typeof meetingTypeBg] || 'bg-gray-50';
+}
 
 export default function PlanningMeetingsPage() {
   const { accessToken } = useAuthStore();
@@ -43,12 +59,71 @@ export default function PlanningMeetingsPage() {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [activeMeeting, setActiveMeeting] = useState<PlanningMeeting | null>(null);
   const [isActiveModalOpen, setIsActiveModalOpen] = useState(false);
+  const [createForm, setCreateForm] = useState({
+    selectedAudit: '',
+    scheduledAt: '',
+    notes: '',
+    type: 'PLANNING' as const,
+  });
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [assignments, setAssignments] = useState<any[]>([]);
+  const [assignmentsLoading, setAssignmentsLoading] = useState(true);
+
+  const router = useRouter();
+
+  // Filter: Only audits where user is TEAM_LEADER and ACCEPTED
+  console.log('Assignments:', assignments);
+  assignments.forEach(a => {
+    console.log('Assignment:', a.auditId, a.role, a.status);
+  });
+  const teamLeaderAssignments = assignments.filter(
+    (a) => a.role === 'TEAM_LEADER' && a.status === 'ACCEPTED'
+  );
+  console.log('TeamLeaderAssignments:', teamLeaderAssignments);
+
+  // Auto-select if only one eligible audit
+  useEffect(() => {
+    if (!createForm.selectedAudit && teamLeaderAssignments.length === 1) {
+      setCreateForm((prev) => ({
+        ...prev,
+        selectedAudit: teamLeaderAssignments[0].auditId,
+      }));
+    }
+  }, [teamLeaderAssignments, createForm.selectedAudit]);
+
+  // Get user's audit assignments for create form
+  const programs = [...new Set(assignments.map((a: any) => a.programId))];
+  const auditsForProgram = assignments.filter((a: any) => a.programId === (assignments.find((a: any) => a.auditId === createForm.selectedAudit)?.programId || ''));
 
   // Fetch meetings on component mount
   useEffect(() => {
     if (accessToken) {
       fetchMeetings();
     }
+  }, [accessToken]);
+
+  useEffect(() => {
+    async function fetchAssignments() {
+      setAssignmentsLoading(true);
+      try {
+        // Try to get from auth store first
+        const authAssignments = useAuthStore.getState().user?.auditAssignments;
+        if (authAssignments && authAssignments.length > 0) {
+          setAssignments(authAssignments);
+        } else if (accessToken) {
+          // Fallback: fetch from dashboard endpoint
+          const dashboardData = await getAuditorDashboardData(accessToken);
+          setAssignments(dashboardData.auditAssignments || []);
+        } else {
+          setAssignments([]);
+        }
+      } catch (e) {
+        setAssignments([]);
+      } finally {
+        setAssignmentsLoading(false);
+      }
+    }
+    fetchAssignments();
   }, [accessToken]);
 
   // Subscribe to dashboard refresh events
@@ -105,6 +180,16 @@ export default function PlanningMeetingsPage() {
   };
 
   const handleOpenActiveMeeting = (meeting: PlanningMeeting) => {
+    if (meeting.type === 'MANAGEMENT_REVIEW') {
+      // Route to full-page management review meeting
+      const programId = meeting.audit?.auditProgram?.id;
+      const auditId = meeting.audit?.id || meeting.auditId;
+      if (programId && auditId && meeting.id) {
+        router.push(`/audits/${programId}/${auditId}/management-review-meeting/${meeting.id}`);
+        return;
+      }
+    }
+    // Default: open modal for other meeting types
     setActiveMeeting(meeting);
     setIsActiveModalOpen(true);
   };
@@ -125,7 +210,48 @@ export default function PlanningMeetingsPage() {
     }
   };
 
+  const handleCreateMeeting = async () => {
+    if (!createForm.selectedAudit || !createForm.scheduledAt) {
+      toast.error('Please select an audit and schedule date');
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      await planningMeetingService.createPlanningMeeting(createForm.selectedAudit, {
+        auditId: createForm.selectedAudit,
+        scheduledAtLocal: createForm.scheduledAt,
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        notes: createForm.notes,
+        type: createForm.type,
+      });
+      setIsCreateModalOpen(false);
+      setCreateForm({ selectedAudit: '', scheduledAt: '', notes: '', type: 'PLANNING' });
+      await fetchMeetings();
+      toast.success('Meeting created successfully!');
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to create meeting');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   const filteredMeetings = getFilteredMeetings();
+
+  // Compute meeting stats from meetings array
+  function calculateMeetingStats(meetings: any[]) {
+    const now = new Date();
+    return {
+      total: meetings.length,
+      active: meetings.filter(m => m.status === 'ACTIVE').length,
+      completed: meetings.filter(m => m.status === 'COMPLETED').length,
+      upcoming: meetings.filter(m => new Date(m.scheduledAt) > now).length,
+      today: meetings.filter(m => {
+        const d = new Date(m.scheduledAt);
+        return d.getDate() === now.getDate() && d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+      }).length,
+      cancelled: meetings.filter(m => m.status === 'CANCELLED').length,
+    };
+  }
 
   const getStatusBadgeVariant = (status: string) => {
     switch (status) {
@@ -179,7 +305,7 @@ export default function PlanningMeetingsPage() {
       </div>
 
       {/* Stats */}
-      <MeetingStatsComponent stats={stats} />
+      <MeetingStatsComponent stats={calculateMeetingStats(meetings)} />
 
       {/* Filters */}
       <MeetingFiltersComponent 
@@ -223,10 +349,17 @@ export default function PlanningMeetingsPage() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredMeetings.map((meeting) => (
-            <Card key={meeting.id} className="hover:shadow-lg transition-shadow">
+            <Card
+              key={meeting.id}
+              className={`hover:shadow-lg transition-shadow ${getMeetingTypeBg(meeting.type)}`}
+            >
               <CardHeader className="pb-3">
                 <div className="flex items-start justify-between">
                   <div className="flex-1">
+                    {/* Type badge */}
+                    <span className="inline-block rounded px-2 py-1 text-xs font-medium mb-2 mr-2 bg-white/60 text-gray-700 border border-gray-100">
+                      {meeting.type.replace(/_/g, ' ')}
+                    </span>
                     <CardTitle className="text-lg mb-1">
                       {meeting.audit?.auditNo}
                     </CardTitle>
@@ -247,14 +380,12 @@ export default function PlanningMeetingsPage() {
                     <Clock className="h-4 w-4" />
                     <span>{formatDateWithTimezone(meeting.scheduledAt)}</span>
                   </div>
-                  
                   <div className="flex items-center gap-2 text-sm text-gray-600">
                     <Users className="h-4 w-4" />
                     <span>
                       {meeting.attendances?.length || 0} attendees
                     </span>
                   </div>
-                  
                   <div className="flex items-center gap-2 text-sm text-gray-600">
                     <FileText className="h-4 w-4" />
                     <span>
@@ -307,7 +438,6 @@ export default function PlanningMeetingsPage() {
                       </Button>
                     </>
                   )}
-                  
                   {meeting.status !== 'COMPLETED' && (
                     <Button
                       variant="outline"
@@ -331,26 +461,133 @@ export default function PlanningMeetingsPage() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Calendar className="h-5 w-5" />
-              Schedule Planning Meeting
+              Schedule Meeting
             </DialogTitle>
           </DialogHeader>
-          
           <div className="space-y-6">
-            {/* Create meeting form would go here */}
-            <div className="text-center py-8">
-              <p className="text-gray-600">Meeting creation form will be implemented here</p>
+            {assignmentsLoading ? (
+              <div className="text-center py-8 text-gray-500">Loading audit assignments...</div>
+            ) : (
+            <>
+            {/* Audit Selection */}
+            <div>
+              <Label htmlFor="audit" className="flex items-center gap-2">
+                <Calendar className="h-4 w-4" />
+                Select Audit
+              </Label>
+              <Select 
+                value={createForm.selectedAudit} 
+                onValueChange={(auditId) => setCreateForm(prev => ({ ...prev, selectedAudit: auditId }))}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Choose an audit" />
+                </SelectTrigger>
+                <SelectContent>
+                  {teamLeaderAssignments.length === 0 ? (
+                    <div className="px-4 py-2 text-gray-500 text-sm">
+                      You are not a Team Leader for any audit.
+                    </div>
+                  ) : (
+                    teamLeaderAssignments.map((assignment: any) => (
+                      <SelectItem key={assignment.auditId} value={assignment.auditId}>
+                        Audit #{assignment.audit?.auditNo} - {assignment.audit?.auditProgram?.title}
+                      </SelectItem>
+                    ))
+                  )}
+                </SelectContent>
+              </Select>
             </div>
+
+            {/* Audit Info Card (modern look, prefilled) */}
+            {createForm.selectedAudit && (() => {
+              const selected = teamLeaderAssignments.find(a => a.auditId === createForm.selectedAudit);
+              const audit = selected?.audit;
+              if (!audit) return null;
+              return (
+                <div className="rounded-xl border bg-gradient-to-br from-gray-50 to-white shadow-sm p-5 my-4">
+                  <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2 mb-2">
+                    <div className="flex items-center gap-2 text-lg font-semibold text-gray-800">
+                      <span className="inline-block bg-blue-100 text-blue-700 rounded px-2 py-1 text-xs font-bold mr-2">{audit.auditProgram?.title}</span>
+                    </div>
+                    <span className="inline-block bg-gray-100 text-gray-700 rounded px-2 py-1 text-xs font-medium">{audit.type?.replace(/_/g, ' ')}</span>
+                  </div>
+                  <div className="flex flex-row items-center gap-4 mt-2">
+                    <div className="text-xs text-gray-500 font-medium">Audit Dates:</div>
+                    <div className="text-sm text-gray-700">
+                      {audit.auditDateFrom ? new Date(audit.auditDateFrom).toLocaleDateString() : '--'}
+                      {audit.auditDateTo ? ` to ${new Date(audit.auditDateTo).toLocaleDateString()}` : ''}
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+            {/* Meeting Type */}
+            <div>
+              <Label htmlFor="type" className="flex items-center gap-2">
+                <Calendar className="h-4 w-4" />
+                Meeting Type
+              </Label>
+              <Select 
+                value={createForm.type} 
+                onValueChange={(type) => setCreateForm(prev => ({ ...prev, type: type as any }))}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="PLANNING">Planning Meeting</SelectItem>
+                  <SelectItem value="OPENING">Opening Meeting</SelectItem>
+                  <SelectItem value="CLOSING">Closing Meeting</SelectItem>
+                  <SelectItem value="MANAGEMENT_REVIEW">Management Review</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            {/* Meeting Date/Time */}
+            <div>
+              <Label htmlFor="scheduledAt" className="flex items-center gap-2">
+                <Clock className="h-4 w-4" />
+                Meeting Date & Time
+              </Label>
+              <Input
+                id="scheduledAt"
+                type="datetime-local"
+                value={createForm.scheduledAt}
+                onChange={(e) => setCreateForm(prev => ({ ...prev, scheduledAt: e.target.value }))}
+                min={new Date().toISOString().slice(0, 16)}
+              />
+            </div>
+            {/* Notes */}
+            <div>
+              <Label htmlFor="notes" className="flex items-center gap-2">
+                <FileText className="h-4 w-4" />
+                Meeting Notes & Agenda
+              </Label>
+              <Textarea
+                id="notes"
+                placeholder="Add meeting notes, agenda items, or any important information for the team..."
+                value={createForm.notes}
+                onChange={(e) => setCreateForm(prev => ({ ...prev, notes: e.target.value }))}
+                className="min-h-[120px]"
+              />
+              <p className="text-xs text-gray-500 mt-1">
+                You can add detailed agenda items after creating the meeting.
+              </p>
+            </div>
+            </>
+            )}
           </div>
-          
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsCreateModalOpen(false)}>
               Cancel
             </Button>
-            <Button onClick={() => {
-              setIsCreateModalOpen(false);
-              toast.success('Meeting creation functionality to be implemented');
-            }}>
-              Create Meeting
+            <Button onClick={handleCreateMeeting} disabled={
+              isSubmitting ||
+              !createForm.scheduledAt ||
+              !createForm.selectedAudit ||
+              assignmentsLoading ||
+              teamLeaderAssignments.length === 0
+            }>
+              {isSubmitting ? 'Creating...' : 'Create Meeting'}
             </Button>
           </DialogFooter>
         </DialogContent>
