@@ -8,14 +8,9 @@ export const NAV_DATA: SidebarNavSection[] = [
       {
         title: "Dashboard",
         icon: Icons.HomeIcon,
+        url: "", // Will be set dynamically in the sidebar component based on user role
         roles: ["SUPER_ADMIN", "SYSTEM_ADMIN", "HOD", "MR", "Principal", "AUDITOR"],
-        items: [
-          {
-            title: "Analytics",
-            url: "", // Will be set dynamically in the sidebar component based on user role
-            roles: ["SUPER_ADMIN", "SYSTEM_ADMIN", "MR", "HOD", "Principal", "AUDITOR"],
-          },
-        ],
+        items: [],
       },
       {
         title: "Audit",

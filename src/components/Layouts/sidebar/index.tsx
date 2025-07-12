@@ -10,6 +10,7 @@ import { ArrowLeftIcon, ChevronUp } from "./icons";
 import { MenuItem } from "./menu-item";
 import { useSidebarContext } from "./sidebar-context";
 import { useAuth } from "@/context/auth-context";
+import { getDashboardRoute } from "@/utils/institutionUtils";
 
 // Helper to check if user has access
 const hasRole = (itemRoles: string[] | undefined, userRoles: string[]) => {
@@ -135,34 +136,23 @@ export function Sidebar() {
                                     .filter((subItem) =>
                                       hasRole(subItem.roles, userRoles),
                                     )
-                                    .map((subItem) => {
-                                      let dynamicUrl = subItem.url;
-                                      if (
-                                        subItem.title === "Analytics" &&
-                                        ["SUPER_ADMIN", "SYSTEM_ADMIN", "MR"].some((role) => userRoles.includes(role))
-                                      ) {
-                                        if (userRoles.includes("MR")) dynamicUrl = "/mr";
-                                        else if (userRoles.includes("SUPER_ADMIN")) dynamicUrl = "/admin";
-                                        else if (userRoles.includes("SYSTEM_ADMIN")) dynamicUrl = "/system_admin";
-                                      }
-                                      return (
+                                    .map((subItem) => (
                                         <li key={subItem.title} role="none">
                                           <MenuItem
                                             as="link"
-                                            href={dynamicUrl}
-                                            isActive={pathname === dynamicUrl}
+                                            href={subItem.url}
+                                            isActive={pathname === subItem.url}
                                           >
                                             <span>{subItem.title}</span>
                                           </MenuItem>
                                         </li>
-                                      );
-                                    })}
+                                      ))}
                                 </ul>
                               )}
                             </div>
                           ) : (
                             (() => {
-                              const href =
+                              let href =
                                 "url" in item
                                   ? item.url + ""
                                   : "/" +
@@ -170,6 +160,12 @@ export function Sidebar() {
                                       .toLowerCase()
                                       .split(" ")
                                       .join("-");
+                              
+                              // Handle dynamic Dashboard URL based on user role
+                              if (item.title === "Dashboard" && (!item.url || item.url === "")) {
+                                href = getDashboardRoute(userRoles);
+                              }
+                              
                               return (
                                 <MenuItem
                                   className="flex items-center gap-3 py-3"

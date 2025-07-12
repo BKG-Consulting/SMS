@@ -5,6 +5,7 @@ export interface User {
     email: string;
     firstName: string;
     lastName: string;
+    phone?: string;
     tenantId?: string;
     campusId?: string;
     departmentId?: string;
@@ -12,6 +13,17 @@ export interface User {
     tenant?: { id: string; name: string };
     department?: { id: string; name: string };
     createdAt?: string;
+}
+
+export interface UpdateProfileData {
+    firstName?: string;
+    lastName?: string;
+    phone?: string;
+}
+
+export interface ChangePasswordData {
+    currentPassword: string;
+    newPassword: string;
 }
 
 class UserService {
@@ -33,6 +45,26 @@ class UserService {
             return response.data;
         } catch (error) {
             console.error('Error fetching users by role and tenant:', error);
+            throw error;
+        }
+    }
+
+    async updateProfile(userId: string, updateData: UpdateProfileData): Promise<User> {
+        try {
+            const response = await api.put('/profile', updateData);
+            return response.data.data;
+        } catch (error) {
+            console.error('Error updating profile:', error);
+            throw error;
+        }
+    }
+
+    async changePassword(changeData: ChangePasswordData): Promise<void> {
+        try {
+            const response = await api.put('/users/change-password',changeData);
+            return response.data;
+        } catch (error) {
+            console.error('Error changing password:', error);
             throw error;
         }
     }

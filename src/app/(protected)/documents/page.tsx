@@ -13,6 +13,18 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { FileText, Upload, Search, Filter } from "lucide-react";
 import { useSearchParams } from "next/navigation";
+import { submitDocumentForApproval, approveDocument, rejectDocument } from '@/api/document';
+import { useAuditStore } from '@/store/auditStore';
+import { toast } from 'sonner';
+import { useDocumentsStore } from '@/store/documentsStore';
+import { useAuthStore } from '@/store/authStore';
+import { Document as BaseDocument } from '@/store/documentsStore';
+
+type AuditReportDocument = BaseDocument & { auditId?: string };
+
+function isAuditReportDocument(doc: BaseDocument): doc is AuditReportDocument {
+  return doc.type === 'AUDIT_REPORT';
+}
 
 export default function DocumentsPage() {
   const searchParams = useSearchParams();
@@ -21,6 +33,26 @@ export default function DocumentsPage() {
 
   // Upload modal state
   const [uploadOpen, setUploadOpen] = useState(false);
+  const { documents, setDocuments } = useDocumentsStore();
+  const { accessToken, user } = useAuthStore();
+  const { audit } = useAuditStore(); // for audit context
+  const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const [comment, setComment] = useState('');
+
+  // Helper: is current user Team Leader for this audit?
+  function isTeamLeaderForAudit(document: BaseDocument) {
+    if (!isAuditReportDocument(document)) return false;
+    if (!user || !document.auditId || !audit) return false;
+    return (
+      user.id === audit.teamMembers?.find(tm => tm.role === 'TEAM_LEADER')?.userId &&
+      document.auditId === audit.id
+    );
+  }
+
+  // Helper: is current user MR?
+  function isMR() {
+    return user?.primaryRole === 'MR';
+  }
 
   return (
     <>

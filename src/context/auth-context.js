@@ -8,6 +8,7 @@ import { loginApi, logoutApi, getMeApi } from "@/api/authService";
 import { useAuthStore } from "@/store/authStore";
 import { setCookie } from "cookies-next";
 import { deleteCookie } from "cookies-next";
+import { getDashboardRoute } from "@/utils/institutionUtils";
 
 // Import session context
 let sessionContext = null;
@@ -19,21 +20,10 @@ try {
 
 const AuthContext = createContext();
 
-const roleRoutes = {
-  SUPER_ADMIN: "/admin",
-  STAFF: "/lecturer/dashboard",
-  HOD: "/system_admin",
-  ADMIN: "/admin",
-  Principal: "/system_admin",
-  SYSTEM_ADMIN: "/system_admin",
-  TRAINER: "/lecturer/dashboard",
-  TRAINEE: "/student/dashboard",
-  AUDITOR: "/auditors",
-  MR: "/mr",
-  default: "/dashboard",
+const getRedirectRoute = (role) => {
+  const userRoles = [role];
+  return getDashboardRoute(userRoles);
 };
-
-const getRedirectRoute = (role) => roleRoutes[role] || roleRoutes.default;
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);

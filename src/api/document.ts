@@ -33,42 +33,37 @@ export async function fetchSecurePdfUrl(documentId: string, token: string): Prom
   return data.url;
 }
 
+export async function submitDocumentForApproval(documentId: string, token: string): Promise<Document> {
+  const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "https://auth-mfby.onrender.com"}/api/documents/${documentId}/submit-for-approval`, {
+    method: 'POST',
+    headers: { 'Authorization': `Bearer ${token}` },
+  });
+  if (!res.ok) throw new Error((await res.json()).message || 'Failed to submit document for approval');
+  return (await res.json()).document;
+}
+
 export async function approveDocument(documentId: string, comment: string, token: string): Promise<Document> {
-  const res = await fetch(
-    `${process.env.NEXT_PUBLIC_API_URL || "https://auth-mfby.onrender.com"}/api/documents/${documentId}/approve`,
-    {
-      method: "PATCH",
-      headers: { 
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({ comment })
-    }
-  );
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to approve document");
-  }
-  const data = await res.json();
-  return data.document as Document;
+  const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "https://auth-mfby.onrender.com"}/api/documents/${documentId}/approve`, {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ comment }),
+  });
+  if (!res.ok) throw new Error((await res.json()).message || 'Failed to approve document');
+  return (await res.json()).document;
 }
 
 export async function rejectDocument(documentId: string, comment: string, token: string): Promise<Document> {
-  const res = await fetch(
-    `${process.env.NEXT_PUBLIC_API_URL || "https://auth-mfby.onrender.com"}/api/documents/${documentId}/reject`,
-    {
-      method: "PATCH",
-      headers: { 
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({ comment })
-    }
-  );
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to reject document");
-  }
-  const data = await res.json();
-  return data.document as Document;
+  const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "https://auth-mfby.onrender.com"}/api/documents/${documentId}/reject`, {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ comment }),
+  });
+  if (!res.ok) throw new Error((await res.json()).message || 'Failed to reject document');
+  return (await res.json()).document;
 }

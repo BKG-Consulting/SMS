@@ -10,7 +10,7 @@ import { getFindingsByAudit, updateFinding, deleteFinding, commitFindings, finis
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { useRouter } from "next/navigation";
+
 
 // Rename to avoid type conflict
 interface FindingsAssignedAudit {
@@ -57,7 +57,6 @@ function computeAuditAnalysis(findings: any[], department?: string) {
 
 export default function FindingsSection({ assignedAudits = [] }: FindingsSectionProps) {
   const { accessToken } = useAuthStore();
-  const router = useRouter();
   // Log assignedAudits for debugging
   useEffect(() => {
     console.log('assignedAudits:', assignedAudits);
@@ -279,11 +278,8 @@ export default function FindingsSection({ assignedAudits = [] }: FindingsSection
   // Handler for Analyze (department or all)
   const handleAnalyze = (dept?: string) => {
     if (!selectedAudit) return;
-    // Pass auditId and department as query params
-    const params = new URLSearchParams();
-    params.set('auditId', selectedAudit.auditId);
-    if (dept) params.set('department', dept);
-    router.push(`/auditors/audit-analysis?${params.toString()}`);
+    // For now, just show a toast message
+    toast.info(`Analyze functionality for ${dept || 'all departments'} - Coming soon`);
   };
 
   if (!assignedAudits || assignedAudits.length === 0) {
@@ -417,6 +413,7 @@ export default function FindingsSection({ assignedAudits = [] }: FindingsSection
                         <Button size="sm" variant="outline" onClick={() => handleAnalyze(dept)}>
                           Analyze
                         </Button>
+
                         {!canAdd && !canCommit && !canCategorize && <span className="text-green-600">✔</span>}
                       </td>
                     </tr>

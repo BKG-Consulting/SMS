@@ -9,12 +9,17 @@ import { Notification } from "./notification";
 import { MessageDropdown } from "./messages";
 
 import { UserInfo } from "./user-info";
-import { useAuth } from "@/context/auth-context"; // <-- import useAuth
+import { useAuth } from "@/context/auth-context"; // <-- import useAuth for user and accessToken
 import { useEffect, useState } from "react";
+import { getDashboardRoute } from "@/utils/institutionUtils";
 
 export function Header() {
   const { toggleSidebar, isMobile } = useSidebarContext();
-  const { user, logout, accessToken } = useAuth(); // <-- get user, logout, and accessToken
+  const { user, accessToken } = useAuth(); // <-- get user and accessToken
+
+  // Get user roles for dashboard routing
+  const userRoles = user?.roles?.map((r: { name: string }) => r.name) || [];
+  const dashboardRoute = getDashboardRoute(userRoles);
 
   // Helper to format role name
   const getRoleLabel = () => {
@@ -74,10 +79,12 @@ export function Header() {
       )}
 
       <div className="max-xl:hidden">
-        <h1 className="mb-0.5 text-heading-5 font-bold text-dark dark:text-white">
+        <Link 
+          href={dashboardRoute}
+          className="mb-0.5 text-heading-5 font-bold text-dark dark:text-white hover:text-primary transition-colors cursor-pointer"
+        >
           Dashboard
-        </h1>
-        
+        </Link>
       </div>
 
       <div className="flex flex-1 items-center justify-end gap-2 min-[375px]:gap-4">
@@ -99,13 +106,6 @@ export function Header() {
 
         <div className="shrink-0 flex items-center gap-2">
           <UserInfo />
-          {/* Logout Button */}
-          <button
-            onClick={logout}
-            className="ml-2 rounded px-3 py-1 text-sm font-medium text-white bg-primary hover:bg-primary/80"
-          >
-            Logout
-          </button>
         </div>
       </div>
     </header>

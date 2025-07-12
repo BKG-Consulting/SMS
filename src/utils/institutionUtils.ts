@@ -299,4 +299,13 @@ export const calculatePagination = (total: number, page: number, limit: number) 
     hasNextPage: page < Math.ceil(total / limit),
     hasPrevPage: page > 1,
   };
+};
+
+// Role-based routing utilities
+export const getDashboardRoute = (userRoles: string[]): string => {
+  if (userRoles.includes("MR")) return "/mr";
+  if (userRoles.includes("SUPER_ADMIN")) return "/admin";
+  if (userRoles.includes("SYSTEM_ADMIN") || userRoles.includes("HOD") || userRoles.includes("Principal")) return "/system_admin";
+  if (userRoles.includes("AUDITOR")) return "/auditors";
+  return "/dashboard";
 }; 

@@ -13,17 +13,7 @@ import { BellIcon } from "./icons";
 import { useSocket } from "@/context/SocketContext";
 import { debounce } from "lodash";
 import { toast } from "react-toastify";
-
-interface Notification {
-  id: string;
-  title: string;
-  message: string;
-  link?: string;
-  createdAt?: string;
-  isRead: boolean;
-  userId?: string;
-  type: string;
-}
+import { notificationService, type Notification } from '@/api/notificationService';
 
 export function Notification() {
   const [isOpen, setIsOpen] = useState(false);
@@ -35,7 +25,6 @@ export function Notification() {
   const socket = useSocket();
   const hasFetched = useRef(false);
   const isMobile = useIsMobile();
-  const notificationServiceUrl = 'https://auth-mfby.onrender.com';
 
   // Compute unread notifications for indication
   const unreadCount = notifications.filter((n) => !n.isRead).length;
@@ -151,7 +140,9 @@ export function Notification() {
         message: `Document '${data.documentTitle}' has been updated to version ${data.newVersion} with approved changes (Clause ${data.clauseNumber}).`,
         link: `/documents/${data.documentId}`,
         createdAt: data.updatedAt,
+        updatedAt: data.updatedAt,
         isRead: false,
+        targetUserId: user.id,
         userId: user.id,
         type: 'DOCUMENT_UPDATED',
       };
@@ -201,26 +192,10 @@ export function Notification() {
 
     setLoading(true);
     setError(null);
-    fetch(`${notificationServiceUrl}/api/notifications`, {
-      headers: { Authorization: `Bearer ${accessToken}` },
-    })
-      .then((res) => {
-        if (!res.ok) throw new Error('Failed to fetch notifications');
-        return res.json();
-      })
+    
+    notificationService.getNotifications(accessToken, { limit: 10 })
       .then((data) => {
-        // Filter notifications for this user
-        const userNotifications = (data.notifications || data).filter(
-          (n: Notification) => !n.userId || n.userId === user.id
-        );
-        
-        // Ensure all notifications have unique IDs
-        const notificationsWithIds = userNotifications.map((n: Notification, index: number) => ({
-          ...n,
-          id: n.id || `notification-${Date.now()}-${index}-${Math.random()}`
-        }));
-        
-        setNotifications(notificationsWithIds);
+        setNotifications(data.notifications);
         hasFetched.current = true;
       })
       .catch((error) => {
@@ -234,14 +209,7 @@ export function Notification() {
   useEffect(() => {
     if (isOpen && accessToken && notifications.some((n) => !n.isRead)) {
       const unreadIds = notifications.filter((n) => !n.isRead).map((n) => n.id);
-      fetch(`${notificationServiceUrl}/api/notifications/read`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ notificationIds: unreadIds }),
-      })
+      notificationService.markNotificationsRead(accessToken, unreadIds)
         .then(() => {
           setNotifications((prev) =>
             prev.map((n) => ({ ...n, isRead: true }))

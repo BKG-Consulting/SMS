@@ -81,17 +81,6 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
     }
   }, [token]);
 
-  // Poll for document updates every 30 seconds to catch status changes
-  useEffect(() => {
-    if (!token) return;
-    
-    const interval = setInterval(() => {
-      fetchDocuments();
-    }, 30000); // 30 seconds
-
-    return () => clearInterval(interval);
-  }, [token]);
-
   const handleArchive = async (id: string) => {
     try {
       const res = await fetch(`https://auth-mfby.onrender.com/api/documents/${id}/archive`, {

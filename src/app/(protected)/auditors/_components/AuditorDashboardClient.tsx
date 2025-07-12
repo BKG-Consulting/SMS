@@ -9,6 +9,7 @@ import {
   Settings, 
   Loader2,  
   RefreshCw,
+  FileText,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuthStore } from "@/store/authStore";
@@ -20,6 +21,7 @@ import { subscribeToDashboardRefresh } from "./hooks/useAuditorDashboardData";
 
 import { usePlanningMeetingsData } from "./hooks/usePlanningMeetingsData";
 import { useFindingsData } from "./hooks/useFindingsData";
+import { fetchAuditReportDocument } from '@/api/auditReportService';
 
 // Import modular components
 import QuickActions from "./QuickActions";
@@ -173,6 +175,10 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
     toast.success("Dashboard refreshed");
   }, [reload]);
 
+  const handleGenerateReport = useCallback((auditId: string) => {
+    router.push(`/auditors/audit-report?auditId=${auditId}`);
+  }, [router]);
+
   // Handle meeting creation success
   const handleMeetingCreated = useCallback(() => {
     setShowMeetingModal(false);
@@ -210,6 +216,28 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
     
     return unsubscribe;
   }, [reload]);
+
+  // State to cache report existence by auditId
+  const [reportDocs, setReportDocs] = useState<Record<string, { id: string } | null>>({});
+
+  // Fetch report existence for visible audits
+  useEffect(() => {
+    if (!accessToken || !auditAssignments.length) return;
+    auditAssignments.forEach(async (assignment) => {
+      if (!assignment.auditId || reportDocs[assignment.auditId]) return;
+      // Use assignment.auditNo and assignment.programTitle or similar for title
+      const auditNo = typeof assignment.auditNo === 'number' ? assignment.auditNo : 0;
+      const auditTitle = assignment.programTitle || assignment.auditId || '';
+      const doc = await fetchAuditReportDocument(
+        assignment.auditId,
+        auditTitle,
+        auditNo,
+        accessToken
+      );
+      setReportDocs(prev => ({ ...prev, [assignment.auditId]: doc ? { id: doc.id } : null }));
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accessToken, auditAssignments]);
 
   if (!hydrated) {
     return (
@@ -274,6 +302,75 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
           </Button>
         </div>
       </div>
+
+      {/* Reports Section - Top Level */}
+      {auditAssignments.length > 0 && (
+        <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-lg p-6 border border-blue-200">
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center space-x-3">
+              <div className="p-2 bg-blue-100 rounded-lg">
+                <FileText className="h-6 w-6 text-blue-600" />
+              </div>
+              <div>
+                <h3 className="text-lg font-semibold text-gray-900">Audit Reports</h3>
+                <p className="text-sm text-gray-600">Generate professional audit reports for your assigned audits</p>
+              </div>
+            </div>
+          </div>
+          
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {auditAssignments.slice(0, 6).map((assignment) => {
+              const reportDoc = reportDocs[assignment.auditId];
+              // Use programTitle or fallback to auditId as auditTitle
+              const auditTitle = assignment.programTitle || assignment.auditId || '';
+              // Ensure auditNo is always a number
+              const auditNo = typeof assignment.auditNo === 'number' ? assignment.auditNo : 0;
+              return (
+                <div key={assignment.auditId} className="bg-white rounded-lg p-4 border border-blue-200 hover:border-blue-300 transition-colors">
+                  <div className="flex items-center justify-between mb-2">
+                    <h4 className="font-medium text-gray-900 truncate">
+                      {assignment.auditNo ? `Audit #${assignment.auditNo}` : 'Audit'}
+                    </h4>
+                    <Badge variant="secondary" className="text-xs">
+                      {assignment.type || 'Internal'}
+                    </Badge>
+                  </div>
+                  <p className="text-sm text-gray-600 mb-3 line-clamp-2">
+                    {assignment.programTitle || 'Audit Program'}
+                  </p>
+                  {reportDoc ? (
+                    <Button
+                      size="sm"
+                      onClick={() => router.push(`/documents/${reportDoc.id}`)}
+                      className="w-full"
+                    >
+                      <FileText className="h-4 w-4 mr-2" />
+                      View Report
+                    </Button>
+                  ) : (
+                    <Button
+                      size="sm"
+                      onClick={() => handleGenerateReport(assignment.auditId)}
+                      className="w-full"
+                    >
+                      <FileText className="h-4 w-4 mr-2" />
+                      Generate Report
+                    </Button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          
+          {auditAssignments.length > 6 && (
+            <div className="mt-4 text-center">
+              <p className="text-sm text-gray-600">
+                +{auditAssignments.length - 6} more audits available for reporting
+              </p>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Quick Actions */}
       <QuickActions

@@ -1,0 +1,146 @@
+import React from 'react';
+import { Notification, notificationService } from '@/api/notificationService';
+import { cn } from '@/lib/utils';
+import Link from 'next/link';
+import { CheckCircle, Clock, Trash2, ExternalLink } from 'lucide-react';
+
+interface NotificationCardProps {
+  notification: Notification;
+  onMarkRead?: (id: string) => void;
+  onDelete?: (id: string) => void;
+  showActions?: boolean;
+  compact?: boolean;
+}
+
+export const NotificationCard: React.FC<NotificationCardProps> = ({
+  notification,
+  onMarkRead,
+  onDelete,
+  showActions = true,
+  compact = false,
+}) => {
+  const typeInfo = notificationService.getNotificationTypeInfo(notification.type);
+  const timeAgo = notificationService.formatNotificationTime(notification.createdAt);
+
+  const handleMarkRead = () => {
+    if (onMarkRead && !notification.isRead) {
+      onMarkRead(notification.id);
+    }
+  };
+
+  const handleDelete = () => {
+    if (onDelete) {
+      onDelete(notification.id);
+    }
+  };
+
+  const CardContent = () => (
+    <div className={cn(
+      'flex items-start gap-3 p-4 rounded-lg border transition-all duration-200',
+      'hover:shadow-md hover:border-gray-300 dark:hover:border-gray-600',
+      !notification.isRead && 'bg-blue-50 border-blue-200 dark:bg-blue-900/20 dark:border-blue-800',
+      notification.isRead && 'bg-white border-gray-200 dark:bg-dark-2 dark:border-dark-4',
+      compact && 'p-3'
+    )}>
+      {/* Type Icon */}
+      <div className={cn(
+        'flex-shrink-0 w-10 h-10 rounded-full flex items-center justify-center text-lg',
+        typeInfo.color,
+        compact && 'w-8 h-8 text-sm'
+      )}>
+        {typeInfo.icon}
+      </div>
+
+      {/* Content */}
+      <div className="flex-1 min-w-0">
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2 mb-1">
+              <h4 className={cn(
+                'font-semibold text-gray-900 dark:text-white truncate',
+                !notification.isRead && 'font-bold',
+                compact && 'text-sm'
+              )}>
+                {notification.title}
+              </h4>
+              {!notification.isRead && (
+                <div className="w-2 h-2 bg-blue-500 rounded-full flex-shrink-0" />
+              )}
+            </div>
+            
+            {notification.message && (
+              <p className={cn(
+                'text-gray-600 dark:text-gray-400 line-clamp-2',
+                compact && 'text-sm'
+              )}>
+                {notification.message}
+              </p>
+            )}
+
+            <div className="flex items-center gap-3 mt-2">
+              <span className={cn(
+                'inline-flex items-center px-2 py-1 rounded-full text-xs font-medium',
+                typeInfo.color
+              )}>
+                {typeInfo.label}
+              </span>
+              
+              <div className="flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400">
+                <Clock className="w-3 h-3" />
+                {timeAgo}
+              </div>
+            </div>
+          </div>
+
+          {/* Actions */}
+          {showActions && (
+            <div className="flex items-center gap-1 flex-shrink-0">
+              {!notification.isRead && onMarkRead && (
+                <button
+                  onClick={handleMarkRead}
+                  className="p-1 text-gray-400 hover:text-green-600 transition-colors"
+                  title="Mark as read"
+                >
+                  <CheckCircle className="w-4 h-4" />
+                </button>
+              )}
+              
+              {onDelete && (
+                <button
+                  onClick={handleDelete}
+                  className="p-1 text-gray-400 hover:text-red-600 transition-colors"
+                  title="Delete notification"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Link indicator */}
+        {notification.link && (
+          <div className="flex items-center gap-1 mt-2 text-xs text-blue-600 dark:text-blue-400">
+            <ExternalLink className="w-3 h-3" />
+            <span>Click to view details</span>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
+  // If notification has a link, wrap in Link component
+  if (notification.link) {
+    return (
+      <Link 
+        href={notification.link}
+        className="block outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 rounded-lg"
+        onClick={handleMarkRead}
+      >
+        <CardContent />
+      </Link>
+    );
+  }
+
+  return <CardContent />;
+}; 
