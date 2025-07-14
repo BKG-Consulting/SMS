@@ -1,13 +1,13 @@
 import { create } from 'zustand';
 import { devtools, subscribeWithSelector } from 'zustand/middleware';
 import { shallow } from 'zustand/shallow';
-import type { 
-  Audit, 
-  AuditProgram
-} from "@/types/audit";
-import type {
+import {
+  AuditProgram,
+  Audit,
   User,
-  Finding,
+  Finding
+} from "@/types/audit";
+import {
   RequestState,
   ActionState,
   LoadingState

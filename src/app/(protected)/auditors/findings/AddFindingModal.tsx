@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from "react";
 import { useAuditStore } from "@/store/auditStore";
 import { useAuthStore } from "@/store/authStore";
 import { createFinding, updateFinding } from "@/api/findingService";
-import type { Finding } from "@/types/common";
+import type { Finding } from "@/types/audit";
 import { toast } from 'sonner';
 
 interface AddFindingModalProps {

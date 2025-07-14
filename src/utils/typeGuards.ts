@@ -6,7 +6,6 @@ import {
   Audit,
   Document,
   PlanningMeeting,
-  Finding,
   NonConformity,
   CorrectiveAction,
   Checklist,
@@ -16,7 +15,7 @@ import {
   AuditTeamMember,
   RawAuditTeamMember
 } from '@/types/common';
-import { AuditProgram } from '@/types/audit';
+import { AuditProgram, Finding } from '@/types/audit';
 
 // ===== BASIC TYPE GUARDS =====
 export const isString = (value: unknown): value is string => {
