@@ -35,17 +35,17 @@ export default function DocumentsPage() {
   const [uploadOpen, setUploadOpen] = useState(false);
   const { documents, setDocuments } = useDocumentsStore();
   const { accessToken, user } = useAuthStore();
-  const { audit } = useAuditStore(); // for audit context
+  const { currentAudit } = useAuditStore(); // for audit context
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [comment, setComment] = useState('');
 
   // Helper: is current user Team Leader for this audit?
   function isTeamLeaderForAudit(document: BaseDocument) {
     if (!isAuditReportDocument(document)) return false;
-    if (!user || !document.auditId || !audit) return false;
+    if (!user || !document.auditId || !currentAudit) return false;
     return (
-      user.id === audit.teamMembers?.find(tm => tm.role === 'TEAM_LEADER')?.userId &&
-      document.auditId === audit.id
+      user.id === currentAudit.teamMembers?.find(tm => tm.role === 'TEAM_LEADER')?.userId &&
+      document.auditId === currentAudit.id
     );
   }
 

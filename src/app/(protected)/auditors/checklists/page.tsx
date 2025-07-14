@@ -9,7 +9,7 @@ import { getAuditorDashboardData } from "@/app/(protected)/auditors/fetch";
 import { createChecklistWithAssigneesAndItems, getChecklistById, updateChecklistWithAssigneesAndItems } from "@/api/auditService";
 import { toast } from "sonner";
 import { useRouter, useSearchParams } from "next/navigation";
-import { getChecklistsByAudit, createChecklist, updateChecklist } from "@/api/auditService";
+import { getChecklistsByAudit, createChecklist, updateChecklist, getAuditById } from "@/api/auditService";
 import { auditProgramService } from "@/api/auditProgramService";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -30,7 +30,7 @@ export default function AuditorChecklistsPage() {
   const [error, setError] = useState<string | null>(null);
   const [auditDetails, setAuditDetails] = useState<any>(null);
   const [contextLoading, setContextLoading] = useState(false);
-  const storeAudit = useAuditStore((s) => s.audit);
+  const storeAudit = useAuditStore((s) => s.currentAudit);
 
   useEffect(() => {
     if (auditId && accessToken) {
@@ -54,7 +54,7 @@ export default function AuditorChecklistsPage() {
   useEffect(() => {
     if (!storeAudit && !assignment && auditId && accessToken) {
       setContextLoading(true);
-      auditProgramService.getAuditById(auditId)
+      getAuditById(auditId, accessToken)
         .then((res: { message: string; audit: any }) => setAuditDetails(res.audit))
         .catch(() => setAuditDetails(null))
         .finally(() => setContextLoading(false));

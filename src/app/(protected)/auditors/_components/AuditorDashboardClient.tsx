@@ -410,12 +410,12 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
         />
       )}
 
-      {/* Findings and Non-Conformities */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <FindingsSection assignedAudits={assignedAudits} />
-        <NonConformitiesSection selectedTimeFrame={selectedTimeFrame} />
-        <ImprovementsSection />
-      </div>
+      {/* Findings and Non-Conformities - now stacked vertically */}
+      <FindingsSection assignedAudits={assignedAudits} />
+      <NonConformitiesSection selectedTimeFrame={selectedTimeFrame} />
+
+      {/* Improvement Opportunities - Full Width */}
+      <ImprovementsSection selectedTimeFrame={selectedTimeFrame} />
 
       {/* Corrective Actions */}
       <CorrectiveActionsSection
@@ -424,19 +424,8 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
         onViewAction={handleViewAction}
       />
 
-      {/* Checklists */}
-      <ChecklistsSection
-        checklists={checklists}
-        onCreateChecklist={handleCreateChecklist}
-        onViewChecklist={handleViewChecklist}
-      />
+     
 
-      {/* Notifications */}
-      <NotificationsSection
-        notifications={notifications}
-        onMarkAsRead={handleMarkAsRead}
-        onViewNotification={handleViewNotification}
-      />
     </div>
   );
 } 

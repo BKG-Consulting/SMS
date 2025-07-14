@@ -41,7 +41,7 @@ import {
 import { useAuthStore } from "@/store/authStore";
 import { 
   Checklist, 
-  ChecklistItem, 
+  ChecklistItem,
   ChecklistType, 
   ChecklistStatus, 
   ChecklistProgress,
@@ -49,7 +49,7 @@ import {
   UpdateChecklistData,
   CreateChecklistItemData,
   CompleteChecklistItemData
-} from "@/types/audit";
+} from "@/types/common";
 
 type ChecklistManagementProps = {
   auditId: string;

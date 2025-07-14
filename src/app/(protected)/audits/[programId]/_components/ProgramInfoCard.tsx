@@ -12,24 +12,28 @@ interface ProgramInfoCardProps {
 }
 
 export const ProgramInfoCard: React.FC<ProgramInfoCardProps> = ({ program }) => (
-  <Card>
+  <Card className="border border-slate-200/60 shadow-sm bg-white/80 dark:bg-slate-800/80 backdrop-blur-sm rounded-xl">
     <CardHeader>
-      <CardTitle>Program Info</CardTitle>
+      <CardTitle className="text-slate-900 dark:text-slate-100">Program Info</CardTitle>
     </CardHeader>
-    <CardContent>
-      <div className="mb-2">
-        <span className="font-semibold">Title:</span> {program.title || "-"}
+    <CardContent className="space-y-3">
+      <div>
+        <span className="font-semibold text-slate-700 dark:text-slate-300">Title:</span> 
+        <span className="text-slate-600 dark:text-slate-400 ml-1">{program.title || "-"}</span>
       </div>
       {program.description && (
-        <div className="mb-2">
-          <span className="font-semibold">Description:</span> {program.description}
+        <div>
+          <span className="font-semibold text-slate-700 dark:text-slate-300">Description:</span> 
+          <span className="text-slate-600 dark:text-slate-400 ml-1">{program.description}</span>
         </div>
       )}
-      <div className="mb-2">
-        <span className="font-semibold">Created By:</span> {program.createdBy?.firstName} {program.createdBy?.lastName} ({program.createdBy?.email})
+      <div>
+        <span className="font-semibold text-slate-700 dark:text-slate-300">Created By:</span> 
+        <span className="text-slate-600 dark:text-slate-400 ml-1">{program.createdBy?.firstName} {program.createdBy?.lastName} ({program.createdBy?.email})</span>
       </div>
       <div>
-        <span className="font-semibold">Created At:</span> {program.createdAt ? new Date(program.createdAt).toLocaleString() : "-"}
+        <span className="font-semibold text-slate-700 dark:text-slate-300">Created At:</span> 
+        <span className="text-slate-600 dark:text-slate-400 ml-1">{program.createdAt ? new Date(program.createdAt).toLocaleString() : "-"}</span>
       </div>
     </CardContent>
   </Card>

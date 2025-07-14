@@ -1,234 +1,13 @@
-// Audit Types
-export interface AuditDates {
-  startDate: string;
-  endDate: string;
-}
+// ===== AUDIT MANAGEMENT TYPES =====
 
-export interface TeamAppointment {
-  appointmentDate: string;
-  teamLeaderId?: string;
-  teamMemberIds?: string[];
-}
-
-export interface Audit {
+export interface AuditTeamMember {
   id: string;
-  auditNumber: string;
-  scope: string[];
-  specificAuditObjective: string[];
-  methods: string[];
-  criteria: string[];
-  auditDateFrom: string;
-  auditDateTo: string;
-  teamLeaderDate: string;
-  teamLeaderId: string;
-  teamMemberIds: string[];
-  teamMembersDate: string;
-  followUpDateFrom: string;
-  followUpDateTo: string;
-  managementReviewDateFrom: string;
-  managementReviewDateTo: string;
-}
-
-export interface AuditProgram {
-  id: string;
-  name: string;
-  auditProgramObjective: string;
-  status: string;
-  startDate: string;
-  endDate: string;
-  tenantId?: string;
-  createdBy?: string;
-  audits: Audit[];
-}
-
-// API Types
-export interface SaveAuditDatesPayload {
-  auditDates?: {
-    startDate: string;
-    endDate: string;
-  };
-  teamLeaderAppointment?: {
-    appointmentDate: string;
-    teamLeaderId: string;
-  };
-  teamMemberAppointments?: Array<{
-    appointmentDate: string;
-    teamMemberIds: string[];
-  }>;
-  followUpDates?: {
-    startDate: string;
-    endDate: string;
-  };
-  managementReviewDates?: {
-    startDate: string;
-    endDate: string;
-  };
-}
-
-export interface CreateAuditPayload {
-  auditNumber: string;
-  scope: string[];
-  specificAuditObjectives: string[];
-  methods: string[];
-  criteria: string[];
-}
-
-// Validation Types
-export interface AuditValidationResult {
-  isValid: boolean;
-  errors: {
-    hasId: boolean;
-    hasScopeOrObjective: boolean;
-    hasAuditDates: boolean;
-    hasMethods: boolean;
-    hasCriteria: boolean;
-  };
-  errorMessages: string[];
-}
-
-// Context Types
-export interface AuditProgramState {
-  program: AuditProgram | null;
-  loading: boolean;
-  error: string | null;
-  success: string | null;
-}
-
-export type AuditProgramAction =
-  | { type: 'SET_PROGRAM'; payload: AuditProgram }
-  | { type: 'SET_LOADING'; payload: boolean }
-  | { type: 'SET_ERROR'; payload: string | null }
-  | { type: 'SET_SUCCESS'; payload: string | null }
-  | { type: 'UPDATE_AUDIT'; payload: { index: number; data: Partial<Audit> } }
-  | { type: 'CLEAR_MESSAGES' };
-
-export interface ActionStatus {
-  [id: string]: {
-    loading?: boolean;
-    error?: string | null;
-    success?: string;
-    action?: "approve" | "reject" | "submit" | "archive";
-  };
-}
-
-export interface User {
-  primaryRole: string;
-}
-
-// --- AUDIT CHECKLIST TYPES ---
-
-export interface Checklist {
-  id: string;
-  auditPlanId: string;
-  createdById: string;
-  title: string;
-  description?: string;
-  type: ChecklistType;
-  department?: string;
-  status: ChecklistStatus;
-  items: ChecklistItem[];
-  createdBy?: {
-    id: string;
-    firstName: string;
-    lastName: string;
-    email: string;
-  };
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface ChecklistItem {
-  id: string;
-  checklistId: string;
-  completedById?: string;
-  title: string;
-  description?: string;
-  clauseNumber?: string;
-  isRequired: boolean;
-  order: number;
-  completed: boolean;
-  completedAt?: string;
-  notes?: string;
-  evidence?: string;
-  attachments: string[];
-  completedBy?: {
-    id: string;
-    firstName: string;
-    lastName: string;
-    email: string;
-  };
-  createdAt: string;
-  updatedAt: string;
-}
-
-export type ChecklistType = 
-  | 'PRE_AUDIT'
-  | 'DURING_AUDIT'
-  | 'POST_AUDIT'
-  | 'COMPLIANCE'
-  | 'DEPARTMENT_SPECIFIC'
-  | 'ISO_CLAUSE'
-  | 'GENERAL';
-
-export type ChecklistStatus = 
-  | 'ACTIVE'
-  | 'COMPLETED'
-  | 'ARCHIVED'
-  | 'CANCELLED';
-
-export interface ChecklistProgress {
-  totalItems: number;
-  completedItems: number;
-  requiredItems: number;
-  completedRequiredItems: number;
-  progress: number;
-  requiredProgress: number;
-  isComplete: boolean;
-}
-
-export interface CreateChecklistData {
-  title: string;
-  description?: string;
-  type: ChecklistType;
-  department?: string;
-}
-
-export interface UpdateChecklistData {
-  title?: string;
-  description?: string;
-  type?: ChecklistType;
-  department?: string;
-  status?: ChecklistStatus;
-}
-
-export interface CreateChecklistItemData {
-  title: string;
-  description?: string;
-  clauseNumber?: string;
-  isRequired?: boolean;
-  order?: number;
-}
-
-export interface UpdateChecklistItemData {
-  title?: string;
-  description?: string;
-  clauseNumber?: string;
-  isRequired?: boolean;
-  order?: number;
-}
-
-export interface CompleteChecklistItemData {
-  completed: boolean;
-  notes?: string;
-  evidence?: string;
-  attachments?: string[];
-}
-
-// --- BACKEND STRUCTURE TYPES FOR AUDIT PLAN CREATION ---
-
-export interface BackendAuditTeamMember {
-  id: string;
-  role: string; // "TEAM_LEADER" | "TEAM_MEMBER"
+  userId: string;
+  role: 'TEAM_LEADER' | 'TEAM_MEMBER';
+  status: 'PENDING' | 'ACCEPTED' | 'DECLINED';
+  appointedAt: string;
+  responseAt?: string;
+  declineReason?: string;
   user: {
     id: string;
     firstName: string;
@@ -237,7 +16,7 @@ export interface BackendAuditTeamMember {
   };
 }
 
-export interface BackendAudit {
+export interface Audit {
   id: string;
   auditNo: number;
   type: string;
@@ -245,118 +24,250 @@ export interface BackendAudit {
   scope: string[];
   criteria: string[];
   methods: string[];
-  auditDateFrom?: string | null;
-  auditDateTo?: string | null;
+  status: 'DRAFT' | 'OPEN' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+  auditDateFrom?: string;
+  auditDateTo?: string;
+  teamLeaderAppointmentDate?: string;
+  teamMemberAppointmentDate?: string;
   auditProgramId: string;
+  createdAt: string;
+  updatedAt: string;
+  teamMembers: AuditTeamMember[];
   auditProgram?: {
     id: string;
     title: string;
     status: string;
   };
-  teamMembers: BackendAuditTeamMember[];
 }
 
-export interface BackendAuditProgram {
+export interface AuditProgram {
   id: string;
   title: string;
-  status: string;
-}
-
-// --- AUDIT FINDINGS TYPES ---
-export type FindingCategory = 'COMPLIANCE' | 'IMPROVEMENT' | 'NON_CONFORMITY';
-
-export interface Finding {
-  id: string;
-  auditId: string;
-  department: string;
-  sn: number;
-  finding: string;
-  criteria: string;
-  status: FindingStatus;
-  hodFeedback?: string;
-  category?: FindingCategory;
-  reviewed?: boolean;
-  reviewedAt?: string;
-  categorizationFinished?: boolean;
-  categorizationFinishedAt?: string;
+  objectives: string;
+  status: 'DRAFT' | 'UNDER_REVIEW' | 'APPROVED' | 'REJECTED';
+  tenantId: string;
+  createdById: string;
+  committedAt?: string;
+  approvedById?: string;
+  approvedAt?: string;
+  approvalComment?: string;
+  createdAt: string;
+  updatedAt: string;
   createdBy?: {
     id: string;
     firstName: string;
     lastName: string;
     email: string;
   };
-  createdAt: string;
-  updatedAt: string;
-}
-
-// Update or add this type to include all statuses used in the UI
-export type FindingStatus = "PENDING" | "UNDER_REVIEW" | "ACCEPTED" | "REFUSED";
-
-// If you have a Finding interface, update its status property:
-// export interface Finding {
-//   ...
-//   status: FindingStatus;
-//   ...
-// }
-
-// --- CORRECTIVE ACTION TYPES ---
-export interface AppropriatenessReview {
-  auditorId: string;
-  response: string;
-  comment?: string;
-  respondedAt: string;
-  auditor?: {
+  approvedBy?: {
+    id: string;
     firstName: string;
     lastName: string;
     email: string;
   };
+  tenant?: {
+    id: string;
+    name: string;
+  };
+  audits?: Audit[];
 }
 
-export type FollowUpActionStatus = 'ACTION_FULLY_COMPLETED' | 'ACTION_PARTIALLY_COMPLETED' | 'NO_ACTION_TAKEN';
+export interface User {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  roles: Array<{
+    id: string;
+    name: string;
+  }>;
+  tenantId: string;
+}
 
-export interface FollowUpAction {
-  action?: string;
-  status: string;
-  updatedAt: string;
-  updatedBy: string;
+export interface AuditManagementState {
+  audit: Audit | null;
+  program: AuditProgram | null;
+  isLoading: boolean;
+  error: string | null;
+  hasFetched: boolean;
+}
+
+export interface AuditManagementActions {
+  setAudit: (audit: Audit | null) => void;
+  setProgram: (program: AuditProgram | null) => void;
+  setIsLoading: (loading: boolean) => void;
+  setError: (error: string | null) => void;
+  setHasFetched: (fetched: boolean) => void;
+  clearState: () => void;
+  refreshData: () => Promise<void>;
+}
+
+export interface AuditManagementProps {
+  params: {
+    programId: string;
+    auditId: string;
+  };
+  initialAudit: Audit;
+  initialProgram: AuditProgram;
+}
+
+export interface UserPermissions {
+  isMR: boolean;
+  isPrincipal: boolean;
+  isTeamLeader: boolean;
+  canEditAudit: boolean;
+  canManageTeam: boolean;
+  isUnderReview: boolean;
+  hasPendingAppointment: boolean;
+}
+
+export interface AuditValidation {
+  isValid: boolean;
+  hasObjectives: boolean;
+  hasScope: boolean;
+  hasCriteria: boolean;
+  hasMethods: boolean;
+  hasDates: boolean;
+}
+
+// ===== API RESPONSE TYPES =====
+
+export interface ApiResponse<T> {
+  message: string;
+  data?: T;
+  error?: string;
+}
+
+export interface AuditApiResponse extends ApiResponse<Audit> {
+  audit: Audit;
+}
+
+export interface ProgramApiResponse extends ApiResponse<AuditProgram> {
+  auditProgram: AuditProgram;
+}
+
+export interface AuditsApiResponse extends ApiResponse<Audit[]> {
+  audits: Audit[];
+}
+
+// ===== FORM TYPES =====
+
+export interface AuditUpdateData {
+  type?: string;
+  objectives?: string[];
+  scope?: string[];
+  criteria?: string[];
+  methods?: string[];
+  auditDateFrom?: string;
+  auditDateTo?: string;
+}
+
+export interface TeamMemberData {
+  userId: string;
+  role: 'TEAM_LEADER' | 'TEAM_MEMBER';
+}
+
+export interface AppointmentResponse {
+  status: 'ACCEPTED' | 'DECLINED';
+  declineReason?: string;
+}
+
+// ===== SOCKET TYPES =====
+
+export interface SocketMessage {
+  type: string;
+  data: any;
+  timestamp: string;
+}
+
+export interface TeamAppointmentResponse {
+  auditId: string;
+  userId: string;
+  status: 'ACCEPTED' | 'DECLINED';
+  declineReason?: string;
+  respondedAt: string;
+  teamMember: AuditTeamMember;
+}
+
+// ===== CORRECTIVE ACTION TYPES =====
+
+export interface CorrectionRequirement {
+  area: string;
+  requirement: string;
+  evidence: string;
+  category: string;
+  auditor: string;
+}
+
+export interface ProposedAction {
+  rootCause: string;
+  correction: string;
+  correctiveAction: string;
+  completionDate?: string;
+  auditee: string;
+}
+
+export interface AppropriatenessReview {
+  response: 'YES' | 'NO';
+  comment?: string;
+  auditorId?: string;
   auditor?: {
     firstName: string;
     lastName: string;
-    email: string;
+  };
+}
+
+export interface FollowUpAction {
+  action: string;
+  status: string;
+  auditor?: {
+    firstName: string;
+    lastName: string;
   };
 }
 
 export interface ActionEffectiveness {
-  status: string;
-  details: string;
   response: string;
-  auditorId: string;
-  reviewedAt: string;
-  auditorName?: string;
+  details: string;
+  status: string;
   auditor?: {
     firstName: string;
     lastName: string;
-    email: string;
   };
 }
 
 export interface CorrectiveAction {
   id: string;
   nonConformityId: string;
-  createdById: string;
-  title: string;
-  description: string;
-  actionType: string;
-  priority: string;
-  status: string; // e.g., 'OPEN', 'IN_PROGRESS', etc.
-  correctionRequirement?: any;
-  proposedAction?: any;
-  dueDate?: string;
-  assignedTo?: string;
-  auditNo?: string;
+  status: 'OPEN' | 'IN_PROGRESS' | 'COMPLETED' | 'VERIFIED' | 'CLOSED';
+  correctionRequirement?: CorrectionRequirement;
+  proposedAction?: ProposedAction;
   appropriatenessReview?: AppropriatenessReview;
   followUpAction?: FollowUpAction;
   actionEffectiveness?: ActionEffectiveness;
   mrNotified?: boolean;
-  // Add more fields as needed
+  createdAt: string;
+  updatedAt: string;
+}
+
+// ===== FINDING TYPES =====
+
+export type FindingCategory = 'MAJOR' | 'MINOR' | 'OBSERVATION';
+
+export interface Finding {
+  id: string;
+  auditId: string;
+  title: string;
+  description?: string;
+  finding?: string; // Mapped from title/description
+  criteria: string;
+  department: string;
+  status: 'PENDING' | 'ACCEPTED' | 'REFUSED';
+  reviewed: boolean;
+  category?: FindingCategory;
+  categorizationFinished?: boolean;
+  hodFeedback?: string;
+  attachments?: string[];
+  createdAt: string;
+  updatedAt: string;
 }

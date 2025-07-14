@@ -36,7 +36,7 @@ export default function AuditDetailsForm({ audit, onSave, canEdit }: AuditDetail
     methods: audit.methods || '',
   });
   const [isSaving, setIsSaving] = useState(false);
-  const { setAudit } = useAuditStore();
+  const { setCurrentAudit } = useAuditStore();
 
   useEffect(() => {
     setFormData({
@@ -69,7 +69,7 @@ export default function AuditDetailsForm({ audit, onSave, canEdit }: AuditDetail
       };
       const response = await auditProgramService.updateAudit(audit.id, updateData);
       toast.success("Audit details saved successfully!");
-      setAudit(response.audit);
+      setCurrentAudit(response.audit);
     } catch (error: any) {
       toast.error(error.response?.data?.message || "Failed to save audit details.");
     } finally {

@@ -1,6 +1,71 @@
-import { api } from './authService';
+import { useAuditStore } from '@/store/auditStore';
+import { useAuthStore } from '@/store/authStore';
+import type { Audit, AuditProgram, RawAuditTeamMember } from '@/types/common';
+import { convertRawTeamMembers } from '@/utils/typeGuards';
 
-export interface AuditProgram {
+// ===== TYPES =====
+export interface CreateAuditData {
+  auditProgramId: string;
+  auditNo: number;
+  type: string;
+  objectives: string[];
+  scope: string[];
+  criteria: string[];
+  methods: string[];
+  auditDateFrom?: string;
+  auditDateTo?: string;
+  teamLeaderAppointmentDate?: string;
+  teamMemberAppointmentDate?: string;
+}
+
+export interface UpdateAuditData {
+  auditNo?: number;
+  type?: string;
+  objectives?: string[];
+  scope?: string[];
+  criteria?: string[];
+  methods?: string[];
+  auditDateFrom?: string;
+  auditDateTo?: string;
+  teamLeaderAppointmentDate?: string;
+  teamMemberAppointmentDate?: string;
+  followUpDateFrom?: string;
+  followUpDateTo?: string;
+  managementReviewDateFrom?: string;
+  managementReviewDateTo?: string;
+}
+
+// Raw API response types (before conversion)
+export interface RawAudit {
+  id: string;
+  auditNo: number;
+  type: string;
+  objectives: string[];
+  scope: string[];
+  criteria: string[];
+  methods: string[];
+  status: string;
+  auditDateFrom?: string;
+  auditDateTo?: string;
+  teamLeaderAppointmentDate?: string;
+  teamMemberAppointmentDate?: string;
+  followUpDateFrom?: string;
+  followUpDateTo?: string;
+  managementReviewDateFrom?: string;
+  managementReviewDateTo?: string;
+  auditProgramId: string;
+  tenantId: string;
+  createdAt: string;
+  updatedAt: string;
+  teamMembers?: RawAuditTeamMember[];
+  auditProgram?: {
+    id: string;
+    title: string;
+    status: string;
+  };
+}
+
+export interface RawAuditProgram {
   id: string;
   title: string;
   objectives: string;
@@ -29,409 +94,548 @@ export interface AuditProgram {
     id: string;
     name: string;
   };
-  audits?: Audit[];
+  audits?: RawAudit[];
 }
 
-export interface Audit {
-  id: string;
-  auditProgramId: string;
-  tenantId: string;
-  auditNo: number;
-  type: 'FIRST_INTERNAL' | 'SECOND_INTERNAL' | 'FIRST_SURVEILLANCE' | 'SECOND_SURVEILLANCE' | 'THIRD_INTERNAL' | 'RECERTIFICATION';
-  
-  // Audit Planning Fields (separated for better structure)
-  objectives: string[];           // Specific audit objectives
-  scope: string[];               // Auditable areas/departments
-  criteria: string[];            // Standards/requirements to audit against
-  methods: string[];             // Audit methodologies and approaches
-  
-  // Audit Dates
-  auditDateFrom?: string;      // When the actual audit starts
-  auditDateTo?: string;        // When the actual audit ends
-  
-  // Team Appointment Dates
-  teamLeaderAppointmentDate?: string;  // When team leader is appointed
-  teamMemberAppointmentDate?: string;  // When team members are appointed
-  
-  // Follow-up and Review Dates
-  followUpDateFrom?: string;   // Follow-up audit start date
-  followUpDateTo?: string;     // Follow-up audit end date
-  managementReviewDateFrom?: string;  // Management review start date
-  managementReviewDateTo?: string;    // Management review end date
-  
-  // Team Assignment
-  teamLeaderId?: string;
-  teamLeader?: {
-    id: string;
-    firstName: string;
-    lastName: string;
-    email: string;
+// ===== CONVERSION FUNCTIONS =====
+const convertRawAudit = (raw: RawAudit): Audit => {
+  return {
+    id: raw.id,
+    auditNo: raw.auditNo,
+    type: raw.type,
+    objectives: raw.objectives,
+    scope: raw.scope,
+    criteria: raw.criteria,
+    methods: raw.methods,
+    status: raw.status,
+    auditDateFrom: raw.auditDateFrom,
+    auditDateTo: raw.auditDateTo,
+    teamLeaderAppointmentDate: raw.teamLeaderAppointmentDate,
+    teamMemberAppointmentDate: raw.teamMemberAppointmentDate,
+    followUpDateFrom: raw.followUpDateFrom,
+    followUpDateTo: raw.followUpDateTo,
+    managementReviewDateFrom: raw.managementReviewDateFrom,
+    managementReviewDateTo: raw.managementReviewDateTo,
+    auditProgramId: raw.auditProgramId,
+    tenantId: raw.tenantId,
+    teamMembers: raw.teamMembers ? convertRawTeamMembers(raw.teamMembers) : undefined,
+    auditProgram: raw.auditProgram,
   };
-  teamMembers?: Array<{
-    id: string;
-    userId: string;
-    role: string;
-    appointedAt?: string;
-    status?: string;
-    responseAt?: string;
-    declineReason?: string;
-    user: {
-      id: string;
-      firstName: string;
-      lastName: string;
-      email: string;
-    };
-  }>;
+};
+
+const convertRawAuditProgram = (raw: RawAuditProgram): AuditProgram => {
+  return {
+    id: raw.id,
+    title: raw.title,
+    objectives: raw.objectives,
+    status: raw.status,
+    tenantId: raw.tenantId,
+    createdById: raw.createdById,
+    committedAt: raw.committedAt,
+    approvedById: raw.approvedById,
+    approvedAt: raw.approvedAt,
+    approvalComment: raw.approvalComment,
+    createdAt: raw.createdAt,
+    updatedAt: raw.updatedAt,
+    createdBy: raw.createdBy,
+    approvedBy: raw.approvedBy,
+    tenant: raw.tenant,
+    audits: raw.audits ? raw.audits.map(convertRawAudit) : undefined,
+  };
+};
+
+// ===== REQUEST DEDUPLICATION =====
+class RequestDeduplicator {
+  private pendingRequests = new Map<string, Promise<any>>();
+
+  async deduplicate<T>(
+    key: string,
+    requestFn: () => Promise<T>
+  ): Promise<T> {
+    if (this.pendingRequests.has(key)) {
+      return this.pendingRequests.get(key)!;
+    }
+
+    const promise = requestFn().finally(() => {
+      this.pendingRequests.delete(key);
+    });
+
+    this.pendingRequests.set(key, promise);
+    return promise;
+  }
+
+  clear() {
+    this.pendingRequests.clear();
+  }
+}
+
+const requestDeduplicator = new RequestDeduplicator();
+
+// ===== API BASE CONFIGURATION =====
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'https://auth-mfby.onrender.com/api';
+
+const createApiClient = () => {
+  const { accessToken } = useAuthStore.getState();
   
-  status: 'OPEN' | 'COMPLETED' | 'CANCELLED';
-  createdAt: string;
-  updatedAt: string;
-}
+  return {
+    baseURL: API_BASE_URL,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(accessToken && { Authorization: `Bearer ${accessToken}` }),
+    },
+  };
+};
 
-export interface CreateAuditData {
-  auditProgramId: string;
-  auditNo: number;
-  type: 'FIRST_INTERNAL' | 'SECOND_INTERNAL' | 'FIRST_SURVEILLANCE' | 'SECOND_SURVEILLANCE' | 'THIRD_INTERNAL' | 'RECERTIFICATION';
-  objectives: string[];
-  scope: string[];
-  criteria: string[];
-  methods: string[];
-  auditDateFrom?: string;
-  auditDateTo?: string;
-  teamLeaderAppointmentDate?: string;
-  teamMemberAppointmentDate?: string;
-  followUpDateFrom?: string;
-  followUpDateTo?: string;
-  managementReviewDateFrom?: string;
-  managementReviewDateTo?: string;
-}
+// ===== UTILITY FUNCTIONS =====
+const handleApiResponse = async <T>(response: Response): Promise<T> => {
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.message || `HTTP ${response.status}: ${response.statusText}`);
+  }
+  return response.json();
+};
 
-export interface UpdateAuditData extends Partial<CreateAuditData> {
-  teamLeaderId?: string;
-  status?: 'OPEN' | 'COMPLETED' | 'CANCELLED';
-}
+const createRequestKey = (endpoint: string, params?: Record<string, any>): string => {
+  const paramString = params ? `?${new URLSearchParams(params).toString()}` : '';
+  return `${endpoint}${paramString}`;
+};
 
-export interface CreateAuditProgramData {
-  title: string;
-  objectives: string;
-}
-
-export interface UpdateAuditProgramData {
-  title?: string;
-  objectives?: string;
-}
-
-export interface AuditProgramStats {
-  total: number;
-  draft: number;
-  underReview: number;
-  approved: number;
-  rejected: number;
-  totalAudits: number;
-  averageAuditsPerProgram: string;
-}
-
-export interface GetAuditProgramsOptions {
+// ===== API METHODS =====
+export const auditProgramService = {
+  // ===== PROGRAMS =====
+  async getAuditPrograms(options?: {
   status?: string;
   includeAudits?: boolean;
   includeCreator?: boolean;
-}
-
-class AuditProgramService {
-  private baseUrl = '/audit-programs';
-
-  // Create new audit program
-  async createAuditProgram(data: CreateAuditProgramData): Promise<{ message: string; auditProgram: AuditProgram }> {
-    try {
-      const response = await api.post(`${this.baseUrl}`, data);
-      return response.data;
-    } catch (error) {
-      console.error('Error creating audit program:', error);
-      throw error;
-    }
-  }
-
-  // Get all audit programs for current tenant
-  async getAuditPrograms(options: GetAuditProgramsOptions = {}): Promise<{ message: string; data: AuditProgram[]; total: number; totalPages: number; page: number; limit: number }> {
-    try {
+    page?: number;
+    limit?: number;
+  }): Promise<{ data: AuditProgram[]; total: number; totalPages: number; currentPage: number; pageSize: number }> {
       const params = new URLSearchParams();
-      if (options.status) params.append('status', options.status);
-      if (options.includeAudits !== undefined) params.append('includeAudits', options.includeAudits.toString());
-      if (options.includeCreator !== undefined) params.append('includeCreator', options.includeCreator.toString());
+    if (options?.status) params.append('status', options.status);
+    if (options?.includeAudits) params.append('includeAudits', 'true');
+    if (options?.includeCreator !== false) params.append('includeCreator', 'true');
+    if (options?.page) params.append('page', options.page.toString());
+    if (options?.limit) params.append('limit', options.limit.toString());
 
-      const response = await api.get(`${this.baseUrl}?${params.toString()}`);
-      return response.data;
-    } catch (error) {
-      console.error('Error fetching audit programs:', error);
-      throw error;
-    }
-  }
-
-  // Get audit program by ID
-  async getAuditProgramById(programId: string): Promise<{ message: string; auditProgram: AuditProgram }> {
-    try {
-      const response = await api.get(`${this.baseUrl}/${programId}`);
-      return response.data;
-    } catch (error) {
-      console.error('Error fetching audit program:', error);
-      throw error;
-    }
-  }
-
-  // Update audit program
-  async updateAuditProgram(programId: string, data: UpdateAuditProgramData): Promise<{ message: string; auditProgram: AuditProgram }> {
-    try {
-      const response = await api.put(`${this.baseUrl}/${programId}`, data);
-      return response.data;
-    } catch (error) {
-      console.error('Error updating audit program:', error);
-      throw error;
-    }
-  }
-
-  // Commit audit program for approval
-  async commitAuditProgram(programId: string): Promise<{ message: string; auditProgram: AuditProgram }> {
-    try {
-      const response = await api.patch(`${this.baseUrl}/${programId}/commit`);
-      return response.data;
-    } catch (error) {
-      console.error('Error committing audit program:', error);
-      throw error;
-    }
-  }
-
-  // Approve audit program (Principal only)
-  async approveAuditProgram(programId: string, approvalComment?: string): Promise<{ message: string; auditProgram: AuditProgram }> {
-    try {
-      const response = await api.patch(`${this.baseUrl}/${programId}/approve`, {
-        approvalComment
+    const requestKey = createRequestKey('/audit-programs', Object.fromEntries(params));
+    
+    return requestDeduplicator.deduplicate(requestKey, async () => {
+      const { baseURL, headers } = createApiClient();
+      const response = await fetch(`${baseURL}/audit-programs?${params.toString()}`, {
+        method: 'GET',
+        headers,
       });
-      return response.data;
-    } catch (error) {
-      console.error('Error approving audit program:', error);
-      throw error;
-    }
-  }
+      
+      return handleApiResponse(response);
+    });
+  },
 
-  // Reject audit program (Principal only)
-  async rejectAuditProgram(programId: string, rejectionComment: string): Promise<{ message: string; auditProgram: AuditProgram }> {
-    try {
-      const response = await api.patch(`${this.baseUrl}/${programId}/reject`, {
-        rejectionComment
+  async getAuditProgramById(programId: string): Promise<{ auditProgram: AuditProgram }> {
+    const requestKey = createRequestKey(`/audit-programs/${programId}`);
+    
+    return requestDeduplicator.deduplicate(requestKey, async () => {
+      const { baseURL, headers } = createApiClient();
+      const response = await fetch(`${baseURL}/audit-programs/${programId}`, {
+        method: 'GET',
+        headers,
       });
-      return response.data;
-    } catch (error) {
-      console.error('Error rejecting audit program:', error);
-      throw error;
-    }
-  }
+      
+      const result = await handleApiResponse<{ auditProgram: RawAuditProgram }>(response);
+      return { auditProgram: convertRawAuditProgram(result.auditProgram) };
+    });
+  },
 
-  // Get audit program statistics
-  async getAuditProgramStats(): Promise<{ message: string; stats: AuditProgramStats }> {
-    try {
-      const response = await api.get(`${this.baseUrl}/stats/overview`);
-      return response.data;
-    } catch (error) {
-      console.error('Error fetching audit program stats:', error);
-      throw error;
-    }
-  }
+  async createAuditProgram(data: { title: string; objectives: string }): Promise<{ auditProgram: AuditProgram }> {
+    const { baseURL, headers } = createApiClient();
+    const response = await fetch(`${baseURL}/audit-programs`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(data),
+    });
+    
+    const result = await handleApiResponse<{ auditProgram: RawAuditProgram }>(response);
+    return { auditProgram: convertRawAuditProgram(result.auditProgram) };
+  },
 
-  // Get audit programs by status
-  async getAuditProgramsByStatus(status: string): Promise<AuditProgram[]> {
-    try {
-      const response = await this.getAuditPrograms({ status });
-      return response.data;
-    } catch (error) {
-      console.error('Error fetching audit programs by status:', error);
-      throw error;
-    }
-  }
+  async updateAuditProgram(programId: string, updates: Partial<AuditProgram>): Promise<{ auditProgram: AuditProgram }> {
+    const { baseURL, headers } = createApiClient();
+    const response = await fetch(`${baseURL}/audit-programs/${programId}`, {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify(updates),
+    });
+    
+    const result = await handleApiResponse<{ auditProgram: RawAuditProgram }>(response);
+    return { auditProgram: convertRawAuditProgram(result.auditProgram) };
+  },
 
-  // Get draft audit programs
-  async getDraftAuditPrograms(): Promise<AuditProgram[]> {
-    return this.getAuditProgramsByStatus('DRAFT');
-  }
+  async commitAuditProgram(programId: string): Promise<{ auditProgram: AuditProgram }> {
+    const { baseURL, headers } = createApiClient();
+    const response = await fetch(`${baseURL}/audit-programs/${programId}/commit`, {
+      method: 'POST',
+      headers,
+    });
+    
+    const result = await handleApiResponse<{ auditProgram: RawAuditProgram }>(response);
+    return { auditProgram: convertRawAuditProgram(result.auditProgram) };
+  },
 
-  // Get approved audit programs
-  async getApprovedAuditPrograms(): Promise<AuditProgram[]> {
-    return this.getAuditProgramsByStatus('APPROVED');
-  }
+  async approveAuditProgram(programId: string, approvalComment: string): Promise<{ auditProgram: AuditProgram }> {
+    const { baseURL, headers } = createApiClient();
+    const response = await fetch(`${baseURL}/audit-programs/${programId}/approve`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ approvalComment }),
+    });
+    
+    const result = await handleApiResponse<{ auditProgram: RawAuditProgram }>(response);
+    return { auditProgram: convertRawAuditProgram(result.auditProgram) };
+  },
 
-  // Get audit programs under review
-  async getUnderReviewAuditPrograms(): Promise<AuditProgram[]> {
-    return this.getAuditProgramsByStatus('UNDER_REVIEW');
-  }
+  async rejectAuditProgram(programId: string, rejectionComment: string): Promise<{ auditProgram: AuditProgram }> {
+    const { baseURL, headers } = createApiClient();
+    const response = await fetch(`${baseURL}/audit-programs/${programId}/reject`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ rejectionComment }),
+    });
+    
+    const result = await handleApiResponse<{ auditProgram: RawAuditProgram }>(response);
+    return { auditProgram: convertRawAuditProgram(result.auditProgram) };
+  },
 
-  // Get rejected audit programs
-  async getRejectedAuditPrograms(): Promise<AuditProgram[]> {
-    return this.getAuditProgramsByStatus('REJECTED');
-  }
+  // ===== AUDITS =====
+  async deleteAudit(auditId: string): Promise<{ success: boolean }> {
+    const { baseURL, headers } = createApiClient();
+    const response = await fetch(`${baseURL}/audits/${auditId}`, {
+      method: 'DELETE',
+      headers,
+    });
+    
+    return handleApiResponse(response);
+  },
 
-  // Get audit programs with audits included
-  async getAuditProgramsWithAudits(): Promise<AuditProgram[]> {
-    try {
-      const response = await this.getAuditPrograms({ includeAudits: true });
-      return response.data;
-    } catch (error) {
-      console.error('Error fetching audit programs with audits:', error);
-      throw error;
-    }
-  }
+  async respondToTeamAppointment(auditId: string, userId: string, status: string, declineReason?: string): Promise<{ teamMember: any }> {
+    const { baseURL, headers } = createApiClient();
+    const response = await fetch(`${baseURL}/audits/${auditId}/team-members/${userId}/respond`, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({ status, declineReason }),
+    });
+    
+    return handleApiResponse(response);
+  },
 
-  // AUDIT MANAGEMENT METHODS
+  async createAudit(data: CreateAuditData): Promise<{ audit: any }> {
+    const { baseURL, headers } = createApiClient();
+    const response = await fetch(`${baseURL}/audits`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(data),
+    });
+    
+    return handleApiResponse(response);
+  },
 
-  // Create new audit
-  async createAudit(data: CreateAuditData): Promise<{ message: string; audit: Audit }> {
-    try {
-      const response = await api.post('/audits', data);
-      return response.data;
-    } catch (error) {
-      console.error('Error creating audit:', error);
-      throw error;
-    }
-  }
+  async updateAudit(auditId: string, data: UpdateAuditData): Promise<{ audit: any }> {
+    const { baseURL, headers } = createApiClient();
+    const response = await fetch(`${baseURL}/audits/${auditId}`, {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify(data),
+    });
+    
+    return handleApiResponse(response);
+  },
 
-  // Get audits by program
-  async getAuditsByProgram(programId: string): Promise<{ message: string; audits: Audit[]; count: number }> {
-    try {
-      const response = await api.get(`/audits/program/${programId}`);
-      return response.data;
-    } catch (error) {
-      console.error('Error fetching audits by program:', error);
-      throw error;
-    }
-  }
-
-  // Get audit by ID
-  async getAuditById(auditId: string): Promise<{ message: string; audit: Audit }> {
-    try {
-      const response = await api.get(`/audits/${auditId}`);
-      return response.data;
-    } catch (error) {
-      console.error('Error fetching audit:', error);
-      throw error;
-    }
-  }
-
-  // Update audit
-  async updateAudit(auditId: string, data: UpdateAuditData): Promise<{ message: string; audit: Audit }> {
-    try {
-      const response = await api.put(`/audits/${auditId}`, data);
-      return response.data;
-    } catch (error) {
-      console.error('Error updating audit:', error);
-      throw error;
-    }
-  }
-
-  // Assign team leader
-  async assignTeamLeader(auditId: string, teamLeaderId: string): Promise<{ message: string; audit: Audit }> {
-    try {
-      const response = await api.patch(`/audits/${auditId}/assign-team-leader`, {
-        teamLeaderId
+  async getAuditsByProgram(programId: string): Promise<{ audits: Audit[] }> {
+    const requestKey = createRequestKey(`/audits/program/${programId}`);
+    
+    return requestDeduplicator.deduplicate(requestKey, async () => {
+      const { baseURL, headers } = createApiClient();
+      const response = await fetch(`${baseURL}/audits/program/${programId}`, {
+        method: 'GET',
+        headers,
       });
-      return response.data;
-    } catch (error) {
-      console.error('Error assigning team leader:', error);
-      throw error;
-    }
-  }
+      
+      const result = await handleApiResponse<{ audits: RawAudit[] }>(response);
+      return { audits: result.audits.map(convertRawAudit) };
+    });
+  },
 
-  // Add team member(s)
-  async addTeamMembers(auditId: string, userIds: string[]): Promise<{ message: string; audit: any; successes: any[]; errors: any[] }> {
-    try {
-      const response = await api.post(`/audits/${auditId}/team-members`, {
-        userIds
+  // ===== PLANNING MEETINGS =====
+  async createPlanningMeeting(auditId: string, data: {
+    scheduledAtLocal?: string;
+    timeZone?: string;
+    scheduledAt?: string;
+    notes?: string;
+    type?: string;
+  }): Promise<{ meeting: any }> {
+    const { baseURL, headers } = createApiClient();
+    const response = await fetch(`${baseURL}/audits/${auditId}/planning-meetings`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(data),
+    });
+    
+    return handleApiResponse(response);
+  },
+
+  async getPlanningMeetingsByAudit(auditId: string, type?: string): Promise<{ meetings: any[] }> {
+    const params = type ? { type } : undefined;
+    const requestKey = createRequestKey(`/audits/${auditId}/planning-meetings`, params);
+    
+    return requestDeduplicator.deduplicate(requestKey, async () => {
+      const { baseURL, headers } = createApiClient();
+      const url = type 
+        ? `${baseURL}/audits/${auditId}/planning-meetings?type=${type}`
+        : `${baseURL}/audits/${auditId}/planning-meetings`;
+      
+      const response = await fetch(url, {
+        method: 'GET',
+        headers,
       });
-      return response.data;
-    } catch (error) {
-      console.error('Error adding team members:', error);
-      throw error;
-    }
-  }
+      
+      return handleApiResponse(response);
+    });
+  },
 
-  // Update addTeamMember for backward compatibility
-  async addTeamMember(auditId: string, userId: string): Promise<{ message: string; teamMember: any }> {
-    try {
-      const response = await api.post(`/audits/${auditId}/team-members`, {
-        userId
+  async getPlanningMeetingById(meetingId: string): Promise<{ meeting: any }> {
+    const requestKey = createRequestKey(`/planning-meetings/${meetingId}`);
+    
+    return requestDeduplicator.deduplicate(requestKey, async () => {
+      const { baseURL, headers } = createApiClient();
+      const response = await fetch(`${baseURL}/planning-meetings/${meetingId}`, {
+        method: 'GET',
+        headers,
       });
-      return response.data;
-    } catch (error) {
-      console.error('Error adding team member:', error);
-      throw error;
-    }
-  }
+      
+      return handleApiResponse(response);
+    });
+  },
 
-  // Remove team member
-  async removeTeamMember(auditId: string, userId: string): Promise<{ message: string }> {
-    try {
-      const response = await api.delete(`/audits/${auditId}/team-members/${userId}`);
-      return response.data;
-    } catch (error) {
-      console.error('Error removing team member:', error);
-      throw error;
-    }
-  }
+  async batchUpdatePlanningMeeting(meetingId: string, data: {
+    attendanceUpdates?: Record<string, { present: boolean; remarks?: string }>;
+    agendaUpdates?: { add?: any[]; remove?: string[] };
+    notesUpdate?: string;
+    statusUpdate?: string;
+  }): Promise<{ result: any }> {
+    const { baseURL, headers } = createApiClient();
+    const response = await fetch(`${baseURL}/planning-meetings/${meetingId}/batch-update`, {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify(data),
+    });
+    
+    return handleApiResponse(response);
+  },
 
-  // Delete audit
-  async deleteAudit(auditId: string): Promise<{ message: string }> {
-    try {
-      const response = await api.delete(`/audits/${auditId}`);
-      return response.data;
-    } catch (error) {
-      console.error('Error deleting audit:', error);
-      throw error;
-    }
-  }
+  // ===== AUDIT PLANS =====
+  async createAuditPlan(auditId: string, data: {
+    title?: string;
+    description?: string;
+    objectives?: string[];
+    scope?: string[];
+    criteria?: string[];
+    methods?: string[];
+    plannedStartDate?: string;
+    plannedEndDate?: string;
+    timetable?: any[];
+    notes?: string;
+    requirements?: string;
+  }): Promise<{ auditPlan: any }> {
+    const { baseURL, headers } = createApiClient();
+    const response = await fetch(`${baseURL}/audits/${auditId}/plans`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(data),
+    });
+    
+    return handleApiResponse(response);
+  },
 
-  // Respond to team appointment (accept/decline)
-  async respondToTeamAppointment(auditId: string, userId: string, status: "ACCEPTED" | "DECLINED", declineReason?: string) {
-    try {
-      const response = await api.patch(`/audits/${auditId}/team/${userId}/respond`, {
-        status,
-        declineReason,
+  async getAuditPlansByAudit(auditId: string): Promise<{ auditPlans: any[] }> {
+    const requestKey = createRequestKey(`/audits/${auditId}/plans`);
+    
+    return requestDeduplicator.deduplicate(requestKey, async () => {
+      const { baseURL, headers } = createApiClient();
+      const response = await fetch(`${baseURL}/audits/${auditId}/plans`, {
+        method: 'GET',
+        headers,
       });
-      return response.data;
-    } catch (error) {
-      console.error("Error responding to team appointment:", error);
-      throw error;
-    }
-  }
+      
+      return handleApiResponse(response);
+    });
+  },
 
-  // Fetch all roles
-  async getAllRoles() {
-    try {
-      const response = await api.get('/roles');
-      return response.data;
-    } catch (error) {
-      console.error('Error fetching roles:', error);
-      throw error;
-    }
-  }
+  async getAuditPlanById(planId: string): Promise<{ auditPlan: any }> {
+    const requestKey = createRequestKey(`/audit-plans/${planId}`);
+    
+    return requestDeduplicator.deduplicate(requestKey, async () => {
+      const { baseURL, headers } = createApiClient();
+      const response = await fetch(`${baseURL}/audit-plans/${planId}`, {
+        method: 'GET',
+        headers,
+      });
+      
+      return handleApiResponse(response);
+    });
+  },
 
-  // Fetch eligible team members for an audit
+  async updateAuditPlan(planId: string, updates: any): Promise<{ auditPlan: any }> {
+    const { baseURL, headers } = createApiClient();
+    const response = await fetch(`${baseURL}/audit-plans/${planId}`, {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify(updates),
+    });
+    
+    return handleApiResponse(response);
+  },
+
+  // ===== AUDIT PLAN APPROVAL =====
+  async submitAuditPlanForApproval(planId: string): Promise<{ auditPlan: any }> {
+    const { baseURL, headers } = createApiClient();
+    const response = await fetch(`${baseURL}/audit-plans/${planId}/submit`, {
+      method: 'POST',
+      headers,
+    });
+    
+    return handleApiResponse(response);
+  },
+
+  async approveAuditPlan(planId: string): Promise<{ auditPlan: any }> {
+    const { baseURL, headers } = createApiClient();
+    const response = await fetch(`${baseURL}/audit-plans/${planId}/approve`, {
+      method: 'POST',
+      headers,
+    });
+    
+    return handleApiResponse(response);
+  },
+
+  async rejectAuditPlan(planId: string, reason: string): Promise<{ auditPlan: any }> {
+    const { baseURL, headers } = createApiClient();
+    const response = await fetch(`${baseURL}/audit-plans/${planId}/reject`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ reason }),
+    });
+    
+    return handleApiResponse(response);
+  },
+
+  // ===== CHECKLISTS =====
+  async createChecklistWithItems(planId: string, data: {
+    title: string;
+    description?: string;
+    type: string;
+    department?: string;
+    items: Array<{
+      title: string;
+      description?: string;
+      clauseNumber?: string;
+      isRequired?: boolean;
+      order?: number;
+      attachments?: any[];
+    }>;
+    assigneeIds: string[];
+  }): Promise<{ checklist: any }> {
+    const { baseURL, headers } = createApiClient();
+    const response = await fetch(`${baseURL}/audit-plans/${planId}/checklists`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(data),
+    });
+    
+    return handleApiResponse(response);
+  },
+
+  async updateChecklistWithItemsAndAssignees(checklistId: string, data: {
+    title: string;
+    description?: string;
+    type: string;
+    department?: string;
+    assigneeIds: string[];
+    items: Array<{
+      id?: string;
+      title: string;
+      description?: string;
+      clauseNumber?: string;
+      isRequired?: boolean;
+      order?: number;
+      attachments?: any[];
+    }>;
+  }): Promise<{ checklist: any }> {
+    const { baseURL, headers } = createApiClient();
+    const response = await fetch(`${baseURL}/checklists/${checklistId}`, {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify(data),
+    });
+    
+    return handleApiResponse(response);
+  },
+
+  // ===== UTILITY =====
+  clearRequestCache() {
+    requestDeduplicator.clear();
+  },
+
   async getEligibleTeamMembers(auditId: string): Promise<{ users: any[] }> {
-    try {
-      const response = await api.get(`/audits/${auditId}/eligible-team-members`);
-      return response.data;
-    } catch (error) {
-      console.error('Error fetching eligible team members:', error);
-      throw error;
-    }
-  }
+    const { baseURL, headers } = createApiClient();
+    const response = await fetch(`${baseURL}/audits/${auditId}/eligible-team-members`, {
+      method: 'GET',
+      headers,
+    });
+    return handleApiResponse(response);
+  },
 
-  // Fetch eligible team leaders for an audit
   async getEligibleTeamLeaders(auditId: string): Promise<{ users: any[] }> {
-    try {
-      const response = await api.get(`/audits/${auditId}/eligible-team-leaders`);
-      return response.data;
-    } catch (error) {
-      console.error('Error fetching eligible team leaders:', error);
-      throw error;
-    }
-  }
-}
+    const { baseURL, headers } = createApiClient();
+    const response = await fetch(`${baseURL}/audits/${auditId}/eligible-team-leaders`, {
+      method: 'GET',
+      headers,
+    });
+    return handleApiResponse(response);
+  },
 
-export const auditProgramService = new AuditProgramService();
+  async assignTeamLeader(auditId: string, teamLeaderId: string): Promise<any> {
+    const { baseURL, headers } = createApiClient();
+    const response = await fetch(`${baseURL}/audits/${auditId}/assign-team-leader`, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({ teamLeaderId }),
+    });
+    return handleApiResponse(response);
+  },
+
+  async addTeamMembers(auditId: string, userIds: string[]): Promise<any> {
+    const { baseURL, headers } = createApiClient();
+    const response = await fetch(`${baseURL}/audits/${auditId}/team-members`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ userIds }),
+    });
+    return handleApiResponse(response);
+  },
+
+  async removeTeamMember(auditId: string, userId: string): Promise<any> {
+    const { baseURL, headers } = createApiClient();
+    const response = await fetch(`${baseURL}/audits/${auditId}/team-members/${userId}`, {
+      method: 'DELETE',
+      headers,
+    });
+    return handleApiResponse(response);
+  },
+
+  async getAuditById(auditId: string): Promise<{ audit: Audit }> {
+    const { baseURL, headers } = createApiClient();
+    const response = await fetch(`${baseURL}/audits/${auditId}`, {
+      method: 'GET',
+      headers,
+    });
+    const result = await handleApiResponse<{ audit: RawAudit }>(response);
+    return { audit: convertRawAudit(result.audit) };
+  },
+};

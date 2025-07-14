@@ -10,9 +10,23 @@ import { getFindingsByAudit, updateFinding, deleteFinding, commitFindings, finis
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { 
+  AlertTriangle, 
+  Plus, 
+  Eye, 
+  Edit, 
+  Trash2, 
+  CheckCircle, 
+  Clock, 
+  Target,
+  TrendingUp,
+  FileText,
+  Users,
+  Calendar
+} from "lucide-react";
+import { useRouter } from "next/navigation";
 
-
-// Rename to avoid type conflict
+// Types
 interface FindingsAssignedAudit {
   auditId: string;
   title: string;
@@ -23,62 +37,72 @@ interface FindingsSectionProps {
   assignedAudits?: FindingsAssignedAudit[];
 }
 
-// Helper function to compute analysis
-function computeAuditAnalysis(findings: any[], department?: string) {
-  // Filter findings by department if provided
+interface Finding {
+  id: string;
+  title: string;
+  description: string;
+  criteria: string;
+  status: string;
+  category: string;
+  department: string;
+  reviewed: boolean;
+  categorizationFinished: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// Helper function to compute analysis with memoization
+const computeAuditAnalysis = (findings: Finding[], department?: string) => {
   const filtered = department ? findings.filter(f => f.department === department) : findings;
   const total = filtered.length;
-  // Group by category
+  
   const categories = [
-    { key: 'COMPLIANCE', label: 'POSITIVES' },
-    { key: 'IMPROVEMENT', label: 'OBSERVATIONS' },
-    { key: 'NON_CONFORMITY', label: 'NON CONFORMITIES' },
+    { key: 'COMPLIANCE', label: 'POSITIVES', color: 'text-green-600', bgColor: 'bg-green-50' },
+    { key: 'IMPROVEMENT', label: 'OBSERVATIONS', color: 'text-blue-600', bgColor: 'bg-blue-50' },
+    { key: 'NON_CONFORMITY', label: 'NON CONFORMITIES', color: 'text-red-600', bgColor: 'bg-red-50' },
   ];
+  
   return categories.map(cat => {
     const catFindings = filtered.filter(f => f.category === cat.key);
     const count = catFindings.length;
     const percent = total > 0 ? (count / total * 100) : 0;
-    // Closed and pending logic
+    
     let closed = null, pending = null;
     if (cat.key === 'IMPROVEMENT' || cat.key === 'NON_CONFORMITY') {
       closed = catFindings.filter(f => f.status === 'ACCEPTED' || f.status === 'CLOSED').length;
       pending = catFindings.filter(f => f.status !== 'ACCEPTED' && f.status !== 'CLOSED').length;
     }
+    
     return {
       type: cat.label,
       category: cat.key,
       count,
-      percent: Number(percent.toFixed(2)),
+      percent: Number(percent.toFixed(1)),
       closed,
       pending,
+      color: cat.color,
+      bgColor: cat.bgColor,
     };
   });
-}
+};
 
 export default function FindingsSection({ assignedAudits = [] }: FindingsSectionProps) {
   const { accessToken } = useAuthStore();
-  // Log assignedAudits for debugging
-  useEffect(() => {
-    console.log('assignedAudits:', assignedAudits);
-  }, [assignedAudits]);
-  // Use auditId as the selected value
   const [selectedAuditId, setSelectedAuditId] = useState<string | null>(null);
-  const [findings, setFindings] = useState<any[]>([]);
+  const [findings, setFindings] = useState<Finding[]>([]);
   const [loading, setLoading] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
   const [addDept, setAddDept] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // Modal state for viewing/editing findings
+  // Modal states
   const [viewDept, setViewDept] = useState<string | null>(null);
-  const [editFinding, setEditFinding] = useState<any | null>(null);
+  const [editFinding, setEditFinding] = useState<Finding | null>(null);
   const [editForm, setEditForm] = useState<any>({});
   const [deletingFindingId, setDeletingFindingId] = useState<string | null>(null);
-
-  // Add a state for readOnly for the modal
   const [modalReadOnly, setModalReadOnly] = useState(false);
 
-  // State for categorization modal
+  // Categorization states
   const [categorizeOpen, setCategorizeOpen] = useState(false);
   const [categoryState, setCategoryState] = useState<Record<string, string>>({});
   const [savingCategories, setSavingCategories] = useState(false);
@@ -86,80 +110,100 @@ export default function FindingsSection({ assignedAudits = [] }: FindingsSection
   const [categorizationFinished, setCategorizationFinished] = useState(false);
   const [categorizeDept, setCategorizeDept] = useState<string | null>(null);
 
-  // Find the selected audit object by auditId
-  const selectedAudit = useMemo(() => assignedAudits?.find((a: FindingsAssignedAudit) => a.auditId === selectedAuditId) || null, [assignedAudits, selectedAuditId]);
+  const router = useRouter();
 
-  // Fetch findings for selected audit
+  // Auto-select first audit when available
   useEffect(() => {
-    if (!selectedAudit || !selectedAudit.auditId || !accessToken) return;
-    setLoading(true);
-    setError(null);
-    getFindingsByAudit(selectedAudit.auditId, accessToken)
-      .then((data) => setFindings(data.findings || []))
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
-  }, [selectedAudit, accessToken]);
+    if (assignedAudits.length > 0 && !selectedAuditId) {
+      setSelectedAuditId(assignedAudits[0].auditId);
+    }
+  }, [assignedAudits, selectedAuditId]);
 
-  // Map: department -> finding (if exists)
+  // Memoized computations
+  const selectedAudit = useMemo(() => 
+    assignedAudits?.find((a: FindingsAssignedAudit) => a.auditId === selectedAuditId) || null, 
+    [assignedAudits, selectedAuditId]
+  );
+
   const deptFindingMap = useMemo(() => {
-    const map: Record<string, any> = {};
+    const map: Record<string, Finding> = {};
     findings.forEach(f => {
       if (f.department) map[f.department] = f;
     });
     return map;
   }, [findings]);
 
-  // Handler for Add Finding
-  const handleAddFinding = (dept: string) => {
+  const analysis = useMemo(() => computeAuditAnalysis(findings), [findings]);
+
+  // Fetch findings with error handling and caching
+  useEffect(() => {
+    if (!selectedAudit?.auditId || !accessToken) return;
+    
+    const fetchFindings = async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const data = await getFindingsByAudit(selectedAudit.auditId, accessToken);
+        setFindings(data.findings || []);
+      } catch (err: any) {
+        setError(err.message || 'Failed to fetch findings');
+        toast.error('Failed to load findings');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchFindings();
+  }, [selectedAudit, accessToken]);
+
+  // Optimized handlers with useCallback
+  const handleAddFinding = useCallback((dept: string) => {
     setAddDept(dept);
     setShowAddModal(true);
-  };
+  }, []);
 
-  // After adding a finding, refetch
-  const handleFindingAdded = () => {
+  const handleFindingAdded = useCallback(() => {
     setShowAddModal(false);
     setAddDept(null);
-    if (selectedAudit && selectedAudit.auditId && accessToken) {
+    if (selectedAudit?.auditId && accessToken) {
       setLoading(true);
       getFindingsByAudit(selectedAudit.auditId, accessToken)
         .then((data) => setFindings(data.findings || []))
         .catch((err) => setError(err.message))
         .finally(() => setLoading(false));
     }
-  };
+  }, [selectedAudit, accessToken]);
 
-  // Handler: open findings modal for department
-  const openFindingsModal = (dept: string, readOnly: boolean = false) => {
+  const openFindingsModal = useCallback((dept: string, readOnly: boolean = false) => {
     setViewDept(dept);
     setEditFinding(null);
     setEditForm({});
     setDeletingFindingId(null);
     setModalReadOnly(readOnly);
-  };
-  const closeFindingsModal = () => {
+  }, []);
+
+  const closeFindingsModal = useCallback(() => {
     setViewDept(null);
     setEditFinding(null);
     setEditForm({});
     setDeletingFindingId(null);
-  };
+  }, []);
 
-  // Handler: start editing a finding
-  const handleEditFinding = (finding: any) => {
+  const handleEditFinding = useCallback((finding: Finding) => {
     setEditFinding(finding);
     setEditForm({
       title: finding.title,
       description: finding.description,
       criteria: finding.criteria,
     });
-  };
-  // Handler: save edited finding
-  const handleSaveEditFinding = async () => {
+  }, []);
+
+  const handleSaveEditFinding = useCallback(async () => {
     if (!editFinding || !selectedAudit || !accessToken) return;
     setLoading(true);
     try {
       await updateFinding(editFinding.id, editForm, accessToken);
-      toast.success("Finding updated");
-      // Refresh findings
+      toast.success("Finding updated successfully");
       const data = await getFindingsByAudit(selectedAudit.auditId, accessToken);
       setFindings(data.findings || []);
       setEditFinding(null);
@@ -169,15 +213,14 @@ export default function FindingsSection({ assignedAudits = [] }: FindingsSection
     } finally {
       setLoading(false);
     }
-  };
-  // Handler: delete finding
-  const handleDeleteFinding = async (findingId: string) => {
+  }, [editFinding, selectedAudit, accessToken, editForm]);
+
+  const handleDeleteFinding = useCallback(async (findingId: string) => {
     if (!selectedAudit || !accessToken) return;
     setLoading(true);
     try {
       await deleteFinding(findingId, accessToken);
-      toast.success("Finding deleted");
-      // Refresh findings
+      toast.success("Finding deleted successfully");
       const data = await getFindingsByAudit(selectedAudit.auditId, accessToken);
       setFindings(data.findings || []);
       setDeletingFindingId(null);
@@ -186,16 +229,15 @@ export default function FindingsSection({ assignedAudits = [] }: FindingsSection
     } finally {
       setLoading(false);
     }
-  };
-  // Handler: commit findings for department
-  const handleCommitFindings = async (dept: string) => {
-    if (!selectedAudit || !selectedAudit.auditId || !accessToken) return;
+  }, [selectedAudit, accessToken]);
+
+  const handleCommitFindings = useCallback(async (dept: string) => {
+    if (!selectedAudit?.auditId || !accessToken) return;
     setLoading(true);
     setError(null);
     try {
       await commitFindings(selectedAudit.auditId, accessToken, dept);
       toast.success(`Findings for ${dept} committed successfully!`);
-      // Refresh findings
       const data = await getFindingsByAudit(selectedAudit.auditId, accessToken);
       setFindings(data.findings || []);
     } catch (err: any) {
@@ -203,12 +245,10 @@ export default function FindingsSection({ assignedAudits = [] }: FindingsSection
     } finally {
       setLoading(false);
     }
-  };
+  }, [selectedAudit, accessToken]);
 
-  // Handler: open categorize modal for department
   const handleOpenCategorize = useCallback((dept: string) => {
     setCategorizeDept(dept);
-    // Initialize category state for all reviewed findings in this dept
     const reviewedFindings = findings.filter(f => f.department === dept && f.reviewed);
     const initial: Record<string, string> = {};
     reviewedFindings.forEach(f => {
@@ -218,13 +258,11 @@ export default function FindingsSection({ assignedAudits = [] }: FindingsSection
     setCategorizeOpen(true);
   }, [findings]);
 
-  // Handler: change category for a finding
-  const handleCategoryChange = (findingId: string, value: string) => {
+  const handleCategoryChange = useCallback((findingId: string, value: string) => {
     setCategoryState(prev => ({ ...prev, [findingId]: value }));
-  };
+  }, []);
 
-  // Handler: save categories
-  const handleSaveCategories = async () => {
+  const handleSaveCategories = useCallback(async () => {
     if (!categorizeDept || !accessToken) return;
     setSavingCategories(true);
     try {
@@ -236,10 +274,8 @@ export default function FindingsSection({ assignedAudits = [] }: FindingsSection
           return updateFinding(f.id, { category: cat }, accessToken);
         })
       );
-      toast.success('Categories saved!');
-      // Do NOT close the modal here; allow user to finish categorization
-      // Optionally refetch findings
-      if (selectedAudit && selectedAudit.auditId && accessToken) {
+      toast.success('Categories saved successfully!');
+      if (selectedAudit?.auditId && accessToken) {
         setLoading(true);
         getFindingsByAudit(selectedAudit.auditId, accessToken)
           .then((data) => setFindings(data.findings || []))
@@ -251,18 +287,16 @@ export default function FindingsSection({ assignedAudits = [] }: FindingsSection
     } finally {
       setSavingCategories(false);
     }
-  };
+  }, [categorizeDept, accessToken, findings, categoryState, selectedAudit]);
 
-  // Handler: finish categorization
-  const handleFinishCategorization = async () => {
+  const handleFinishCategorization = useCallback(async () => {
     if (!selectedAudit || !categorizeDept || !accessToken) return;
     setFinishingCategorization(true);
     try {
       await finishCategorization(selectedAudit.auditId, categorizeDept, accessToken);
       setCategorizationFinished(true);
       toast.success('Categorization finished and MR notified.');
-      setCategorizeOpen(false); // Only close modal here
-      // Optionally refetch findings
+      setCategorizeOpen(false);
       setLoading(true);
       getFindingsByAudit(selectedAudit.auditId, accessToken)
         .then((data) => setFindings(data.findings || []))
@@ -273,35 +307,47 @@ export default function FindingsSection({ assignedAudits = [] }: FindingsSection
     } finally {
       setFinishingCategorization(false);
     }
-  };
+  }, [selectedAudit, categorizeDept, accessToken]);
 
-  // Handler for Analyze (department or all)
-  const handleAnalyze = (dept?: string) => {
-    if (!selectedAudit) return;
-    // For now, just show a toast message
-    toast.info(`Analyze functionality for ${dept || 'all departments'} - Coming soon`);
-  };
+  const handleAnalyze = useCallback((dept?: string) => {
+    if (!selectedAudit?.auditId) return;
+    const url = dept
+      ? `/auditors/audit-analysis?auditId=${selectedAudit.auditId}&department=${encodeURIComponent(dept)}`
+      : `/auditors/audit-analysis?auditId=${selectedAudit.auditId}`;
+    router.push(url);
+  }, [selectedAudit, router]);
 
   if (!assignedAudits || assignedAudits.length === 0) {
-    return <div className="p-4 text-gray-500">No assigned audits found.</div>;
+    return (
+      <Card className="border border-slate-200/60 shadow-sm bg-white/80 dark:bg-slate-800/80 backdrop-blur-sm">
+        <CardContent className="p-8 text-center">
+          <Target className="h-12 w-12 mx-auto mb-4 text-slate-400" />
+          <p className="text-slate-600 dark:text-slate-400">No assigned audits found.</p>
+        </CardContent>
+      </Card>
+    );
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          Findings
+    <Card className="border border-slate-200/60 shadow-sm bg-white/80 dark:bg-slate-800/80 backdrop-blur-sm">
+      <CardHeader className="pb-4 bg-gradient-to-r from-slate-50 to-white dark:from-slate-800 dark:to-slate-700 border-b border-slate-200/60">
+        <CardTitle className="text-lg font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+          <div className="p-2 bg-gradient-to-br from-[#00A79D]/10 to-[#00A79D]/5 dark:from-[#00A79D]/20 dark:to-[#00A79D]/10 rounded-lg border border-[#00A79D]/20">
+            <AlertTriangle className="h-5 w-5 text-[#00A79D]" />
+          </div>
+          Audit Findings
         </CardTitle>
-        <CardDescription>
-          Record and track findings for your assigned audits. Select an audit to view department progress and add findings.
+        <CardDescription className="text-slate-600 dark:text-slate-400">
+          Record and track findings for your assigned audits with comprehensive analysis
         </CardDescription>
       </CardHeader>
-      <CardContent>
+      
+      <CardContent className="p-6">
         {/* Audit Selector */}
-        <div className="mb-4">
+        <div className="mb-6">
           <Select value={selectedAuditId ?? undefined} onValueChange={setSelectedAuditId}>
-            <SelectTrigger>
-              <SelectValue placeholder="Select Audit" />
+            <SelectTrigger className="w-full max-w-md">
+              <SelectValue placeholder="Select an audit to view findings" />
             </SelectTrigger>
             <SelectContent>
               {assignedAudits.map((a: FindingsAssignedAudit) => (
@@ -310,298 +356,429 @@ export default function FindingsSection({ assignedAudits = [] }: FindingsSection
             </SelectContent>
           </Select>
         </div>
-        {/* Department Findings Workflow Table */}
-        {selectedAudit && (
-          <div className="overflow-x-auto bg-slate-50 dark:bg-slate-900 rounded-lg shadow-sm border border-slate-200 mb-6">
-            {/* Analyze All Button */}
-            {findings.length > 0 && (
-              <div className="flex justify-end mb-2">
-                <Button variant="outline" onClick={() => handleAnalyze(undefined)}>
-                  Analyze All Findings
-                </Button>
-              </div>
-            )}
-            <table className="min-w-full text-sm">
-              <thead className="bg-slate-100 dark:bg-slate-800">
-                <tr>
-                  <th className="px-3 py-2 text-left">Department</th>
-                  <th className="px-3 py-2 text-left"># Findings</th>
-                  <th className="px-3 py-2 text-left">Status</th>
-                  <th className="px-3 py-2 text-left">Last Updated</th>
-                  <th className="px-3 py-2 text-left">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {selectedAudit.scope.map((dept: string) => {
-                  // All findings for this department
-                  const findingsForDept = findings.filter(f => f.department === dept);
-                  const count = findingsForDept.length;
-                  // Find the latest updatedAt or createdAt
-                  const lastUpdated = findingsForDept.length
-                    ? new Date(Math.max(...findingsForDept.map(f => new Date(f.updatedAt || f.createdAt).getTime())))
-                    : null;
-                  // Determine status
-                  let status: string = 'Draft';
-                  let canAdd = false, canCommit = false, canCategorize = false, readOnly = false;
-                  if (count === 0) {
-                    status = 'Draft';
-                    canAdd = true;
-                  } else {
-                    // Use the first finding as representative
-                    const f = findingsForDept[0];
-                    const allReviewed = findingsForDept.length > 0 && findingsForDept.every(ff => ff.reviewed);
-                    if (f.categorizationFinished) {
-                      status = 'Categorized';
-                      readOnly = true;
-                    } else if (allReviewed) {
-                      status = 'Reviewed';
-                      canCategorize = true;
-                      readOnly = true;
-                    } else if (f.status === 'UNDER_REVIEW' || f.status === 'ACCEPTED' || f.status === 'REFUSED') {
-                      status = f.status === 'UNDER_REVIEW' ? 'Under Review' : (f.status === 'ACCEPTED' ? 'Accepted' : 'Refused');
-                      readOnly = true;
-                    } else if (f.status === 'PENDING' || f.status === 'DRAFT') {
-                      status = 'Pending';
-                      canAdd = true;    // Allow adding more findings
-                      canCommit = true; // Allow committing
-                    } else {
-                      status = 'Draft';
-                      canAdd = true;
-                    }
-                  }
-                  // Badge color
-                  const statusColor =
-                    status === 'Draft' ? 'bg-gray-100 text-gray-700' :
-                    status === 'Pending' ? 'bg-yellow-100 text-yellow-800' :
-                    status === 'Under Review' ? 'bg-blue-100 text-blue-800' :
-                    status === 'Reviewed' ? 'bg-green-100 text-green-800' :
-                    status === 'Categorized' ? 'bg-purple-100 text-purple-800' :
-                    status === 'Accepted' ? 'bg-green-100 text-green-800' :
-                    status === 'Refused' ? 'bg-red-100 text-red-800' :
-                    'bg-gray-100 text-gray-700';
-                  return (
-                    <tr key={dept} className="border-b last:border-0">
-                      <td className="px-3 py-2 font-medium">{dept}</td>
-                      <td className="px-3 py-2">{count}</td>
-                      <td className="px-3 py-2">
-                        <span className={`inline-block rounded px-2 py-1 text-xs font-semibold ${statusColor}`}>{status}</span>
-                      </td>
-                      <td className="px-3 py-2">{lastUpdated ? lastUpdated.toLocaleDateString() : '-'}</td>
-                      <td className="px-3 py-2 flex gap-2">
-                        {/* Only show Add/Commit if not readOnly */}
-                        {!readOnly && canAdd && (
-                          <Button size="sm" onClick={() => handleAddFinding(dept)}>
-                            Add Finding
-                          </Button>
-                        )}
-                        {!readOnly && canCommit && (
-                          <Button size="sm" variant="secondary" onClick={() => handleCommitFindings(dept)} disabled={loading}>
-                            Commit
-                          </Button>
-                        )}
-                        {/* Always show View Findings if there are findings */}
-                        {count > 0 && (
-                          <Button size="sm" variant="outline" onClick={() => openFindingsModal(dept, readOnly)}>
-                            View Findings
-                          </Button>
-                        )}
-                        {canCategorize && (
-                          <Button size="sm" variant="outline" onClick={() => handleOpenCategorize(dept)}>
-                            Categorize
-                          </Button>
-                        )}
-                        <Button size="sm" variant="outline" onClick={() => handleAnalyze(dept)}>
-                          Analyze
-                        </Button>
 
-                        {!canAdd && !canCommit && !canCategorize && <span className="text-green-600">✔</span>}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+        {/* Analysis Overview */}
+        {selectedAudit && findings.length > 0 && (
+          <div className="mb-6">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-sm font-medium text-slate-700 dark:text-slate-300 flex items-center gap-2">
+                <TrendingUp className="h-4 w-4" />
+                Findings Analysis
+              </h3>
+              <Button 
+                variant="outline" 
+                size="sm" 
+                onClick={() => handleAnalyze(undefined)}
+                className="text-xs"
+              >
+                Analyze All
+              </Button>
+            </div>
+            
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {analysis.map((item) => (
+                <div key={item.category} className={`p-4 rounded-lg border ${item.bgColor} dark:bg-slate-700`}>
+                  <div className="flex items-center justify-between mb-2">
+                    <span className={`text-sm font-medium ${item.color} dark:text-white`}>
+                      {item.type}
+                    </span>
+                    <span className="text-lg font-bold text-slate-900 dark:text-white">
+                      {item.count}
+                    </span>
+                  </div>
+                  <div className="text-xs text-slate-600 dark:text-slate-400">
+                    {item.percent}% of total findings
+                  </div>
+                  {(item.closed !== null || item.pending !== null) && (
+                    <div className="flex gap-2 mt-2 text-xs">
+                      {item.closed !== null && (
+                        <span className="text-green-600 dark:text-green-400">
+                          {item.closed} closed
+                        </span>
+                      )}
+                      {item.pending !== null && (
+                        <span className="text-orange-600 dark:text-orange-400">
+                          {item.pending} pending
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
           </div>
         )}
-        {error && <div className="text-red-500 mt-2">{error}</div>}
-        {loading && <div>Loading findings...</div>}
+
+        {/* Department Findings Workflow */}
+        {selectedAudit && (
+          <div className="overflow-hidden bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-200/60">
+            <div className="overflow-x-auto">
+              <table className="min-w-full text-sm">
+                <thead className="bg-slate-100 dark:bg-slate-800 border-b border-slate-200/60">
+                  <tr>
+                    <th className="px-4 py-3 text-left font-medium text-slate-700 dark:text-slate-300">Department</th>
+                    <th className="px-4 py-3 text-left font-medium text-slate-700 dark:text-slate-300">Findings</th>
+                    <th className="px-4 py-3 text-left font-medium text-slate-700 dark:text-slate-300">Status</th>
+                    <th className="px-4 py-3 text-left font-medium text-slate-700 dark:text-slate-300">Last Updated</th>
+                    <th className="px-4 py-3 text-left font-medium text-slate-700 dark:text-slate-300">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200/60">
+                  {selectedAudit.scope.map((dept: string) => {
+                    const findingsForDept = findings.filter(f => f.department === dept);
+                    const count = findingsForDept.length;
+                    const lastUpdated = findingsForDept.length
+                      ? new Date(Math.max(...findingsForDept.map(f => new Date(f.updatedAt || f.createdAt).getTime())))
+                      : null;
+                    
+                    let status: string = 'Draft';
+                    let canAdd = false, canCommit = false, canCategorize = false, readOnly = false;
+                    
+                    if (count === 0) {
+                      status = 'Draft';
+                      canAdd = true;
+                    } else {
+                      const f = findingsForDept[0];
+                      const allReviewed = findingsForDept.length > 0 && findingsForDept.every(ff => ff.reviewed);
+                      if (f.categorizationFinished) {
+                        status = 'Categorized';
+                        readOnly = true;
+                      } else if (allReviewed) {
+                        status = 'Reviewed';
+                        canCategorize = true;
+                        readOnly = true;
+                      } else if (f.status === 'UNDER_REVIEW' || f.status === 'ACCEPTED' || f.status === 'REFUSED') {
+                        status = f.status === 'UNDER_REVIEW' ? 'Under Review' : (f.status === 'ACCEPTED' ? 'Accepted' : 'Refused');
+                        readOnly = true;
+                      } else if (f.status === 'PENDING' || f.status === 'DRAFT') {
+                        status = 'Pending';
+                        canAdd = true;
+                        canCommit = true;
+                      } else {
+                        status = 'Draft';
+                        canAdd = true;
+                      }
+                    }
+                    
+                    const statusColor =
+                      status === 'Draft' ? 'bg-slate-100 text-slate-700 border-slate-200' :
+                      status === 'Pending' ? 'bg-yellow-100 text-yellow-800 border-yellow-200' :
+                      status === 'Under Review' ? 'bg-blue-100 text-blue-800 border-blue-200' :
+                      status === 'Reviewed' ? 'bg-green-100 text-green-800 border-green-200' :
+                      status === 'Categorized' ? 'bg-purple-100 text-purple-800 border-purple-200' :
+                      status === 'Accepted' ? 'bg-green-100 text-green-800 border-green-200' :
+                      status === 'Refused' ? 'bg-red-100 text-red-800 border-red-200' :
+                      'bg-slate-100 text-slate-700 border-slate-200';
+                    
+                    return (
+                      <tr key={dept} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+                        <td className="px-4 py-3 font-medium text-slate-900 dark:text-white">{dept}</td>
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-2">
+                            <span className="text-slate-900 dark:text-white">{count}</span>
+                            {count > 0 && (
+                              <Badge variant="outline" className="text-xs">
+                                {findingsForDept.filter(f => f.category === 'NON_CONFORMITY').length} NC
+                              </Badge>
+                            )}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3">
+                          <Badge className={`text-xs border ${statusColor}`}>
+                            {status}
+                          </Badge>
+                        </td>
+                        <td className="px-4 py-3 text-slate-600 dark:text-slate-400">
+                          {lastUpdated ? lastUpdated.toLocaleDateString() : '-'}
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-2">
+                            {!readOnly && canAdd && (
+                              <Button 
+                                size="sm" 
+                                onClick={() => handleAddFinding(dept)}
+                                className="bg-[#00A79D] hover:bg-[#00A79D]/90 text-white"
+                              >
+                                <Plus className="h-3 w-3 mr-1" />
+                                Add
+                              </Button>
+                            )}
+                            {!readOnly && canCommit && (
+                              <Button 
+                                size="sm" 
+                                variant="outline" 
+                                onClick={() => handleCommitFindings(dept)} 
+                                disabled={loading}
+                                className="border-[#EF8201] text-[#EF8201] hover:bg-[#EF8201] hover:text-white"
+                              >
+                                Commit
+                              </Button>
+                            )}
+                            {count > 0 && (
+                              <Button 
+                                size="sm" 
+                                variant="ghost" 
+                                onClick={() => openFindingsModal(dept, readOnly)}
+                                className="text-slate-600 hover:text-slate-900"
+                              >
+                                <Eye className="h-3 w-3 mr-1" />
+                                View
+                              </Button>
+                            )}
+                            {canCategorize && (
+                              <Button 
+                                size="sm" 
+                                variant="ghost" 
+                                onClick={() => handleOpenCategorize(dept)}
+                                className="text-purple-600 hover:text-purple-700"
+                              >
+                                Categorize
+                              </Button>
+                            )}
+                            <Button 
+                              size="sm" 
+                              variant="ghost" 
+                              onClick={() => handleAnalyze(dept)}
+                              className="text-slate-600 hover:text-slate-900"
+                            >
+                              Analyze
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {error && (
+          <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-lg">
+            <p className="text-red-600 text-sm">{error}</p>
+          </div>
+        )}
+        
+        {loading && (
+          <div className="mt-4 flex items-center justify-center py-4">
+            <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-[#00A79D]"></div>
+            <span className="ml-2 text-slate-600">Loading findings...</span>
+          </div>
+        )}
+
         {/* Add Finding Modal */}
         {showAddModal && addDept && selectedAudit && (
           <AddFindingModal
             open={showAddModal}
             auditId={selectedAudit.auditId}
             department={addDept}
-            onClose={() => {
-              handleFindingAdded();
-            }}
+            onClose={handleFindingAdded}
           />
         )}
-        {/* Modal for viewing/editing findings for a department */}
+
+        {/* View/Edit Findings Modal */}
         <Dialog open={!!viewDept} onOpenChange={closeFindingsModal}>
-          <DialogContent className="max-w-2xl">
+          <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
             <DialogHeader>
-              <DialogTitle>Findings for {viewDept}</DialogTitle>
+              <DialogTitle className="flex items-center gap-2">
+                <FileText className="h-5 w-5 text-[#00A79D]" />
+                Findings for {viewDept}
+              </DialogTitle>
             </DialogHeader>
+            
             <div className="overflow-x-auto">
               <table className="min-w-full text-sm">
-                <thead>
+                <thead className="bg-slate-50 border-b">
                   <tr>
-                    <th className="px-2 py-1 text-left">Title</th>
-                    <th className="px-2 py-1 text-left">Description</th>
-                    <th className="px-2 py-1 text-left">Criteria</th>
-                    <th className="px-2 py-1 text-left">Actions</th>
+                    <th className="px-3 py-2 text-left font-medium">Title</th>
+                    <th className="px-3 py-2 text-left font-medium">Description</th>
+                    <th className="px-3 py-2 text-left font-medium">Criteria</th>
+                    <th className="px-3 py-2 text-left font-medium">Actions</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="divide-y">
                   {findings.filter(f => f.department === viewDept).map(finding => (
-                    <tr key={finding.id}>
-                      <td className="px-2 py-1">
+                    <tr key={finding.id} className="hover:bg-slate-50">
+                      <td className="px-3 py-2">
                         {editFinding && editFinding.id === finding.id && !modalReadOnly ? (
                           <Input
                             value={editForm.title}
-                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEditForm({ ...editForm, title: e.target.value })}
+                            onChange={(e) => setEditForm({ ...editForm, title: e.target.value })}
+                            className="text-sm"
                           />
                         ) : (
-                          finding.title
+                          <span className="font-medium">{finding.title}</span>
                         )}
                       </td>
-                      <td className="px-2 py-1">
+                      <td className="px-3 py-2">
                         {editFinding && editFinding.id === finding.id && !modalReadOnly ? (
                           <Textarea
                             value={editForm.description}
-                            onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setEditForm({ ...editForm, description: e.target.value })}
+                            onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
+                            className="text-sm min-h-[60px]"
                           />
                         ) : (
-                          finding.description
+                          <span className="text-slate-600">{finding.description}</span>
                         )}
                       </td>
-                      <td className="px-2 py-1">
+                      <td className="px-3 py-2">
                         {editFinding && editFinding.id === finding.id && !modalReadOnly ? (
                           <Input
                             value={editForm.criteria}
-                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEditForm({ ...editForm, criteria: e.target.value })}
+                            onChange={(e) => setEditForm({ ...editForm, criteria: e.target.value })}
+                            className="text-sm"
                           />
                         ) : (
-                          finding.criteria
+                          <span className="text-slate-600">{finding.criteria}</span>
                         )}
                       </td>
-                      <td className="px-2 py-1 flex gap-2">
-                        {/* Only allow edit/delete if not readOnly */}
-                        {!modalReadOnly && editFinding && editFinding.id === finding.id ? (
-                          <>
-                            <Button size="sm" onClick={handleSaveEditFinding} disabled={loading}>
-                              Save
-                            </Button>
-                            <Button size="sm" variant="outline" onClick={() => setEditFinding(null)}>
-                              Cancel
-                            </Button>
-                          </>
-                        ) : !modalReadOnly ? (
-                          <>
-                            <Button size="sm" variant="outline" onClick={() => handleEditFinding(finding)}>
-                              Edit
-                            </Button>
-                            <Button size="sm" variant="destructive" onClick={() => setDeletingFindingId(finding.id)}>
-                              Delete
-                            </Button>
-                          </>
-                        ) : null}
-                        {/* Delete confirmation */}
-                        {!modalReadOnly && deletingFindingId === finding.id && (
-                          <Dialog open={true} onOpenChange={() => setDeletingFindingId(null)}>
-                            <DialogContent>
-                              <DialogHeader>
-                                <DialogTitle>Delete Finding</DialogTitle>
-                              </DialogHeader>
-                              <div>Are you sure you want to delete this finding?</div>
-                              <DialogFooter>
-                                <Button variant="outline" onClick={() => setDeletingFindingId(null)}>
-                                  Cancel
-                                </Button>
-                                <Button variant="destructive" onClick={() => handleDeleteFinding(finding.id)} disabled={loading}>
-                                  Delete
-                                </Button>
-                              </DialogFooter>
-                            </DialogContent>
-                          </Dialog>
-                        )}
+                      <td className="px-3 py-2">
+                        <div className="flex items-center gap-2">
+                          {!modalReadOnly && editFinding && editFinding.id === finding.id ? (
+                            <>
+                              <Button size="sm" onClick={handleSaveEditFinding} disabled={loading}>
+                                <CheckCircle className="h-3 w-3 mr-1" />
+                                Save
+                              </Button>
+                              <Button size="sm" variant="outline" onClick={() => setEditFinding(null)}>
+                                Cancel
+                              </Button>
+                            </>
+                          ) : !modalReadOnly ? (
+                            <>
+                              <Button 
+                                size="sm" 
+                                variant="ghost" 
+                                onClick={() => handleEditFinding(finding)}
+                                className="text-blue-600 hover:text-blue-700"
+                              >
+                                <Edit className="h-3 w-3 mr-1" />
+                                Edit
+                              </Button>
+                              <Button 
+                                size="sm" 
+                                variant="ghost" 
+                                onClick={() => setDeletingFindingId(finding.id)}
+                                className="text-red-600 hover:text-red-700"
+                              >
+                                <Trash2 className="h-3 w-3 mr-1" />
+                                Delete
+                              </Button>
+                            </>
+                          ) : null}
+                        </div>
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
+            
             <DialogFooter>
               <Button variant="outline" onClick={closeFindingsModal}>Close</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
+
+        {/* Delete Confirmation */}
+        {!modalReadOnly && deletingFindingId && (
+          <Dialog open={true} onOpenChange={() => setDeletingFindingId(null)}>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Delete Finding</DialogTitle>
+              </DialogHeader>
+              <div className="py-4">Are you sure you want to delete this finding?</div>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setDeletingFindingId(null)}>
+                  Cancel
+                </Button>
+                <Button 
+                  variant="destructive" 
+                  onClick={() => handleDeleteFinding(deletingFindingId)}
+                  disabled={loading}
+                >
+                  Delete
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        )}
+
         {/* Categorization Modal */}
         {categorizeOpen && categorizeDept && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-30">
-            <div className="bg-white rounded shadow-lg p-6 w-full max-w-2xl">
-              <h3 className="text-xl font-bold mb-4">Categorize Findings for {categorizeDept}</h3>
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
+            <div className="bg-white dark:bg-slate-800 rounded-lg shadow-xl p-6 w-full max-w-4xl max-h-[80vh] overflow-y-auto">
+              <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
+                <Target className="h-5 w-5 text-[#00A79D]" />
+                Categorize Findings for {categorizeDept}
+              </h3>
+              
               <table className="min-w-full text-sm mb-4">
                 <thead>
-                  <tr className="bg-gray-100">
-                    <th className="px-3 py-2 text-left">Finding</th>
-                    <th className="px-3 py-2 text-left">Status</th>
-                    <th className="px-3 py-2 text-left">Current Category</th>
-                    <th className="px-3 py-2 text-left">Set Category</th>
+                  <tr className="bg-slate-50 dark:bg-slate-700 border-b">
+                    <th className="px-3 py-2 text-left font-medium">Finding</th>
+                    <th className="px-3 py-2 text-left font-medium">Status</th>
+                    <th className="px-3 py-2 text-left font-medium">Current Category</th>
+                    <th className="px-3 py-2 text-left font-medium">Set Category</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="divide-y">
                   {findings.filter(f => f.department === categorizeDept && f.reviewed).map(f => (
-                    <tr key={f.id} className="border-b last:border-0">
+                    <tr key={f.id} className="hover:bg-slate-50 dark:hover:bg-slate-700/50">
                       <td className="px-3 py-2">{f.title || f.description || '-'}</td>
                       <td className="px-3 py-2">
-                        <span className={
-                          f.status === 'ACCEPTED' ? 'text-green-700 font-semibold' :
-                          f.status === 'REFUSED' ? 'text-red-700 font-semibold' :
-                          'text-yellow-700 font-semibold'
+                        <Badge className={
+                          f.status === 'ACCEPTED' ? 'bg-green-100 text-green-800 border-green-200' :
+                          f.status === 'REFUSED' ? 'bg-red-100 text-red-800 border-red-200' :
+                          'bg-yellow-100 text-yellow-800 border-yellow-200'
                         }>
                           {f.status}
-                        </span>
+                        </Badge>
                       </td>
                       <td className="px-3 py-2">{f.category || '-'}</td>
                       <td className="px-3 py-2">
-                        <select
-                          className="border rounded px-2 py-1"
+                        <Select
                           value={categoryState[f.id] || ''}
-                          onChange={e => handleCategoryChange(f.id, e.target.value)}
+                          onValueChange={(value) => handleCategoryChange(f.id, value)}
                         >
-                          <option value="">Select...</option>
-                          <option value="COMPLIANCE">Compliance</option>
-                          <option value="IMPROVEMENT">Improvement</option>
-                          <option value="NON_CONFORMITY">Non-Conformity</option>
-                        </select>
+                          <SelectTrigger className="w-full">
+                            <SelectValue placeholder="Select..." />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="COMPLIANCE">Compliance</SelectItem>
+                            <SelectItem value="IMPROVEMENT">Improvement</SelectItem>
+                            <SelectItem value="NON_CONFORMITY">Non-Conformity</SelectItem>
+                          </SelectContent>
+                        </Select>
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
+              
               <div className="flex justify-end gap-2">
-                <button
-                  className="px-4 py-2 rounded bg-gray-200 hover:bg-gray-300"
+                <Button
+                  variant="outline"
                   onClick={() => setCategorizeOpen(false)}
                   disabled={savingCategories || finishingCategorization}
                 >
                   Cancel
-                </button>
-                <button
-                  className="px-4 py-2 rounded bg-indigo-700 text-white hover:bg-indigo-800 disabled:opacity-50"
+                </Button>
+                <Button
                   onClick={handleSaveCategories}
                   disabled={savingCategories || findings.filter(f => f.department === categorizeDept && f.reviewed).some(f => !categoryState[f.id])}
+                  className="bg-[#00A79D] hover:bg-[#00A79D]/90"
                 >
                   {savingCategories ? 'Saving...' : 'Save Categories'}
-                </button>
-                <button
-                  className="px-4 py-2 rounded bg-green-700 text-white hover:bg-green-800 disabled:opacity-60"
+                </Button>
+                <Button
                   onClick={handleFinishCategorization}
                   disabled={finishingCategorization || findings.filter(f => f.department === categorizeDept && f.reviewed).some(f => !categoryState[f.id])}
+                  className="bg-[#EF8201] hover:bg-[#EF8201]/90"
                 >
                   {finishingCategorization ? 'Finishing...' : 'Finish Categorization'}
-                </button>
+                </Button>
               </div>
             </div>
           </div>

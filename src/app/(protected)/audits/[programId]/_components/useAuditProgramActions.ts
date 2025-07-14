@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { useAuthStore } from "@/store/authStore";
 
 export function useAuditProgramActions(program: any) {
-  const { setProgram } = useAuditStore();
+  const { setCurrentProgram } = useAuditStore();
   const accessToken = useAuthStore(state => state.accessToken);
   const [isCommitting, setIsCommitting] = useState(false);
   const [isApproving, setIsApproving] = useState(false);
@@ -16,7 +16,7 @@ export function useAuditProgramActions(program: any) {
     console.debug('[refreshProgramData] Called for program id:', program.id);
     try {
       const response = await auditProgramService.getAuditProgramById(program.id);
-      setProgram(response.auditProgram);
+      setCurrentProgram(response.auditProgram);
       console.debug('[refreshProgramData] Program set in store:', response.auditProgram);
     } catch (error) {
       console.error('Error refreshing program data:', error);
@@ -29,7 +29,7 @@ export function useAuditProgramActions(program: any) {
       const response = await auditProgramService.createAudit(auditData);
       const newAudit = response.audit;
       toast.success("Audit added successfully!");
-      setProgram({
+      setCurrentProgram({
         ...program,
         audits: [...(program.audits || []), newAudit],
       });
@@ -71,7 +71,7 @@ export function useAuditProgramActions(program: any) {
       const response = await auditProgramService.commitAuditProgram(program.id);
       toast.success("Audit program committed for approval!");
       if (response.auditProgram && response.auditProgram.audits) {
-        setProgram(response.auditProgram);
+        setCurrentProgram(response.auditProgram);
       } else {
         await refreshProgramData();
       }
@@ -89,7 +89,7 @@ export function useAuditProgramActions(program: any) {
       toast.success("Program approved successfully!");
       onSuccess();
       if (response.auditProgram && response.auditProgram.audits) {
-        setProgram(response.auditProgram);
+        setCurrentProgram(response.auditProgram);
       } else {
         await refreshProgramData();
       }
@@ -107,7 +107,7 @@ export function useAuditProgramActions(program: any) {
       toast.success("Program declined successfully!");
       onSuccess();
       if (response.auditProgram && response.auditProgram.audits) {
-        setProgram(response.auditProgram);
+        setCurrentProgram(response.auditProgram);
       } else {
         await refreshProgramData();
       }

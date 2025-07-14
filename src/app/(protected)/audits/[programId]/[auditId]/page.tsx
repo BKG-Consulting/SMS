@@ -4,66 +4,99 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { useAuditStore } from "@/store/auditStore";
 import AuditManagementClient from "./AuditManagementClient";
-import { ErrorCard } from "./_components/ErrorCard";
+import { ErrorState } from "./_components/ErrorState";
+import { LoadingState } from "./_components/LoadingState";
 import { auditProgramService } from "@/api/auditProgramService";
+import { getAuditById } from "@/api/auditService";
 import { useAuthStore } from "@/store/authStore";
+import { Audit, AuditProgram } from "@/types/common";
 
 export default function AuditManagementPage() {
   const { programId, auditId } = useParams() as { programId: string; auditId: string };
-  const { program, setProgram, setProgramWithTimestamp, programLastFetched } = useAuditStore();
-  const [audit, setAudit] = useState<any>(null);
+  const { 
+    currentProgram: program, 
+    setCurrentProgram, 
+    currentProgramState: { lastFetched: programLastFetched }
+  } = useAuditStore();
+  const [audit, setAudit] = useState<Audit | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const { accessToken } = useAuthStore();
 
   useEffect(() => {
     let cancelled = false;
+    
     async function fetchIfNeeded() {
       setLoading(true);
       setError(null);
+      
       // Try to get program and audit from store
       let foundProgram = program && program.id === programId ? program : null;
       let foundAudit = foundProgram?.audits?.find((a: any) => a.id === auditId);
+      
       if (foundProgram && foundAudit) {
-        setAudit(foundAudit);
+        setAudit(foundAudit as unknown as Audit);
         setLoading(false);
         return;
       }
+      
       // If not found, fetch from backend using API service
       try {
-        const auditRes = await auditProgramService.getAuditById(auditId);
-        const audit = auditRes.audit;
-        const actualProgramId = programId === 'undefined' ? audit.auditProgramId : programId;
-        const programRes = await auditProgramService.getAuditProgramById(actualProgramId);
-        const programData = programRes.auditProgram;
+        const [auditRes, programRes] = await Promise.all([
+          getAuditById(auditId, accessToken!),
+          auditProgramService.getAuditProgramById(programId)
+        ]);
+        
+        const auditData = auditRes.audit as unknown as Audit;
+        const programData = programRes.auditProgram as unknown as AuditProgram;
+        
         if (!cancelled) {
-          setProgramWithTimestamp(programData);
-          setAudit(audit);
+          setCurrentProgram(programData as any, { cache: true, ttl: 2 * 60 * 1000 }); // 2 minutes cache
+          setAudit(auditData);
         }
       } catch (e: any) {
-        if (!cancelled) setError(e.message || "Failed to load data");
+        if (!cancelled) {
+          setError(e.message || "Failed to load data");
+        }
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     }
+    
     fetchIfNeeded();
     return () => { cancelled = true; };
-  }, [programId, auditId, program, setProgram, setProgramWithTimestamp]);
+  }, [programId, auditId, program, setCurrentProgram, accessToken]);
 
   if (loading) {
-    return <div className="flex justify-center items-center min-h-[40vh]">Loading...</div>;
+    return <LoadingState message="Loading audit data..." />;
   }
+  
   if (error) {
-    return <ErrorCard title="Error Loading Audit" message={error} />;
+    return (
+      <ErrorState
+        title="Error Loading Audit"
+        message={error}
+        onRetry={() => window.location.reload()}
+      />
+    );
   }
+  
   if (!program || !audit) {
-    return <ErrorCard title="Not Found" message="Audit or program not found." />;
+    return (
+      <ErrorState
+        title="Not Found"
+        message="Audit or program not found."
+      />
+    );
   }
+  
   return (
     <AuditManagementClient
       params={{ programId, auditId }}
-      initialAudit={audit}
-      initialProgram={program}
+      initialAudit={audit as any}
+      initialProgram={program as any}
     />
   );
 } 

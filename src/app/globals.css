@@ -120,3 +120,237 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* TipTap Editor Placeholder Styles */
+.ProseMirror p.is-editor-empty:first-child::before {
+  color: #9ca3af;
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+
+/* Ensure text is visible in TipTap editor */
+.ProseMirror {
+  color: #111827;
+}
+
+.ProseMirror:focus {
+  outline: none;
+}
+
+/* Custom prose styles for TipTap */
+.ProseMirror h1 {
+  color: #00A79D;
+  font-size: 1.875rem;
+  font-weight: 600;
+  border-bottom: 2px solid rgba(0, 167, 157, 0.2);
+  padding-bottom: 0.5rem;
+}
+
+.ProseMirror h2 {
+  color: #00A79D;
+  font-size: 1.5rem;
+  font-weight: 600;
+  border-bottom: 1px solid rgba(0, 167, 157, 0.15);
+  padding-bottom: 0.25rem;
+}
+
+.ProseMirror h3 {
+  color: #00A79D;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.ProseMirror a {
+  color: #00A79D;
+  text-decoration: none;
+}
+
+.ProseMirror a:hover {
+  text-decoration: underline;
+  color: #008f85;
+}
+
+.ProseMirror blockquote {
+  border-left: 4px solid #EF8201;
+  background: linear-gradient(to right, rgba(239, 130, 1, 0.05), transparent);
+  padding-left: 1.5rem;
+  padding-top: 1rem;
+  padding-bottom: 1rem;
+  font-style: italic;
+  position: relative;
+}
+
+.ProseMirror code {
+  background-color: rgba(0, 167, 157, 0.1);
+  color: #00A79D;
+  padding: 0.125rem 0.5rem;
+  border-radius: 0.25rem;
+  font-weight: 500;
+  border: 1px solid rgba(0, 167, 157, 0.2);
+}
+
+.ProseMirror pre {
+  background: linear-gradient(to bottom right, #f9fafb, #f3f4f6);
+  border: 1px solid rgba(0, 167, 157, 0.2);
+  border-radius: 0.5rem;
+  padding: 1rem;
+  position: relative;
+}
+
+.ProseMirror strong {
+  color: #00A79D;
+  font-weight: 600;
+}
+
+.ProseMirror em {
+  color: #EF8201;
+  font-style: italic;
+}
+
+.ProseMirror hr {
+  border: none;
+  height: 2px;
+  background: linear-gradient(to right, transparent, rgba(0, 167, 157, 0.3), transparent);
+}
+
+.ProseMirror ul {
+  margin-top: 0.25rem;
+  margin-bottom: 0.25rem;
+}
+
+.ProseMirror ol {
+  margin-top: 0.25rem;
+  margin-bottom: 0.25rem;
+}
+
+.ProseMirror li::marker {
+  color: rgba(0, 167, 157, 0.7);
+}
+
+.ProseMirror ol li::marker {
+  color: rgba(239, 130, 1, 0.7);
+}
+
+/* TipTap Editor Basic Styles */
+.ProseMirror {
+  color: #111827;
+  min-height: 120px;
+  padding: 1rem;
+  outline: none;
+  cursor: text;
+}
+
+.ProseMirror:focus {
+  outline: none;
+}
+
+.ProseMirror p {
+  margin: 0.5rem 0;
+}
+
+.ProseMirror h1 {
+  color: #00A79D;
+  font-size: 1.875rem;
+  font-weight: 600;
+  margin: 1rem 0 0.5rem 0;
+}
+
+.ProseMirror h2 {
+  color: #00A79D;
+  font-size: 1.5rem;
+  font-weight: 600;
+  margin: 0.75rem 0 0.5rem 0;
+}
+
+.ProseMirror h3 {
+  color: #00A79D;
+  font-size: 1.25rem;
+  font-weight: 600;
+  margin: 0.5rem 0;
+}
+
+.ProseMirror strong {
+  color: #00A79D;
+  font-weight: 600;
+}
+
+.ProseMirror em {
+  color: #EF8201;
+  font-style: italic;
+}
+
+.ProseMirror ul {
+  margin: 0.5rem 0;
+  padding-left: 1.5rem;
+}
+
+.ProseMirror ol {
+  margin: 0.5rem 0;
+  padding-left: 1.5rem;
+}
+
+.ProseMirror li {
+  margin: 0.25rem 0;
+}
+
+/* Custom Rich Text Editor Styles */
+[contenteditable]:empty:before {
+  content: attr(data-placeholder);
+  color: #9ca3af;
+  pointer-events: none;
+}
+
+[contenteditable]:focus {
+  outline: none;
+}
+
+[contenteditable] h1 {
+  color: #00A79D;
+  font-size: 1.875rem;
+  font-weight: 600;
+  margin: 1rem 0 0.5rem 0;
+}
+
+[contenteditable] h2 {
+  color: #00A79D;
+  font-size: 1.5rem;
+  font-weight: 600;
+  margin: 0.75rem 0 0.5rem 0;
+}
+
+[contenteditable] h3 {
+  color: #00A79D;
+  font-size: 1.25rem;
+  font-weight: 600;
+  margin: 0.5rem 0;
+}
+
+[contenteditable] strong {
+  color: #00A79D;
+  font-weight: 600;
+}
+
+[contenteditable] em {
+  color: #EF8201;
+  font-style: italic;
+}
+
+[contenteditable] ul {
+  margin: 0.5rem 0;
+  padding-left: 1.5rem;
+}
+
+[contenteditable] ol {
+  margin: 0.5rem 0;
+  padding-left: 1.5rem;
+}
+
+[contenteditable] li {
+  margin: 0.25rem 0;
+}
+
+[contenteditable] p {
+  margin: 0.5rem 0;
+}

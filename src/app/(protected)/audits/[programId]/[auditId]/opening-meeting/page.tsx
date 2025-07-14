@@ -148,10 +148,10 @@ export default function OpeningMeetingPage() {
   const { accessToken } = useAuthStore();
 
   // Zustand selectors
-  const audit = useAuditStore((s) => s.audit);
-  const program = useAuditStore((s) => s.program);
-  const setAudit = useAuditStore((s) => s.setAudit);
-  const setProgram = useAuditStore((s) => s.setProgram);
+  const audit = useAuditStore((s) => s.currentAudit);
+  const program = useAuditStore((s) => s.currentProgram);
+  const setAudit = useAuditStore((s) => s.setCurrentAudit);
+  const setProgram = useAuditStore((s) => s.setCurrentProgram);
   const users = useInstitutionBaseStore((s) => s.users);
   const setUsers = useInstitutionBaseStore((s: any) => s.setUsers);
 

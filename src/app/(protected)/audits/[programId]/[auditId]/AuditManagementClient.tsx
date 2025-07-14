@@ -1,483 +1,342 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
 import { 
-  ArrowLeft, 
-  Edit, 
-  Trash2, 
-  Users, 
-  Calendar, 
   Target, 
-  AlertTriangle,
+  Users, 
+  Calendar,
   Loader2,
-  CheckCircle,
-  Play
+  CheckCircle
 } from "lucide-react";
 import { toast } from "sonner";
-import { auditProgramService } from "@/api/auditProgramService";
+
+// Types
+import { Audit, AuditProgram, RolePermissions } from "@/types/common";
+
+// Custom Hook
+import { useAuditManagement } from "@/hooks/useAuditManagement";
+
+// Components
+import { LoadingState } from "./_components/LoadingState";
+import { ErrorState } from "./_components/ErrorState";
+import { AuditHeader } from "./_components/AuditHeader";
+import { PendingAppointmentBanner } from "./_components/PendingAppointmentBanner";
+import { ApprovalBanner } from "./_components/ApprovalBanner";
 import AuditDetailsForm from "./_components/AuditDetailsForm";
 import TeamManagement from "./_components/TeamManagement";
 import DateScheduling from "./_components/DateScheduling";
-import { useAuditStore } from "@/store/auditStore";
-import { useAuthStore } from "@/store/authStore";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription, DialogClose } from "@/components/ui/dialog";
-import { Textarea } from "@/components/ui/textarea";
-import { io, Socket } from "socket.io-client";
-import { Input } from "@/components/ui/input";
-
+import { auditProgramService } from "@/api/auditProgramService";
 
 interface AuditManagementClientProps {
   params: {
     programId: string;
     auditId: string;
   };
-  initialAudit: any;
-  initialProgram: any;
+  initialAudit: Audit;
+  initialProgram: AuditProgram;
 }
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "https://auth-mfby.onrender.com";
-
-export default function AuditManagementClient({ params, initialAudit, initialProgram }: AuditManagementClientProps) {
+export default function AuditManagementClient({ 
+  params, 
+  initialAudit, 
+  initialProgram 
+}: AuditManagementClientProps) {
   const router = useRouter();
+  const [tab, setTab] = useState("details");
+  const [isDeclineModalOpen, setIsDeclineModalOpen] = useState(false);
+
+  // ===== CUSTOM HOOK =====
   const {
+    // State
     audit,
     program,
     isLoading,
     error,
-    setAudit,
-    setProgram,
-    setIsLoading,
-    setError,
-    clearAuditState
-  } = useAuditStore();
-  const { user: currentUser, accessToken, isAuthenticated, hydrated } = useAuthStore();
-  const [isDeleting, setIsDeleting] = useState(false);
-  const [hasFetched, setHasFetched] = useState(false);
-  const [isApproveModalOpen, setIsApproveModalOpen] = useState(false);
-  const [approvalComment, setApprovalComment] = useState("");
-  const [isApproving, setIsApproving] = useState(false);
-  const [declineReason, setDeclineReason] = useState("");
-  const [responding, setResponding] = useState(false);
-  const socketRef = useRef<Socket | null>(null);
-  // Controlled tab state
-  const [tab, setTab] = useState("details");
+    hasFetched,
+    isDeleting,
+    isApproveModalOpen,
+    approvalComment,
+    isApproving,
+    declineReason,
+    responding,
+    
+    // Derived state
+    userPermissions,
+    validateAudit,
+    
+    // Actions
+    handleDeleteAudit,
+    handleApprove,
+    handleRespond,
+    
+    // UI state setters
+    setIsApproveModalOpen,
+    setApprovalComment,
+    setDeclineReason,
+    
+    // Auth
+    currentUser,
+    hydrated,
+  } = useAuditManagement({
+    programId: params.programId,
+    auditId: params.auditId,
+    initialAudit,
+    initialProgram,
+  });
 
-  const userRoles = currentUser?.roles?.map((r: any) => r.name) || [];
-  const isMR = userRoles.includes('MR');
-  const isPrincipal = userRoles.includes('Principal');
-  const isTeamLeader = audit?.teamMembers?.find((m: any) => 
-    m.role === "TEAM_LEADER" && m.user.id === currentUser?.id
-  );
-  const canEditAudit = isMR && program?.status === 'DRAFT';
-  const canManageTeam = isMR && (program?.status === 'DRAFT' || program?.status === 'APPROVED');
-  const isUnderReview = program?.status === 'UNDER_REVIEW';
-
-  // Debug: log role and status logic
-  console.log('isMR:', isMR, 'program.status:', program?.status, 'canEditAudit:', canEditAudit, 'canManageTeam:', canManageTeam);
-
-  // Find current user's team membership
-  const myTeamMembership = audit?.teamMembers?.find((m: any) => m.user.id === currentUser?.id);
-  const hasPendingAppointment = myTeamMembership && myTeamMembership.status === "PENDING";
-
-  // Hydrate zustand store on mount
-  useEffect(() => {
-    setAudit(initialAudit);
-    setProgram(initialProgram);
-    setIsLoading(false);
-    setError(null);
-    setHasFetched(true);
-    return () => clearAuditState();
-  }, [initialAudit, initialProgram, setAudit, setProgram, setIsLoading, setError, clearAuditState]);
-
-  // Only used for refresh, not initial load
-  const fetchData = useCallback(async () => {
-    // Fallback to audit state if params are missing
-    const auditId = params?.auditId || audit?.id;
-    const programId = params?.programId || audit?.auditProgramId;
-
-    if (!auditId || !programId) {
-      setIsLoading(false);
-      setError('Missing audit or program ID.');
-      setHasFetched(true);
-      return;
-    }
-    setIsLoading(true);
-    try {
-      // Use API client methods to ensure token is sent
-      const auditResponse = await auditProgramService.getAuditById(auditId);
-      const programResponse = await auditProgramService.getAuditProgramById(programId);
-
-      if (!auditResponse.audit || !programResponse.auditProgram) {
-        setError('Failed to load audit or program data after update.');
-        setAudit(null);
-        setProgram(null);
-        setIsLoading(false);
-        setHasFetched(true);
-        return;
-      }
-
-      setAudit(auditResponse.audit);
-      setProgram(programResponse.auditProgram);
-      setError(null);
-    } catch (err) {
-      setError('Failed to load audit data.');
-      toast.error('Failed to load audit data.');
-    } finally {
-      setIsLoading(false);
-      setHasFetched(true);
-    }
-  }, [params, audit, setAudit, setProgram, setIsLoading, setError, setHasFetched, toast]);
-
-  const refreshData = async () => {
-    toast.info("Refreshing data...");
-    await fetchData();
+  // ===== HANDLERS =====
+  const handleEdit = () => {
+    router.push(`/audits/${params.programId}/${params.auditId}/edit`);
   };
 
-  const handleDeleteAudit = async () => {
-    if (!audit || !confirm('Are you sure you want to delete this audit? This action cannot be undone.')) {
-      return;
-    }
-    try {
-      setIsDeleting(true);
-      await auditProgramService.deleteAudit(audit.id);
-      toast.success('Audit deleted successfully');
-      router.push(`/audits/${program?.id || params.programId}`);
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || 'Failed to delete audit');
-    } finally {
-      setIsDeleting(false);
-    }
+  const handleStartExecution = () => {
+    router.push(`/audits/${params.programId}/${params.auditId}/execution`);
   };
-  
-  // Approve handler
-  const handleApprove = async () => {
+
+  const handleRespondNow = () => {
+    setTab("team");
+    // Scroll to appointment response section after tab change
+    setTimeout(() => {
+      const el = document.getElementById('appointment-response-section');
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 200);
+  };
+
+  const handleDecline = () => {
+    setIsDeclineModalOpen(true);
+  };
+
+  const handleDeclineConfirm = async () => {
     if (!program) {
       toast.error("Program data not available");
       return;
     }
-    setIsApproving(true);
-    try {
-      await auditProgramService.approveAuditProgram(program.id, approvalComment);
-      toast.success("Program approved successfully!");
-      setIsApproveModalOpen(false);
-      setApprovalComment("");
-      await refreshData();
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || "Failed to approve program");
-    } finally {
-      setIsApproving(false);
-    }
-  };
 
-  // Respond to appointment
-  const handleRespond = async (status: "ACCEPTED" | "DECLINED") => {
-    if (!audit) {
-      toast.error("Audit data not available");
-      return;
-    }
     try {
-      setResponding(true);
-      await auditProgramService.respondToTeamAppointment(audit.id, currentUser.id, status, status === "DECLINED" ? declineReason : undefined);
-      toast.success(`You have ${status === "ACCEPTED" ? "accepted" : "declined"} the appointment.`);
+      await auditProgramService.rejectAuditProgram(program.id, declineReason);
+      toast.success("Program rejected successfully!");
+      setIsDeclineModalOpen(false);
       setDeclineReason("");
-      await refreshData();
+      // Refresh data or redirect
+      router.push(`/audits/${program.id}`);
     } catch (error: any) {
-      toast.error(error.response?.data?.message || "Failed to respond to appointment.");
-    } finally {
-      setResponding(false);
+      toast.error(error.response?.data?.message || "Failed to reject program");
     }
   };
 
-  useEffect(() => {
-    if (!audit?.id || !currentUser?.id || !accessToken) return;
-
-    // Clean up previous socket
-    if (socketRef.current) {
-      socketRef.current.disconnect();
-    }
-
-    // Connect to socket
-    const socket = io(API_URL, {
-      query: {
-        tenantId: currentUser.tenantId,
-        userId: currentUser.id,
-      },
-      auth: { token: accessToken },
-      transports: ["websocket"],
-      reconnection: true,
-    });
-
-    socketRef.current = socket;
-
-    // Join the audit room
-    socket.emit("join", { room: `audit:${audit.id}` });
-
-    // Listen for team appointment responses
-    socket.on("teamAppointmentResponded", (data) => {
-      if (data.auditId === audit.id) {
-        fetchData();
-        toast.info(
-          `Team member ${data.teamMember.user.firstName} ${data.teamMember.user.lastName} has ${data.status === "ACCEPTED" ? "accepted" : "declined"} their appointment.`
-        );
-      }
-    });
-
-    return () => {
-      if (socketRef.current) {
-        socketRef.current.disconnect();
-      }
-    };
-  }, [audit?.id, currentUser?.id, accessToken, fetchData]);
-
-  // Wait for hydration before rendering or making API calls
+  // ===== LOADING & ERROR STATES =====
   if (!hydrated) {
-    return (
-      <div className="flex items-center justify-center h-[calc(100vh-200px)]">
-        <Loader2 className="h-12 w-12 animate-spin text-gray-500" />
-        <span className="ml-4 text-lg text-gray-600">Loading authentication...</span>
-      </div>
-    );
+    return <LoadingState message="Loading authentication..." />;
   }
 
   if (isLoading || !hasFetched) {
-    return (
-      <div className="flex items-center justify-center h-[calc(100vh-200px)]">
-        <Loader2 className="h-12 w-12 animate-spin text-gray-500" />
-        <span className="ml-4 text-lg text-gray-600">Loading Audit Details...</span>
-      </div>
-    );
+    return <LoadingState />;
   }
 
   if (error) {
     return (
-      <div className="container mx-auto py-6">
-        <Card className="border-red-200 bg-red-50">
-          <CardContent className="pt-6">
-            <div className="flex flex-col items-center justify-center text-red-800 text-center">
-              <AlertTriangle className="h-10 w-10 mb-2" />
-              <h2 className="text-xl font-bold mb-1">Error Loading Audit</h2>
-              <p className="mb-4">{error}</p>
-              <Button
-                variant="destructive"
-                onClick={() => router.push(`/audits`)}
-              >
-                <ArrowLeft className="h-4 w-4 mr-2" />
-                Back to Audits List
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+      <ErrorState
+        title="Error Loading Audit"
+        message={error}
+        onRetry={() => window.location.reload()}
+      />
     );
   }
-  
+
   if (!audit || !program) {
-    // Debug: log missing data
-    console.log('Audit or Program missing:', { audit, program });
     return (
-      <div className="container mx-auto py-6">
-        <Card className="border-yellow-200 bg-yellow-50">
-          <CardContent className="pt-6">
-            <div className="flex flex-col items-center justify-center text-yellow-800 text-center">
-              <AlertTriangle className="h-10 w-10 mb-2" />
-              <h2 className="text-xl font-bold mb-1">Audit Data Not Found</h2>
-              <p className="mb-4">Could not load the necessary audit or program information.</p>
-              <Button
-                onClick={() => router.push(`/audits`)}
-              >
-                <ArrowLeft className="h-4 w-4 mr-2" />
-                Back to Audits List
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+      <ErrorState
+        title="Audit Data Not Found"
+        message="Could not load the necessary audit or program information."
+      />
     );
   }
 
+  // ===== MAIN RENDER =====
   return (
-    <div className="container mx-auto py-6 space-y-6">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => router.push(`/audits/${program.id}`)}
-            className="flex items-center gap-2"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Back to Program
-          </Button>
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-              Audit #{String(audit.auditNo || '')} - {audit.type.replace(/_/g, ' ')}
-            </h1>
-            <div className="flex items-center gap-2 mt-1">
-              <Badge>{audit.status}</Badge>
-              <span className="text-sm text-gray-500">
-                Program: {program.title} ({program.status})
-              </span>
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-50 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900">
+      <div className="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8 space-y-6">
+        {/* Header */}
+        <AuditHeader
+          audit={audit}
+          program={program}
+          userPermissions={userPermissions}
+          isDeleting={isDeleting}
+          onDelete={handleDeleteAudit}
+          onEdit={handleEdit}
+          onStartExecution={handleStartExecution}
+        />
+
+        {/* Approval Banner for Principal */}
+        {userPermissions.isPrincipal && userPermissions.isUnderReview && (
+          <ApprovalBanner
+            onApprove={() => setIsApproveModalOpen(true)}
+            onDecline={handleDecline}
+          />
+        )}
+
+        {/* Pending Appointment Banner */}
+        {userPermissions.hasPendingAppointment && (
+          <PendingAppointmentBanner onRespondNow={handleRespondNow} />
+        )}
+
+        {/* Main Content */}
+        <Card className="border border-slate-200/60 shadow-sm bg-white/80 dark:bg-slate-800/80 backdrop-blur-sm rounded-xl overflow-hidden">
+          <Tabs value={tab} onValueChange={setTab} className="w-full">
+            <TabsList className="grid w-full grid-cols-3 bg-slate-100/50 dark:bg-slate-800/50 border-b border-slate-200/60 dark:border-slate-700/60">
+              <TabsTrigger 
+                value="details"
+                className="flex items-center gap-2 data-[state=active]:bg-[#00A79D] data-[state=active]:text-white"
+              >
+                <Target className="h-4 w-4" />
+                Details
+              </TabsTrigger>
+              <TabsTrigger 
+                value="team"
+                className="flex items-center gap-2 data-[state=active]:bg-[#00A79D] data-[state=active]:text-white"
+              >
+                <Users className="h-4 w-4" />
+                Team
+              </TabsTrigger>
+              <TabsTrigger 
+                value="schedule"
+                className="flex items-center gap-2 data-[state=active]:bg-[#00A79D] data-[state=active]:text-white"
+              >
+                <Calendar className="h-4 w-4" />
+                Schedule
+              </TabsTrigger>
+            </TabsList>
+
+            <div className="p-6">
+              <TabsContent value="details" className="mt-0">
+                <AuditDetailsForm 
+                  audit={audit}
+                  onSave={async () => {
+                    toast.success("Audit details updated successfully!");
+                    // Refresh data if needed
+                  }}
+                  canEdit={userPermissions.canEditAudit}
+                />
+              </TabsContent>
+
+              <TabsContent value="team" className="mt-0">
+                <TeamManagement 
+                  audit={audit}
+                  program={program}
+                  currentUser={currentUser}
+                  onUpdate={async () => {
+                    toast.success("Team updated successfully!");
+                    // Refresh data if needed
+                  }}
+                  canEdit={userPermissions.canManageTeam}
+                />
+              </TabsContent>
+
+              <TabsContent value="schedule" className="mt-0">
+                <DateScheduling 
+                  audit={audit}
+                  onUpdate={async () => {
+                    toast.success("Schedule updated successfully!");
+                    // Refresh data if needed
+                  }}
+                  canEdit={userPermissions.canEditAudit}
+                />
+              </TabsContent>
             </div>
-          </div>
-        </div>
-        
-        <div className="flex items-center gap-2">
-          {/* Execution Button for Team Leaders */}
-          {isTeamLeader && audit.status === 'APPROVED' && (
-            <Button
-              onClick={() => router.push(`/audits/${params.programId}/${params.auditId}/execution`)}
-              className="flex items-center gap-2"
-            >
-              <Play className="h-4 w-4" />
-              Start Execution
-            </Button>
-          )}
-          
-          {/* Existing buttons */}
-          {canEditAudit && (
-            <Button
-              onClick={() => router.push(`/audits/${params.programId}/${params.auditId}/edit`)}
-              className="flex items-center gap-2"
-            >
-              <Edit className="h-4 w-4" />
-              Edit Audit
-            </Button>
-          )}
-          
-          {canEditAudit && (
-            <Button
-              variant="destructive"
-              onClick={handleDeleteAudit}
-              disabled={isDeleting}
-              className="flex items-center gap-2"
-            >
-              {isDeleting ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Trash2 className="h-4 w-4" />
-              )}
-              {isDeleting ? "Deleting..." : "Delete Audit"}
-            </Button>
-          )}
-        </div>
-      </div>
-
-      {isPrincipal && isUnderReview && (
-        <Card className="border-blue-200 bg-blue-50">
-          <CardContent className="pt-6 flex gap-4 items-center">
-            <Button variant="default" className="flex items-center gap-2" onClick={() => setIsApproveModalOpen(true)}>
-              <CheckCircle className="h-4 w-4" />
-              Approve Program
-            </Button>
-            <Button variant="destructive" className="flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4" />
-              Decline Program
-            </Button>
-          </CardContent>
+          </Tabs>
         </Card>
-      )}
 
-      {/* Pending Appointment Banner */}
-      {hasPendingAppointment && (
-        <div className="flex items-center gap-3 bg-blue-50 border border-blue-200 rounded-lg px-4 py-2 mb-2">
-          <AlertTriangle className="h-5 w-5 text-blue-600" />
-          <span className="text-blue-900 font-medium">
-            You have a pending team invitation. Please respond in the <b>Team</b> tab.
-          </span>
-          <Button
-            size="sm"
-            variant="outline"
-            className="ml-auto"
-            onClick={() => {
-              const tab = document.querySelector('[data-state="active"][role="tab"]');
-              const teamTab = document.querySelector('[role="tab"][data-value="team"]');
-              if (teamTab && tab !== teamTab) {
-                (teamTab as HTMLElement).click();
-              }
-              // Optionally scroll to the section
-              setTimeout(() => {
-                const el = document.getElementById('appointment-response-section');
-                if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-              }, 200);
-            }}
-          >
-            Respond Now
-          </Button>
-        </div>
-      )}
+        {/* Approve Modal */}
+        <Dialog open={isApproveModalOpen} onOpenChange={setIsApproveModalOpen}>
+          <DialogContent className="max-w-md border border-slate-200/60 bg-white/95 dark:bg-slate-800/95 backdrop-blur-sm">
+            <DialogHeader>
+              <DialogTitle className="text-slate-900 dark:text-slate-100">
+                Approve Audit Program
+              </DialogTitle>
+              <DialogDescription className="text-slate-600 dark:text-slate-400">
+                Please provide an approval comment (optional).
+              </DialogDescription>
+            </DialogHeader>
+            <Textarea
+              value={approvalComment}
+              onChange={(e) => setApprovalComment(e.target.value)}
+              placeholder="Enter approval comment (optional)"
+              className="min-h-[80px] border-slate-200 dark:border-slate-700"
+              disabled={isApproving}
+            />
+            <DialogFooter>
+              <Button 
+                variant="outline" 
+                onClick={() => setIsApproveModalOpen(false)} 
+                disabled={isApproving}
+                className="border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              >
+                Cancel
+              </Button>
+              <Button 
+                onClick={handleApprove} 
+                disabled={isApproving}
+                className="bg-[#00A79D] hover:bg-[#00A79D]/90 text-white"
+              >
+                {isApproving ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Approving...
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle className="mr-2 h-4 w-4" />
+                    Approve
+                  </>
+                )}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
-      <Tabs value={tab} onValueChange={setTab} className="w-full">
-        <TabsList className="grid w-full grid-cols-3">
-          <TabsTrigger value="details"><Target className="mr-2 h-4 w-4"/>Details</TabsTrigger>
-          <TabsTrigger value="team"><Users className="mr-2 h-4 w-4"/>Team</TabsTrigger>
-          <TabsTrigger value="schedule"><Calendar className="mr-2 h-4 w-4"/>Schedule</TabsTrigger>
-        </TabsList>
-        <TabsContent value="details" className="mt-6">
-          <AuditDetailsForm 
-            audit={audit}
-            onSave={refreshData}
-            canEdit={canEditAudit}
-          />
-        </TabsContent>
-        <TabsContent value="team" className="mt-6">
-          <TeamManagement 
-            audit={audit}
-            program={program}
-            currentUser={currentUser}
-            onUpdate={refreshData}
-            canEdit={canManageTeam}
-          />
-        </TabsContent>
-        <TabsContent value="schedule" className="mt-6">
-          <DateScheduling 
-            audit={audit}
-            onUpdate={refreshData}
-            canEdit={canEditAudit}
-          />
-        </TabsContent>
-      </Tabs>
-
-      {/* Always mount the Approve Modal */}
-      <Dialog open={isApproveModalOpen} onOpenChange={setIsApproveModalOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Approve Audit Program</DialogTitle>
-            <DialogDescription>
-              Please provide an approval comment (optional).
-            </DialogDescription>
-          </DialogHeader>
-          <Textarea
-            value={approvalComment}
-            onChange={e => setApprovalComment(e.target.value)}
-            placeholder="Enter approval comment (optional)"
-            className="min-h-[80px]"
-            disabled={isApproving}
-          />
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsApproveModalOpen(false)} disabled={isApproving}>
-              Cancel
-            </Button>
-            <Button onClick={handleApprove} disabled={isApproving}>
-              {isApproving ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Approving...
-                </>
-              ) : (
-                <>
-                  <CheckCircle className="mr-2 h-4 w-4" />
-                  Approve
-                </>
-              )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        {/* Decline Modal */}
+        <Dialog open={isDeclineModalOpen} onOpenChange={setIsDeclineModalOpen}>
+          <DialogContent className="max-w-md border border-slate-200/60 bg-white/95 dark:bg-slate-800/95 backdrop-blur-sm">
+            <DialogHeader>
+              <DialogTitle className="text-slate-900 dark:text-slate-100">
+                Reject Audit Program
+              </DialogTitle>
+              <DialogDescription className="text-slate-600 dark:text-slate-400">
+                Please provide a reason for rejection.
+              </DialogDescription>
+            </DialogHeader>
+            <Textarea
+              value={declineReason}
+              onChange={(e) => setDeclineReason(e.target.value)}
+              placeholder="Enter rejection reason (required)"
+              className="min-h-[80px] border-slate-200 dark:border-slate-700"
+              required
+            />
+            <DialogFooter>
+              <Button 
+                variant="outline" 
+                onClick={() => setIsDeclineModalOpen(false)}
+                className="border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              >
+                Cancel
+              </Button>
+              <Button 
+                onClick={handleDeclineConfirm}
+                disabled={!declineReason.trim()}
+                className="bg-[#EF8201] hover:bg-[#EF8201]/90 text-white"
+              >
+                Reject Program
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
     </div>
   );
 }

@@ -44,8 +44,8 @@ function useFindingsRealtime(auditId: string) {
 const FindingsPage = () => {
   const searchParams = useSearchParams();
   const auditId = searchParams.get("auditId") || "";
-  const audit = useAuditStore((s) => s.audit);
-  const setAudit = useAuditStore((s) => s.setAudit);
+  const audit = useAuditStore((s) => s.currentAudit);
+  const setCurrentAudit = useAuditStore((s) => s.setCurrentAudit);
   const accessToken = useAuthStore(s => s.accessToken);
   const user = useAuthStore(s => s.user);
 
@@ -79,11 +79,11 @@ const FindingsPage = () => {
     if (!audit && auditId && accessToken) {
       getAuditById(auditId, accessToken)
         .then(res => {
-          setAudit(res.audit);
+          setCurrentAudit(res.audit);
         })
         .catch(err => setError(err.message || 'Failed to fetch audit context'));
     }
-  }, [audit, auditId, accessToken, setAudit]);
+  }, [audit, auditId, accessToken, setCurrentAudit]);
 
   // Set selectedDept after audit is loaded
   useEffect(() => {
@@ -370,7 +370,6 @@ const FindingsPage = () => {
                       <span className={
                         f.status === 'ACCEPTED' ? 'text-teal-600 font-semibold' :
                         f.status === 'REFUSED' ? 'text-red-700 font-semibold' :
-                        f.status === 'UNDER_REVIEW' ? 'text-blue-700 font-semibold' :
                         'text-yellow-700 font-semibold'
                       }>
                         {f.status}
@@ -380,7 +379,7 @@ const FindingsPage = () => {
                     <td className="px-3 py-2">{f.category || '-'}</td>
                     <td className="px-3 py-2 flex gap-2">
                       {/* HOD Review Actions */}
-                      {isHOD && f.status === 'UNDER_REVIEW' && (
+                      {isHOD && f.status === 'PENDING' && (
                         <>
                           <button
                             className="px-2 py-1 rounded bg-green-600 text-white hover:bg-green-700 disabled:opacity-60"

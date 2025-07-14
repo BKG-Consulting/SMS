@@ -202,21 +202,13 @@ export function DocumentOverview({ document, loading }: DocumentOverviewProps) {
                         <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
                           Version {document.currentVersion.version} • PDF Format
                         </p>
-                        <div className="flex flex-col sm:flex-row gap-2 justify-center">
+                        <div className="flex justify-center">
                           <Button
                             onClick={handleViewDocument}
                             className="bg-purple-600 hover:bg-purple-700 text-white"
                           >
                             <Eye className="h-4 w-4 mr-2" />
                             View Document
-                          </Button>
-                          <Button
-                            variant="outline"
-                            onClick={() => window.open(document.currentVersion?.fileUrl, '_blank')}
-                            className="border-purple-200 text-purple-700 hover:bg-purple-50 dark:border-purple-800 dark:text-purple-400 dark:hover:bg-purple-900/20"
-                          >
-                            <ExternalLink className="h-4 w-4 mr-2" />
-                            Open in New Tab
                           </Button>
                         </div>
                       </div>

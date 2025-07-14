@@ -20,15 +20,7 @@ export default async function MrDashboard({ searchParams }: PropsType) {
 
   return (
     <>
-      {/* Header */}
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
-          MR Dashboard
-        </h1>
-        <p className="text-gray-600 dark:text-gray-400 mt-2">
-          Manage your documents and audit programs from one central location
-        </p>
-      </div>
+     
 
       {/* Overview Cards */}
       <div className="mb-8">

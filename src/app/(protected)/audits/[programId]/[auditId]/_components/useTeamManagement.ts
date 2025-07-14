@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { toast } from "sonner";
 import { auditProgramService } from "@/api/auditProgramService";
 import { useAuthStore } from "@/store/authStore";
-import { useAuditStore } from "@/store/auditStore";
+import { useAuditStore, isEligibleUsersCacheValid } from "@/store/auditStore";
 import { format } from "date-fns";
 
 // Types
@@ -48,15 +48,15 @@ export function useTeamManagement(audit: any, program: any, currentUser: any) {
 
   // Store
   const {
-    eligibleUsersByAuditId,
-    setEligibleUsersForAudit,
-    clearEligibleUsersForAudit,
+    setEligibleUsers,
+    getEligibleUsers,
+    clearEligibleUsers,
   } = useAuditStore();
 
   // Get cached eligible users for this audit
-  const cache = eligibleUsersByAuditId[audit?.id];
-  const eligibleUsers: EligibleUsers = cache?.users || { members: [], leaders: [] };
-  const isCacheValid = cache && (Date.now() - cache.fetchedAt < ELIGIBLE_USERS_TTL);
+  const cachedUsers = getEligibleUsers(audit?.id);
+  const eligibleUsers: EligibleUsers = cachedUsers || { members: [], leaders: [] };
+  const isCacheValid = !!cachedUsers;
 
   // Fetch eligible users if not cached or expired
   useEffect(() => {
@@ -72,7 +72,7 @@ export function useTeamManagement(audit: any, program: any, currentUser: any) {
           auditProgramService.getEligibleTeamLeaders(audit.id),
         ]);
         if (!cancelled) {
-          setEligibleUsersForAudit(audit.id, {
+          setEligibleUsers(audit.id, {
             members: membersRes.users || [],
             leaders: leadersRes.users || [],
           });
@@ -100,7 +100,7 @@ export function useTeamManagement(audit: any, program: any, currentUser: any) {
         auditProgramService.getEligibleTeamMembers(audit.id),
         auditProgramService.getEligibleTeamLeaders(audit.id),
       ]);
-      setEligibleUsersForAudit(audit.id, {
+      setEligibleUsers(audit.id, {
         members: membersRes.users || [],
         leaders: leadersRes.users || [],
       });

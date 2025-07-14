@@ -12,15 +12,15 @@ interface QuickActionsCardProps {
 }
 
 export const QuickActionsCard: React.FC<QuickActionsCardProps> = ({ isMR, program, onAddAudit, onEditProgram, onViewHistory }) => (
-  <Card>
+  <Card className="border border-slate-200/60 shadow-sm bg-white/80 dark:bg-slate-800/80 backdrop-blur-sm rounded-xl">
     <CardHeader>
-      <CardTitle className="text-lg">Quick Actions</CardTitle>
+      <CardTitle className="text-lg text-slate-900 dark:text-slate-100">Quick Actions</CardTitle>
     </CardHeader>
     <CardContent className="space-y-2">
       <Button
         variant="outline"
         size="sm"
-        className="w-full justify-start"
+        className="w-full justify-start border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
         onClick={onAddAudit}
         disabled={!(isMR && program.status === 'DRAFT')}
       >
@@ -30,7 +30,7 @@ export const QuickActionsCard: React.FC<QuickActionsCardProps> = ({ isMR, progra
       <Button
         variant="outline"
         size="sm"
-        className="w-full justify-start"
+        className="w-full justify-start border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
         onClick={onEditProgram}
         disabled={!(isMR && program.status === 'DRAFT')}
       >
@@ -40,7 +40,7 @@ export const QuickActionsCard: React.FC<QuickActionsCardProps> = ({ isMR, progra
       <Button
         variant="outline"
         size="sm"
-        className="w-full justify-start"
+        className="w-full justify-start border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
         onClick={onViewHistory}
       >
         <Eye className="h-4 w-4 mr-2" />

@@ -56,10 +56,10 @@ export default function PlanningMeetingPage() {
 
   // Zustand audit store
   const {
-    audit,
-    program,
-    setAudit,
-    setProgram,
+    currentAudit: audit,
+    currentProgram: program,
+    setCurrentAudit: setAudit,
+    setCurrentProgram: setProgram,
   } = useAuditStore();
 
   const {

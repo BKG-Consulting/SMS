@@ -21,7 +21,7 @@ export default function TeamAppointmentScheduler({ audit, canEdit }: TeamAppoint
   const [teamLeaderDate, setTeamLeaderDate] = useState("");
   const [teamMemberDate, setTeamMemberDate] = useState("");
   const [isSaving, setIsSaving] = useState(false);
-  const { setAudit } = useAuditStore();
+  const { setCurrentAudit } = useAuditStore();
 
   useEffect(() => {
     setTeamLeaderDate(audit.teamLeaderAppointmentDate ? audit.teamLeaderAppointmentDate.split('T')[0] : "");
@@ -37,7 +37,7 @@ export default function TeamAppointmentScheduler({ audit, canEdit }: TeamAppoint
       };
       const response = await auditProgramService.updateAudit(audit.id, updateData);
       toast.success("Team appointment dates updated successfully!");
-      setAudit(response.audit as any);
+      setCurrentAudit(response.audit as any);
     } catch (error: any) {
       toast.error(error.response?.data?.message || "Failed to save appointment dates.");
     } finally {

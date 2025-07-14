@@ -341,27 +341,7 @@ export function DocumentActions({ document, documentId, token, onSuccess, change
               </CardHeader>
               <CardContent>
                 <div className="space-y-4">
-                  <div className="p-4 bg-white dark:bg-gray-800 rounded-lg border border-blue-200 dark:border-blue-800">
-                    <h4 className="font-medium text-gray-900 dark:text-white mb-2">Change Request Workflow</h4>
-                    <div className="space-y-2 text-sm text-gray-600 dark:text-gray-400">
-                      <div className="flex items-center gap-2">
-                        <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
-                        <span>Submit your change request</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <div className="w-2 h-2 bg-yellow-500 rounded-full"></div>
-                        <span>HOD reviews and approves/declines</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <div className="w-2 h-2 bg-purple-500 rounded-full"></div>
-                        <span>Principal verifies the approval</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-                        <span>MR implements the changes</span>
-                      </div>
-                    </div>
-                  </div>
+                  
                   <Button
                     onClick={() => setShowChangeRequestForm(true)}
                     className="bg-blue-600 hover:bg-blue-700 text-white w-full"

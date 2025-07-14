@@ -1,19 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import React, { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
-import { Target, Filter, Eye, Calendar, ClipboardList } from "lucide-react";
-import QuickScheduleMeeting from "./QuickScheduleMeeting";
-import { useAuthStore } from "@/store/authStore";
+import { Eye, Target, ClipboardList } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAuditStore } from "@/store/auditStore";
-import type { BackendAudit, BackendAuditTeamMember } from "@/types/audit";
-import type { Audit } from "@/store/auditStore";
+import QuickScheduleMeeting from "./QuickScheduleMeeting";
+import { safeConvertTeamMembers } from "@/utils/typeGuards";
 
 interface AuditAssignment {
   id: string;
@@ -50,17 +48,18 @@ interface AuditAssignment {
 interface AuditAssignmentsTableProps {
   assignments: AuditAssignment[];
   onViewAudit: (auditId: string) => void;
+  accessToken?: string;
 }
 
 export default function AuditAssignmentsTable({
   assignments,
-  onViewAudit
+  onViewAudit,
+  accessToken
 }: AuditAssignmentsTableProps) {
-  const { accessToken } = useAuthStore();
   const [searchTerm, setSearchTerm] = useState("");
   const [filterRole, setFilterRole] = useState<"all" | "TEAM_LEADER" | "TEAM_MEMBER">("all");
   const router = useRouter();
-  const { setAudit } = useAuditStore();
+  const { setCurrentAudit } = useAuditStore();
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -171,7 +170,7 @@ export default function AuditAssignmentsTable({
                       variant="secondary"
                       size="sm"
                       onClick={() => {
-                        setAudit({
+                        setCurrentAudit({
                           id: assignment.auditId,
                           auditNo: Number(assignment.auditNo),
                           tenantId: assignment.tenantId || '',
@@ -182,7 +181,7 @@ export default function AuditAssignmentsTable({
                           methods: [],
                           status: assignment.status || '',
                           auditProgramId: assignment.programId,
-                          teamMembers: assignment.teamMembers || [],
+                          teamMembers: safeConvertTeamMembers(assignment.teamMembers),
                           auditProgram: {
                             id: assignment.programId,
                             title: assignment.programTitle,
@@ -200,7 +199,7 @@ export default function AuditAssignmentsTable({
                       variant="outline"
                       size="sm"
                       onClick={() => {
-                        setAudit({
+                        setCurrentAudit({
                           id: assignment.auditId,
                           auditNo: Number(assignment.auditNo),
                           tenantId: assignment.tenantId || '',
@@ -211,7 +210,7 @@ export default function AuditAssignmentsTable({
                           methods: [],
                           status: assignment.status || '',
                           auditProgramId: assignment.programId,
-                          teamMembers: assignment.teamMembers || [],
+                          teamMembers: safeConvertTeamMembers(assignment.teamMembers),
                           auditProgram: {
                             id: assignment.programId,
                             title: assignment.programTitle,

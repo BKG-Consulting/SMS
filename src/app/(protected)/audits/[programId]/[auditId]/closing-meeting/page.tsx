@@ -47,9 +47,11 @@ const ClosingMeetingPage = () => {
   const { accessToken } = useAuthStore();
   const planningMeetingStore = usePlanningMeetingStore();
 
-  // Zustand selectors for audit and users
-  const audit = useAuditStore((s) => s.audit);
-  const programFromStore = useAuditStore((s) => s.program);
+  // Zustand selectors
+  const audit = useAuditStore((s) => s.currentAudit);
+  const program = useAuditStore((s) => s.currentProgram);
+  const setAudit = useAuditStore((s) => s.setCurrentAudit);
+  const setProgram = useAuditStore((s) => s.setCurrentProgram);
   const users = useInstitutionBaseStore((s) => s.users) || [];
   const setUsers = useInstitutionBaseStore((s: any) => s.setUsers);
 
@@ -120,7 +122,7 @@ const ClosingMeetingPage = () => {
           // After fetching meetings, fetch audit by ID and set in store
           if (auditIdStr) {
             const auditRes = await auditProgramService.getAuditById(auditIdStr);
-            if (auditRes?.audit) useAuditStore.getState().setAudit(auditRes.audit);
+            if (auditRes?.audit) useAuditStore.getState().setCurrentAudit(auditRes.audit);
           }
         } catch (e: any) {
           toast.error(e?.message || 'Failed to fetch closing meeting');
@@ -192,7 +194,7 @@ const ClosingMeetingPage = () => {
       try {
         if ((!audit || audit.id !== auditIdStr) && auditIdStr) {
           const res = await auditProgramService.getAuditById(auditIdStr);
-          if (!cancelled && res?.audit) useAuditStore.getState().setAudit(res.audit);
+          if (!cancelled && res?.audit) useAuditStore.getState().setCurrentAudit(res.audit);
         }
         // Optionally fetch program if needed (not strictly required for team leader check)
       } catch (e) {
@@ -282,7 +284,7 @@ const ClosingMeetingPage = () => {
   const agendaProgress = PREDEFINED_AGENDAS.length > 0 ? Math.round((agendaDiscussed / PREDEFINED_AGENDAS.length) * 100) : 0;
 
   // Use program from store if available, else fallback to audit.program
-  const program = programFromStore || audit?.auditProgram;
+  const programFromStore = program || audit?.auditProgram;
 
   // --- SKELETON COMPONENTS ---
   function HeaderSkeleton() {
@@ -375,7 +377,7 @@ const ClosingMeetingPage = () => {
             <h1 className="text-3xl font-extrabold tracking-tight">Closing Meeting</h1>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-base font-medium">
-            {program?.title && <span><b>Program:</b> {program.title}</span>}
+            {programFromStore?.title && <span><b>Program:</b> {programFromStore.title}</span>}
             {audit?.type && <span><b>Audit Type:</b> {audit.type.replace(/_/g, ' ')}</span>}
             {audit?.auditNo && <span><b>Audit No:</b> {audit.auditNo}</span>}
             {audit?.teamMembers && audit.teamMembers.find((tm: any) => tm.role === 'TEAM_LEADER') && (

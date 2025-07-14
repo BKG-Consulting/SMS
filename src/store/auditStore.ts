@@ -1,14 +1,17 @@
 import { create } from 'zustand';
-import { devtools } from 'zustand/middleware';
-import type { Finding } from "@/types/audit";
+import { devtools, subscribeWithSelector } from 'zustand/middleware';
+import { shallow } from 'zustand/shallow';
+import type { 
+  Audit, 
+  AuditProgram, 
+  User, 
+  Finding, 
+  RequestState, 
+  ActionState,
+  LoadingState 
+} from "@/types/common";
 
-interface User {
-  id: string;
-  firstName: string;
-  lastName: string;
-  email: string;
-}
-
+// ===== TYPES =====
 interface EligibleUsers {
   members: User[];
   leaders: User[];
@@ -19,481 +22,536 @@ interface EligibleUsersCache {
   fetchedAt: number;
 }
 
-export interface Audit {
-  id: string;
-  auditNo: number;
-  tenantId: string;
-  type: string;
-  objectives: string[];
-  scope: string[];
-  criteria: string[];
-  methods: string[];
-  auditDateFrom?: string;
-  auditDateTo?: string;
-  teamLeaderAppointmentDate?: string;
-  teamMemberAppointmentDate?: string;
-  followUpDateFrom?: string;
-  followUpDateTo?: string;
-  managementReviewDateFrom?: string;
-  managementReviewDateTo?: string;
-  status: string;
-  auditProgramId: string;
-  teamMembers?: Array<{
-    id: string;
-    userId: string;
-    role: string;
-    appointedAt?: string;
-    status?: string;
-    responseAt?: string;
-    declineReason?: string;
-    user: User;
-  }>;
-  auditProgram?: {
-    id: string;
-    title: string;
-    status: string;
-  };
-}
-
-interface AuditProgram {
-  id: string;
-  title: string;
-  objectives: string;
-  status: 'DRAFT' | 'UNDER_REVIEW' | 'APPROVED' | 'REJECTED';
-  tenantId: string;
-  createdById: string;
-  committedAt?: string;
-  approvedById?: string;
-  approvedAt?: string;
-  approvalComment?: string;
-  createdAt: string;
-  updatedAt: string;
-  createdBy?: User;
-  approvedBy?: User;
-  tenant?: {
-    id: string;
-    name: string;
-  };
-  audits?: Audit[];
+interface CacheEntry<T> {
+  data: T;
+  timestamp: number;
+  ttl: number;
 }
 
 interface AuditStoreState {
-  // Audit Programs
+  // ===== CORE STATE =====
   programs: AuditProgram[];
-  programsLastFetched: number | null;
-  programsLoading: boolean;
-  programsError: string | null;
-  
-  // Current Program
-  program: AuditProgram | null;
-  programLastFetched: number | null;
-  programLoading: boolean;
-  programError: string | null;
-  
-  // Individual Audit State
-  audit: Audit | null;
-  auditLastFetched: number | null;
-  auditLoading: boolean;
-  auditError: string | null;
-  
-  // General Loading State (for backward compatibility)
-  isLoading: boolean;
-  error: string | null;
-  
-  // Overview Data
+  currentProgram: AuditProgram | null;
+  currentAudit: Audit | null;
   overviewData: any;
-  overviewDataLastFetched: number | null;
-  overviewLoading: boolean;
-  overviewError: string | null;
+  findings: Finding[];
   
-  // Eligible Users Cache
-  eligibleUsersByAuditId: { [auditId: string]: EligibleUsersCache };
+  // ===== REQUEST STATES =====
+  programsState: RequestState;
+  currentProgramState: RequestState;
+  currentAuditState: RequestState;
+  overviewState: RequestState;
+  findingsState: RequestState;
   
-  // Action States
-  actionStates: {
-    [actionId: string]: {
-      loading?: boolean;
-      error?: string | null;
-      success?: string;
-      action?: "create" | "update" | "delete" | "commit" | "approve" | "reject";
-    };
+  // ===== CACHE MANAGEMENT =====
+  cache: {
+    programs: Map<string, CacheEntry<AuditProgram[]>>;
+    program: Map<string, CacheEntry<AuditProgram>>;
+    audit: Map<string, CacheEntry<Audit>>;
+    eligibleUsers: Map<string, EligibleUsersCache>;
   };
-
-  // Program Actions
-  setPrograms: (programs: AuditProgram[]) => void;
+  
+  // ===== ACTION STATES =====
+  actionStates: Map<string, ActionState>;
+  
+  // ===== SELECTORS =====
+  // Programs
+  getPrograms: (filters?: { status?: string }) => AuditProgram[];
+  getProgramById: (id: string) => AuditProgram | null;
+  getProgramsByStatus: (status: string) => AuditProgram[];
+  
+  // Audits
+  getAuditsByProgram: (programId: string) => Audit[];
+  getAuditById: (auditId: string) => Audit | null;
+  
+  // Cache
+  isCacheValid: (key: string, type: 'programs' | 'program' | 'audit') => boolean;
+  getCachedData: <T>(key: string, type: 'programs' | 'program' | 'audit') => T | null;
+  
+  // ===== ACTIONS =====
+  // Programs
+  setPrograms: (programs: AuditProgram[], options?: { cache?: boolean; ttl?: number }) => void;
+  setCurrentProgram: (program: AuditProgram | null, options?: { cache?: boolean; ttl?: number }) => void;
+  updateProgram: (programId: string, updates: Partial<AuditProgram>) => void;
   addProgram: (program: AuditProgram) => void;
-  updateProgram: (program: AuditProgram) => void;
-  removeProgram: (id: string) => void;
-  setProgramsLoading: (loading: boolean) => void;
-  setProgramsError: (error: string | null) => void;
+  removeProgram: (programId: string) => void;
   
-  // Current Program Actions
-  setProgram: (program: AuditProgram | null) => void;
-  setProgramWithTimestamp: (program: AuditProgram | null, timestamp?: number) => void;
-  setProgramLoading: (loading: boolean) => void;
-  setProgramError: (error: string | null) => void;
-  
-  // Individual Audit Actions
-  setAudit: (audit: Audit | null) => void;
-  setAuditWithTimestamp: (audit: Audit | null, timestamp?: number) => void;
-  setAuditLoading: (loading: boolean) => void;
-  setAuditError: (error: string | null) => void;
-  updateAudit: (audit: Audit) => void;
+  // Audits
+  setCurrentAudit: (audit: Audit | null, options?: { cache?: boolean; ttl?: number }) => void;
+  updateAudit: (auditId: string, updates: Partial<Audit>) => void;
+  addAudit: (audit: Audit) => void;
   removeAudit: (auditId: string) => void;
   
-  // General Loading Actions (for backward compatibility)
-  setIsLoading: (loading: boolean) => void;
-  setError: (error: string | null) => void;
+  // Request States
+  setProgramsState: (state: Partial<RequestState>) => void;
+  setCurrentProgramState: (state: Partial<RequestState>) => void;
+  setCurrentAuditState: (state: Partial<RequestState>) => void;
+  setOverviewState: (state: Partial<RequestState>) => void;
+  setFindingsState: (state: Partial<RequestState>) => void;
   
-  // Overview Actions
+  // Overview Data
   setOverviewData: (data: any) => void;
+  clearOverviewData: () => void;
+  
+  // Overview State (aliases for compatibility)
+  overviewLoading: boolean;
+  overviewError: string | null;
+  overviewDataLastFetched: number | null;
   setOverviewLoading: (loading: boolean) => void;
   setOverviewError: (error: string | null) => void;
-  addChecklist: (checklist: any) => void;
-  
-  // Eligible Users Actions
-  setEligibleUsersForAudit: (auditId: string, users: EligibleUsers) => void;
-  clearEligibleUsersForAudit: (auditId: string) => void;
-  
-  // Action State Management
-  setActionState: (actionId: string, state: { loading?: boolean; error?: string | null; success?: string; action?: string }) => void;
-  clearActionState: (actionId: string) => void;
   
   // Cache Management
-  invalidateProgramsCache: () => void;
-  invalidateProgramCache: (programId?: string) => void;
-  invalidateAuditCache: (auditId?: string) => void;
-  invalidateOverviewCache: () => void;
+  setCacheEntry: <T>(key: string, type: 'programs' | 'program' | 'audit', data: T, ttl?: number) => void;
+  clearCache: (type?: 'programs' | 'program' | 'audit') => void;
+  invalidateCache: (key: string, type: 'programs' | 'program' | 'audit') => void;
   
-  // Clear All State
-  clearAuditState: () => void;
-  clearProgramState: () => void;
-  clearIndividualAuditState: () => void;
-  clearOverviewData: () => void;
-
-  findings: Finding[];
-  findingsLoading: boolean;
-  findingsError: string | null;
-
-  setFindings: (findings: Finding[]) => void;
+  // Action States
+  setActionState: (actionId: string, state: ActionState) => void;
+  clearActionState: (actionId: string) => void;
+  
+  // Eligible Users
+  setEligibleUsers: (auditId: string, users: EligibleUsers) => void;
+  getEligibleUsers: (auditId: string) => EligibleUsers | null;
+  clearEligibleUsers: (auditId: string) => void;
+  
+  // Findings
   addFinding: (finding: Finding) => void;
   updateFinding: (finding: Finding) => void;
-  removeFinding: (id: string) => void;
-  setFindingsLoading: (loading: boolean) => void;
-  setFindingsError: (error: string | null) => void;
+  removeFinding: (findingId: string) => void;
+  
+  // Utility
+  reset: () => void;
 }
 
-const CACHE_DURATION = 5 * 60 * 1000; // 5 minutes
+// ===== CONSTANTS =====
+const CACHE_TTL = {
+  PROGRAMS: 5 * 60 * 1000, // 5 minutes
+  PROGRAM: 2 * 60 * 1000,  // 2 minutes
+  AUDIT: 2 * 60 * 1000,    // 2 minutes
+  ELIGIBLE_USERS: 10 * 60 * 1000, // 10 minutes
+};
 
+// ===== UTILITY FUNCTIONS =====
+const isExpired = (timestamp: number, ttl: number): boolean => {
+  return Date.now() - timestamp > ttl;
+};
+
+const createCacheEntry = <T>(data: T, ttl: number): CacheEntry<T> => ({
+  data,
+  timestamp: Date.now(),
+  ttl,
+});
+
+// ===== STORE CREATION =====
 export const useAuditStore = create<AuditStoreState>()(
   devtools(
-    (set, get) => ({
-      // Initial State
+    subscribeWithSelector((set, get) => ({
+      // ===== INITIAL STATE =====
       programs: [],
-      programsLastFetched: null,
-      programsLoading: false,
-      programsError: null,
-      
-      program: null,
-      programLastFetched: null,
-      programLoading: false,
-      programError: null,
-      
-      audit: null,
-      auditLastFetched: null,
-      auditLoading: false,
-      auditError: null,
-      
-      // General Loading State (for backward compatibility)
-      isLoading: false,
-      error: null,
-      
+      currentProgram: null,
+      currentAudit: null,
       overviewData: null,
-      overviewDataLastFetched: null,
-      overviewLoading: false,
-      overviewError: null,
-      
-      eligibleUsersByAuditId: {},
-      actionStates: {},
-
       findings: [],
-      findingsLoading: false,
-      findingsError: null,
-
-      // Program Actions
-      setPrograms: (programs) => set({ 
-        programs, 
-        programsLastFetched: Date.now(),
-        programsError: null 
-      }),
+      
+      programsState: { loading: false, error: null, lastFetched: null },
+      currentProgramState: { loading: false, error: null, lastFetched: null },
+      currentAuditState: { loading: false, error: null, lastFetched: null },
+      overviewState: { loading: false, error: null, lastFetched: null },
+      findingsState: { loading: false, error: null, lastFetched: null },
+      
+      cache: {
+        programs: new Map(),
+        program: new Map(),
+        audit: new Map(),
+        eligibleUsers: new Map(),
+      },
+      
+      actionStates: new Map(),
+      
+      // ===== SELECTORS =====
+      getPrograms: (filters) => {
+        const { programs } = get();
+        if (!filters) return programs;
+        
+        return programs.filter(program => {
+          if (filters.status && program.status !== filters.status) return false;
+          return true;
+        });
+      },
+      
+      getProgramById: (id) => {
+        const { programs } = get();
+        return programs.find(p => p.id === id) || null;
+      },
+      
+      getProgramsByStatus: (status) => {
+        const { programs } = get();
+        return programs.filter(p => p.status === status);
+      },
+      
+      getAuditsByProgram: (programId) => {
+        const { currentProgram } = get();
+        if (currentProgram?.id === programId) {
+          return currentProgram.audits || [];
+        }
+        return [];
+      },
+      
+      getAuditById: (auditId) => {
+        const { currentAudit, currentProgram } = get();
+        if (currentAudit?.id === auditId) return currentAudit;
+        if (currentProgram?.audits) {
+          return currentProgram.audits.find(a => a.id === auditId) || null;
+        }
+        return null;
+      },
+      
+      isCacheValid: (key, type) => {
+        const { cache } = get();
+        const cacheMap = cache[type];
+        const entry = cacheMap.get(key);
+        if (!entry) return false;
+        return !isExpired(entry.timestamp, entry.ttl);
+      },
+      
+      getCachedData: (key, type) => {
+        const { cache, isCacheValid } = get();
+        if (!isCacheValid(key, type)) return null;
+        const cacheMap = cache[type];
+        const entry = cacheMap.get(key);
+        return entry ? entry.data as any : null;
+      },
+      
+      // ===== ACTIONS =====
+      setPrograms: (programs, options = {}) => {
+        const { cache: shouldCache = true, ttl = CACHE_TTL.PROGRAMS } = options;
+        set((state) => {
+          const newState = {
+            ...state,
+            programs,
+            programsState: {
+              loading: false,
+              error: null,
+              lastFetched: Date.now(),
+            },
+          };
+          
+          if (shouldCache) {
+            const cacheKey = 'all';
+            newState.cache.programs.set(cacheKey, createCacheEntry(programs, ttl));
+          }
+          
+          return newState;
+        });
+      },
+      
+      setCurrentProgram: (program, options = {}) => {
+        const { cache: shouldCache = true, ttl = CACHE_TTL.PROGRAM } = options;
+        set((state) => {
+          const newState = {
+            ...state,
+            currentProgram: program,
+            currentProgramState: {
+              loading: false,
+              error: null,
+              lastFetched: Date.now(),
+            },
+          };
+          
+          if (shouldCache && program) {
+            newState.cache.program.set(program.id, createCacheEntry(program, ttl));
+          }
+          
+          return newState;
+        });
+      },
+      
+      updateProgram: (programId, updates) => {
+        set((state) => ({
+          ...state,
+          programs: state.programs.map(p => 
+            p.id === programId ? { ...p, ...updates } : p
+          ),
+          currentProgram: state.currentProgram?.id === programId 
+            ? { ...state.currentProgram, ...updates }
+            : state.currentProgram,
+        }));
+      },
       
       addProgram: (program) => {
-        console.debug('[AuditStore] addProgram called:', { program });
-        set((state) => ({ 
+        set((state) => ({
+          ...state,
           programs: [program, ...state.programs],
-          programsError: null 
         }));
       },
       
-      updateProgram: (program) => {
-        console.debug('[AuditStore] updateProgram called:', { program });
-        set((state) => ({ 
-          programs: state.programs.map((p) => p.id === program.id ? program : p),
-          // Also update current program if it matches
-          program: state.program?.id === program.id ? program : state.program,
-          programsError: null 
+      removeProgram: (programId) => {
+        set((state) => ({
+          ...state,
+          programs: state.programs.filter(p => p.id !== programId),
+          currentProgram: state.currentProgram?.id === programId 
+            ? null 
+            : state.currentProgram,
         }));
       },
       
-      removeProgram: (id) => set((state) => ({ 
-        programs: state.programs.filter((p) => p.id !== id),
-        // Also clear current program if it matches
-        program: state.program?.id === id ? null : state.program,
-        programsError: null 
-      })),
-      
-      setProgramsLoading: (loading) => set({ programsLoading: loading }),
-      setProgramsError: (error) => set({ programsError: error }),
-      
-      // Current Program Actions
-      setProgram: (program) => {
-        console.debug('[AuditStore] setProgram called:', { program, timestamp: Date.now() });
-        set({ 
-          program, 
-          programLastFetched: Date.now(),
-          programError: null 
-        });
-      },
-      
-      setProgramWithTimestamp: (program, timestamp) => {
-        console.debug('[AuditStore] setProgramWithTimestamp called:', { program, timestamp: timestamp ?? Date.now() });
-        set({ 
-          program, 
-          programLastFetched: timestamp ?? Date.now(),
-          programError: null 
-        });
-      },
-      
-      setProgramLoading: (loading) => set({ programLoading: loading }),
-      setProgramError: (error) => set({ programError: error }),
-      
-      // Individual Audit Actions
-      setAudit: (audit) => {
-        console.debug('[AuditStore] setAudit called:', { audit, timestamp: Date.now() });
-        set({ 
-          audit, 
-          auditLastFetched: Date.now(),
-          auditError: null 
-        });
-      },
-      
-      setAuditWithTimestamp: (audit, timestamp) => {
-        console.debug('[AuditStore] setAuditWithTimestamp called:', { audit, timestamp: timestamp ?? Date.now() });
-        set({ 
-          audit, 
-          auditLastFetched: timestamp ?? Date.now(),
-          auditError: null 
-        });
-      },
-      
-      setAuditLoading: (loading) => set({ auditLoading: loading }),
-      setAuditError: (error) => set({ auditError: error }),
-      
-      updateAudit: (audit) => {
-        console.debug('[AuditStore] updateAudit called:', { audit });
+      setCurrentAudit: (audit, options = {}) => {
+        const { cache: shouldCache = true, ttl = CACHE_TTL.AUDIT } = options;
         set((state) => {
-          // Update current audit if it matches
-          const updatedAudit = state.audit?.id === audit.id ? audit : state.audit;
+          const newState = {
+            ...state,
+            currentAudit: audit,
+            currentAuditState: {
+              loading: false,
+              error: null,
+              lastFetched: Date.now(),
+            },
+          };
           
-          // Also update audit in current program if it exists
-          let updatedProgram = state.program;
-          if (state.program?.audits) {
-            updatedProgram = {
-              ...state.program,
-              audits: state.program.audits.map((a) => a.id === audit.id ? audit : a)
-            };
+          if (shouldCache && audit) {
+            newState.cache.audit.set(audit.id, createCacheEntry(audit, ttl));
           }
           
-          return { 
-            audit: updatedAudit,
-            program: updatedProgram,
-            auditError: null 
-          };
+          return newState;
         });
       },
       
-      removeAudit: (auditId) => set((state) => {
-        // Clear current audit if it matches
-        const updatedAudit = state.audit?.id === auditId ? null : state.audit;
-        
-        // Also remove audit from current program if it exists
-        let updatedProgram = state.program;
-        if (state.program?.audits) {
-          updatedProgram = {
-            ...state.program,
-            audits: state.program.audits.filter((a) => a.id !== auditId)
-          };
-        }
-        
-        return { 
-          audit: updatedAudit,
-          program: updatedProgram,
-          auditError: null 
-        };
-      }),
+      updateAudit: (auditId, updates) => {
+        set((state) => ({
+          ...state,
+          currentAudit: state.currentAudit?.id === auditId 
+            ? { ...state.currentAudit, ...updates }
+            : state.currentAudit,
+          currentProgram: state.currentProgram ? {
+            ...state.currentProgram,
+            audits: state.currentProgram.audits?.map(a => 
+              a.id === auditId ? { ...a, ...updates } : a
+            ),
+          } : null,
+        }));
+      },
       
-      // General Loading Actions (for backward compatibility)
-      setIsLoading: (loading) => set({ isLoading: loading }),
-      setError: (error) => set({ error }),
+      addAudit: (audit) => {
+        set((state) => ({
+          ...state,
+          currentProgram: state.currentProgram ? {
+            ...state.currentProgram,
+            audits: [...(state.currentProgram.audits || []), audit],
+          } : null,
+        }));
+      },
       
-      // Overview Actions
-      setOverviewData: (data) => set({ 
-        overviewData: data, 
-        overviewDataLastFetched: Date.now(),
-        overviewError: null 
-      }),
+      removeAudit: (auditId) => {
+        set((state) => ({
+          ...state,
+          currentAudit: state.currentAudit?.id === auditId 
+            ? null 
+            : state.currentAudit,
+          currentProgram: state.currentProgram ? {
+            ...state.currentProgram,
+            audits: state.currentProgram.audits?.filter(a => a.id !== auditId),
+          } : null,
+        }));
+      },
       
-      setOverviewLoading: (loading) => set({ overviewLoading: loading }),
-      setOverviewError: (error) => set({ overviewError: error }),
+      setProgramsState: (state) => {
+        set((currentState) => ({
+          ...currentState,
+          programsState: { ...currentState.programsState, ...state },
+        }));
+      },
       
-      addChecklist: (checklist) => set((state) => ({
-        overviewData: {
-          ...state.overviewData,
-          checklists: [...(state.overviewData?.checklists || []), checklist]
-        },
-        overviewDataLastFetched: Date.now(),
-        overviewError: null
-      })),
+      setCurrentProgramState: (state) => {
+        set((currentState) => ({
+          ...currentState,
+          currentProgramState: { ...currentState.currentProgramState, ...state },
+        }));
+      },
       
-      // Eligible Users Actions
-      setEligibleUsersForAudit: (auditId, users) => set(state => ({
-        eligibleUsersByAuditId: {
-          ...state.eligibleUsersByAuditId,
-          [auditId]: { users, fetchedAt: Date.now() },
-        },
-      })),
+      setCurrentAuditState: (state) => {
+        set((currentState) => ({
+          ...currentState,
+          currentAuditState: { ...currentState.currentAuditState, ...state },
+        }));
+      },
       
-      clearEligibleUsersForAudit: (auditId) => set(state => {
-        const copy = { ...state.eligibleUsersByAuditId };
-        delete copy[auditId];
-        return { eligibleUsersByAuditId: copy };
-      }),
+      setOverviewState: (state) => {
+        set((currentState) => ({
+          ...currentState,
+          overviewState: { ...currentState.overviewState, ...state },
+        }));
+      },
       
-      // Action State Management
-      setActionState: (actionId, state) => set(prevState => ({
-        actionStates: {
-          ...prevState.actionStates,
-          [actionId]: {
-            loading: state.loading,
-            error: state.error,
-            success: state.success,
-            action: state.action as "create" | "update" | "delete" | "commit" | "approve" | "reject" | undefined
+      setFindingsState: (state) => {
+        set((currentState) => ({
+          ...currentState,
+          findingsState: { ...currentState.findingsState, ...state },
+        }));
+      },
+      
+      setOverviewData: (data) => {
+        set((state) => ({
+          ...state,
+          overviewData: data,
+        }));
+      },
+      
+      clearOverviewData: () => {
+        set((state) => ({
+          ...state,
+          overviewData: null,
+        }));
+      },
+      
+      // Overview State aliases for compatibility
+      get overviewLoading() {
+        return get().overviewState.loading;
+      },
+      
+      get overviewError() {
+        return get().overviewState.error;
+      },
+      
+      get overviewDataLastFetched() {
+        return get().overviewState.lastFetched;
+      },
+      
+      setOverviewLoading: (loading: boolean) => {
+        set((state) => ({
+          ...state,
+          overviewState: { ...state.overviewState, loading },
+        }));
+      },
+      
+      setOverviewError: (error: string | null) => {
+        set((state) => ({
+          ...state,
+          overviewState: { ...state.overviewState, error },
+        }));
+      },
+      
+      setCacheEntry: (key, type, data, ttl) => {
+        set((state) => {
+          const newState = { ...state };
+          const cacheMap = newState.cache[type];
+          const ttlValue = ttl || CACHE_TTL[type.toUpperCase() as keyof typeof CACHE_TTL];
+          cacheMap.set(key, createCacheEntry(data, ttlValue) as any);
+          return newState;
+        });
+      },
+      
+      clearCache: (type) => {
+        set((state) => {
+          const newState = { ...state };
+          if (type) {
+            newState.cache[type].clear();
+          } else {
+            Object.keys(newState.cache).forEach(key => {
+              newState.cache[key as keyof typeof newState.cache].clear();
+            });
           }
+          return newState;
+        });
+      },
+      
+      invalidateCache: (key, type) => {
+        set((state) => {
+          const newState = { ...state };
+          newState.cache[type].delete(key);
+          return newState;
+        });
+      },
+      
+      setActionState: (actionId, state) => {
+        set((currentState) => {
+          const newState = { ...currentState };
+          newState.actionStates.set(actionId, state);
+          return newState;
+        });
+      },
+      
+      clearActionState: (actionId) => {
+        set((currentState) => {
+          const newState = { ...currentState };
+          newState.actionStates.delete(actionId);
+          return newState;
+        });
+      },
+      
+      setEligibleUsers: (auditId, users) => {
+        set((state) => {
+          const newState = { ...state };
+          newState.cache.eligibleUsers.set(auditId, {
+            users,
+            fetchedAt: Date.now(),
+          });
+          return newState;
+        });
+      },
+      
+      getEligibleUsers: (auditId) => {
+        const { cache } = get();
+        const entry = cache.eligibleUsers.get(auditId);
+        if (!entry) return null;
+        if (isExpired(entry.fetchedAt, CACHE_TTL.ELIGIBLE_USERS)) {
+          cache.eligibleUsers.delete(auditId);
+          return null;
         }
-      })),
+        return entry.users;
+      },
       
-      clearActionState: (actionId) => set(prevState => {
-        const copy = { ...prevState.actionStates };
-        delete copy[actionId];
-        return { actionStates: copy };
-      }),
+      clearEligibleUsers: (auditId) => {
+        set((state) => {
+          const newState = { ...state };
+          newState.cache.eligibleUsers.delete(auditId);
+          return newState;
+        });
+      },
       
-      // Cache Management
-      invalidateProgramsCache: () => set({ 
-        programsLastFetched: null,
-        programsError: null 
-      }),
+      // Findings
+      addFinding: (finding) => {
+        set((state) => ({
+          ...state,
+          findings: [finding, ...state.findings],
+        }));
+      },
       
-      invalidateProgramCache: (programId) => set(state => {
-        if (programId && state.program?.id === programId) {
-          return { 
-            programLastFetched: null,
-            programError: null 
-          };
-        }
-        return { 
-          programLastFetched: null,
-          programError: null 
-        };
-      }),
+      updateFinding: (finding) => {
+        set((state) => ({
+          ...state,
+          findings: state.findings.map(f => f.id === finding.id ? finding : f),
+        }));
+      },
       
-      invalidateAuditCache: (auditId) => set(state => {
-        if (auditId && state.audit?.id === auditId) {
-          return { 
-            auditLastFetched: null,
-            auditError: null 
-          };
-        }
-        return { 
-          auditLastFetched: null,
-          auditError: null 
-        };
-      }),
+      removeFinding: (findingId) => {
+        set((state) => ({
+          ...state,
+          findings: state.findings.filter(f => f.id !== findingId),
+        }));
+      },
       
-      invalidateOverviewCache: () => set({ 
-        overviewDataLastFetched: null,
-        overviewError: null 
-      }),
-      
-      // Clear All State
-      clearAuditState: () => set({ 
-        programs: [], 
-        programsLastFetched: null,
-        programsLoading: false,
-        programsError: null,
-        program: null, 
-        programLastFetched: null, 
-        programLoading: false,
-        programError: null,
-        audit: null,
-        auditLastFetched: null,
-        auditLoading: false,
-        auditError: null,
-        isLoading: false,
-        error: null,
-        overviewData: null, 
-        overviewDataLastFetched: null,
-        overviewLoading: false, 
-        overviewError: null,
-        eligibleUsersByAuditId: {},
-        actionStates: {},
-        findings: [],
-        findingsLoading: false,
-        findingsError: null
-      }),
-      
-      clearProgramState: () => set({ 
-        program: null, 
-        programLastFetched: null, 
-        programLoading: false,
-        programError: null 
-      }),
-      
-      clearIndividualAuditState: () => set({ 
-        audit: null, 
-        auditLastFetched: null, 
-        auditLoading: false,
-        auditError: null 
-      }),
-      
-      clearOverviewData: () => set({ 
-        overviewData: null, 
-        overviewDataLastFetched: null, 
-        overviewLoading: false, 
-        overviewError: null 
-      }),
-
-      setFindings: (findings) => set({ findings }),
-      addFinding: (finding) => set((state) => ({ findings: [...state.findings, finding] })),
-      updateFinding: (finding) => set((state) => ({
-        findings: state.findings.map(f => f.id === finding.id ? finding : f)
-      })),
-      removeFinding: (id) => set((state) => ({
-        findings: state.findings.filter(f => f.id !== id)
-      })),
-      setFindingsLoading: (loading) => set({ findingsLoading: loading }),
-      setFindingsError: (error) => set({ findingsError: error }),
-    }),
+      reset: () => {
+        set({
+          programs: [],
+          currentProgram: null,
+          currentAudit: null,
+          overviewData: null,
+          findings: [],
+          programsState: { loading: false, error: null, lastFetched: null },
+          currentProgramState: { loading: false, error: null, lastFetched: null },
+          currentAuditState: { loading: false, error: null, lastFetched: null },
+          overviewState: { loading: false, error: null, lastFetched: null },
+          findingsState: { loading: false, error: null, lastFetched: null },
+          cache: {
+            programs: new Map(),
+            program: new Map(),
+            audit: new Map(),
+            eligibleUsers: new Map(),
+          },
+          actionStates: new Map(),
+        });
+      },
+    })),
     {
       name: 'audit-store',
       enabled: process.env.NODE_ENV === 'development',
@@ -501,33 +559,29 @@ export const useAuditStore = create<AuditStoreState>()(
   )
 );
 
-// Utility functions for cache validation
+// ===== SELECTORS FOR PERFORMANCE =====
+export const selectPrograms = (state: AuditStoreState) => state.programs;
+export const selectCurrentProgram = (state: AuditStoreState) => state.currentProgram;
+export const selectCurrentAudit = (state: AuditStoreState) => state.currentAudit;
+export const selectProgramsState = (state: AuditStoreState) => state.programsState;
+export const selectCurrentProgramState = (state: AuditStoreState) => state.currentProgramState;
+export const selectCurrentAuditState = (state: AuditStoreState) => state.currentAuditState;
+
+// ===== HOOKS FOR OPTIMIZED USAGE =====
+export const useStoreAuditPrograms = () => useAuditStore(selectPrograms);
+export const useCurrentProgram = () => useAuditStore(selectCurrentProgram);
+export const useCurrentAudit = () => useAuditStore(selectCurrentAudit);
+export const useProgramsState = () => useAuditStore(selectProgramsState);
+export const useCurrentProgramState = () => useAuditStore(selectCurrentProgramState);
+export const useCurrentAuditState = () => useAuditStore(selectCurrentAuditState);
+
+// ===== UTILITY FUNCTIONS =====
 export const isCacheValid = (lastFetched: number | null): boolean => {
   if (!lastFetched) return false;
-  return Date.now() - lastFetched < CACHE_DURATION;
+  return Date.now() - lastFetched < CACHE_TTL.PROGRAMS;
 };
 
 export const isEligibleUsersCacheValid = (cache: EligibleUsersCache | undefined): boolean => {
   if (!cache) return false;
-  return Date.now() - cache.fetchedAt < CACHE_DURATION;
-};
-
-// Selectors for better performance
-export const selectPrograms = (state: AuditStoreState) => state.programs;
-export const selectProgramsLoading = (state: AuditStoreState) => state.programsLoading;
-export const selectProgramsError = (state: AuditStoreState) => state.programsError;
-export const selectCurrentProgram = (state: AuditStoreState) => state.program;
-export const selectCurrentProgramLoading = (state: AuditStoreState) => state.programLoading;
-export const selectCurrentProgramError = (state: AuditStoreState) => state.programError;
-export const selectCurrentAudit = (state: AuditStoreState) => state.audit;
-export const selectCurrentAuditLoading = (state: AuditStoreState) => state.auditLoading;
-export const selectCurrentAuditError = (state: AuditStoreState) => state.auditError;
-export const selectOverviewData = (state: AuditStoreState) => state.overviewData;
-export const selectOverviewLoading = (state: AuditStoreState) => state.overviewLoading;
-export const selectOverviewError = (state: AuditStoreState) => state.overviewError;
-export const selectActionState = (actionId: string) => (state: AuditStoreState) => state.actionStates[actionId];
-
-// ... existing code ...
-// (Remove the following line)
-// export type { Audit };
-// ... existing code ... 
+  return !isExpired(cache.fetchedAt, CACHE_TTL.ELIGIBLE_USERS);
+}; 

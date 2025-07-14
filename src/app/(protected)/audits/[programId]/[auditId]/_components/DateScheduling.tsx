@@ -23,7 +23,7 @@ export default function DateScheduling({ audit, onUpdate, canEdit }: DateSchedul
   const [followUpDates, setFollowUpDates] = useState<DateRange | undefined>();
   const [managementReviewDates, setManagementReviewDates] = useState<DateRange | undefined>();
   const [isSaving, setIsSaving] = useState(false);
-  const { setAudit } = useAuditStore();
+  const { setCurrentAudit } = useAuditStore();
 
   useEffect(() => {
     setAuditDates({
@@ -53,7 +53,7 @@ export default function DateScheduling({ audit, onUpdate, canEdit }: DateSchedul
       };
       const response = await auditProgramService.updateAudit(audit.id, updateData);
       toast.success("Audit schedule updated successfully!");
-      setAudit(response.audit);
+      setCurrentAudit(response.audit);
     } catch (error: any) {
         toast.error(error.response?.data?.message || "Failed to save schedule.");
     } finally {

@@ -259,10 +259,15 @@ export async function applyChangeRequest(
   token: string
 ): Promise<ChangeRequest> {
   try {
+    console.log('API: Starting applyChangeRequest', { id, fileName: file.name, fileSize: file.size });
+    
     const formData = new FormData();
     formData.append('file', file);
 
-    const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "https://auth-mfby.onrender.com"}/api/change-requests/${id}/apply`, {
+    const url = `${process.env.NEXT_PUBLIC_API_URL || "https://auth-mfby.onrender.com"}/api/change-requests/${id}/apply`;
+    console.log('API: Making request to', url);
+
+    const response = await fetch(url, {
       method: 'PATCH',
       headers: {
         Authorization: `Bearer ${token}`,
@@ -270,15 +275,29 @@ export async function applyChangeRequest(
       body: formData,
     });
 
+    console.log('API: Response status', response.status);
+    console.log('API: Response headers', Object.fromEntries(response.headers.entries()));
+
     if (!response.ok) {
-      const errorData = await response.json();
+      const errorText = await response.text();
+      console.error('API: Error response text', errorText);
+      
+      let errorData;
+      try {
+        errorData = JSON.parse(errorText);
+      } catch (e) {
+        errorData = { message: errorText };
+      }
+      
+      console.error('API: Parsed error data', errorData);
       throw new Error(errorData.message || 'Failed to apply change request');
     }
 
     const data = await response.json();
+    console.log('API: Success response', data);
     return data.changeRequest;
   } catch (error) {
-    console.error('Error applying change request:', error);
+    console.error('API: Error applying change request:', error);
     throw error;
   }
 }

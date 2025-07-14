@@ -130,13 +130,20 @@ export async function getGlobalFindings(filters: Record<string, any>, token: str
   return res.json(); // Return the full paginated response
 }
 
-export async function getNonConformities(token: string) {
-  const res = await fetch(buildApiUrl('/api/findings/non-conformities'), {
+export async function getNonConformities(token: string, filters: Record<string, any> = {}) {
+  const params = new URLSearchParams();
+  Object.entries(filters).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== "") {
+      params.append(key, value);
+    }
+  });
+  
+  const res = await fetch(buildApiUrl(`/api/findings/non-conformities?${params.toString()}`), {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!res.ok) throw new Error((await res.json()).message || 'Failed to fetch non-conformities');
   const data = await res.json();
-  return data.nonConformities;
+  return data;
 }
 export async function getNonConformityById(id: string, token: string) {
   const res = await fetch(buildApiUrl(`/api/findings/non-conformities/${id}`), {

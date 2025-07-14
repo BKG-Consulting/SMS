@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from "react";
 import { useAuditStore } from "@/store/auditStore";
 import { useAuthStore } from "@/store/authStore";
 import { createFinding, updateFinding } from "@/api/findingService";
-import type { Finding } from "@/types/audit";
+import type { Finding } from "@/types/common";
 import { toast } from 'sonner';
 
 interface AddFindingModalProps {
@@ -24,7 +24,7 @@ const AddFindingModal: React.FC<AddFindingModalProps> = ({ open, onClose, depart
   // Pre-fill fields if editing
   useEffect(() => {
     if (open && findingToEdit) {
-      setFinding(findingToEdit.finding || "");
+      setFinding(findingToEdit.title || "");
       setCriteria(findingToEdit.criteria || "");
     } else if (open) {
       setFinding("");

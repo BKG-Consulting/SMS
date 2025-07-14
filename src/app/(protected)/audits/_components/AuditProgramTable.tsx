@@ -24,7 +24,7 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/store/authStore";
-import { useAuditStore, selectActionState } from "@/store/auditStore";
+import { useAuditStore } from "@/store/auditStore";
 import { useAuditPrograms } from "@/hooks/useAuditPrograms";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
@@ -122,7 +122,7 @@ export function AuditProgramTable({ className }: AuditProgramTableProps) {
   };
 
   const getActionState = (programId: string, action: string) => {
-    return actionStates[`${action}-program-${programId}`];
+    return actionStates.get(`${action}-program-${programId}`);
   };
 
   // Defensive: ensure programs is always an array

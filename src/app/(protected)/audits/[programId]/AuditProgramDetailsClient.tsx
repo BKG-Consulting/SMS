@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -50,7 +50,7 @@ interface AuditProgramDetailsClientProps {
 export default function AuditProgramDetailsClient({ program }: AuditProgramDetailsClientProps) {
   const router = useRouter();
   const { user } = useAuthStore();
-  const { setProgram } = useAuditStore();
+
   const [isAddAuditModalOpen, setIsAddAuditModalOpen] = useState(false);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [isApproveModalOpen, setIsApproveModalOpen] = useState(false);
@@ -60,6 +60,43 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
   const [notifyAuditId, setNotifyAuditId] = useState<string | null>(null);
   const [selectedAuditForReview, setSelectedAuditForReview] = useState<any>(null);
   const [isAuditDetailsModalOpen, setIsAuditDetailsModalOpen] = useState(false);
+
+  // Memoized user roles and permissions
+  const { userRoles, isMR, isPrincipal, validatedProgram } = useMemo(() => {
+    const userRoles = user?.roles?.map((r: any) => r.name) || [];
+    const isMR = userRoles.includes('MR');
+    const isPrincipal = userRoles.includes('Principal');
+
+    // Validate and normalize program data
+    const validatedProgram = program ? {
+      ...program,
+      id: program.id || '',
+      title: program.title || '',
+      status: program.status || 'DRAFT',
+      objectives: program.objectives || '',
+      audits: Array.isArray(program.audits) ? program.audits.map((audit: any) => ({
+        ...audit,
+        id: audit.id || '',
+        auditNo: audit.auditNo || 0,
+        type: audit.type || '',
+        objectives: audit.objectives || [],
+        scope: audit.scope || [],
+        criteria: audit.criteria || [],
+        methods: audit.methods || [],
+        status: audit.status || 'DRAFT',
+        auditDateFrom: audit.auditDateFrom || null,
+        auditDateTo: audit.auditDateTo || null,
+      })) : []
+    } : null;
+
+    return {
+      userRoles,
+      isMR,
+      isPrincipal,
+      validatedProgram
+    };
+  }, [user?.roles, program]);
+
   const {
     isCommitting,
     isApproving,
@@ -71,28 +108,40 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
     handleDecline,
     handleGeneralAuditNotification,
     refreshProgramData,
-  } = useAuditProgramActions(program);
-
-  const userRoles = user?.roles?.map((r: any) => r.name) || [];
-  const isMR = userRoles.includes('MR');
-  const isPrincipal = userRoles.includes('Principal');
+  } = useAuditProgramActions(validatedProgram);
 
   const handleAuditClick = (audit: any) => {
-    if (isPrincipal && program.status === 'UNDER_REVIEW') {
+    if (isPrincipal && validatedProgram?.status === 'UNDER_REVIEW') {
       // For Principal reviewing, show audit details modal
       setSelectedAuditForReview(audit);
       setIsAuditDetailsModalOpen(true);
     } else {
       // For MR and AUDITOR, navigate to audit details page
-      router.push(`/audits/${program.id}/${audit.id}`);
+      router.push(`/audits/${validatedProgram?.id}/${audit.id}`);
     }
   };
+
+  // Early return if program data is not ready
+  if (!validatedProgram) {
+    return (
+      <div className="container mx-auto py-6 space-y-6">
+        <Card className="border border-slate-200/60 shadow-sm bg-white/80 dark:bg-slate-800/80 backdrop-blur-sm rounded-xl">
+          <CardContent className="flex items-center justify-center py-12">
+            <div className="flex items-center space-x-2">
+              <div className="w-6 h-6 border-2 border-slate-300 border-t-[#00A79D] dark:border-slate-600 dark:border-t-[#00A79D] rounded-full animate-spin" />
+              <span className="text-slate-600 dark:text-slate-400 font-medium">Loading program data...</span>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="container mx-auto py-6 space-y-6">
       {/* Header */}
       <AuditProgramHeader
-        program={program}
+        program={validatedProgram}
         userRoles={userRoles}
         isMR={isMR}
         isPrincipal={isPrincipal}
@@ -104,15 +153,15 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
         onApprove={() => setIsApproveModalOpen(true)}
         onDecline={() => setIsDeclineModalOpen(true)}
       />
-      <div className="border-t border-gray-200 my-6"></div>
+      <div className="border-t border-slate-200/60 dark:border-slate-700/60 my-6"></div>
       {/* Main Content Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Program Details & Audits */}
         <div className="lg:col-span-2 space-y-6">
-          <ProgramObjectivesCard objectives={program.objectives} />
+          <ProgramObjectivesCard objectives={validatedProgram.objectives} />
           <AuditsTable
-            audits={program.audits}
-            program={program}
+            audits={validatedProgram.audits}
+            program={validatedProgram}
             userRoles={userRoles}
             isMR={isMR}
             isPrincipal={isPrincipal}
@@ -126,11 +175,11 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
         </div>
         {/* Sidebar */}
         <div className="space-y-6">
-          <ProgramStatsCard audits={program.audits} />
-          <ProgramInfoCard program={program} />
+          <ProgramStatsCard audits={validatedProgram.audits} />
+          <ProgramInfoCard program={validatedProgram} />
           <QuickActionsCard
             isMR={isMR}
-            program={program}
+            program={validatedProgram}
             onAddAudit={() => setIsAddAuditModalOpen(true)}
             onEditProgram={() => {}}
             onViewHistory={() => setIsHistoryOpen(true)}
@@ -142,10 +191,10 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
         isOpen={isAddAuditModalOpen}
         onClose={() => setIsAddAuditModalOpen(false)}
         onSubmit={(auditData) => handleAddAudit(auditData, () => setIsAddAuditModalOpen(false))}
-        programId={program.id}
-        existingAudits={program.audits}
+        programId={validatedProgram.id}
+        existingAudits={validatedProgram.audits}
       />
-      <ProgramHistoryModal open={isHistoryOpen} onOpenChange={setIsHistoryOpen} programId={program.id} />
+      <ProgramHistoryModal open={isHistoryOpen} onOpenChange={setIsHistoryOpen} programId={validatedProgram.id} />
       <ApproveProgramDialog
         open={isApproveModalOpen}
         onOpenChange={setIsApproveModalOpen}
@@ -156,7 +205,7 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
           setIsApproveModalOpen(false);
           setApprovalComment("");
         })}
-        program={program}
+        program={validatedProgram}
       />
       <DeclineProgramDialog
         open={isDeclineModalOpen}
@@ -168,7 +217,7 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
           setIsDeclineModalOpen(false);
           setDeclineComment("");
         })}
-        program={program}
+        program={validatedProgram}
       />
       
       {/* Audit Details Modal for Principal Review */}
@@ -179,7 +228,7 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
           setSelectedAuditForReview(null);
         }}
         audit={selectedAuditForReview}
-        program={program}
+        program={validatedProgram}
       />
     </div>
   );
