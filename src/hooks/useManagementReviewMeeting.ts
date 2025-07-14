@@ -91,15 +91,29 @@ export function useManagementReviewMeeting(meetingId: string): ManagementReviewM
     }));
   }, [state.meeting, user]);
 
-  const saveMeeting = useCallback(async () => {
+  const saveMeeting = useCallback(async (agendaNotesArg?: Record<string, string>, discussedAgendasArg?: Record<string, boolean>) => {
     if (!state.meeting) return;
-    // TODO: Implement real API call for saving meeting
     setState(prev => ({ ...prev, saving: true }));
-    setTimeout(() => {
+    try {
+      // Save agenda minutes as JSON in notesUpdate for now
+      const notesUpdate = JSON.stringify(agendaNotesArg || state.agendaNotes);
+      let agendaUpdates: any = undefined;
+      if (discussedAgendasArg) {
+        const update = Object.entries(discussedAgendasArg).map(([id, discussed]) => ({ id, discussed }));
+        agendaUpdates = { update };
+      }
+      await planningMeetingService.batchUpdateMeeting({
+        meetingId: state.meeting.id,
+        notesUpdate,
+        ...(agendaUpdates ? { agendaUpdates } : {}),
+      });
       setState(prev => ({ ...prev, saving: false }));
-      toast.success('Meeting saved successfully (local only)');
-    }, 800);
-  }, [state.meeting, state.attendances, state.agendaNotes]);
+      toast.success('Meeting saved successfully');
+    } catch (error) {
+      setState(prev => ({ ...prev, saving: false }));
+      toast.error('Failed to save meeting');
+    }
+  }, [state.meeting, state.agendaNotes]);
 
   const startMeeting = useCallback(async () => {
     if (!state.meeting) return;
@@ -112,16 +126,25 @@ export function useManagementReviewMeeting(meetingId: string): ManagementReviewM
     }
   }, [state.meeting]);
 
-  const completeMeeting = useCallback(async () => {
+  const completeMeeting = useCallback(async (agendaNotesArg?: Record<string, string>, discussedAgendasArg?: Record<string, boolean>) => {
     if (!state.meeting) return;
-    
+    setState(prev => ({ ...prev, saving: true }));
     try {
-      // TODO: Implement complete meeting logic
+      // Save first
+      await saveMeeting(agendaNotesArg, discussedAgendasArg);
+      // Then complete
+      await planningMeetingService.completePlanningMeeting(state.meeting.id);
+      setState(prev => ({ ...prev, saving: false }));
       toast.success('Meeting completed successfully');
     } catch (error) {
+      setState(prev => ({ ...prev, saving: false }));
       toast.error('Failed to complete meeting');
     }
-  }, [state.meeting]);
+  }, [state.meeting, saveMeeting]);
+
+  // Overloads for saveMeeting and completeMeeting for backward compatibility
+  const saveMeetingWrapper = (agendaNotesArg?: Record<string, string>, discussedAgendasArg?: Record<string, boolean>) => saveMeeting(agendaNotesArg, discussedAgendasArg);
+  const completeMeetingWrapper = (agendaNotesArg?: Record<string, string>, discussedAgendasArg?: Record<string, boolean>) => completeMeeting(agendaNotesArg, discussedAgendasArg);
 
   // Fetch meeting on mount
   useEffect(() => {
@@ -135,8 +158,8 @@ export function useManagementReviewMeeting(meetingId: string): ManagementReviewM
     fetchMeeting,
     updateAttendance,
     updateAgendaNote,
-    saveMeeting,
+    saveMeeting: saveMeetingWrapper,
     startMeeting,
-    completeMeeting
+    completeMeeting: completeMeetingWrapper
   };
 } 

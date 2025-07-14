@@ -11,6 +11,7 @@ import { MenuItem } from "./menu-item";
 import { useSidebarContext } from "./sidebar-context";
 import { useAuth } from "@/context/auth-context";
 import { getDashboardRoute } from "@/utils/institutionUtils";
+import { MessageCircle } from "lucide-react";
 
 // Helper to check if user has access
 const hasRole = (itemRoles: string[] | undefined, userRoles: string[]) => {

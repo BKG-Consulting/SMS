@@ -44,7 +44,7 @@ export interface AuditReportDocument {
 }
 
 export async function generateAuditReport(auditId: string, token: string): Promise<{ message: string; document: AuditReportDocument }> {
-  const res = await fetch(buildApiUrl(`/api/audit-reports/${auditId}`), {
+  const res = await fetch(buildApiUrl(`/audit-reports/${auditId}`), {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!res.ok) throw new Error((await res.json()).message || 'Failed to generate audit report');
@@ -52,7 +52,7 @@ export async function generateAuditReport(auditId: string, token: string): Promi
 }
 
 export async function getAuditReportStats(auditId: string, token: string): Promise<{ message: string; stats: AuditReportStats }> {
-  const res = await fetch(buildApiUrl(`/api/audit-reports/${auditId}/stats`), {
+  const res = await fetch(buildApiUrl(`/audit-reports/${auditId}/stats`), {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!res.ok) throw new Error((await res.json()).message || 'Failed to fetch audit report statistics');
@@ -64,7 +64,7 @@ export async function fetchAuditReportDocument(auditId: string, auditTitle: stri
   // The backend document title format: `Audit Report - ${auditTitle} (Audit #${auditNo})`
   const title = `Audit Report - ${auditTitle} (Audit #${auditNo})`;
   const params = new URLSearchParams({ title, type: 'AUDIT_REPORT' });
-  const res = await fetch(buildApiUrl(`/api/documents/search?${params.toString()}`), {
+  const res = await fetch(buildApiUrl(`/documents/search?${params.toString()}`), {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!res.ok) return null;

@@ -29,6 +29,9 @@ import { useRouter } from 'next/navigation';
 import ManagementReviewMeetingScheduler from '@/components/PlanningMeeting/ManagementReviewMeetingScheduler';
 import { fetchAllUsers } from '@/api/auditService';
 import { fetchUsers } from '@/api/tenantService';
+import MeetingInviteScheduler from '@/components/PlanningMeeting/MeetingInviteScheduler';
+import { openingMeetingAgendas } from '@/constants/openingMeetingAgendas';
+import { closingMeetingAgendas } from '@/constants/closingMeetingAgendas';
 
 const meetingTypeBg = {
   PLANNING: 'bg-blue-50',
@@ -147,9 +150,14 @@ export default function PlanningMeetingsPage() {
     return unsubscribe;
   }, [accessToken]);
 
-  // Fetch users for invitee picker when modal opens and type is MANAGEMENT_REVIEW
+  // Fetch users for invitee picker when modal opens and type is MANAGEMENT_REVIEW, OPENING, or CLOSING
   useEffect(() => {
-    if (isCreateModalOpen && createForm.type === 'MANAGEMENT_REVIEW' && accessToken && useAuthStore.getState().user?.tenantId) {
+    if (
+      isCreateModalOpen &&
+      (createForm.type === 'MANAGEMENT_REVIEW' || createForm.type === 'OPENING' || createForm.type === 'CLOSING') &&
+      accessToken &&
+      useAuthStore.getState().user?.tenantId
+    ) {
       setUsersLoading(true);
       const tenantId = useAuthStore.getState().user?.tenantId;
       fetchUsers(tenantId, accessToken)
@@ -211,12 +219,17 @@ export default function PlanningMeetingsPage() {
   };
 
   const handleOpenActiveMeeting = (meeting: PlanningMeeting) => {
-    if (meeting.type === 'MANAGEMENT_REVIEW') {
-      // Route to full-page management review meeting
-      const programId = meeting.audit?.auditProgram?.id;
-      const auditId = meeting.audit?.id || meeting.auditId;
-      if (programId && auditId && meeting.id) {
+    const programId = meeting.audit?.auditProgram?.id;
+    const auditId = meeting.audit?.id || meeting.auditId;
+    if (programId && auditId && meeting.id) {
+      if (meeting.type === 'MANAGEMENT_REVIEW') {
         router.push(`/audits/${programId}/${auditId}/management-review-meeting/${meeting.id}`);
+        return;
+      } else if (meeting.type === 'OPENING') {
+        router.push(`/audits/${programId}/${auditId}/opening-meeting/${meeting.id}`);
+        return;
+      } else if (meeting.type === 'CLOSING') {
+        router.push(`/audits/${programId}/${auditId}/closing-meeting/${meeting.id}`);
         return;
       }
     }
@@ -255,7 +268,7 @@ export default function PlanningMeetingsPage() {
         notes: createForm.notes,
         type: createForm.type,
       };
-      if (createForm.type === 'MANAGEMENT_REVIEW') {
+      if (createForm.type === 'MANAGEMENT_REVIEW' || createForm.type === 'OPENING' || createForm.type === 'CLOSING') {
         baseData.inviteeIds = inviteeIds;
         baseData.venue = venue;
         baseData.agendas = mrAgendas;
@@ -593,7 +606,7 @@ export default function PlanningMeetingsPage() {
                 min={new Date().toISOString().slice(0, 16)}
               />
             </div>
-            {/* Management Review Meeting Scheduler */}
+            {/* Management Review Meeting Scheduler or Opening/Closing Meeting Scheduler */}
             {createForm.type === 'MANAGEMENT_REVIEW' ? (
               <ManagementReviewMeetingScheduler
                 allUsers={allUsers}
@@ -604,6 +617,32 @@ export default function PlanningMeetingsPage() {
                 setVenue={setVenue}
                 agendas={mrAgendas}
                 setAgendas={setMrAgendas}
+              />
+            ) : createForm.type === 'OPENING' ? (
+              <MeetingInviteScheduler
+                allUsers={allUsers}
+                usersLoading={usersLoading}
+                inviteeIds={inviteeIds}
+                setInviteeIds={setInviteeIds}
+                venue={venue}
+                setVenue={setVenue}
+                agendas={mrAgendas}
+                setAgendas={setMrAgendas}
+                defaultAgendas={openingMeetingAgendas}
+                label="Invitees"
+              />
+            ) : createForm.type === 'CLOSING' ? (
+              <MeetingInviteScheduler
+                allUsers={allUsers}
+                usersLoading={usersLoading}
+                inviteeIds={inviteeIds}
+                setInviteeIds={setInviteeIds}
+                venue={venue}
+                setVenue={setVenue}
+                agendas={mrAgendas}
+                setAgendas={setMrAgendas}
+                defaultAgendas={closingMeetingAgendas}
+                label="Invitees"
               />
             ) : (
               // Notes/Agenda for other meeting types

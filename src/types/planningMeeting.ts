@@ -65,6 +65,7 @@ export interface MeetingAgenda {
   meetingId: string;
   agendaText: string;
   order: number;
+  discussed?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -177,6 +178,7 @@ export interface BatchMeetingUpdate {
   agendaUpdates?: {
     add?: AgendaData[];
     remove?: string[];
+    update?: Array<{ id: string; discussed: boolean }>;
   };
   notesUpdate?: string;
 }

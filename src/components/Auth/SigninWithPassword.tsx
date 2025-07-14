@@ -106,10 +106,7 @@ export default function SigninWithPassword() {
   return (
     <>
       <div className="flex flex-col items-center mb-6">
-        <div className="mb-2">
-          {/* Logo/Brand area */}
-          <img src="/logo.svg" alt="Logo" className="h-12 w-auto mx-auto" />
-        </div>
+      
         <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-1">Welcome back</h2>
         <p className="text-gray-500 dark:text-gray-400 text-sm">Sign in to your account</p>
       </div>

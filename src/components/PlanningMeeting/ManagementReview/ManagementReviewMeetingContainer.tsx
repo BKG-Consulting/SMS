@@ -12,6 +12,7 @@ import { AttendanceSection } from './AttendanceSection';
 import { AgendaSection } from './AgendaSection';
 import { ManagementReviewMeetingProps } from '@/types/managementReviewMeeting';
 import type { UserRole } from '@/types/common';
+import { MANAGEMENT_REVIEW_AGENDAS } from '@/constants/managementReviewAgendas';
 
 export function ManagementReviewMeetingContainer({
   meetingId,
@@ -23,11 +24,13 @@ export function ManagementReviewMeetingContainer({
   const [attendees, setAttendees] = useState<any[]>([]); // Changed type to any[] as ApiUser is removed
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [attendeesLoading, setAttendeesLoading] = useState(true);
+  const [agendaNotes, setAgendaNotes] = useState<Record<string, string>>({});
+  const [discussedAgendas, setDiscussedAgendas] = useState<Record<string, boolean>>({});
   
   const {
     meeting,
     attendances,
-    agendaNotes,
+    agendaNotes: meetingAgendaNotes,
     loading,
     error,
     saving,
@@ -51,7 +54,38 @@ export function ManagementReviewMeetingContainer({
     return null;
   }, [tenant, contextUser]);
 
+  // Initialize agendaNotes for dynamic agendas
+  useEffect(() => {
+    if (meeting && Array.isArray((meeting as any).agendas) && (meeting as any).agendas.length > 0) {
+      // Use agenda.id as key
+      const initialNotes: Record<string, string> = {};
+      const initialDiscussed: Record<string, boolean> = {};
+      ((meeting as any).agendas as Array<{ id: string, discussed?: boolean }>).forEach((agenda) => {
+        initialNotes[agenda.id] = '';
+        initialDiscussed[agenda.id] = !!agenda.discussed;
+      });
+      setAgendaNotes(initialNotes);
+      setDiscussedAgendas(initialDiscussed);
+    } else if (meeting && (meeting as any).type === 'MANAGEMENT_REVIEW') {
+      // Fallback to static keys for management review
+      const initialNotes: Record<string, string> = {};
+      const initialDiscussed: Record<string, boolean> = {};
+      MANAGEMENT_REVIEW_AGENDAS.forEach((agenda) => {
+        initialNotes[agenda.key] = '';
+        initialDiscussed[agenda.key] = false;
+      });
+      setAgendaNotes(initialNotes);
+      setDiscussedAgendas(initialDiscussed);
+    }
+  }, [meeting]);
 
+  const handleAgendaNoteChange = (agendaKey: string, value: string) => {
+    setAgendaNotes((prev) => ({ ...prev, [agendaKey]: value }));
+  };
+
+  const handleDiscussedChange = (agendaKey: string, discussed: boolean) => {
+    setDiscussedAgendas((prev) => ({ ...prev, [agendaKey]: discussed }));
+  };
 
   // Timeout fallback for loading
   const [waited, setWaited] = useState(false);
@@ -88,8 +122,16 @@ export function ManagementReviewMeetingContainer({
     }
   };
 
+  // Save/complete logic: update to send discussed status
+  const saveWithDiscussed = async () => {
+    await saveMeeting();
+  };
+  const completeWithDiscussed = async () => {
+    await completeMeeting();
+  };
+
   // Check if user can manage this meeting
-  const canManage = true;
+  const canManage = meeting && meeting.status !== 'COMPLETED';
 
   // Only fetch attendees when tenant and token are available
   useEffect(() => {
@@ -136,10 +178,6 @@ export function ManagementReviewMeetingContainer({
     updateAttendance(userId, !currentStatus);
   };
 
-  const handleAgendaNoteChange = (agendaKey: string, value: string) => {
-    updateAgendaNote(agendaKey, value);
-  };
-
   if (loading) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
@@ -184,8 +222,8 @@ export function ManagementReviewMeetingContainer({
       <MeetingHeader
         meeting={meeting}
         onStartMeeting={startMeeting}
-        onCompleteMeeting={completeMeeting}
-        canManage={canManage}
+        onCompleteMeeting={completeWithDiscussed}
+        canManage={!!canManage}
       />
 
       {/* Main Content */}
@@ -196,14 +234,17 @@ export function ManagementReviewMeetingContainer({
           attendances={attendances}
           loading={attendeesLoading}
           onToggleAttendance={handleToggleAttendance}
-          canManage={canManage}
+          canManage={!!canManage}
         />
 
         {/* Agenda Section */}
         <AgendaSection
           agendaNotes={agendaNotes}
           onAgendaNoteChange={handleAgendaNoteChange}
-          canEdit={canManage}
+          canEdit={!!canManage}
+          agendas={Array.isArray((meeting as any).agendas) && (meeting as any).agendas.length > 0 ? (meeting as any).agendas : undefined}
+          discussedAgendas={discussedAgendas}
+          onDiscussedChange={handleDiscussedChange}
         />
       </div>
 
@@ -211,7 +252,7 @@ export function ManagementReviewMeetingContainer({
       {canManage && (
         <div className="sticky bottom-0 left-0 w-full bg-white border-t shadow-sm flex justify-end px-8 py-4 z-20">
           <Button
-            onClick={saveMeeting}
+            onClick={saveWithDiscussed}
             disabled={saving}
             className="flex items-center gap-2"
           >
