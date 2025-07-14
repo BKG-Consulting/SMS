@@ -1,7 +1,7 @@
 import { buildApiUrl } from "../config/api";
 
 export async function createFinding(auditId: string, data: any, token: string) {
-  const res = await fetch(buildApiUrl(`/findings/audits/${auditId}/findings`), {
+  const res = await fetch(buildApiUrl(`/api/findings/audits/${auditId}/findings`), {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -14,7 +14,7 @@ export async function createFinding(auditId: string, data: any, token: string) {
 }
 
 export async function getFindingsByAudit(auditId: string, token: string) {
-  const res = await fetch(buildApiUrl(`/findings/audits/${auditId}/findings`), {
+  const res = await fetch(buildApiUrl(`/api/findings/audits/${auditId}/findings`), {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!res.ok) throw new Error((await res.json()).message || 'Failed to fetch findings');
@@ -22,7 +22,7 @@ export async function getFindingsByAudit(auditId: string, token: string) {
 }
 
 export async function getFindingById(findingId: string, token: string) {
-  const res = await fetch(buildApiUrl(`/findings/findings/${findingId}`), {
+  const res = await fetch(buildApiUrl(`/api/findings/findings/${findingId}`), {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!res.ok) throw new Error((await res.json()).message || 'Failed to fetch finding');
@@ -30,7 +30,7 @@ export async function getFindingById(findingId: string, token: string) {
 }
 
 export async function updateFinding(findingId: string, data: any, token: string) {
-  const res = await fetch(buildApiUrl(`/findings/findings/${findingId}`), {
+  const res = await fetch(buildApiUrl(`/api/findings/findings/${findingId}`), {
     method: 'PUT',
     headers: {
       'Content-Type': 'application/json',
@@ -43,7 +43,7 @@ export async function updateFinding(findingId: string, data: any, token: string)
 }
 
 export async function deleteFinding(findingId: string, token: string) {
-  const res = await fetch(buildApiUrl(`/findings/findings/${findingId}`), {
+  const res = await fetch(buildApiUrl(`/api/findings/findings/${findingId}`), {
     method: 'DELETE',
     headers: { Authorization: `Bearer ${token}` },
   });
@@ -52,7 +52,7 @@ export async function deleteFinding(findingId: string, token: string) {
 }
 
 export async function commitFindings(auditId: string, token: string, department?: string) {
-  const res = await fetch(buildApiUrl(`/findings/audits/${auditId}/commit`), {
+  const res = await fetch(buildApiUrl(`/api/findings/audits/${auditId}/commit`), {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -65,7 +65,7 @@ export async function commitFindings(auditId: string, token: string, department?
 }
 
 export async function hodReviewFinding(findingId: string, status: 'ACCEPTED' | 'REFUSED', hodFeedback: string | undefined, token: string) {
-  const res = await fetch(buildApiUrl(`/findings/findings/${findingId}/hod-review`), {
+  const res = await fetch(buildApiUrl(`/api/findings/findings/${findingId}/hod-review`), {
     method: 'PUT',
     headers: {
       'Content-Type': 'application/json',
@@ -78,7 +78,7 @@ export async function hodReviewFinding(findingId: string, status: 'ACCEPTED' | '
 }
 
 export async function finishFindingsReview(auditId: string, department: string, token: string) {
-  const res = await fetch(buildApiUrl('/findings/finish-review'), {
+  const res = await fetch(buildApiUrl('/api/findings/finish-review'), {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -91,7 +91,7 @@ export async function finishFindingsReview(auditId: string, department: string, 
 }
 
 export async function updateFindingCategory(findingId: string, category: string, token: string) {
-  const res = await fetch(buildApiUrl(`/findings/findings/${findingId}`), {
+  const res = await fetch(buildApiUrl(`/api/findings/findings/${findingId}`), {
     method: 'PUT',
     headers: {
       'Content-Type': 'application/json',
@@ -104,7 +104,7 @@ export async function updateFindingCategory(findingId: string, category: string,
 }
 
 export async function finishCategorization(auditId: string, department: string, token: string) {
-  const res = await fetch(buildApiUrl('/findings/finish-categorization'), {
+  const res = await fetch(buildApiUrl('/api/findings/finish-categorization'), {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -123,7 +123,7 @@ export async function getGlobalFindings(filters: Record<string, any>, token: str
       params.append(key, value);
     }
   });
-  const res = await fetch(buildApiUrl(`/findings/global?${params.toString()}`), {
+  const res = await fetch(buildApiUrl(`/api/findings/global?${params.toString()}`), {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!res.ok) throw new Error((await res.json()).message || 'Failed to fetch global findings');
@@ -138,7 +138,7 @@ export async function getNonConformities(token: string, filters: Record<string, 
     }
   });
   
-  const res = await fetch(buildApiUrl(`/findings/non-conformities?${params.toString()}`), {
+  const res = await fetch(buildApiUrl(`/api/findings/non-conformities?${params.toString()}`), {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!res.ok) throw new Error((await res.json()).message || 'Failed to fetch non-conformities');
@@ -146,7 +146,7 @@ export async function getNonConformities(token: string, filters: Record<string, 
   return data;
 }
 export async function getNonConformityById(id: string, token: string) {
-  const res = await fetch(buildApiUrl(`/findings/non-conformities/${id}`), {
+  const res = await fetch(buildApiUrl(`/api/findings/non-conformities/${id}`), {
     headers: { Authorization: `Bearer ${token}` }
   });
   if (!res.ok) throw new Error('Failed to fetch non-conformity');
