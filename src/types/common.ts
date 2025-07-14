@@ -1,6 +1,7 @@
 // Common types used throughout the application
 // This file centralizes type definitions to reduce 'any' usage and improve type safety
 
+import type { Finding } from './audit';
 // ===== USER & AUTHENTICATION TYPES =====
 export interface User {
   id: string;
@@ -177,24 +178,6 @@ export interface MeetingAgenda {
 }
 
 // ===== FINDING & NON-CONFORMITY TYPES =====
-export interface Finding {
-  id: string;
-  auditId: string;
-  title: string;
-  description?: string;
-  criteria: string;
-  department: string;
-  status: 'PENDING' | 'ACCEPTED' | 'REFUSED';
-  reviewed: boolean;
-  category?: string;
-  categorizationFinished?: boolean;
-  hodFeedback?: string;
-  attachments?: string[];
-  createdAt: string;
-  updatedAt: string;
-  audit?: Audit;
-}
-
 export interface NonConformity {
   id: string;
   auditPlanId: string;

@@ -148,40 +148,7 @@ export default function AuditAssignmentsTable({
                       <ClipboardList className="h-4 w-4" />
                     </Button>
                     {/* New Findings action */}
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        setCurrentAudit({
-                          id: assignment.auditId,
-                          auditNo: Number(assignment.auditNo),
-                          type: assignment.type,
-                          objectives: [],
-                          scope: assignment.scope || [],
-                          criteria: [],
-                          methods: [],
-                          status: (['DRAFT','OPEN','IN_PROGRESS','COMPLETED','CANCELLED'].includes(assignment.status) ? assignment.status : 'DRAFT') as Audit['status'],
-                          auditProgramId: assignment.programId,
-                          teamMembers: safeConvertTeamMembers(assignment.teamMembers).map(tm => ({
-                            ...tm,
-                            status: (tm.status ?? 'PENDING') as 'PENDING' | 'ACCEPTED' | 'DECLINED',
-                            appointedAt: tm.appointedAt ? tm.appointedAt : '',
-                          })),
-                          auditProgram: {
-                            id: assignment.programId,
-                            title: assignment.programTitle,
-                            status: assignment.programStatus,
-                          },
-                          createdAt: '', // Placeholder, update if you have real value
-                          updatedAt: '', // Placeholder, update if you have real value
-                        });
-                        router.push(`/auditors/findings?auditId=${assignment.auditId}`);
-                      }}
-                      title="Manage Findings"
-                    >
-                      <span className="inline-block w-4 h-4 mr-1 align-middle">🔍</span>
-                      Findings
-                    </Button>
+                    {/* Removed: Findings button, as findings are handled elsewhere */}
                     {/* Quick Schedule Meeting for Team Leaders */}
                     {assignment.role === 'TEAM_LEADER' && accessToken && (
                       <QuickScheduleMeeting

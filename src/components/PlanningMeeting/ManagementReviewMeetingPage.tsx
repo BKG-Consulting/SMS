@@ -78,20 +78,26 @@ export default function ManagementReviewMeetingPage({ meetingId }: ManagementRev
 
   useEffect(() => {
     if (meeting) {
-      setAttendees(meeting.attendances?.map((a: any) => a.user) || []);
-      setAttendance(
-        Object.fromEntries(
-          (meeting.attendances || []).map((a: any) => [a.userId, a.present])
-        )
-      );
-      setAgendaNotes(
-        Object.fromEntries(
-          (meeting.agendas || []).map((agenda: any, idx: number) => [
-            MRM_AGENDAS[idx]?.key || `agenda${idx + 1}`,
-            agenda.agendaText || ''
-          ])
-        )
-      );
+      // Only update attendees from meeting if there are actual attendance records
+      if (meeting.attendances && meeting.attendances.length > 0) {
+        setAttendees(meeting.attendances.map((a: any) => a.user));
+        setAttendance(
+          Object.fromEntries(
+            meeting.attendances.map((a: any) => [a.userId, a.present])
+          )
+        );
+      }
+      // Always update agenda notes if available
+      if (meeting.agendas && meeting.agendas.length > 0) {
+        setAgendaNotes(
+          Object.fromEntries(
+            meeting.agendas.map((agenda: any, idx: number) => [
+              MRM_AGENDAS[idx]?.key || `agenda${idx + 1}`,
+              agenda.agendaText || ''
+            ])
+          )
+        );
+      }
     }
     // No return value
   }, [meeting]);

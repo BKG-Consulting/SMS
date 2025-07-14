@@ -262,7 +262,7 @@ export interface Finding {
   finding?: string; // Mapped from title/description
   criteria: string;
   department: string;
-  status: 'PENDING' | 'ACCEPTED' | 'REFUSED';
+  status: 'PENDING' | 'UNDER_REVIEW' | 'ACCEPTED' | 'REFUSED';
   reviewed: boolean;
   category?: FindingCategory;
   categorizationFinished?: boolean;
@@ -270,4 +270,5 @@ export interface Finding {
   attachments?: string[];
   createdAt: string;
   updatedAt: string;
+  createdById: string;
 }

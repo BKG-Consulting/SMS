@@ -105,6 +105,8 @@ const FindingsPage = () => {
           .map((f: any) => ({
             ...f,
             finding: f.title || f.description || '',
+            // Ensure status is typed as string (not just 'ACCEPTED' | 'REFUSED')
+            status: f.status as 'PENDING' | 'UNDER_REVIEW' | 'ACCEPTED' | 'REFUSED',
           }));
         setFindings(filtered);
       })
@@ -112,14 +114,62 @@ const FindingsPage = () => {
       .finally(() => setLoading(false));
   }, [auditId, selectedDept, accessToken, audit]);
 
-  // Detect if user is HOD for selected department
+  // Auto-select audit and department from query params on first load
+  useEffect(() => {
+    const auditIdParam = searchParams.get('auditId');
+    const deptParam = searchParams.get('department');
+    if (auditIdParam && (!auditId || auditId !== auditIdParam) && accessToken) {
+      setCurrentAudit(null); // Clear current audit to force re-fetch
+      getAuditById(auditIdParam, accessToken).then(res => setCurrentAudit(res.audit));
+    }
+    if (deptParam && (!selectedDept || selectedDept !== deptParam)) {
+      setSelectedDept(deptParam);
+    }
+  }, [searchParams, auditId, selectedDept, setCurrentAudit]);
+
+  // Auto-open categorization modal if all findings reviewed and not finished, and user is creator of any finding in dept
+  useEffect(() => {
+    if (!selectedDept || !auditId || !user) return;
+    const findingsForDept = findings.filter(f => f.department === selectedDept);
+    const allReviewed = findingsForDept.length > 0 && findingsForDept.every(f => f.reviewed);
+    const categorizationFinished = findingsForDept[0]?.categorizationFinished;
+    const isCreator = findingsForDept.some(f => f.createdById === user.id);
+    if (allReviewed && !categorizationFinished && !categorizeOpen && isCreator) {
+      setCategorizeOpen(true);
+    }
+    // Debug logs
+    if (typeof window !== 'undefined') {
+      // eslint-disable-next-line no-console
+      console.log('[FindingsPage] selectedAuditId:', auditId, 'selectedDept:', selectedDept, {
+        findingsForDept,
+        allReviewed,
+        categorizationFinished,
+        categorizeOpen,
+        isCreator
+      });
+    }
+  }, [selectedDept, auditId, findings, categorizeOpen, user]);
+
+  // Robust HOD detection: case-insensitive, trimmed comparison
   const isHOD = useMemo(() => {
-    return (
-      user?.roles?.some((r: any) => r.name === 'HOD') &&
-      user?.department?.hodId === user?.id &&
-      user?.department?.name === selectedDept
-    );
+    const userDeptName = user?.department?.name?.trim().toLowerCase();
+    const selectedDeptName = selectedDept?.trim().toLowerCase();
+    const isHodRole = user?.roles?.some((r: any) => r.name === 'HOD');
+    const isHodId = user?.department?.hodId === user?.id;
+    const match = userDeptName && selectedDeptName && userDeptName === selectedDeptName;
+    return isHodRole && isHodId && match;
   }, [user, selectedDept]);
+
+  // Debug logs for diagnosis
+  useEffect(() => {
+    // Only log in browser
+    if (typeof window !== 'undefined') {
+      console.log('user', user);
+      console.log('selectedDept', selectedDept);
+      console.log('isHOD', isHOD);
+      console.log('findings', findings);
+    }
+  }, [user, selectedDept, isHOD, findings]);
 
   // Lock department selector for HOD
   useEffect(() => {
@@ -290,6 +340,29 @@ const FindingsPage = () => {
 
   useFindingsRealtime(auditId);
 
+  const isCreator = findings.some(f => f.department === selectedDept && f.createdById === user?.id);
+
+  // Add debug logs before return
+  if (typeof window !== 'undefined') {
+    // eslint-disable-next-line no-console
+    console.log('[FindingsPage Debug]', {
+      isCreator,
+      allReviewed,
+      allCategorized,
+      categorizeOpen,
+      isHOD,
+      selectedDept,
+      user,
+      findings: findings.map(f => ({
+        id: f.id,
+        department: f.department,
+        createdById: f.createdById,
+        status: f.status,
+        category: f.category
+      }))
+    });
+  }
+
   return (
     <div className="max-w-5xl mx-auto py-8 px-4">
       {/* Header: Audit context */}
@@ -379,7 +452,7 @@ const FindingsPage = () => {
                     <td className="px-3 py-2">{f.category || '-'}</td>
                     <td className="px-3 py-2 flex gap-2">
                       {/* HOD Review Actions */}
-                      {isHOD && f.status === 'PENDING' && (
+                      {isHOD && (f.status === 'PENDING' || f.status === 'UNDER_REVIEW') && (
                         <>
                           <button
                             className="px-2 py-1 rounded bg-green-600 text-white hover:bg-green-700 disabled:opacity-60"
@@ -535,7 +608,7 @@ const FindingsPage = () => {
         </div>
       )}
       {/* Categorize Findings Button */}
-      {allReviewed && !allCategorized && !categorizeOpen && isTeamLeader && !isHOD && (
+      {allReviewed && !allCategorized && !categorizeOpen && isCreator && !isHOD && (
         <div className="flex flex-col items-end mt-6">
           <button
             className="bg-indigo-700 text-white px-4 py-2 rounded hover:bg-indigo-800 transition disabled:opacity-60"

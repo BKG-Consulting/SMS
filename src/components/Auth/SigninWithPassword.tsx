@@ -4,6 +4,7 @@ import React, { useState, ChangeEvent, FormEvent } from "react";
 import { useAuth } from "@/context/auth-context";
 import { motion } from "framer-motion";
 import AccountLockoutModal from "./AccountLockoutModal";
+import RateLimitModal from "./RateLimitModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -27,6 +28,8 @@ export default function SigninWithPassword() {
   const [error, setError] = useState<string | null>(null);
   const [showLockoutModal, setShowLockoutModal] = useState(false);
   const [lockoutRemainingSeconds, setLockoutRemainingSeconds] = useState(0);
+  const [showRateLimitModal, setShowRateLimitModal] = useState(false);
+  const [rateLimitSeconds, setRateLimitSeconds] = useState(0);
   const [showPassword, setShowPassword] = useState(false);
   const { login, loading: authLoading } = useAuth();
 
@@ -73,21 +76,30 @@ export default function SigninWithPassword() {
           message = (err as any).message || message;
         }
       }
-      
       // Handle account lockout scenarios
       if (message.includes("Account temporarily locked")) {
         const match = message.match(/(\d+) minutes/);
         if (match) {
           const minutes = parseInt(match[1]);
           setLockoutRemainingSeconds(minutes * 60);
-          setShowLockoutModal(true);
+        } else {
+          setLockoutRemainingSeconds(15 * 60); // fallback
         }
+        setShowLockoutModal(true);
+        setError(null);
       } else if (message.includes("Too many login attempts from this IP")) {
-        message = "Too many login attempts from this IP address. Please try again later.";
+        // Try to extract seconds if present, else default to 15 minutes
+        const match = message.match(/in (\d+) (seconds|minutes)/);
+        let seconds = 15 * 60;
+        if (match) {
+          seconds = match[2] === 'minutes' ? parseInt(match[1]) * 60 : parseInt(match[1]);
+        }
+        setRateLimitSeconds(seconds);
+        setShowRateLimitModal(true);
+        setError(null);
+      } else {
+        setError(message);
       }
-      
-      console.log("Signin error:", { message, email: data.email });
-      setError(message);
     } finally {
       setIsSubmitting(false);
     }
@@ -190,7 +202,7 @@ export default function SigninWithPassword() {
             Forgot Password?
           </Link>
         </div>
-        {error && (
+        {error && !showLockoutModal && !showRateLimitModal && (
           <Alert variant="destructive" className="text-sm">
             <AlertTitle>Error</AlertTitle>
             <AlertDescription>{error}</AlertDescription>
@@ -217,6 +229,11 @@ export default function SigninWithPassword() {
         remainingSeconds={lockoutRemainingSeconds}
         onClose={handleCloseLockoutModal}
         onRetry={handleRetryLogin}
+      />
+      <RateLimitModal
+        isOpen={showRateLimitModal}
+        seconds={rateLimitSeconds}
+        onClose={() => setShowRateLimitModal(false)}
       />
     </>
   );

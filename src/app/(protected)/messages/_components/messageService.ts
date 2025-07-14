@@ -37,7 +37,7 @@ class MessageService {
 
   async listMessages(folder: string = 'inbox', limit: number = 20): Promise<Message[]> {
     try {
-      const response = await fetch(`${API_BASE_URL}/messages?folder=${folder}&limit=${limit}`, {
+      const response = await fetch(`${API_BASE_URL}/api/messages?folder=${folder}&limit=${limit}`, {
         headers: this.getAuthHeaders(),
       });
 
@@ -80,7 +80,7 @@ class MessageService {
         formData.append('attachments', file);
       });
 
-      const response = await fetch(`${API_BASE_URL}/messages`, {
+      const response = await fetch(`${API_BASE_URL}/api/messages`, {
         method: 'POST',
         headers: {
           'Authorization': this.getAuthHeaders().Authorization,
@@ -103,7 +103,7 @@ class MessageService {
 
   async markAsRead(messageId: string): Promise<void> {
     try {
-      const response = await fetch(`${API_BASE_URL}/messages/${messageId}/read`, {
+      const response = await fetch(`${API_BASE_URL}/api/messages/${messageId}/read`, {
         method: 'PATCH',
         headers: this.getAuthHeaders(),
       });
@@ -119,7 +119,7 @@ class MessageService {
 
   async starMessage(messageId: string): Promise<void> {
     try {
-      const response = await fetch(`${API_BASE_URL}/messages/${messageId}/star`, {
+      const response = await fetch(`${API_BASE_URL}/api/messages/${messageId}/star`, {
         method: 'PATCH',
         headers: this.getAuthHeaders(),
       });
@@ -135,7 +135,7 @@ class MessageService {
 
   async archiveMessage(messageId: string): Promise<void> {
     try {
-      const response = await fetch(`${API_BASE_URL}/messages/${messageId}/archive`, {
+      const response = await fetch(`${API_BASE_URL}/api/messages/${messageId}/archive`, {
         method: 'PATCH',
         headers: this.getAuthHeaders(),
       });
@@ -151,7 +151,7 @@ class MessageService {
 
   async deleteMessage(messageId: string): Promise<void> {
     try {
-      const response = await fetch(`${API_BASE_URL}/messages/${messageId}`, {
+      const response = await fetch(`${API_BASE_URL}/api/messages/${messageId}`, {
         method: 'DELETE',
         headers: this.getAuthHeaders(),
       });

@@ -446,7 +446,7 @@ export default function FindingsSection({ assignedAudits = [] }: FindingsSection
                       } else if (allReviewed) {
                         status = 'Reviewed';
                         canCategorize = true;
-                        readOnly = true;
+                        readOnly = false; // Allow categorization after review
                       } else if (f.status === 'UNDER_REVIEW' || f.status === 'ACCEPTED' || f.status === 'REFUSED') {
                         status = f.status === 'UNDER_REVIEW' ? 'Under Review' : (f.status === 'ACCEPTED' ? 'Accepted' : 'Refused');
                         readOnly = true;
@@ -458,6 +458,18 @@ export default function FindingsSection({ assignedAudits = [] }: FindingsSection
                         status = 'Draft';
                         canAdd = true;
                       }
+                    }
+
+                    // Debug log for categorization state
+                    if (typeof window !== 'undefined') {
+                      // eslint-disable-next-line no-console
+                      console.log('[FindingsSection] Dept:', dept, {
+                        findingsForDept,
+                        allReviewed: findingsForDept.length > 0 && findingsForDept.every(ff => ff.reviewed),
+                        categorizationFinished: findingsForDept[0]?.categorizationFinished,
+                        canCategorize,
+                        readOnly
+                      });
                     }
                     
                     const statusColor =
