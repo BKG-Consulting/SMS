@@ -1,13 +1,10 @@
 "use client";
 
-"use client";
-
 import { useParams } from 'next/navigation';
 import dynamic from 'next/dynamic';
 
-// Dynamically import the container component to avoid SSR issues with tiptap
-const ManagementReviewMeetingContainer = dynamic(
-  () => import('@/components/PlanningMeeting/ManagementReview/ManagementReviewMeetingContainer').then(mod => ({ default: mod.ManagementReviewMeetingContainer })),
+const ManagementReviewMeetingPage = dynamic(
+  () => import('@/components/PlanningMeeting/ManagementReviewMeetingPage'),
   { ssr: false }
 );
 
@@ -18,10 +15,6 @@ export default function ManagementReviewMeetingRoutePage() {
   const meetingId = params?.meetingId as string;
 
   return (
-    <ManagementReviewMeetingContainer
-      meetingId={meetingId}
-      programId={programId}
-      auditId={auditId}
-    />
+    <ManagementReviewMeetingPage meetingId={meetingId} />
   );
 } 

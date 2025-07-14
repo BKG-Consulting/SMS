@@ -1,12 +1,17 @@
 "use client";
 
 import React, { useEffect, useState } from 'react';
-import { userService, User as ApiUser } from '@/api/userService';
-import { Loader2, Users, FileText, Calendar, Clock, Save } from 'lucide-react';
+import { fetchUsers } from '@/api/tenantService';
+import { useAuth } from '@/context/auth-context';
+import { useTenantsStore } from '@/store/tenantsStore';
+import { Loader2, Users, FileText, Calendar, Clock, Save, ArrowLeft } from 'lucide-react';
 import RichTextEditor from './RichTextEditor';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
+import { planningMeetingService } from '@/api/planningMeetingService';
+import { usePlanningMeetingStore } from '@/store/planningMeetingStore';
+import { useRouter } from 'next/navigation';
 
 const MRM_AGENDAS = [
   { key: 'min1', label: 'MIN 1: PRELIMINARIES' },
@@ -19,8 +24,12 @@ const MRM_AGENDAS = [
   { key: 'min10', label: 'MIN 10: AOB' },
 ];
 
-export default function ManagementReviewMeetingPage() {
-  const [attendees, setAttendees] = useState<ApiUser[]>([]);
+interface ManagementReviewMeetingPageProps {
+  meetingId: string;
+}
+
+export default function ManagementReviewMeetingPage({ meetingId }: ManagementReviewMeetingPageProps) {
+  const [attendees, setAttendees] = useState<any[]>([]);
   const [attendance, setAttendance] = useState<Record<string, boolean>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -29,22 +38,63 @@ export default function ManagementReviewMeetingPage() {
     Object.fromEntries(MRM_AGENDAS.map(a => [a.key, '']))
   );
 
+  const { user, token } = useAuth();
+  const tenant = useTenantsStore(state => state.currentInstitution);
+  const [meeting, setMeeting] = useState<any>(null);
   useEffect(() => {
-    setLoading(true);
-    userService.getUsers()
-      .then((resp) => {
-        // Filter: user must have at least one role that is not 'USER'
-        const eligible = resp.data.users.filter(
-          (user) =>
+    if (meetingId) {
+      setLoading(true);
+      planningMeetingService.getPlanningMeetingFullDetails(meetingId)
+        .then(resp => {
+          setMeeting(resp.meeting);
+        })
+        .finally(() => setLoading(false));
+    }
+  }, [meetingId]);
+
+  // Fallback: get tenantId from user if not in store
+  const tenantId = tenant?.id || user?.tenantId;
+  const router = useRouter();
+
+  useEffect(() => {
+    async function fetchTenantUsers() {
+      if (!tenantId || !token) return;
+      setLoading(true);
+      try {
+        const resp = await fetchUsers(tenantId, token);
+        const eligible = resp.users.filter(
+          (user: any) =>
             user.roles &&
-            user.roles.some((role) => role.name && role.name.toUpperCase() !== 'USER')
+            user.roles.some((role: any) => role && (role.name || role).toUpperCase() !== 'USER')
         );
         setAttendees(eligible);
-        // Default all to absent
-        setAttendance(Object.fromEntries(eligible.map(u => [u.id, false])));
-      })
-      .finally(() => setLoading(false));
-  }, []);
+        setAttendance(Object.fromEntries(eligible.map((u: any) => [u.id, false])));
+      } finally {
+        setLoading(false);
+      }
+    }
+    fetchTenantUsers();
+  }, [tenantId, token]);
+
+  useEffect(() => {
+    if (meeting) {
+      setAttendees(meeting.attendances?.map((a: any) => a.user) || []);
+      setAttendance(
+        Object.fromEntries(
+          (meeting.attendances || []).map((a: any) => [a.userId, a.present])
+        )
+      );
+      setAgendaNotes(
+        Object.fromEntries(
+          (meeting.agendas || []).map((agenda: any, idx: number) => [
+            MRM_AGENDAS[idx]?.key || `agenda${idx + 1}`,
+            agenda.agendaText || ''
+          ])
+        )
+      );
+    }
+    // No return value
+  }, [meeting]);
 
   const toggleAttendance = (userId: string) => {
     setAttendance((prev) => ({ ...prev, [userId]: !prev[userId] }));
@@ -57,25 +107,66 @@ export default function ManagementReviewMeetingPage() {
 
   const handleSave = async () => {
     setSaving(true);
-    // Simulate save operation
-    await new Promise(resolve => setTimeout(resolve, 1000));
-    setSaving(false);
-    // TODO: Implement actual save logic
+    try {
+      // Build agendaUpdates.add from agendaNotes state
+      const agendaUpdates = {
+        add: Object.entries(agendaNotes).map(([key, value], idx) => ({
+          agendaText: value,
+          order: idx + 1,
+        })),
+      };
+      const response = await planningMeetingService.batchUpdateMeeting({ meetingId, agendaUpdates, notesUpdate: '' });
+      let updatedMeeting = response.result.meeting;
+      // Mark meeting as complete
+      const completeResp = await planningMeetingService.completePlanningMeeting(meetingId);
+      updatedMeeting = completeResp.meeting;
+      // updateMeeting(updatedMeeting); // Zustand global update - REMOVED
+      // Update local attendees and attendance state
+      if (updatedMeeting.attendances) {
+        setAttendees(updatedMeeting.attendances.map((a: any) => a.user));
+        setAttendance(Object.fromEntries(updatedMeeting.attendances.map((a: any) => [a.userId, a.present])));
+      }
+      alert('Meeting saved and marked as complete!');
+    } catch (e) {
+      alert('Failed to save meeting.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const presentCount = Object.values(attendance).filter(Boolean).length;
   const totalCount = attendees.length;
+
+  if (!meeting) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <Loader2 className="h-8 w-8 animate-spin text-blue-500 mx-auto mb-4" />
+          <p className="text-gray-600">Loading meeting...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 flex flex-col">
       {/* Header */}
       <div className="bg-white shadow-sm px-8 py-6 border-b border-gray-200">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between">
+        <div className="flex items-center gap-4 mb-2">
+          <button
+            onClick={() => router.push('/auditors/planning-meetings')}
+            className="p-2 rounded-full hover:bg-gray-100 transition-colors border border-gray-200"
+            aria-label="Back to meetings"
+          >
+            <ArrowLeft className="h-5 w-5 text-gray-700" />
+          </button>
+          <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
+            <FileText className="h-6 w-6 text-[#00A79D]" />
+            Management Review Meeting
+          </h1>
+        </div>
         <div>
-            <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-              <FileText className="h-6 w-6 text-[#00A79D]" />
-              Management Review Meeting
-            </h1>
             <div className="flex items-center gap-4 mt-2 text-sm text-gray-600">
               <div className="flex items-center gap-1">
                 <Calendar className="h-4 w-4 text-[#EF8201]" />
@@ -93,24 +184,26 @@ export default function ManagementReviewMeetingPage() {
             </div>
         </div>
         <div className="mt-4 md:mt-0">
-            <Button 
-              onClick={handleSave}
-              disabled={saving}
-              className="bg-[#00A79D] hover:bg-[#00A79D]/90 text-white border-0 shadow-sm"
-            >
-              {saving ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Saving...
-                </>
-              ) : (
-                <>
-                  <Save className="mr-2 h-4 w-4" />
-                  Save Meeting
-                </>
-              )}
-            </Button>
-          </div>
+            {meeting.status !== 'COMPLETED' && (
+              <Button 
+                onClick={handleSave}
+                disabled={saving}
+                className="bg-[#00A79D] hover:bg-[#00A79D]/90 text-white border-0 shadow-sm"
+              >
+                {saving ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Saving...
+                  </>
+                ) : (
+                  <>
+                    <Save className="mr-2 h-4 w-4" />
+                    Save Meeting
+                  </>
+                )}
+              </Button>
+            )}
+        </div>
         </div>
       </div>
 
@@ -141,13 +234,13 @@ export default function ManagementReviewMeetingPage() {
                     <span className="font-medium text-gray-800">{att.firstName} {att.lastName}</span>
                     {att.roles && att.roles.length > 0 && (
                         <div className="flex flex-wrap gap-1 mt-1">
-                          {att.roles.map((role, idx) => (
+                          {att.roles.map((role: any, idx: number) => (
                             <span 
                               key={idx} 
                               className="text-xs px-2 py-0.5 rounded-full bg-[#EF8201]/10 text-[#EF8201]"
                             >
                               {role.name}
-                      </span>
+                            </span>
                           ))}
                         </div>
                     )}
@@ -155,15 +248,16 @@ export default function ManagementReviewMeetingPage() {
                     <Button
                       variant="ghost"
                       size="sm"
-                    onClick={() => toggleAttendance(att.id)}
+                      onClick={() => toggleAttendance(att.id)}
                       className={cn(
                         "ml-2 transition-all duration-200",
                         attendance[att.id] 
                           ? "bg-[#00A79D]/10 text-[#00A79D] hover:bg-[#00A79D]/15 border-[#00A79D]/20" 
                           : "bg-gray-100 text-gray-500 hover:bg-gray-200"
                       )}
-                  >
-                    {attendance[att.id] ? 'Present' : 'Absent'}
+                      disabled={meeting.status === 'COMPLETED'}
+                    >
+                      {attendance[att.id] ? 'Present' : 'Absent'}
                     </Button>
                   </div>
               ))}
@@ -194,11 +288,12 @@ export default function ManagementReviewMeetingPage() {
               <RichTextEditor
                 value={agendaNotes[agenda.key]}
                 onChange={val => handleAgendaNoteChange(agenda.key, val)}
-                    placeholder={`Enter detailed notes for ${agenda.label.toLowerCase()}...`}
-                    variant="full"
-                    minHeight="200px"
-                    showToolbar={true}
-                  />
+                placeholder={`Enter detailed notes for ${agenda.label.toLowerCase()}...`}
+                variant="full"
+                minHeight="200px"
+                showToolbar={true}
+                editable={meeting.status !== 'COMPLETED'}
+              />
                 </div>
             </div>
           ))}
@@ -207,26 +302,28 @@ export default function ManagementReviewMeetingPage() {
       </div>
 
       {/* Sticky Save Button */}
-      <div className="sticky bottom-0 left-0 w-full bg-white border-t border-gray-200 shadow-lg flex justify-end px-8 py-4 z-20">
-        <Button 
-          onClick={handleSave}
-          disabled={saving}
-          size="lg"
-          className="bg-[#00A79D] hover:bg-[#00A79D]/90 text-white border-0 shadow-md"
-        >
-          {saving ? (
-            <>
-              <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-              Saving Meeting...
-            </>
-          ) : (
-            <>
-              <Save className="mr-2 h-5 w-5" />
-              Save Meeting
-            </>
-          )}
-        </Button>
-      </div>
+      {meeting.status !== 'COMPLETED' && (
+        <div className="sticky bottom-0 left-0 w-full bg-white border-t border-gray-200 shadow-lg flex justify-end px-8 py-4 z-20">
+          <Button 
+            onClick={handleSave}
+            disabled={saving}
+            size="lg"
+            className="bg-[#00A79D] hover:bg-[#00A79D]/90 text-white border-0 shadow-md"
+          >
+            {saving ? (
+              <>
+                <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                Saving Meeting...
+              </>
+            ) : (
+              <>
+                <Save className="mr-2 h-5 w-5" />
+                Save Meeting
+              </>
+            )}
+          </Button>
+        </div>
+      )}
     </div>
   );
 } 

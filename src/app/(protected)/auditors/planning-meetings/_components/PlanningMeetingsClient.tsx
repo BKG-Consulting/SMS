@@ -32,6 +32,7 @@ import { useAuthStore } from "@/store/authStore";
 import { useMeetingsStore } from '@/store/meetingsStore';
 import { utcToEatDisplay } from '@/utils/timezoneUtils';
 import { useSearchParams } from 'next/navigation';
+import { fetchAllUsers } from '@/api/auditService';
 
 
 interface PlanningMeeting {
@@ -111,6 +112,56 @@ export default function PlanningMeetingsClient({
     notes: "",
     type: 'PLANNING' as 'PLANNING' | 'OPENING' | 'CLOSING' | 'MANAGEMENT_REVIEW',
   });
+
+  // --- Management Review Meeting Invitation State ---
+  const [inviteeIds, setInviteeIds] = useState<string[]>([]);
+  const [venue, setVenue] = useState("");
+  const [mrAgendas, setMrAgendas] = useState<string[]>([""]);
+  const [allUsers, setAllUsers] = useState<{ id: string; label: string }[]>([]);
+  const [usersLoading, setUsersLoading] = useState(false);
+
+  // --- Management Review Default Agendas ---
+  const DEFAULT_MR_AGENDAS = [
+    "Results of audit",
+    "Customer feedback",
+    "Process performance and product conformity",
+    "Status of preventive and corrective action",
+    "Follow up actions from previous management review meetings",
+    "Changes that could affect the quality management system",
+    "Recommendations for improvement",
+    "Any other business"
+  ];
+
+  // Fetch users for invitee picker when modal opens and type is MANAGEMENT_REVIEW
+  useEffect(() => {
+    if (isCreateModalOpen && meetingForm.type === 'MANAGEMENT_REVIEW' && accessToken) {
+      setUsersLoading(true);
+      fetchAllUsers(accessToken)
+        .then(users => setAllUsers(users))
+        .finally(() => setUsersLoading(false));
+    }
+  }, [isCreateModalOpen, meetingForm.type, accessToken]);
+
+  // Prefill agendas when switching to Management Review
+  useEffect(() => {
+    if (meetingForm.type === 'MANAGEMENT_REVIEW') {
+      // Only prefill if all agendas are empty or only whitespace
+      if (mrAgendas.length === 0 || mrAgendas.every(a => !a.trim())) {
+        setMrAgendas([...DEFAULT_MR_AGENDAS]);
+      }
+    }
+  }, [meetingForm.type]);
+
+  // --- Agenda List Handlers for Management Review ---
+  const handleMrAgendaChange = (idx: number, value: string) => {
+    setMrAgendas(prev => prev.map((a, i) => (i === idx ? value : a)));
+  };
+  const handleAddMrAgenda = () => {
+    setMrAgendas(prev => [...prev, ""]);
+  };
+  const handleRemoveMrAgenda = (idx: number) => {
+    setMrAgendas(prev => prev.filter((_, i) => i !== idx));
+  };
 
   // Check if current user is team leader for the selected meeting
   const isTeamLeader = detailedMeeting && (detailedMeeting.createdBy?.id === currentUser?.id || detailedMeeting.audit?.teamLeaderId === currentUser?.id);
@@ -554,6 +605,70 @@ export default function PlanningMeetingsClient({
                 </SelectContent>
               </Select>
             </div>
+
+            {/* Management Review Meeting Invitation Fields */}
+            {meetingForm.type === 'MANAGEMENT_REVIEW' && (
+              <div className="rounded-xl border border-[#00A79D]/20 bg-[#00A79D]/5 p-6 mb-4">
+                <h3 className="text-lg font-semibold text-[#00A79D] mb-4">Management Review Meeting Details</h3>
+                {/* Invitees Picker */}
+                <div className="mb-4">
+                  <Label className="text-[#00A79D] font-medium mb-1">Invite Attendees <span className="text-red-500">*</span></Label>
+                  {usersLoading ? (
+                    <div className="text-gray-500">Loading users...</div>
+                  ) : (
+                    <div className="flex flex-wrap gap-2">
+                      {allUsers.map(user => (
+                        <label key={user.id} className={`flex items-center gap-2 px-3 py-1 rounded-full border cursor-pointer transition-colors ${inviteeIds.includes(user.id) ? 'bg-[#00A79D]/10 border-[#00A79D] text-[#00A79D]' : 'bg-white border-gray-300 text-gray-700'}`}>
+                          <input
+                            type="checkbox"
+                            checked={inviteeIds.includes(user.id)}
+                            onChange={e => {
+                              if (e.target.checked) setInviteeIds(ids => [...ids, user.id]);
+                              else setInviteeIds(ids => ids.filter(id => id !== user.id));
+                            }}
+                            className="accent-[#00A79D]"
+                          />
+                          {user.label}
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                  {inviteeIds.length === 0 && <div className="text-xs text-red-500 mt-1">Please select at least one attendee.</div>}
+                </div>
+                {/* Venue Input */}
+                <div className="mb-4">
+                  <Label className="text-[#00A79D] font-medium mb-1">Venue <span className="text-red-500">*</span></Label>
+                  <Input
+                    value={venue}
+                    onChange={e => setVenue(e.target.value)}
+                    placeholder="Enter meeting venue..."
+                    className="border-[#00A79D]/40 focus:border-[#00A79D]"
+                  />
+                  {!venue && <div className="text-xs text-red-500 mt-1">Venue is required.</div>}
+                </div>
+                {/* Agenda List Editor */}
+                <div>
+                  <Label className="text-[#00A79D] font-medium mb-1">Agendas <span className="text-red-500">*</span></Label>
+                  <div className="space-y-2">
+                    {mrAgendas.map((agenda, idx) => (
+                      <div key={idx} className="flex items-center gap-2">
+                        <Input
+                          value={agenda}
+                          onChange={e => handleMrAgendaChange(idx, e.target.value)}
+                          placeholder={`Agenda item #${idx + 1}`}
+                          className="flex-1 border-[#00A79D]/40 focus:border-[#00A79D]"
+                        />
+                        {mrAgendas.length > 1 && (
+                          <Button type="button" variant="ghost" onClick={() => handleRemoveMrAgenda(idx)} className="text-red-500">Remove</Button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                  <Button type="button" variant="outline" onClick={handleAddMrAgenda} className="mt-2 text-[#00A79D] border-[#00A79D]">+ Add Agenda</Button>
+                  {mrAgendas.filter(a => a.trim()).length === 0 && <div className="text-xs text-red-500 mt-1">Please add at least one agenda item.</div>}
+                </div>
+              </div>
+            )}
 
             <div>
               <Label htmlFor="notes" className="flex items-center gap-2">

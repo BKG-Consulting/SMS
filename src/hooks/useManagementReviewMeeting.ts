@@ -11,48 +11,7 @@ import {
   ManagementReviewAgendaNote 
 } from '@/types/managementReviewMeeting';
 import { MANAGEMENT_REVIEW_AGENDAS } from '@/constants/managementReviewAgendas';
-
-// TODO: Replace with actual API service
-const mockApiService = {
-  fetchMeeting: async (meetingId: string): Promise<ManagementReviewMeeting> => {
-    // Simulate API call
-    await new Promise(resolve => setTimeout(resolve, 1000));
-    return {
-      id: meetingId,
-      auditId: 'mock-audit-id',
-      programId: 'mock-program-id',
-      scheduledAt: new Date(),
-      status: 'ACTIVE',
-      createdBy: 'mock-user-id',
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      audit: {
-        id: 'mock-audit-id',
-        auditNo: '001',
-        type: 'INTERNAL_AUDIT',
-        auditProgram: {
-          id: 'mock-program-id',
-          title: 'Mock Audit Program'
-        }
-      }
-    };
-  },
-  
-  updateAttendance: async (meetingId: string, attendance: ManagementReviewAttendance): Promise<void> => {
-    await new Promise(resolve => setTimeout(resolve, 500));
-    console.log('Updating attendance:', attendance);
-  },
-  
-  updateAgendaNote: async (meetingId: string, agendaNote: ManagementReviewAgendaNote): Promise<void> => {
-    await new Promise(resolve => setTimeout(resolve, 500));
-    console.log('Updating agenda note:', agendaNote);
-  },
-  
-  saveMeeting: async (meetingId: string, data: any): Promise<void> => {
-    await new Promise(resolve => setTimeout(resolve, 1000));
-    console.log('Saving meeting:', data);
-  }
-};
+import { planningMeetingService } from '@/api/planningMeetingService';
 
 export function useManagementReviewMeeting(meetingId: string): ManagementReviewMeetingState & ManagementReviewMeetingActions {
   const { user, accessToken } = useAuthStore();
@@ -69,10 +28,28 @@ export function useManagementReviewMeeting(meetingId: string): ManagementReviewM
   const fetchMeeting = useCallback(async (meetingId: string) => {
     try {
       setState(prev => ({ ...prev, loading: true, error: null }));
-      const meeting = await mockApiService.fetchMeeting(meetingId);
+      const { meeting: planningMeeting } = await planningMeetingService.getPlanningMeetingById(meetingId);
+      // Convert attendances to ManagementReviewAttendance[]
+      let convertedAttendances = undefined;
+      if (Array.isArray(planningMeeting.attendances)) {
+        convertedAttendances = planningMeeting.attendances.map(a => ({
+          ...a,
+          joinedAt: a.joinedAt ? new Date(a.joinedAt) : undefined,
+        }));
+      }
+      // Convert agendaNotes if needed (not present in PlanningMeeting, so skip for now)
+      const managementReviewMeeting = {
+        ...planningMeeting,
+        programId: planningMeeting.audit?.auditProgram?.id || '',
+        createdBy: planningMeeting.createdBy?.id || '',
+        createdAt: planningMeeting.createdAt ? new Date(planningMeeting.createdAt) : new Date(),
+        updatedAt: planningMeeting.updatedAt ? new Date(planningMeeting.updatedAt) : new Date(),
+        scheduledAt: planningMeeting.scheduledAt ? new Date(planningMeeting.scheduledAt) : new Date(),
+        attendances: convertedAttendances,
+      };
       setState(prev => ({ 
         ...prev, 
-        meeting, 
+        meeting: managementReviewMeeting, 
         loading: false 
       }));
     } catch (error) {
@@ -87,61 +64,41 @@ export function useManagementReviewMeeting(meetingId: string): ManagementReviewM
 
   const updateAttendance = useCallback(async (userId: string, present: boolean, remarks?: string) => {
     if (!state.meeting) return;
-    
+    // Optimistically update local state
+    setState(prev => ({
+      ...prev,
+      attendances: { ...prev.attendances, [userId]: present }
+    }));
     try {
-      await mockApiService.updateAttendance(state.meeting.id, {
-        userId,
-        present,
-        remarks,
-        joinedAt: present ? new Date() : undefined
-      });
-      
-      setState(prev => ({
-        ...prev,
-        attendances: { ...prev.attendances, [userId]: present }
-      }));
-      
+      await planningMeetingService.addOrUpdateAttendance(state.meeting.id, { userId, present, remarks });
       toast.success(`Attendance updated: ${present ? 'Present' : 'Absent'}`);
     } catch (error) {
+      // Revert local state on error
+      setState(prev => ({
+        ...prev,
+        attendances: { ...prev.attendances, [userId]: !present }
+      }));
       toast.error('Failed to update attendance');
     }
   }, [state.meeting]);
 
   const updateAgendaNote = useCallback(async (agendaKey: string, content: string) => {
     if (!state.meeting || !user) return;
-    
-    try {
-      await mockApiService.updateAgendaNote(state.meeting.id, {
-        agendaKey,
-        content,
-        updatedAt: new Date(),
-        updatedBy: user.id
-      });
-      
-      setState(prev => ({
-        ...prev,
-        agendaNotes: { ...prev.agendaNotes, [agendaKey]: content }
-      }));
-    } catch (error) {
-      toast.error('Failed to update agenda note');
-    }
+    // TODO: Implement real API call for agenda note update
+    setState(prev => ({
+      ...prev,
+      agendaNotes: { ...prev.agendaNotes, [agendaKey]: content }
+    }));
   }, [state.meeting, user]);
 
   const saveMeeting = useCallback(async () => {
     if (!state.meeting) return;
-    
-    try {
-      setState(prev => ({ ...prev, saving: true }));
-      await mockApiService.saveMeeting(state.meeting.id, {
-        attendances: state.attendances,
-        agendaNotes: state.agendaNotes
-      });
+    // TODO: Implement real API call for saving meeting
+    setState(prev => ({ ...prev, saving: true }));
+    setTimeout(() => {
       setState(prev => ({ ...prev, saving: false }));
-      toast.success('Meeting saved successfully');
-    } catch (error) {
-      setState(prev => ({ ...prev, saving: false }));
-      toast.error('Failed to save meeting');
-    }
+      toast.success('Meeting saved successfully (local only)');
+    }, 800);
   }, [state.meeting, state.attendances, state.agendaNotes]);
 
   const startMeeting = useCallback(async () => {

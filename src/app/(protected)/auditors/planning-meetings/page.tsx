@@ -26,6 +26,9 @@ import MeetingFiltersComponent from '@/components/PlanningMeeting/MeetingFilters
 import { formatDateWithTimezone } from '@/utils/timezoneUtils';
 import { getAuditorDashboardData } from '../fetch';
 import { useRouter } from 'next/navigation';
+import ManagementReviewMeetingScheduler from '@/components/PlanningMeeting/ManagementReviewMeetingScheduler';
+import { fetchAllUsers } from '@/api/auditService';
+import { fetchUsers } from '@/api/tenantService';
 
 const meetingTypeBg = {
   PLANNING: 'bg-blue-50',
@@ -63,11 +66,18 @@ export default function PlanningMeetingsPage() {
     selectedAudit: '',
     scheduledAt: '',
     notes: '',
-    type: 'PLANNING' as const,
+    type: 'PLANNING' as 'PLANNING' | 'OPENING' | 'CLOSING' | 'MANAGEMENT_REVIEW',
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [assignments, setAssignments] = useState<any[]>([]);
   const [assignmentsLoading, setAssignmentsLoading] = useState(true);
+
+  // --- Management Review Meeting Invitation State ---
+  const [inviteeIds, setInviteeIds] = useState<string[]>([]);
+  const [venue, setVenue] = useState("");
+  const [mrAgendas, setMrAgendas] = useState<string[]>([]);
+  const [allUsers, setAllUsers] = useState<{ id: string; label: string }[]>([]);
+  const [usersLoading, setUsersLoading] = useState(false);
 
   const router = useRouter();
 
@@ -136,6 +146,27 @@ export default function PlanningMeetingsPage() {
     
     return unsubscribe;
   }, [accessToken]);
+
+  // Fetch users for invitee picker when modal opens and type is MANAGEMENT_REVIEW
+  useEffect(() => {
+    if (isCreateModalOpen && createForm.type === 'MANAGEMENT_REVIEW' && accessToken && useAuthStore.getState().user?.tenantId) {
+      setUsersLoading(true);
+      const tenantId = useAuthStore.getState().user?.tenantId;
+      fetchUsers(tenantId, accessToken)
+        .then(resp => {
+          const eligible = resp.users
+            .filter((u: any) =>
+              u.roles && u.roles.some((role: any) => (role.name || role).toUpperCase() !== 'USER')
+            )
+            .map((u: any) => ({
+              id: u.id,
+              label: u.firstName && u.lastName ? `${u.firstName} ${u.lastName}` : u.email,
+            }));
+          setAllUsers(eligible);
+        })
+        .finally(() => setUsersLoading(false));
+    }
+  }, [isCreateModalOpen, createForm.type, accessToken]);
 
   const fetchMeetings = async () => {
     if (!accessToken) return;
@@ -217,13 +248,19 @@ export default function PlanningMeetingsPage() {
     }
     setIsSubmitting(true);
     try {
-      await planningMeetingService.createPlanningMeeting(createForm.selectedAudit, {
+      const baseData: any = {
         auditId: createForm.selectedAudit,
         scheduledAtLocal: createForm.scheduledAt,
         timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         notes: createForm.notes,
         type: createForm.type,
-      });
+      };
+      if (createForm.type === 'MANAGEMENT_REVIEW') {
+        baseData.inviteeIds = inviteeIds;
+        baseData.venue = venue;
+        baseData.agendas = mrAgendas;
+      }
+      await planningMeetingService.createPlanningMeeting(createForm.selectedAudit, baseData);
       setIsCreateModalOpen(false);
       setCreateForm({ selectedAudit: '', scheduledAt: '', notes: '', type: 'PLANNING' });
       await fetchMeetings();
@@ -556,23 +593,37 @@ export default function PlanningMeetingsPage() {
                 min={new Date().toISOString().slice(0, 16)}
               />
             </div>
-            {/* Notes */}
-            <div>
-              <Label htmlFor="notes" className="flex items-center gap-2">
-                <FileText className="h-4 w-4" />
-                Meeting Notes & Agenda
-              </Label>
-              <Textarea
-                id="notes"
-                placeholder="Add meeting notes, agenda items, or any important information for the team..."
-                value={createForm.notes}
-                onChange={(e) => setCreateForm(prev => ({ ...prev, notes: e.target.value }))}
-                className="min-h-[120px]"
+            {/* Management Review Meeting Scheduler */}
+            {createForm.type === 'MANAGEMENT_REVIEW' ? (
+              <ManagementReviewMeetingScheduler
+                allUsers={allUsers}
+                usersLoading={usersLoading}
+                inviteeIds={inviteeIds}
+                setInviteeIds={setInviteeIds}
+                venue={venue}
+                setVenue={setVenue}
+                agendas={mrAgendas}
+                setAgendas={setMrAgendas}
               />
-              <p className="text-xs text-gray-500 mt-1">
-                You can add detailed agenda items after creating the meeting.
-              </p>
-            </div>
+            ) : (
+              // Notes/Agenda for other meeting types
+              <div>
+                <Label htmlFor="notes" className="flex items-center gap-2">
+                  <FileText className="h-4 w-4" />
+                  Meeting Notes & Agenda
+                </Label>
+                <Textarea
+                  id="notes"
+                  placeholder="Add meeting notes, agenda items, or any important information for the team..."
+                  value={createForm.notes}
+                  onChange={(e) => setCreateForm(prev => ({ ...prev, notes: e.target.value }))}
+                  className="min-h-[120px]"
+                />
+                <p className="text-xs text-gray-500 mt-1">
+                  You can add detailed agenda items after creating the meeting.
+                </p>
+              </div>
+            )}
             </>
             )}
           </div>

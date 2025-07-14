@@ -1,8 +1,10 @@
 "use client";
 
 import React from 'react';
-import { Loader2, Users } from 'lucide-react';
+import { Loader2, Users, Check, X } from 'lucide-react';
 import { User } from '@/api/userService';
+import { Switch } from '@/components/ui/switch';
+
 
 interface AttendanceSectionProps {
   attendees: User[];
@@ -51,7 +53,7 @@ export function AttendanceSection({
                   <div className="flex flex-wrap gap-1 mt-1">
                     {attendee.roles.map(role => (
                       <span 
-                        key={role.id} 
+                        key={role.id ? `${role.id}-${role.name}` : role.name} 
                         className="text-xs text-gray-500 bg-gray-100 rounded px-2 py-0.5"
                       >
                         {role.name}
@@ -62,16 +64,16 @@ export function AttendanceSection({
               </div>
               
               {canManage ? (
-                <button
-                  className={`px-3 py-1 rounded text-xs font-semibold transition-colors ${
-                    attendances[attendee.id] 
-                      ? 'bg-green-100 text-green-700 hover:bg-green-200' 
-                      : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
-                  }`}
-                  onClick={() => onToggleAttendance(attendee.id)}
-                >
-                  {attendances[attendee.id] ? 'Present' : 'Absent'}
-                </button>
+                <div className="flex items-center gap-3 min-w-[120px]">
+                  <Switch
+                    checked={!!attendances[attendee.id]}
+                    onCheckedChange={() => onToggleAttendance(attendee.id)}
+                    aria-label={attendances[attendee.id] ? 'Mark as absent' : 'Mark as present'}
+                  />
+                  <span className={`text-xs font-semibold transition-colors ${attendances[attendee.id] ? 'text-green-700' : 'text-gray-500'}`}>
+                    {attendances[attendee.id] ? 'Present' : 'Absent'}
+                  </span>
+                </div>
               ) : (
                 <span 
                   className={`px-3 py-1 rounded text-xs font-semibold ${

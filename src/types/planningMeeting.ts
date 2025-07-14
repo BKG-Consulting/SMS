@@ -74,7 +74,7 @@ export interface CreatePlanningMeetingData {
   scheduledAtLocal: string;
   timeZone?: string;
   notes?: string;
-  type?: 'PLANNING' | 'OPENING' | 'CLOSING';
+  type?: 'PLANNING' | 'OPENING' | 'CLOSING' | 'MANAGEMENT_REVIEW';
 }
 
 export interface UpdatePlanningMeetingData {

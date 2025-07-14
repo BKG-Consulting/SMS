@@ -2,7 +2,7 @@
 
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import React from "react";
+import React, { useEffect } from "react";
 import MenuBar from "./menu-bar";
 import TextAlign from "@tiptap/extension-text-align";
 import Highlight from "@tiptap/extension-highlight";
@@ -47,10 +47,18 @@ export default function RichTextEditor({
     },
   });
 
+  // --- Synchronize editor content with value prop ---
+  useEffect(() => {
+    if (editor && value !== editor.getHTML()) {
+      editor.commands.setContent(value || '', false);
+    }
+  }, [value, editor]);
+  // --------------------------------------------------
+
   return (
     <div>
       <MenuBar editor={editor} />
-      <EditorContent editor={editor} />;
+      <EditorContent editor={editor} />
     </div>
   );
 }

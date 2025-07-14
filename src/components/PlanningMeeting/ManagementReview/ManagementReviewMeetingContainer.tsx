@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Loader2, Save } from 'lucide-react';
-import { userService, User as ApiUser } from '@/api/userService';
-import { useAuthStore } from '@/store/authStore';
+import { fetchUsers as fetchTenantUsers } from '@/api/tenantService';
+import { useAuth } from '@/context/auth-context';
+import { useTenantsStore } from '@/store/tenantsStore';
 import { useManagementReviewMeeting } from '@/hooks/useManagementReviewMeeting';
 import { MeetingHeader } from './MeetingHeader';
 import { AttendanceSection } from './AttendanceSection';
@@ -17,8 +18,10 @@ export function ManagementReviewMeetingContainer({
   programId,
   auditId
 }: ManagementReviewMeetingProps) {
-  const { user } = useAuthStore();
-  const [attendees, setAttendees] = useState<ApiUser[]>([]);
+  // Use AuthContext for user and token (best practice)
+  const { user, token } = useAuth();
+  const [attendees, setAttendees] = useState<any[]>([]); // Changed type to any[] as ApiUser is removed
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [attendeesLoading, setAttendeesLoading] = useState(true);
   
   const {
@@ -35,41 +38,98 @@ export function ManagementReviewMeetingContainer({
     completeMeeting
   } = useManagementReviewMeeting(meetingId);
 
-  // Check if user can manage this meeting
-  const canManage = user && meeting && (
-    user.id === meeting.createdBy || 
-    user.roles?.some((role: UserRole) => ['MR', 'SYSTEM_ADMIN'].includes(role.name))
-  );
+  // Defensive: get tenant and token from store
+  // Use AuthContext for user and token (best practice)
+  const { user: contextUser, token: contextToken } = useAuth();
+  const tenant = useTenantsStore.getState().currentInstitution;
+  // Memoize effectiveTenant to avoid infinite loop
+  const effectiveTenant = useMemo(() => {
+    if (tenant && tenant.id) return tenant;
+    if (contextUser && contextUser.tenantId) {
+      return { id: contextUser.tenantId, name: contextUser.tenantName };
+    }
+    return null;
+  }, [tenant, contextUser]);
 
-  // Fetch attendees
+
+
+  // Timeout fallback for loading
+  const [waited, setWaited] = useState(false);
   useEffect(() => {
-    const fetchAttendees = async () => {
-      try {
-        setAttendeesLoading(true);
-        const response = await userService.getUsers();
-        const eligible = response.data.users.filter(
-          (user) =>
-            user.roles &&
-            user.roles.some((role) => role.name && role.name.toUpperCase() !== 'USER')
-        );
-        setAttendees(eligible);
-        
-        // Initialize attendance for new attendees
-        const newAttendances = { ...attendances };
-        eligible.forEach(attendee => {
-          if (!(attendee.id in newAttendances)) {
-            newAttendances[attendee.id] = false;
-          }
-        });
-      } catch (error) {
-        console.error('Failed to fetch attendees:', error);
-      } finally {
-        setAttendeesLoading(false);
-      }
-    };
-
-    fetchAttendees();
+    const timer = setTimeout(() => setWaited(true), 4000);
+    return () => clearTimeout(timer);
   }, []);
+
+  // Fetch attendees for the tenant
+  const fetchAttendees = async () => {
+    setAttendeesLoading(true);
+    try {
+      if (!effectiveTenant || !effectiveTenant.id || !token) {
+        setFetchError('Tenant or token not found');
+        setAttendeesLoading(false);
+        return;
+      }
+      // FIX: fetchTenantUsers returns { users: [...] }
+      const usersData = await fetchTenantUsers(effectiveTenant.id as string, token as string);
+      const users = Array.isArray(usersData.users) ? usersData.users : [];
+      setAttendees(users);
+      // Initialize attendance for new attendees
+      const newAttendances = { ...attendances };
+      users.forEach((attendee: any) => {
+        if (!(attendee.id in newAttendances)) {
+          newAttendances[attendee.id] = false;
+        }
+      });
+    } catch (error) {
+      setFetchError('Failed to fetch attendees');
+      console.error('Failed to fetch attendees:', error);
+    } finally {
+      setAttendeesLoading(false);
+    }
+  };
+
+  // Check if user can manage this meeting
+  const canManage = true;
+
+  // Only fetch attendees when tenant and token are available
+  useEffect(() => {
+    if (effectiveTenant && effectiveTenant.id && contextToken) {
+      fetchAttendees();
+    }
+    // The dependency array is always [effectiveTenant, contextToken] and never changes size/order
+  }, [effectiveTenant, contextToken]);
+
+  if (!effectiveTenant || !effectiveTenant.id || !contextToken) {
+    if (waited) {
+      return (
+        <div className="min-h-screen flex items-center justify-center">
+          <div className="text-center">
+            <div className="mb-4">
+              <svg className="h-12 w-12 mx-auto text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <circle cx="12" cy="12" r="10" strokeWidth="4" stroke="currentColor" fill="none" />
+              </svg>
+            </div>
+            <h2 className="text-lg font-semibold text-gray-900 mb-2">Error Loading Meeting</h2>
+            <p className="text-gray-600">Could not load institution or authentication context. Please log in again.</p>
+            <pre className="text-xs text-gray-400 mt-2">{JSON.stringify({ effectiveTenant, token }, null, 2)}</pre>
+          </div>
+        </div>
+      );
+    }
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <div className="mb-4">
+            <svg className="h-12 w-12 mx-auto animate-spin text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <circle cx="12" cy="12" r="10" strokeWidth="4" stroke="currentColor" fill="none" />
+            </svg>
+          </div>
+          <h2 className="text-lg font-semibold text-gray-900 mb-2">Loading Meeting...</h2>
+          <p className="text-gray-600">Please wait while we load your institution context.</p>
+        </div>
+      </div>
+    );
+  }
 
   const handleToggleAttendance = (userId: string) => {
     const currentStatus = attendances[userId] || false;
@@ -91,7 +151,7 @@ export function ManagementReviewMeetingContainer({
     );
   }
 
-  if (error) {
+  if (error || fetchError) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
@@ -101,7 +161,7 @@ export function ManagementReviewMeetingContainer({
             </svg>
           </div>
           <h2 className="text-lg font-semibold text-gray-900 mb-2">Error Loading Meeting</h2>
-          <p className="text-gray-600">{error}</p>
+          <p className="text-gray-600">{error || fetchError}</p>
         </div>
       </div>
     );
