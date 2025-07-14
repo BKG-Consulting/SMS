@@ -41,9 +41,10 @@ export const AuditsTable: React.FC<AuditsTableProps> = ({
     canSendNotifications,
     validatedAudits
   } = useMemo(() => {
-  // Determine if user can interact with audits
-  const canInteractWithAudits = isMR || userRoles.includes('AUDITOR') || isPrincipal;
-    const canAddAudits = isMR && (program?.status === 'DRAFT' || program?.status === 'APPROVED');
+    // Determine if user can interact with audits
+    const canInteractWithAudits = isMR || userRoles.includes('AUDITOR') || isPrincipal;
+    // MR can only add audits if status is DRAFT (not APPROVED)
+    const canAddAudits = isMR && program?.status === 'DRAFT';
     const canSendNotifications = isMR && program?.status === 'APPROVED';
 
     // Validate and normalize audit data
