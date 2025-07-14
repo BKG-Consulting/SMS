@@ -80,28 +80,6 @@ export interface RawAuditTeamMember {
   user: User;
 }
 
-export interface AuditProgram {
-  id: string;
-  title: string;
-  objectives: string;
-  status: 'DRAFT' | 'UNDER_REVIEW' | 'APPROVED' | 'REJECTED';
-  tenantId: string;
-  createdById: string;
-  committedAt?: string;
-  approvedById?: string;
-  approvedAt?: string;
-  approvalComment?: string;
-  createdAt: string;
-  updatedAt: string;
-  createdBy?: User;
-  approvedBy?: User;
-  tenant?: {
-    id: string;
-    name: string;
-  };
-  audits?: Audit[];
-}
-
 // ===== DOCUMENT TYPES =====
 export interface Document {
   id: string;

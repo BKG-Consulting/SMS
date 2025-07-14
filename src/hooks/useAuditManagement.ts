@@ -64,7 +64,7 @@ export function useAuditManagement({
 
   // Find current user's team membership
   const myTeamMembership = state.audit?.teamMembers?.find((m) => m.user.id === currentUser?.id);
-  const hasPendingAppointment = myTeamMembership && myTeamMembership.status === "PENDING";
+  const hasPendingAppointment = !!(myTeamMembership && myTeamMembership.status === "PENDING");
 
   const userPermissions: UserPermissions = {
     isMR,

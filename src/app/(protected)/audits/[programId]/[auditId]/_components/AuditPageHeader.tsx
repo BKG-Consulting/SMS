@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Play } from "lucide-react";
-import type { Audit, AuditProgram } from "@/types/common";
+import type { Audit, AuditProgram } from "@/types/audit";
 import { useAuthStore } from "@/store/authStore";
 
 interface AuditPageHeaderProps {

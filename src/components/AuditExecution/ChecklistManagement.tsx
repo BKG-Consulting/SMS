@@ -66,6 +66,27 @@ const CHECKLIST_TYPES: { value: ChecklistType; label: string; description: strin
   { value: 'GENERAL', label: 'General', description: 'General audit checklist' },
 ];
 
+const CHECKLIST_STATUSES: ChecklistStatus[] = ['ACTIVE', 'COMPLETED', 'ARCHIVED', 'CANCELLED'];
+
+function sanitizeChecklist(raw: any): Checklist {
+  return {
+    ...raw,
+    type: CHECKLIST_TYPES.find(t => t.value === raw.type)?.value || "GENERAL",
+    status: CHECKLIST_STATUSES.includes(raw.status) ? (raw.status as ChecklistStatus) : "ACTIVE",
+  };
+}
+
+// Helper to safely cast a string to ChecklistType
+function toChecklistType(type: string): ChecklistType {
+  return CHECKLIST_TYPES.find(t => t.value === type)?.value || "GENERAL";
+}
+// Helper to safely cast a string to ChecklistStatus
+function toChecklistStatus(status: string): ChecklistStatus {
+  return CHECKLIST_STATUSES.includes(status as ChecklistStatus)
+    ? (status as ChecklistStatus)
+    : "ACTIVE";
+}
+
 export default function ChecklistManagement({ auditId, canEdit = true }: ChecklistManagementProps) {
   const { accessToken } = useAuthStore();
   const [checklists, setChecklists] = useState<Checklist[]>([]);
@@ -120,7 +141,8 @@ export default function ChecklistManagement({ auditId, canEdit = true }: Checkli
     try {
       setLoading(true);
       const response = await getChecklistsByAudit(auditId, accessToken!);
-      setChecklists(response.checklists || []);
+      // Sanitize checklists for type safety
+      setChecklists(Array.isArray(response.checklists) ? response.checklists.map(sanitizeChecklist) : []);
       
       // Fetch progress for each checklist
       const progressPromises = response.checklists.map(async (checklist: Checklist) => {
@@ -258,16 +280,33 @@ export default function ChecklistManagement({ auditId, canEdit = true }: Checkli
     setEditForm({
       title: checklist.title,
       description: checklist.description,
-      type: checklist.type,
+      type: ([
+        'PRE_AUDIT',
+        'DURING_AUDIT',
+        'POST_AUDIT',
+        'COMPLIANCE',
+        'DEPARTMENT_SPECIFIC',
+        'ISO_CLAUSE',
+        'GENERAL',
+      ].includes(checklist.type)
+        ? (checklist.type as ChecklistType)
+        : 'GENERAL'),
       department: checklist.department,
-      status: checklist.status
+      status: ([
+        'ACTIVE',
+        'COMPLETED',
+        'ARCHIVED',
+        'CANCELLED',
+      ].includes(checklist.status)
+        ? (checklist.status as ChecklistStatus)
+        : 'ACTIVE'),
     });
     setIsEditModalOpen(true);
   };
 
   const openItemModal = (checklist: Checklist) => {
     setSelectedChecklist(checklist);
-    setItemForm({ title: '', description: '', clauseNumber: '', isRequired: true, order: checklist.items.length });
+    setItemForm({ title: '', description: '', clauseNumber: '', isRequired: true, order: (checklist.items?.length ?? 0) });
     setIsItemModalOpen(true);
   };
 
@@ -282,12 +321,12 @@ export default function ChecklistManagement({ auditId, canEdit = true }: Checkli
     setIsCompleteModalOpen(true);
   };
 
-  const getChecklistTypeInfo = (type: ChecklistType) => {
-    return CHECKLIST_TYPES.find(t => t.value === type) || CHECKLIST_TYPES[CHECKLIST_TYPES.length - 1];
+  const getChecklistTypeInfo = (type: string) => {
+    return CHECKLIST_TYPES.find(t => t.value === toChecklistType(type)) || CHECKLIST_TYPES[CHECKLIST_TYPES.length - 1];
   };
 
-  const getStatusBadgeVariant = (status: ChecklistStatus) => {
-    switch (status) {
+  const getStatusBadgeVariant = (status: string) => {
+    switch (toChecklistStatus(status)) {
       case 'ACTIVE': return 'default';
       case 'COMPLETED': return 'default';
       case 'ARCHIVED': return 'secondary';
@@ -340,7 +379,7 @@ export default function ChecklistManagement({ auditId, canEdit = true }: Checkli
         <div className="grid gap-6">
           {checklists.map((checklist) => {
             const progress = progressData[checklist.id];
-            const typeInfo = getChecklistTypeInfo(checklist.type);
+            const typeInfo = getChecklistTypeInfo(toChecklistType(checklist.type));
             
             return (
               <Card key={checklist.id} className="overflow-hidden">
@@ -350,7 +389,7 @@ export default function ChecklistManagement({ auditId, canEdit = true }: Checkli
                       <div className="flex items-center gap-3 mb-2">
                         <CardTitle className="text-lg">{checklist.title}</CardTitle>
                         <Badge variant={getStatusBadgeVariant(checklist.status)}>
-                          {checklist.status}
+                          {toChecklistStatus(checklist.status)}
                         </Badge>
                         <Badge variant="outline">{typeInfo.label}</Badge>
                       </div>
@@ -413,7 +452,7 @@ export default function ChecklistManagement({ auditId, canEdit = true }: Checkli
                 </CardHeader>
                 
                 <CardContent className="pt-0">
-                  {checklist.items.length === 0 ? (
+                  {(checklist.items?.length ?? 0) === 0 ? (
                     <div className="text-center py-6 text-gray-500">
                       No items in this checklist yet.
                       {canEdit && (
@@ -428,7 +467,7 @@ export default function ChecklistManagement({ auditId, canEdit = true }: Checkli
                     </div>
                   ) : (
                     <div className="space-y-3">
-                      {checklist.items.map((item) => (
+                      {(checklist.items ?? []).map((item) => (
                         <div
                           key={item.id}
                           className={`flex items-start gap-3 p-3 rounded-lg border ${
@@ -634,16 +673,37 @@ export default function ChecklistManagement({ auditId, canEdit = true }: Checkli
             <div>
               <Label htmlFor="edit-type">Type</Label>
               <Select
-                value={editForm.type || 'GENERAL'}
-                onValueChange={(value: ChecklistType) => setEditForm(prev => ({ ...prev, type: value }))}
+                value={([
+                  'PRE_AUDIT',
+                  'DURING_AUDIT',
+                  'POST_AUDIT',
+                  'COMPLIANCE',
+                  'DEPARTMENT_SPECIFIC',
+                  'ISO_CLAUSE',
+                  'GENERAL',
+                ].includes(editForm.type as string)
+                  ? (editForm.type as ChecklistType)
+                  : 'GENERAL')}
+                onValueChange={(value) => setEditForm(prev => ({ ...prev, type: value as ChecklistType }))}
               >
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {CHECKLIST_TYPES.map((type) => (
-                    <SelectItem key={type.value} value={type.value}>
-                      {type.label}
+                  {CHECKLIST_TYPES.filter(type => [
+                    'PRE_AUDIT',
+                    'DURING_AUDIT',
+                    'POST_AUDIT',
+                    'COMPLIANCE',
+                    'DEPARTMENT_SPECIFIC',
+                    'ISO_CLAUSE',
+                    'GENERAL',
+                  ].includes(type.value)).map((type) => (
+                    <SelectItem key={type.value} value={type.value as ChecklistType}>
+                      <div>
+                        <div className="font-medium">{type.label}</div>
+                        <div className="text-xs text-gray-500">{type.description}</div>
+                      </div>
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -663,17 +723,25 @@ export default function ChecklistManagement({ auditId, canEdit = true }: Checkli
             <div>
               <Label htmlFor="edit-status">Status</Label>
               <Select
-                value={editForm.status || 'ACTIVE'}
-                onValueChange={(value: ChecklistStatus) => setEditForm(prev => ({ ...prev, status: value }))}
+                value={([
+                  'ACTIVE',
+                  'COMPLETED',
+                  'ARCHIVED',
+                  'CANCELLED',
+                ].includes(editForm.status as string)
+                  ? (editForm.status as ChecklistStatus)
+                  : 'ACTIVE')}
+                onValueChange={(value) => setEditForm(prev => ({ ...prev, status: value as ChecklistStatus }))}
               >
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="ACTIVE">Active</SelectItem>
-                  <SelectItem value="COMPLETED">Completed</SelectItem>
-                  <SelectItem value="ARCHIVED">Archived</SelectItem>
-                  <SelectItem value="CANCELLED">Cancelled</SelectItem>
+                  {CHECKLIST_STATUSES.map(status => (
+                    <SelectItem key={status} value={status as ChecklistStatus}>
+                      {status.charAt(0) + status.slice(1).toLowerCase()}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>

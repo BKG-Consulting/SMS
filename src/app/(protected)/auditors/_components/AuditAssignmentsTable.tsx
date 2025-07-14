@@ -12,38 +12,8 @@ import { useRouter } from "next/navigation";
 import { useAuditStore } from "@/store/auditStore";
 import QuickScheduleMeeting from "./QuickScheduleMeeting";
 import { safeConvertTeamMembers } from "@/utils/typeGuards";
-
-interface AuditAssignment {
-  id: string;
-  auditNo: string;
-  type: string;
-  programTitle: string;
-  status: string;
-  role: 'TEAM_LEADER' | 'TEAM_MEMBER';
-  startDate: string;
-  endDate: string;
-  progress: number;
-  auditId: string;
-  programId: string;
-  programStatus: string;
-  tenantId: string;
-  scope?: string[];
-  teamMembers?: Array<{
-    id: string;
-    userId: string;
-    role: string;
-    appointedAt?: string;
-    status?: string;
-    responseAt?: string;
-    declineReason?: string;
-    user: {
-      id: string;
-      firstName: string;
-      lastName: string;
-      email: string;
-    };
-  }>;
-}
+import type { Audit } from '@/types/audit';
+import { auditAssignmentToAudit, AuditAssignment } from './utils/dataTransformers';
 
 interface AuditAssignmentsTableProps {
   assignments: AuditAssignment[];
@@ -170,24 +140,7 @@ export default function AuditAssignmentsTable({
                       variant="secondary"
                       size="sm"
                       onClick={() => {
-                        setCurrentAudit({
-                          id: assignment.auditId,
-                          auditNo: Number(assignment.auditNo),
-                          tenantId: assignment.tenantId || '',
-                          type: assignment.type,
-                          objectives: [],
-                          scope: assignment.scope || [],
-                          criteria: [],
-                          methods: [],
-                          status: assignment.status || '',
-                          auditProgramId: assignment.programId,
-                          teamMembers: safeConvertTeamMembers(assignment.teamMembers),
-                          auditProgram: {
-                            id: assignment.programId,
-                            title: assignment.programTitle,
-                            status: assignment.programStatus,
-                          },
-                        });
+                        setCurrentAudit(auditAssignmentToAudit(assignment));
                         router.push(`/auditors/checklists?auditId=${assignment.auditId}`);
                       }}
                       title="Manage Checklist"
@@ -202,20 +155,25 @@ export default function AuditAssignmentsTable({
                         setCurrentAudit({
                           id: assignment.auditId,
                           auditNo: Number(assignment.auditNo),
-                          tenantId: assignment.tenantId || '',
                           type: assignment.type,
                           objectives: [],
                           scope: assignment.scope || [],
                           criteria: [],
                           methods: [],
-                          status: assignment.status || '',
+                          status: (['DRAFT','OPEN','IN_PROGRESS','COMPLETED','CANCELLED'].includes(assignment.status) ? assignment.status : 'DRAFT') as Audit['status'],
                           auditProgramId: assignment.programId,
-                          teamMembers: safeConvertTeamMembers(assignment.teamMembers),
+                          teamMembers: safeConvertTeamMembers(assignment.teamMembers).map(tm => ({
+                            ...tm,
+                            status: (tm.status ?? 'PENDING') as 'PENDING' | 'ACCEPTED' | 'DECLINED',
+                            appointedAt: tm.appointedAt ? tm.appointedAt : '',
+                          })),
                           auditProgram: {
                             id: assignment.programId,
                             title: assignment.programTitle,
                             status: assignment.programStatus,
                           },
+                          createdAt: '', // Placeholder, update if you have real value
+                          updatedAt: '', // Placeholder, update if you have real value
                         });
                         router.push(`/auditors/findings?auditId=${assignment.auditId}`);
                       }}

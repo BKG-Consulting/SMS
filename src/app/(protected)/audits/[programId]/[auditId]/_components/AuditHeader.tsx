@@ -8,12 +8,12 @@ import {
   Loader2
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { Audit, AuditProgram, RolePermissions } from "@/types/common";
+import { Audit, AuditProgram, UserPermissions } from "@/types/audit";
 
 interface AuditHeaderProps {
   audit: Audit;
   program: AuditProgram;
-  userPermissions: RolePermissions;
+  userPermissions: UserPermissions;
   isDeleting: boolean;
   onDelete: () => void;
   onEdit: () => void;

@@ -1,4 +1,5 @@
-import { calculateAuditProgress, calculatePlanProgress } from "@/utils/auditUtils";
+import { calculateAuditProgress } from "@/utils/auditUtils";
+import { convertRawAudit, RawAudit } from '@/api/auditProgramService';
 
 // Type definitions for better type safety
 export interface AuditAssignment {
@@ -117,7 +118,7 @@ const transformers = {
         auditStatus: audit.status || '',
         startDate: audit.auditDateFrom || '',
         endDate: audit.auditDateTo || '',
-        progress: plan ? calculatePlanProgress(plan) : calculateAuditProgress(audit),
+        progress: plan ? 0 : calculateAuditProgress(audit), // TODO: implement plan progress if needed
         teamMembers: Array.isArray(audit.teamMembers) ? audit.teamMembers : [],
         teamLeaderAppointmentDate: item.teamLeaderAppointmentDate || '',
         teamMemberAppointmentDate: item.teamMemberAppointmentDate || '',
@@ -254,3 +255,36 @@ export const transformDashboardData = (rawData: any) => {
 
 // Export individual transformers for specific use cases
 export { transformers }; 
+
+// Utility to convert AuditAssignment to strict Audit type
+export function auditAssignmentToAudit(assignment: AuditAssignment) {
+  const raw: RawAudit = {
+    id: assignment.auditId,
+    auditNo: Number(assignment.auditNo),
+    type: assignment.type,
+    objectives: Array.isArray((assignment as any).objectives) ? (assignment as any).objectives : [],
+    scope: assignment.scope || [],
+    criteria: Array.isArray((assignment as any).criteria) ? (assignment as any).criteria : [],
+    methods: Array.isArray((assignment as any).methods) ? (assignment as any).methods : [],
+    status: assignment.status,
+    auditDateFrom: assignment.startDate || '',
+    auditDateTo: assignment.endDate || '',
+    teamLeaderAppointmentDate: (assignment as any).teamLeaderAppointmentDate || '',
+    teamMemberAppointmentDate: (assignment as any).teamMemberAppointmentDate || '',
+    followUpDateFrom: '',
+    followUpDateTo: '',
+    managementReviewDateFrom: '',
+    managementReviewDateTo: '',
+    auditProgramId: assignment.programId,
+    tenantId: '',
+    createdAt: (assignment as any).createdAt || '',
+    updatedAt: (assignment as any).updatedAt || '',
+    teamMembers: assignment.teamMembers || [],
+    auditProgram: {
+      id: assignment.programId,
+      title: assignment.programTitle,
+      status: assignment.programStatus,
+    },
+  };
+  return convertRawAudit(raw);
+} 

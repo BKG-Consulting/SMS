@@ -17,7 +17,7 @@ import {
 import { toast } from "sonner";
 
 // Types
-import { Audit, AuditProgram, RolePermissions } from "@/types/common";
+import { Audit, AuditProgram } from "@/types/audit";
 
 // Custom Hook
 import { useAuditManagement } from "@/hooks/useAuditManagement";

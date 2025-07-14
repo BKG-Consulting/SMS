@@ -3,12 +3,14 @@ import { devtools, subscribeWithSelector } from 'zustand/middleware';
 import { shallow } from 'zustand/shallow';
 import type { 
   Audit, 
-  AuditProgram, 
-  User, 
-  Finding, 
-  RequestState, 
+  AuditProgram
+} from "@/types/audit";
+import type {
+  User,
+  Finding,
+  RequestState,
   ActionState,
-  LoadingState 
+  LoadingState
 } from "@/types/common";
 
 // ===== TYPES =====

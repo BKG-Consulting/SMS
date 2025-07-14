@@ -39,7 +39,6 @@ import NonConformitiesSection from "./sections/NonConformitiesSection";
 import AuditExecutionSection from "./sections/AuditExecutionSection";
 import ImprovementsSection from "./sections/ImprovementsSection";
 
-import { calculateAuditProgress, calculatePlanProgress } from "@/utils/auditUtils";
 import { getChecklistById } from "@/api/auditService";
 
 interface AuditorDashboardClientProps {

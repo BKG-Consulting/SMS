@@ -10,6 +10,7 @@ import { MeetingHeader } from './MeetingHeader';
 import { AttendanceSection } from './AttendanceSection';
 import { AgendaSection } from './AgendaSection';
 import { ManagementReviewMeetingProps } from '@/types/managementReviewMeeting';
+import type { UserRole } from '@/types/common';
 
 export function ManagementReviewMeetingContainer({
   meetingId,
@@ -37,7 +38,7 @@ export function ManagementReviewMeetingContainer({
   // Check if user can manage this meeting
   const canManage = user && meeting && (
     user.id === meeting.createdBy || 
-    user.roles?.some(role => ['MR', 'SYSTEM_ADMIN'].includes(role.name))
+    user.roles?.some((role: UserRole) => ['MR', 'SYSTEM_ADMIN'].includes(role.name))
   );
 
   // Fetch attendees

@@ -1,7 +1,6 @@
 import { useAuditStore } from '@/store/auditStore';
 import { useAuthStore } from '@/store/authStore';
-import type { Audit, AuditProgram, RawAuditTeamMember } from '@/types/common';
-import { convertRawTeamMembers } from '@/utils/typeGuards';
+import type { Audit, AuditProgram } from '@/types/audit';
 
 // ===== TYPES =====
 export interface CreateAuditData {
@@ -97,8 +96,33 @@ export interface RawAuditProgram {
   audits?: RawAudit[];
 }
 
+// Define RawAuditTeamMember locally for conversion
+interface RawAuditTeamMember {
+  id: string;
+  userId: string;
+  role: string;
+  appointedAt?: string;
+  status?: string;
+  responseAt?: string;
+  declineReason?: string;
+  user: any;
+}
+
+const convertRawTeamMember = (raw: RawAuditTeamMember): import('@/types/audit').AuditTeamMember => ({
+  id: raw.id,
+  userId: raw.userId,
+  role: (raw.role === 'TEAM_LEADER' ? 'TEAM_LEADER' : 'TEAM_MEMBER'),
+  appointedAt: raw.appointedAt ?? '',
+  status: (raw.status as 'PENDING' | 'ACCEPTED' | 'DECLINED') ?? 'PENDING',
+  responseAt: raw.responseAt,
+  declineReason: raw.declineReason,
+  user: raw.user,
+});
+
+const convertRawTeamMembers = (rawMembers: RawAuditTeamMember[]): import('@/types/audit').AuditTeamMember[] => rawMembers.map(convertRawTeamMember);
+
 // ===== CONVERSION FUNCTIONS =====
-const convertRawAudit = (raw: RawAudit): Audit => {
+export const convertRawAudit = (raw: RawAudit): Audit => {
   return {
     id: raw.id,
     auditNo: raw.auditNo,
@@ -107,18 +131,15 @@ const convertRawAudit = (raw: RawAudit): Audit => {
     scope: raw.scope,
     criteria: raw.criteria,
     methods: raw.methods,
-    status: raw.status,
-    auditDateFrom: raw.auditDateFrom,
-    auditDateTo: raw.auditDateTo,
-    teamLeaderAppointmentDate: raw.teamLeaderAppointmentDate,
-    teamMemberAppointmentDate: raw.teamMemberAppointmentDate,
-    followUpDateFrom: raw.followUpDateFrom,
-    followUpDateTo: raw.followUpDateTo,
-    managementReviewDateFrom: raw.managementReviewDateFrom,
-    managementReviewDateTo: raw.managementReviewDateTo,
+    status: (raw.status as Audit['status']),
+    auditDateFrom: raw.auditDateFrom ?? '',
+    auditDateTo: raw.auditDateTo ?? '',
+    teamLeaderAppointmentDate: raw.teamLeaderAppointmentDate ?? '',
+    teamMemberAppointmentDate: raw.teamMemberAppointmentDate ?? '',
     auditProgramId: raw.auditProgramId,
-    tenantId: raw.tenantId,
-    teamMembers: raw.teamMembers ? convertRawTeamMembers(raw.teamMembers) : undefined,
+    createdAt: raw.createdAt ?? '',
+    updatedAt: raw.updatedAt ?? '',
+    teamMembers: raw.teamMembers ? convertRawTeamMembers(raw.teamMembers) : [],
     auditProgram: raw.auditProgram,
   };
 };

@@ -1,5 +1,7 @@
 // ===== PERFORMANCE MONITORING UTILITY =====
 
+import React, { useEffect } from 'react';
+
 interface PerformanceMetric {
   name: string;
   startTime: number;
@@ -27,7 +29,7 @@ interface ApiMetric {
 class PerformanceMonitor {
   private metrics: Map<string, PerformanceMetric> = new Map();
   private cacheMetrics: CacheMetric[] = [];
-  private apiMetrics: ApiMetric[] = new Map();
+  private apiMetrics: ApiMetric[] = [];
   private isEnabled: boolean = process.env.NODE_ENV === 'development';
 
   // ===== TIMING FUNCTIONS =====
@@ -181,9 +183,9 @@ class PerformanceMonitor {
   }
 
   // ===== REPORTING =====
-  generateReport(): {
-    cache: ReturnType<typeof this.getCacheStats>;
-    api: ReturnType<typeof this.getApiStats>;
+  generateReport(this: PerformanceMonitor): {
+    cache: ReturnType<PerformanceMonitor['getCacheStats']>;
+    api: ReturnType<PerformanceMonitor['getApiStats']>;
     recommendations: string[];
   } {
     const cacheStats = this.getCacheStats();
@@ -246,44 +248,43 @@ export const usePerformanceMonitor = () => {
 };
 
 // ===== HIGHER-ORDER COMPONENT FOR PERFORMANCE TRACKING =====
-export const withPerformanceTracking = <P extends object>(
-  Component: React.ComponentType<P>,
+export function withPerformanceTracking<P extends object>(
+  WrappedComponent: React.ComponentType<P>,
   componentName: string
-) => {
-  return (props: P) => {
+) {
+  return function PerformanceTrackedComponent(props: P) {
     useEffect(() => {
       const timerName = `${componentName}_mount`;
       performanceMonitor.startTimer(timerName);
-      
       return () => {
         performanceMonitor.endTimer(timerName);
       };
     }, []);
-    
-    return <Component {...props} />;
+    return React.createElement(WrappedComponent, props);
   };
-};
+}
 
 // ===== DECORATOR FOR API CALLS =====
 export const trackApiCall = (endpoint: string, method: string) => {
   return function (target: any, propertyName: string, descriptor: PropertyDescriptor) {
-    const method = descriptor.value;
-    
-    descriptor.value = async function (...args: any[]) {
+    const originalMethod = descriptor.value;
+    descriptor.value = async function (this: any, ...args: any[]) {
       const startTime = performance.now();
-      
       try {
-        const result = await method.apply(this, args);
+        const result = await originalMethod.apply(this, args);
         const duration = performance.now() - startTime;
         performanceMonitor.recordApiCall(endpoint, method, duration, 'success');
         return result;
       } catch (error) {
         const duration = performance.now() - startTime;
-        performanceMonitor.recordApiCall(endpoint, method, duration, 'error', { error: error.message });
+        let errorMessage = 'Unknown error';
+        if (error && typeof error === 'object' && 'message' in error) {
+          errorMessage = (error as any).message;
+        }
+        performanceMonitor.recordApiCall(endpoint, method, duration, 'error', { error: errorMessage });
         throw error;
       }
     };
-    
     return descriptor;
   };
 }; 

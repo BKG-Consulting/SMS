@@ -136,7 +136,7 @@ const ClosingMeetingPage = () => {
   // Fetch all users for the tenant (not filtered)
   useEffect(() => {
     let cancelled = false;
-    const tenantIdStr: string = audit?.tenantId ? String(audit.tenantId) : '';
+    const tenantIdStr: string = program?.tenantId ? String(program.tenantId) : '';
     const accessTokenStr: string = accessToken ? String(accessToken) : '';
     async function fetchAllTenantUsers() {
       if ((!users || users.length === 0) && tenantIdStr && accessTokenStr) {
@@ -150,7 +150,7 @@ const ClosingMeetingPage = () => {
     }
     fetchAllTenantUsers();
     return () => { cancelled = true; };
-  }, [audit?.tenantId, accessToken, users, setUsers]);
+  }, [program?.tenantId, accessToken, users, setUsers]);
 
   // Auto-create closing meeting if not found
   useEffect(() => {

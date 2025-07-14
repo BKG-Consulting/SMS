@@ -9,7 +9,8 @@ import { LoadingState } from "./_components/LoadingState";
 import { auditProgramService } from "@/api/auditProgramService";
 import { getAuditById } from "@/api/auditService";
 import { useAuthStore } from "@/store/authStore";
-import { Audit, AuditProgram } from "@/types/common";
+import { Audit, AuditProgram } from "@/types/audit";
+import { convertRawAudit } from "@/api/auditProgramService";
 
 export default function AuditManagementPage() {
   const { programId, auditId } = useParams() as { programId: string; auditId: string };
@@ -47,7 +48,7 @@ export default function AuditManagementPage() {
           auditProgramService.getAuditProgramById(programId)
         ]);
         
-        const auditData = auditRes.audit as unknown as Audit;
+        const auditData = convertRawAudit(auditRes.audit);
         const programData = programRes.auditProgram as unknown as AuditProgram;
         
         if (!cancelled) {
@@ -95,7 +96,7 @@ export default function AuditManagementPage() {
   return (
     <AuditManagementClient
       params={{ programId, auditId }}
-      initialAudit={audit as any}
+      initialAudit={audit}
       initialProgram={program as any}
     />
   );

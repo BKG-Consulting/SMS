@@ -1,14 +1,13 @@
 // Type guard utilities for runtime type checking
 // These help reduce 'any' usage and improve type safety
 
-import type { 
-  User, 
-  Audit, 
-  AuditProgram, 
-  Document, 
-  PlanningMeeting, 
-  Finding, 
-  NonConformity, 
+import {
+  User,
+  Audit,
+  Document,
+  PlanningMeeting,
+  Finding,
+  NonConformity,
   CorrectiveAction,
   Checklist,
   Message,
@@ -17,6 +16,7 @@ import type {
   AuditTeamMember,
   RawAuditTeamMember
 } from '@/types/common';
+import { AuditProgram } from '@/types/audit';
 
 // ===== BASIC TYPE GUARDS =====
 export const isString = (value: unknown): value is string => {
@@ -68,9 +68,9 @@ export const convertRawTeamMember = (raw: RawAuditTeamMember): AuditTeamMember =
   return {
     id: raw.id,
     userId: raw.userId,
-    role: convertToTeamMemberRole(raw.role),
+    role: (raw.role === 'TEAM_LEADER' ? 'TEAM_LEADER' : 'TEAM_MEMBER'),
     appointedAt: raw.appointedAt,
-    status: raw.status as 'PENDING' | 'ACCEPTED' | 'DECLINED' | undefined,
+    status: (raw.status as 'PENDING' | 'ACCEPTED' | 'DECLINED') ?? 'PENDING',
     responseAt: raw.responseAt,
     declineReason: raw.declineReason,
     user: raw.user,
@@ -280,8 +280,8 @@ export const isNotificationArray = (value: unknown): value is Notification[] => 
 
 // ===== API RESPONSE TYPE GUARDS =====
 export const isApiResponse = <T>(value: unknown): value is ApiResponse<T> => {
-  return isObject(value) && 
-    isBoolean((value as ApiResponse<T>).success);
+  return isObject(value) &&
+    isBoolean((value as unknown as ApiResponse<T>).success);
 };
 
 export const isPaginatedResponse = <T>(value: unknown): value is { data: T[]; pagination: any } => {

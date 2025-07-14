@@ -1,6 +1,29 @@
-import { AuditProgramState, AuditProgramAction } from '@/types/audit';
+import { AuditProgram } from '@/types/audit';
 
-export const initialState: AuditProgramState = {
+// Define the state shape locally
+export interface AuditProgramReducerState {
+  program: AuditProgram | null;
+  loading: boolean;
+  error: string | null;
+  success: string | null;
+}
+
+// Define the action types locally
+type SetProgramAction = { type: 'SET_PROGRAM'; payload: AuditProgram };
+type SetLoadingAction = { type: 'SET_LOADING'; payload: boolean };
+type SetErrorAction = { type: 'SET_ERROR'; payload: string | null };
+type SetSuccessAction = { type: 'SET_SUCCESS'; payload: string | null };
+type UpdateAuditAction = { type: 'UPDATE_AUDIT'; payload: { index: number; data: any } };
+type ClearMessagesAction = { type: 'CLEAR_MESSAGES' };
+type AuditProgramReducerAction =
+  | SetProgramAction
+  | SetLoadingAction
+  | SetErrorAction
+  | SetSuccessAction
+  | UpdateAuditAction
+  | ClearMessagesAction;
+
+export const initialState: AuditProgramReducerState = {
   program: null,
   loading: false,
   error: null,
@@ -8,9 +31,9 @@ export const initialState: AuditProgramState = {
 };
 
 export function auditProgramReducer(
-  state: AuditProgramState,
-  action: AuditProgramAction
-): AuditProgramState {
+  state: AuditProgramReducerState,
+  action: AuditProgramReducerAction
+): AuditProgramReducerState {
   switch (action.type) {
     case 'SET_PROGRAM':
       return {
@@ -45,7 +68,7 @@ export function auditProgramReducer(
       if (!state.program) return state;
       
       const { index, data } = action.payload;
-      const updatedAudits = [...state.program.audits];
+      const updatedAudits = [...(state.program.audits ?? [])];
       updatedAudits[index] = { ...updatedAudits[index], ...data };
       
       return {

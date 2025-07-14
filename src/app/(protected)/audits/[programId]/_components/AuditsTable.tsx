@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import React, { useMemo } from "react";
+import { convertRawAudit, RawAudit } from '@/api/auditProgramService';
 
 interface AuditsTableProps {
   audits: any[];
@@ -46,19 +47,9 @@ export const AuditsTable: React.FC<AuditsTableProps> = ({
     const canSendNotifications = isMR && program?.status === 'APPROVED';
 
     // Validate and normalize audit data
-    const validatedAudits = Array.isArray(audits) ? audits.map(audit => ({
-      ...audit,
-      id: audit.id || '',
-      auditNo: audit.auditNo || 0,
-      type: audit.type || '',
-      objectives: audit.objectives || [],
-      scope: audit.scope || [],
-      criteria: audit.criteria || [],
-      methods: audit.methods || [],
-      status: audit.status || 'DRAFT',
-      auditDateFrom: audit.auditDateFrom || null,
-      auditDateTo: audit.auditDateTo || null,
-    })) : [];
+    const validatedAudits = Array.isArray(audits)
+      ? audits.map((audit) => convertRawAudit(audit as RawAudit))
+      : [];
 
     return {
       canInteractWithAudits,
@@ -160,7 +151,7 @@ export const AuditsTable: React.FC<AuditsTableProps> = ({
                   }`}
                   onClick={() => {
                     if (canInteractWithAudits) {
-                      onAuditClick(audit);
+                      onAuditClick(convertRawAudit(audit as RawAudit));
                     }
                   }}
                 >

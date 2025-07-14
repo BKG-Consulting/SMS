@@ -45,7 +45,7 @@ function useOpeningMeetingData({ auditId, programId, accessToken, setAudit, setP
         // Parallel fetches
         const auditPromise = (!audit || audit.id !== auditId) && auditId ? auditProgramService.getAuditById(auditId) : null;
         const programPromise = (!program || program.id !== programId) && programId && accessToken ? getAuditProgramById(programId, accessToken) : null;
-        const usersPromise = ((!users || users.length === 0) && audit?.tenantId && accessToken) ? fetchUsers(audit.tenantId, accessToken) : null;
+        const usersPromise = ((!users || users.length === 0) && program?.tenantId && accessToken) ? fetchUsers(program.tenantId, accessToken) : null;
         const meetingsPromise = (auditId && accessToken) ? getPlanningMeetingsByAudit(auditId, accessToken) : null;
         const [auditRes, programRes, usersRes, meetingsRes] = await Promise.all([
           auditPromise,

@@ -22,7 +22,7 @@ import {
   Bell
 } from "lucide-react";
 import { toast } from "sonner";
-import { auditProgramService } from "@/api/auditProgramService";
+import { auditProgramService, convertRawAudit, RawAudit, RawAuditProgram } from "@/api/auditProgramService";
 import { useAuthStore } from "@/store/authStore";
 import { useAuditStore } from "@/store/auditStore";
 import { AddAuditModal } from "./_components/AddAuditModal";
@@ -45,6 +45,32 @@ import { AuditDetailsModal } from "./_components/AuditDetailsModal";
 
 interface AuditProgramDetailsClientProps {
   program: any;
+}
+
+// Local conversion for AuditProgram if not exported
+function convertRawAuditProgram(raw: RawAuditProgram) {
+  return {
+    id: raw.id,
+    title: raw.title,
+    objectives: raw.objectives,
+    status: raw.status,
+    tenantId: raw.tenantId,
+    createdById: raw.createdById,
+    committedAt: raw.committedAt,
+    approvedById: raw.approvedById,
+    approvedAt: raw.approvedAt,
+    approvalComment: raw.approvalComment,
+    createdAt: raw.createdAt,
+    updatedAt: raw.updatedAt,
+    createdBy: raw.createdBy,
+    approvedBy: raw.approvedBy,
+    tenant: raw.tenant,
+    audits: raw.audits ? raw.audits.map(convertRawAudit) : undefined,
+  };
+}
+
+function ensureArray<T>(arr: T[] | undefined): T[] {
+  return Array.isArray(arr) ? arr : [];
 }
 
 export default function AuditProgramDetailsClient({ program }: AuditProgramDetailsClientProps) {
@@ -121,8 +147,12 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
     }
   };
 
+  // When fetching or mapping audits/programs, convert them strictly
+  const strictProgram = convertRawAuditProgram(program as RawAuditProgram);
+  const auditsArray: any[] = Array.isArray(strictProgram.audits) ? strictProgram.audits : [];
+
   // Early return if program data is not ready
-  if (!validatedProgram) {
+  if (!strictProgram) {
     return (
       <div className="container mx-auto py-6 space-y-6">
         <Card className="border border-slate-200/60 shadow-sm bg-white/80 dark:bg-slate-800/80 backdrop-blur-sm rounded-xl">
@@ -141,7 +171,7 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
     <div className="container mx-auto py-6 space-y-6">
       {/* Header */}
       <AuditProgramHeader
-        program={validatedProgram}
+        program={strictProgram}
         userRoles={userRoles}
         isMR={isMR}
         isPrincipal={isPrincipal}
@@ -158,10 +188,10 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Program Details & Audits */}
         <div className="lg:col-span-2 space-y-6">
-          <ProgramObjectivesCard objectives={validatedProgram.objectives} />
+          <ProgramObjectivesCard objectives={strictProgram.objectives} />
           <AuditsTable
-            audits={validatedProgram.audits}
-            program={validatedProgram}
+            audits={auditsArray}
+            program={strictProgram}
             userRoles={userRoles}
             isMR={isMR}
             isPrincipal={isPrincipal}
@@ -175,11 +205,11 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
         </div>
         {/* Sidebar */}
         <div className="space-y-6">
-          <ProgramStatsCard audits={validatedProgram.audits} />
-          <ProgramInfoCard program={validatedProgram} />
+          <ProgramStatsCard audits={auditsArray} />
+          <ProgramInfoCard program={strictProgram} />
           <QuickActionsCard
             isMR={isMR}
-            program={validatedProgram}
+            program={strictProgram}
             onAddAudit={() => setIsAddAuditModalOpen(true)}
             onEditProgram={() => {}}
             onViewHistory={() => setIsHistoryOpen(true)}
@@ -191,10 +221,10 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
         isOpen={isAddAuditModalOpen}
         onClose={() => setIsAddAuditModalOpen(false)}
         onSubmit={(auditData) => handleAddAudit(auditData, () => setIsAddAuditModalOpen(false))}
-        programId={validatedProgram.id}
-        existingAudits={validatedProgram.audits}
+        programId={strictProgram.id}
+        existingAudits={strictProgram.audits ?? []}
       />
-      <ProgramHistoryModal open={isHistoryOpen} onOpenChange={setIsHistoryOpen} programId={validatedProgram.id} />
+      <ProgramHistoryModal open={isHistoryOpen} onOpenChange={setIsHistoryOpen} programId={strictProgram.id} />
       <ApproveProgramDialog
         open={isApproveModalOpen}
         onOpenChange={setIsApproveModalOpen}
@@ -205,7 +235,7 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
           setIsApproveModalOpen(false);
           setApprovalComment("");
         })}
-        program={validatedProgram}
+        program={strictProgram}
       />
       <DeclineProgramDialog
         open={isDeclineModalOpen}
@@ -217,7 +247,7 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
           setIsDeclineModalOpen(false);
           setDeclineComment("");
         })}
-        program={validatedProgram}
+        program={strictProgram}
       />
       
       {/* Audit Details Modal for Principal Review */}
@@ -228,7 +258,7 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
           setSelectedAuditForReview(null);
         }}
         audit={selectedAuditForReview}
-        program={validatedProgram}
+        program={strictProgram}
       />
     </div>
   );
