@@ -81,7 +81,7 @@ export function MessageDropdown() {
     if (!accessToken || !user?.id) return;
     setLoading(true);
     setError(null);
-    fetch(`${messageServiceUrl}/api/messages?folder=inbox&limit=5`, {
+    fetch(`${messageServiceUrl}/messages?folder=inbox&limit=5`, {
       headers: { Authorization: `Bearer ${accessToken}` },
     })
       .then((res) => {

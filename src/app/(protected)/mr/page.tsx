@@ -31,7 +31,7 @@ export default async function MrDashboard({ searchParams }: PropsType) {
 
       {/* Quick Actions */}
       <div className="mb-8 grid grid-cols-1 md:grid-cols-2 gap-6">
-        <Card className="hover:shadow-lg transition-shadow">
+        {/* <Card className="hover:shadow-lg transition-shadow">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <FileText className="h-5 w-5 text-blue-600" />
@@ -54,9 +54,9 @@ export default async function MrDashboard({ searchParams }: PropsType) {
               </Link>
             </div>
           </CardContent>
-        </Card>
+        </Card> */}
 
-        <Card className="hover:shadow-lg transition-shadow">
+        {/* <Card className="hover:shadow-lg transition-shadow">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <ClipboardList className="h-5 w-5 text-green-600" />
@@ -79,32 +79,9 @@ export default async function MrDashboard({ searchParams }: PropsType) {
               </Link>
             </div>
           </CardContent>
-        </Card>
+        </Card> */}
       </div>
 
-      {/* MR-Specific Charts Section */}
-      <div className="mt-4 grid grid-cols-12 gap-4 md:mt-6 md:gap-6 2xl:mt-9 2xl:gap-7.5">
-        {/* Placeholder for MR-specific charts - will be added later */}
-        <div className="col-span-12">
-          <Card>
-            <CardHeader>
-              <CardTitle>Audit & Document Analytics</CardTitle>
-              <CardDescription>
-                MR-specific charts and analytics will be displayed here
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="h-64 flex items-center justify-center text-gray-500">
-                Charts coming soon...
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        <Suspense fallback={null}>
-          <ChatsCard />
-        </Suspense>
-      </div>
     </>
   );
 }
