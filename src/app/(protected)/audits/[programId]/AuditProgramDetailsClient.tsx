@@ -88,10 +88,11 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
   const [isAuditDetailsModalOpen, setIsAuditDetailsModalOpen] = useState(false);
 
   // Memoized user roles and permissions
-  const { userRoles, isMR, isPrincipal, validatedProgram } = useMemo(() => {
+  const { userRoles, isMR, isPrincipal, isAuditor, validatedProgram } = useMemo(() => {
     const userRoles = user?.roles?.map((r: any) => r.name) || [];
     const isMR = userRoles.includes('MR');
     const isPrincipal = userRoles.includes('Principal');
+    const isAuditor = userRoles.includes('AUDITOR') || userRoles.includes('HOD AUDITOR');
 
     // Validate and normalize program data
     const validatedProgram = program ? {
@@ -119,6 +120,7 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
       userRoles,
       isMR,
       isPrincipal,
+      isAuditor,
       validatedProgram
     };
   }, [user?.roles, program]);

@@ -9,20 +9,20 @@ export const NAV_DATA: SidebarNavSection[] = [
         title: "Dashboard",
         icon: Icons.HomeIcon,
         url: "", // Will be set dynamically in the sidebar component based on user role
-        roles: ["SUPER_ADMIN", "SYSTEM_ADMIN", "HOD", "MR", "Principal", "AUDITOR"],
+        roles: ["SUPER_ADMIN", "SYSTEM_ADMIN", "HOD", "MR", "Principal", "AUDITOR", "HOD AUDITOR"],
         items: [],
       },
       {
         title: "Audit",
         icon: Icons.PieChart,
-        roles: ["SYSTEM_ADMIN", "MR", "Principal", "AUDITOR"],
+        roles: ["SYSTEM_ADMIN", "MR", "Principal", "AUDITOR", "HOD", "HOD AUDITOR"],
         url: "/audits",
         items: [],
       },
       {
         title: "Document",
         icon: Icons.Folder,
-        roles: ["SYSTEM_ADMIN", "MR", "Principal", "AUDITOR", "HOD"],
+        roles: ["SYSTEM_ADMIN", "MR", "Principal", "AUDITOR", "HOD", "HOD AUDITOR"],
         url: "/documents",
         items: [],
       },
@@ -30,19 +30,19 @@ export const NAV_DATA: SidebarNavSection[] = [
       {
         title: "Feedback",
         icon: Icons.Message,
-        roles: ["SYSTEM_ADMIN", "MR", "Principal", "HOD"],
+        roles: ["SYSTEM_ADMIN", "MR", "Principal", "HOD", "HOD AUDITOR"],
         url: "/feedback",
         items: [],
       },
       {
         title: "Risk Management",
         icon: Icons.Shield,
-        roles: ["SYSTEM_ADMIN", "MR", "Principal", "HOD"],
+        roles: ["SYSTEM_ADMIN", "MR", "Principal", "HOD", "HOD AUDITOR"],
         items: [
           {
             title: "Risk Management",
             url: "/risk-management",
-            roles: ["SYSTEM_ADMIN", "MR", "Principal", "HOD"],
+            roles: ["SYSTEM_ADMIN", "MR", "Principal", "HOD", "HOD AUDITOR"],
           },
         ],
       },
@@ -50,7 +50,7 @@ export const NAV_DATA: SidebarNavSection[] = [
         title: "Profile",
         icon: Icons.User,
         url: "/profile",
-        roles: ["SYSTEM_ADMIN", "HOD", "MR", "Principal"],
+        roles: ["SYSTEM_ADMIN", "HOD", "MR", "Principal", "HOD AUDITOR"],
         items: [],
       },
       {

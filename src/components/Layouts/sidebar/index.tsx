@@ -1,5 +1,6 @@
 "use client";
 
+import { SidebarSkeleton } from "./SidebarSkeleton";
 import { Logo } from "@/components/logo";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
@@ -23,16 +24,17 @@ const hasRole = (itemRoles: string[] | undefined, userRoles: string[]) => {
 };
 
 export function Sidebar() {
-    const { user } = useAuth();
+  const { user, loading } = useAuth();
   // Normalize user roles for robust matching
   const userRoles = user?.roles?.map((r: { name: string }) => (typeof r === "string" ? r : r.name)?.trim().toUpperCase()) || [];
   const pathname = usePathname();
   const { setIsOpen, isOpen, isMobile, toggleSidebar } = useSidebarContext();
   const [expandedItems, setExpandedItems] = useState<string[]>([]);
 
+  if (loading) return <SidebarSkeleton />;
+
   const toggleExpanded = (title: string) => {
     setExpandedItems((prev) => (prev.includes(title) ? [] : [title]));
-    
   };
 
   useEffect(() => {
@@ -74,15 +76,15 @@ export function Sidebar() {
         inert={!isOpen}
       >
         <div className="flex h-full flex-col py-10 pl-[25px] pr-[7px]">
-          <div className="relative pr-4.5">
+          <div className="relative pr-4.5 mb-8 flex items-center">
             <Link
               href={"/"}
               onClick={() => isMobile && toggleSidebar()}
-              className="px-0 py-2.5 min-[850px]:py-0"
+              className="px-0 py-2.5 min-[850px]:py-0 flex items-center"
             >
               <Logo />
+              <span className="ml-2 text-xl font-bold text-primary">Dual Dimension</span>
             </Link>
-
             {isMobile && (
               <button
                 onClick={toggleSidebar}
@@ -93,12 +95,11 @@ export function Sidebar() {
               </button>
             )}
           </div>
-
           {/* Navigation */}
           <div className="custom-scrollbar mt-6 flex-1 overflow-y-auto pr-3 min-[850px]:mt-10">
             {NAV_DATA.map((section) => (
               <div key={section.label} className="mb-6">
-                <h2 className="mb-5 text-sm font-medium text-dark-4 dark:text-dark-6">
+                <h2 className="mb-5 text-xs font-semibold text-gray-400 uppercase tracking-wider dark:text-dark-6">
                   {section.label}
                 </h2>
                 <nav role="navigation" aria-label={section.label}>
@@ -116,7 +117,7 @@ export function Sidebar() {
                                 onClick={() => toggleExpanded(item.title)}
                               >
                                 <item.icon
-                                  className="size-6 shrink-0"
+                                  className="w-6 h-6 shrink-0 text-primary"
                                   aria-hidden="true"
                                 />
                                 <span>{item.title}</span>
@@ -162,12 +163,9 @@ export function Sidebar() {
                                       .toLowerCase()
                                       .split(" ")
                                       .join("-");
-                              
-                              // Handle dynamic Dashboard URL based on user role
                               if (item.title === "Dashboard" && (!item.url || item.url === "")) {
                                 href = getDashboardRoute(userRoles);
                               }
-                              
                               return (
                                 <MenuItem
                                   className="flex items-center gap-3 py-3"
@@ -176,7 +174,7 @@ export function Sidebar() {
                                   isActive={pathname === href}
                                 >
                                   <item.icon
-                                    className="size-6 shrink-0"
+                                    className="w-6 h-6 shrink-0 text-primary"
                                     aria-hidden="true"
                                   />
                                   <span>{item.title}</span>
