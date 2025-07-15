@@ -1,6 +1,6 @@
 import React from 'react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { AlertCircle, RefreshCw, Settings, Trash2, ShieldCheck } from 'lucide-react';
+import { AlertCircle, RefreshCw, Settings, Trash2, ShieldCheck, Building2, Shield, Users } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { DepartmentFormModal } from './DepartmentFormModal';
 import { UserFormModal } from './UserFormModal';
@@ -14,6 +14,7 @@ import { DepartmentsTab } from './tabs/DepartmentsTab';
 import { RolesTab } from './tabs/RolesTab';
 import { UsersTab } from './tabs/UsersTab';
 import { useInstitutionDashboard } from '@/hooks/useInstitutionDashboard';
+import { FeatureCard } from './FeatureCard';
 
 
 interface InstitutionDashboardProps {
@@ -194,6 +195,7 @@ export function InstitutionDashboard({ tenantId, className = '' }: InstitutionDa
     );
   }
 
+  // Remove QuickActions and replace feature highlights with actionable cards
   return (
     <div className={`space-y-6 ${className}`}>
       {/* Header */}
@@ -206,8 +208,42 @@ export function InstitutionDashboard({ tenantId, className = '' }: InstitutionDa
       {/* Analytics Cards */}
       <AnalyticsCards analytics={analytics} />
 
-      {/* Quick Actions */}
-      <QuickActions actions={quickActions} />
+      {/* Actionable Feature Highlights */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        <FeatureCard
+          icon={<Building2 className="h-5 w-5 text-white" />}
+          iconBg="#00A79D"
+          title="Department Management"
+          description="Create and manage departments, assign heads, and track structure."
+          primaryActionLabel="Add Department"
+          onPrimaryAction={() => openModal('department', 'create')}
+          secondaryActions={[
+            { label: 'View All', onClick: () => setActiveTab('departments') }
+          ]}
+        />
+        <FeatureCard
+          icon={<Shield className="h-5 w-5 text-white" />}
+          iconBg="#EF8201"
+          title="Role & Permissions"
+          description="Define custom roles, assign permissions, and manage access."
+          primaryActionLabel="Add Role"
+          onPrimaryAction={() => openModal('role', 'create')}
+          secondaryActions={[
+            { label: 'View All', onClick: () => setActiveTab('roles') }
+          ]}
+        />
+        <FeatureCard
+          icon={<Users className="h-5 w-5 text-white" />}
+          iconBg="#00A79D"
+          title="User Management"
+          description="Add, edit, and manage users with role assignments."
+          primaryActionLabel="Add User"
+          onPrimaryAction={() => openModal('user', 'create')}
+          secondaryActions={[
+            { label: 'View All', onClick: () => setActiveTab('users') }
+          ]}
+        />
+      </div>
 
       {/* Main Content Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">

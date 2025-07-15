@@ -50,22 +50,10 @@ export default function ManageInstitutionPage() {
           transition={{ duration: 0.5 }}
           className="space-y-6"
         >
-          {/* Page Header */}
-          <div className="text-center space-y-4">
-            <div className="flex items-center justify-center space-x-3">
-              <div className="p-3 bg-blue-100 rounded-full">
-                <Building2 className="h-8 w-8 text-blue-600" />
-              </div>
-              <h1 className="text-4xl font-bold text-gray-900">
-                Institution Management
-              </h1>
-            </div>
-            <p className="text-lg text-gray-600 max-w-2xl mx-auto">
-              Manage your institution's departments, roles, users, and settings in one centralized dashboard.
-            </p>
-          </div>
+          
+           
 
-          {/* Feature Highlights */}
+          {/* Feature Highlights
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
             <motion.div
               initial={{ opacity: 0, y: 20 }}
@@ -117,7 +105,7 @@ export default function ManageInstitutionPage() {
                 Add, edit, and manage users with role assignments and department affiliations.
               </p>
             </motion.div>
-          </div>
+          </div> */}
 
           {/* Main Dashboard */}
           <InstitutionDashboard 

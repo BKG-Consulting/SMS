@@ -16,43 +16,23 @@ export const NAV_DATA: SidebarNavSection[] = [
         title: "Audit",
         icon: Icons.PieChart,
         roles: ["SYSTEM_ADMIN", "MR", "Principal", "AUDITOR"],
-        items: [
-          {
-            title: "Audit Programs",
-            url: "/audits",
-            roles: ["SYSTEM_ADMIN", "MR", "Principal", "AUDITOR", "HOD"],
-          },
-          {
-            title: "Planning Meetings",
-            url: "/auditors/planning-meetings",
-            roles: ["AUDITOR"],
-          },
-        ],
+        url: "/audits",
+        items: [],
       },
       {
         title: "Document",
         icon: Icons.Folder,
         roles: ["SYSTEM_ADMIN", "MR", "Principal", "AUDITOR", "HOD"],
-        items: [
-          {
-            title: "Document",
-            url: "/documents",
-            roles: ["SYSTEM_ADMIN", "MR", "Principal", "AUDITOR", "HOD"],
-          },
-        ],
+        url: "/documents",
+        items: [],
       },
  
       {
         title: "Feedback",
         icon: Icons.Message,
         roles: ["SYSTEM_ADMIN", "MR", "Principal", "HOD"],
-        items: [
-          {
-            title: "Feedback",
-            url: "/feedback",
-            roles: ["SYSTEM_ADMIN", "MR", "Principal", "HOD"],
-          },
-        ],
+        url: "/feedback",
+        items: [],
       },
       {
         title: "Risk Management",
@@ -65,38 +45,6 @@ export const NAV_DATA: SidebarNavSection[] = [
             roles: ["SYSTEM_ADMIN", "MR", "Principal", "HOD"],
           },
         ],
-      },
-
-      {
-        title: "Reports",
-        icon: Icons.BarChart,
-        roles: ["SYSTEM_ADMIN", "MR", "Principal", "AUDITOR"],
-        items: [
-          {
-            title: "Reports",
-            url: "/reports",
-            roles: ["SYSTEM_ADMIN", "MR", "Principal", "AUDITOR"],
-          },
-        ],
-      },
-      {
-        title: "Help",
-        icon: Icons.HelpCircle,
-        roles: ["SYSTEM_ADMIN", "MR", "Principal", "HOD"],
-        items: [
-          {
-            title: "Help",
-            url: "/help",
-            roles: ["SYSTEM_ADMIN", "MR", "Principal", "HOD"],
-          },
-        ],
-      },
-      {
-        title: "Calendar",
-        icon: Icons.Calendar,
-        url: "/calendar",
-        roles: ["SUPER_ADMIN","SYSTEM_ADMIN", "HOD", "MR", "Principal"],
-        items: [],
       },
       {
         title: "Profile",
