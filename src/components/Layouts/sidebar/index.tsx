@@ -16,7 +16,10 @@ import { MessageCircle } from "lucide-react";
 // Helper to check if user has access
 const hasRole = (itemRoles: string[] | undefined, userRoles: string[]) => {
   if (!itemRoles || itemRoles.length === 0) return true;
-  return itemRoles.some((role) => userRoles.includes(role));
+  // Normalize both itemRoles and userRoles to uppercase for robust comparison
+  const normalizedItemRoles = itemRoles.map(r => r.trim().toUpperCase());
+  const normalizedUserRoles = userRoles.map(r => r.trim().toUpperCase());
+  return normalizedItemRoles.some((role) => normalizedUserRoles.includes(role));
 };
 
 export function Sidebar() {
