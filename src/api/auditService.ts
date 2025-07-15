@@ -387,15 +387,10 @@ export async function getChecklistById(checklistId: string, token: string) {
   return res.json();
 }
 
-export async function updateChecklist(checklistId: string, data: {
-  title?: string;
-  description?: string;
-  type?: string;
-  department?: string;
-  status?: string;
-}, token: string) {
-  const res = await fetch(`${API_BASE_URL}/checklists/${checklistId}`, {
-    method: 'PUT',
+export async function updateChecklist(auditId: string, data: any, token: string) {
+  // For upsert: send POST to /checklists/audits/:auditId/checklists with id in body
+  const res = await fetch(`${API_BASE_URL}/checklists/audits/${auditId}/checklists`, {
+    method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,

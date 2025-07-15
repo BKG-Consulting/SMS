@@ -303,9 +303,15 @@ export const calculatePagination = (total: number, page: number, limit: number) 
 
 // Role-based routing utilities
 export const getDashboardRoute = (userRoles: string[]): string => {
-  if (userRoles.includes("MR")) return "/mr";
-  if (userRoles.includes("SUPER_ADMIN")) return "/admin";
-  if (userRoles.includes("SYSTEM_ADMIN") || userRoles.includes("HOD") || userRoles.includes("Principal")) return "/system_admin";
-  if (userRoles.includes("AUDITOR")) return "/auditors";
+  const roles = userRoles.map(r => r.toUpperCase());
+  if (roles.includes("MR")) return "/mr";
+  if (roles.includes("SUPER_ADMIN")) return "/admin";
+  if (
+    roles.includes("SYSTEM_ADMIN") ||
+    roles.includes("HOD") ||
+    roles.includes("PRINCIPAL") ||
+    roles.includes("HOD AUDITOR")
+  ) return "/system_admin";
+  if (roles.includes("AUDITOR")) return "/auditors";
   return "/dashboard";
 }; 

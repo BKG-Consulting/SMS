@@ -108,7 +108,8 @@ export default function AuditorChecklistsPage() {
       };
       let response;
       if (editingChecklist) {
-        response = await updateChecklist(editingChecklist.id, payload, accessToken);
+        // For upsert, pass auditId and include id in payload
+        response = await updateChecklist(auditId, { ...payload, id: editingChecklist.id }, accessToken);
       } else {
         response = await createChecklist(auditId, payload, accessToken);
       }
