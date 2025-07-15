@@ -33,7 +33,7 @@ class FeedbackService {
 
   async getFeedbacks(token: string): Promise<Feedback[]> {
     try {
-      const res = await fetch(`${API_CONFIG.BASE_URL}/feedback`, {
+      const res = await fetch(`${API_CONFIG.BASE_URL}/api/feedback`, {
         headers: this.getHeaders(token),
       });
       if (!res.ok) {
@@ -50,7 +50,7 @@ class FeedbackService {
 
   async createFeedback(token: string, payload: FeedbackCreatePayload): Promise<Feedback> {
     try {
-      const res = await fetch(`${API_CONFIG.BASE_URL}/feedback`, {
+      const res = await fetch(`${API_CONFIG.BASE_URL}/api/feedback`, {
         method: "POST",
         headers: this.getHeaders(token),
         body: JSON.stringify(payload),
@@ -69,7 +69,7 @@ class FeedbackService {
 
   async getDepartments(token: string): Promise<Department[]> {
     try {
-      const res = await fetch(`${API_CONFIG.BASE_URL}/departments`, {
+      const res = await fetch(`${API_CONFIG.BASE_URL}/api/departments`, {
         headers: this.getHeaders(token),
       });
       if (!res.ok) {
