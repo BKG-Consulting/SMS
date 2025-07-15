@@ -359,7 +359,7 @@ export async function createChecklist(auditId: string, data: {
     attachments?: string[];
   }>;
 }, token: string) {
-  const res = await fetch(`${API_BASE_URL}/audits/${auditId}/checklists`, {
+  const res = await fetch(`${API_BASE_URL}/checklists/audits/${auditId}/checklists`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -372,7 +372,7 @@ export async function createChecklist(auditId: string, data: {
 }
 
 export async function getChecklistsByAudit(auditId: string, token: string) {
-  const res = await fetch(`${API_BASE_URL}/audits/${auditId}/checklists`, {
+  const res = await fetch(`${API_BASE_URL}/checklists/audits/${auditId}/checklists`, {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!res.ok) throw new Error((await res.json()).message || 'Failed to fetch checklists');
