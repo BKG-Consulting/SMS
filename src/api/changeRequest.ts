@@ -61,7 +61,7 @@ export interface VerificationData {
 // Get all change requests for the tenant (filtered by user role)
 export async function fetchChangeRequests(token: string): Promise<ChangeRequest[]> {
   try {
-    const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "https://auth-mfby.onrender.com"}/change-requests`, {
+    const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "https://auth-mfby.onrender.com"}/api/change-requests`, {
       headers: {
         Authorization: `Bearer ${token}`,
       },
@@ -82,7 +82,7 @@ export async function fetchChangeRequests(token: string): Promise<ChangeRequest[
 // Get change requests with optional filtering parameters
 export async function getChangeRequests(token: string, params?: { status?: string }): Promise<{ changeRequests: ChangeRequest[] }> {
   try {
-    const url = new URL(`${process.env.NEXT_PUBLIC_API_URL || "https://auth-mfby.onrender.com"}/change-requests`);
+    const url = new URL(`${process.env.NEXT_PUBLIC_API_URL || "https://auth-mfby.onrender.com"}/api/change-requests`);
     
     if (params?.status && params.status !== 'all') {
       url.searchParams.append('status', params.status);
@@ -109,7 +109,7 @@ export async function getChangeRequests(token: string, params?: { status?: strin
 // Get specific change request
 export async function fetchChangeRequestById(id: string, token: string): Promise<ChangeRequest> {
   try {
-    const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "https://auth-mfby.onrender.com"}/change-requests/${id}`, {
+    const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "https://auth-mfby.onrender.com"}/api/change-requests/${id}`, {
       headers: {
         Authorization: `Bearer ${token}`,
       },
@@ -142,7 +142,7 @@ export async function submitChangeRequest(
   token: string
 ): Promise<ChangeRequest> {
   try {
-    const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "https://auth-mfby.onrender.com"}/documents/${documentId}/change-request`, {
+    const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "https://auth-mfby.onrender.com"}/api/documents/${documentId}/change-request`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -171,7 +171,7 @@ export async function approveChangeRequest(
   token: string
 ): Promise<ChangeRequest> {
   try {
-    const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "https://auth-mfby.onrender.com"}/change-requests/${id}/approve`, {
+    const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "https://auth-mfby.onrender.com"}/api/change-requests/${id}/approve`, {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
@@ -200,7 +200,7 @@ export async function rejectChangeRequest(
   token: string
 ): Promise<ChangeRequest> {
   try {
-    const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "https://auth-mfby.onrender.com"}/change-requests/${id}/reject`, {
+    const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "https://auth-mfby.onrender.com"}/api/change-requests/${id}/reject`, {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
@@ -230,7 +230,7 @@ export async function verifyChangeRequest(
   token: string
 ): Promise<ChangeRequest> {
   try {
-    const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "https://auth-mfby.onrender.com"}/change-requests/${id}/verify`, {
+    const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "https://auth-mfby.onrender.com"}/api/change-requests/${id}/verify`, {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
@@ -264,7 +264,7 @@ export async function applyChangeRequest(
     const formData = new FormData();
     formData.append('file', file);
 
-    const url = `${process.env.NEXT_PUBLIC_API_URL || "https://auth-mfby.onrender.com"}/change-requests/${id}/apply`;
+    const url = `${process.env.NEXT_PUBLIC_API_URL || "https://auth-mfby.onrender.com"}/api/change-requests/${id}/apply`;
     console.log('API: Making request to', url);
 
     const response = await fetch(url, {
