@@ -20,9 +20,9 @@ try {
 
 const AuthContext = createContext();
 
-const getRedirectRoute = (role) => {
-  const userRoles = [role];
-  return getDashboardRoute(userRoles);
+const getRedirectRoute = (roles) => {
+  // roles is now an array of role names
+  return getDashboardRoute(roles);
 };
 
 export const AuthProvider = ({ children }) => {
@@ -51,9 +51,9 @@ export const AuthProvider = ({ children }) => {
       console.log('Auth check - getMeApi response:', response);
       
       if (response.data) {
-        const primaryRole = response.data.roles?.[0]?.name || "default";
-        console.log('Auth check - user authenticated, role:', primaryRole);
-        setUser({ ...response.data, primaryRole });
+        // Always use all roles as strings
+        const roles = (response.data.roles || []).map(r => typeof r === 'string' ? r : r.name?.trim?.() || r.name || r);
+        setUser({ ...response.data, roles });
         setAuthUser(response.data);
       }
     } catch (error) {
@@ -87,19 +87,21 @@ export const AuthProvider = ({ children }) => {
         return;
       }
       const { accessToken: token, user: userData, sessionInfo } = response.data;
-      const primaryRole = userData.roles?.[0]?.name || "default";
-      console.log('Login successful - token:', token.substring(0, 20) + '...', 'role:', primaryRole);
+      // Always use all roles as strings
+      const roles = (userData.roles || []).map(r => typeof r === 'string' ? r : r.name?.trim?.() || r.name || r);
+      console.log('Login successful - token:', token.substring(0, 20) + '...', 'role:', roles);
       setAccessToken(token);
       setAuthUser(userData);
       setCookie("accessToken", token, { httpOnly: false, secure: true, sameSite: "strict" });
-      setUser({ ...userData, primaryRole });
+      setUser({ ...userData, roles });
       if (sessionInfo) {
         console.log('Session info:', sessionInfo);
         if (sessionInfo.currentSessions >= sessionInfo.maxSessions) {
           toast.warning(`You have ${sessionInfo.currentSessions} active sessions (max: ${sessionInfo.maxSessions}). Consider logging out from other devices.`);
         }
       }
-      router.push(getRedirectRoute(primaryRole));
+      // Use all roles for routing
+      router.push(getRedirectRoute(roles));
     } catch (error) {
       console.error("Login failed:", error);
       const errorMessage = error.response?.data?.error?.message || error.message || "Login failed. Please check your credentials.";
