@@ -301,17 +301,17 @@ export const calculatePagination = (total: number, page: number, limit: number) 
   };
 };
 
-// Role-based routing utilities
-export const getDashboardRoute = (userRoles: string[]): string => {
-  const roles = userRoles.map(r => r.trim().toUpperCase());
+export const getDashboardRoute = (userRoles: string[] = []): string => {
+  const roles = userRoles
+    .filter(Boolean) // Ensure no undefined/null
+    .map((r) => r.trim().toUpperCase());
+
   if (roles.includes("MR")) return "/mr";
   if (roles.includes("SUPER_ADMIN")) return "/admin";
-  if (
-    roles.includes("SYSTEM_ADMIN") ||
-    roles.includes("HOD") ||
-    roles.includes("PRINCIPAL") ||
-    roles.includes("HOD AUDITOR")
-  ) return "/system_admin";
+  if (roles.includes("SYSTEM_ADMIN") || roles.includes("HOD") || roles.includes("PRINCIPAL") || roles.includes("HOD AUDITOR")) {
+    return "/system_admin";
+  }
   if (roles.includes("AUDITOR")) return "/auditors";
   return "/dashboard";
-}; 
+};
+ 
