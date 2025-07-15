@@ -21,7 +21,8 @@ const hasRole = (itemRoles: string[] | undefined, userRoles: string[]) => {
 
 export function Sidebar() {
     const { user } = useAuth();
-  const userRoles = user?.roles?.map((r: { name: string }) => r.name) || [];
+  // Normalize user roles for robust matching
+  const userRoles = user?.roles?.map((r: { name: string }) => (typeof r === "string" ? r : r.name)?.trim().toUpperCase()) || [];
   const pathname = usePathname();
   const { setIsOpen, isOpen, isMobile, toggleSidebar } = useSidebarContext();
   const [expandedItems, setExpandedItems] = useState<string[]>([]);
