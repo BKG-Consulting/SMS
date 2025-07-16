@@ -82,8 +82,10 @@ export function Sidebar() {
               onClick={() => isMobile && toggleSidebar()}
               className="px-0 py-2.5 min-[850px]:py-0 flex items-center"
             >
-              <Logo />
-              <span className="ml-2 text-xl font-bold text-primary">Dual Dimension</span>
+              <Logo logoUrl={user?.tenantLogoUrl} tenantName={user?.tenantName} />
+              <span className="ml-2 text-xl font-bold text-primary">
+                {user?.tenantName || "Dual Dimension"}
+              </span>
             </Link>
             {isMobile && (
               <button
