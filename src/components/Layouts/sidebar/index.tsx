@@ -121,6 +121,7 @@ export function Sidebar() {
                                 <item.icon
                                   className="w-6 h-6 shrink-0 text-primary"
                                   aria-hidden="true"
+                                  sidebar
                                 />
                                 <span>{item.title}</span>
                                 <ChevronUp
@@ -178,6 +179,7 @@ export function Sidebar() {
                                   <item.icon
                                     className="w-6 h-6 shrink-0 text-primary"
                                     aria-hidden="true"
+                                    sidebar
                                   />
                                   <span>{item.title}</span>
                                 </MenuItem>

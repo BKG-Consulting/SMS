@@ -1,58 +1,27 @@
 'use client';
 
 import { compactFormat } from "@/lib/format-number";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { OverviewCard } from "./card";
 import * as icons from "./icons";
-import { dashboardService } from "@/api/dashboardService";
+import { useSystemAdminDashboardStore } from "@/store/systemAdminDashboardStore";
+import { useAuth } from "@/context/auth-context";
 
 export function OverviewCardsGroup() {
-  const [data, setData] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { data, loading, error, fetchData } = useSystemAdminDashboardStore();
+  const { token, loading: authLoading } = useAuth();
 
   useEffect(() => {
-    const fetchData = async () => {
-      try {
-        console.log('System Admin Dashboard - Starting to fetch metrics...');
-        const response = await dashboardService.getSystemAdminDashboard();
-        console.log('System Admin Dashboard - Raw response:', response);
-        const { data: metrics } = response;
-        console.log('System Admin Dashboard - Metrics data:', metrics);
-        
-        const result = {
-          totalUsers: {
-            value: metrics.totalUsers,
-            growthRate: 0,
-          },
-          activeUsers: {
-            value: metrics.activeUsers,
-            growthRate: 0,
-          },
-          totalDepartments: {
-            value: metrics.totalDepartments,
-            growthRate: 0,
-          },
-          totalCampuses: {
-            value: metrics.totalCampuses,
-            growthRate: 0,
-          },
-        };
+    console.log('[OverviewCardsGroup] authLoading:', authLoading, 'token:', token);
+    if (!authLoading && token) {
+      console.log('[OverviewCardsGroup] Fetching data with token:', token ? token.slice(0, 10) : token);
+      fetchData(token);
+    }
+  }, [token, authLoading, fetchData]);
 
-        console.log('System Admin Dashboard - Processed overview data:', result);
-        setData(result);
-        setLoading(false);
-      } catch (error) {
-        console.error('Error fetching system admin overview data:', error);
-        setError(error instanceof Error ? error.message : 'Unknown error');
-        setLoading(false);
-      }
-    };
+  console.log('[OverviewCardsGroup] Render - authLoading:', authLoading, 'token:', token, 'loading:', loading, 'error:', error, 'data:', data);
 
-    fetchData();
-  }, []);
-
-  if (loading) {
+  if (authLoading) {
     return (
       <div className="grid gap-4 sm:grid-cols-2 sm:gap-6 xl:grid-cols-4 2xl:gap-7.5">
         {[1, 2, 3, 4].map((i) => (
@@ -75,7 +44,7 @@ export function OverviewCardsGroup() {
     );
   }
 
-  if (!data) {
+  if (!data?.overview) {
     return (
       <div className="grid gap-4 sm:grid-cols-2 sm:gap-6 xl:grid-cols-4 2xl:gap-7.5">
         <div className="rounded-[10px] bg-white p-6 shadow-1 dark:bg-gray-dark">
@@ -85,7 +54,11 @@ export function OverviewCardsGroup() {
     );
   }
 
-  const { totalUsers, activeUsers, totalDepartments, totalCampuses } = data;
+  const metrics = data.overview;
+  const totalUsers = metrics?.totalUsers || { value: 0, growthRate: 0 };
+  const activeUsers = metrics?.activeUsers || { value: 0, growthRate: 0 };
+  const totalDepartments = metrics?.totalDepartments || { value: 0, growthRate: 0 };
+  const totalCampuses = metrics?.totalCampuses || { value: 0, growthRate: 0 };
 
   return (
     <div className="grid gap-4 sm:grid-cols-2 sm:gap-6 xl:grid-cols-4 2xl:gap-7.5">

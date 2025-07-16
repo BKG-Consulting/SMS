@@ -40,8 +40,16 @@ type DocumentsStore = {
   getDocument: (id: string) => Document | undefined;
 };
 
-export const useDocumentsStore = create<DocumentsStore>((set, get) => ({
+export const useDocumentsStore = create<DocumentsStore & {
+  loading: boolean;
+  error: string | null;
+  lastFetched: number | null;
+  fetchDocuments: (token: string, forceRefresh?: boolean) => Promise<void>;
+}>((set, get) => ({
   documents: [],
+  loading: false,
+  error: null,
+  lastFetched: null,
   setDocuments: (docs) => set({ documents: docs }),
   addDocument: (doc) => set((state) => ({ documents: [doc, ...state.documents] })),
   updateDocument: (id, updatedFields) =>
@@ -51,4 +59,26 @@ export const useDocumentsStore = create<DocumentsStore>((set, get) => ({
       ),
     })),
   getDocument: (id) => get().documents.find(doc => doc.id === id),
+  fetchDocuments: async (token, forceRefresh = false) => {
+    const { lastFetched, loading } = get();
+    const now = Date.now();
+    if (loading) return;
+    if (!forceRefresh && lastFetched && now - lastFetched < 5 * 60 * 1000) return;
+    set({ loading: true, error: null });
+    try {
+      const res = await fetch("https://auth-mfby.onrender.com/api/documents", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.message || "Failed to fetch documents");
+      }
+      const data = await res.json();
+      set({ documents: Array.isArray(data.documents) ? data.documents : [], lastFetched: now });
+    } catch (err: any) {
+      set({ error: err.message || "Failed to load documents" });
+    } finally {
+      set({ loading: false });
+    }
+  },
 }));

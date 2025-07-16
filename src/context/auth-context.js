@@ -66,6 +66,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   useEffect(() => {
+    console.log('[AuthContext] accessToken:', accessToken, 'loading:', loading);
     // Skip auth check on auth-related pages
     const authPages = ["/sign-in", "/login", "/signup"];
     if (!authPages.includes(window.location.pathname)) {
@@ -73,7 +74,7 @@ export const AuthProvider = ({ children }) => {
     } else {
       setLoading(false);
     }
-  }, [accessToken]);
+  }, [accessToken, loading]);
 
   const login = async (email, password) => {
     try {

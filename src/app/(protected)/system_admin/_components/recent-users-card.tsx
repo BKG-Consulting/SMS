@@ -2,8 +2,9 @@
 
 import { formatMessageTime } from "@/lib/format-message-time";
 import { cn } from "@/lib/utils";
-import { useEffect, useState } from "react";
-import { dashboardService } from "@/api/dashboardService";
+import { useEffect } from "react";
+import { useSystemAdminDashboardStore } from "@/store/systemAdminDashboardStore";
+import { useAuth } from "@/context/auth-context";
 
 interface RecentUser {
   id: string;
@@ -17,32 +18,21 @@ interface RecentUser {
   };
 }
 
-export function RecentUsersCard() {
-  const [users, setUsers] = useState<RecentUser[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+export function RecentUsersCard({ className = "" }: { className?: string }) {
+  const { data, loading, error, fetchData } = useSystemAdminDashboardStore();
+  const { token, loading: authLoading } = useAuth();
 
   useEffect(() => {
-    const fetchUsers = async () => {
-      try {
-        console.log('RecentUsersCard - Starting to fetch users...');
-        const response = await dashboardService.getSystemAdminDashboard();
-        const { data } = response;
-        console.log('RecentUsersCard - Users data:', data.recentUsers);
-        
-        setUsers(data.recentUsers || []);
-        setLoading(false);
-      } catch (error) {
-        console.error('Error fetching recent users:', error);
-        setError(error instanceof Error ? error.message : 'Unknown error');
-        setLoading(false);
-      }
-    };
+    console.log('[RecentUsersCard] authLoading:', authLoading, 'token:', token);
+    if (!authLoading && token) {
+      console.log('[RecentUsersCard] Fetching data with token:', token ? token.slice(0, 10) : token);
+      fetchData(token);
+    }
+  }, [token, authLoading, fetchData]);
 
-    fetchUsers();
-  }, []);
+  console.log('[RecentUsersCard] Render - authLoading:', authLoading, 'token:', token, 'loading:', loading, 'error:', error, 'data:', data);
 
-  if (loading) {
+  if (authLoading) {
     return (
       <div className="col-span-12 rounded-[10px] bg-white py-6 shadow-1 dark:bg-gray-dark dark:shadow-card xl:col-span-4">
         <h2 className="mb-5.5 px-7.5 text-body-2xlg font-bold text-dark dark:text-white">
@@ -78,73 +68,53 @@ export function RecentUsersCard() {
     );
   }
 
+  const users = data?.recentUsers || [];
+
   return (
-    <div className="col-span-12 rounded-[10px] bg-white py-6 shadow-1 dark:bg-gray-dark dark:shadow-card xl:col-span-4">
-      <h2 className="mb-5.5 px-7.5 text-body-2xlg font-bold text-dark dark:text-white">
+    <div className={cn("w-full bg-white border border-gray-200 rounded-lg shadow-sm overflow-x-auto", className)}>
+      <h2 className="px-6 pt-6 pb-2 text-lg font-semibold text-gray-900 border-b border-b-[#00A79D] tracking-wide">
         Recent Users
       </h2>
-
-      <ul>
-        {users.map((user: RecentUser, key: number) => (
-          <li key={key}>
-            <div className="flex items-center gap-4.5 px-7.5 py-3">
-              <div className="relative shrink-0">
-                <div className="size-14 rounded-full bg-gray-2 flex items-center justify-center dark:bg-dark-2">
-                  <span className="text-lg font-semibold text-dark dark:text-white">
-                    {user.firstName?.[0]}{user.lastName?.[0]}
-                  </span>
-                </div>
-
-                <span
-                  className={cn(
-                    "absolute bottom-0 right-0 size-3.5 rounded-full ring-2 ring-white dark:ring-dark-2",
-                    user.verified ? "bg-green" : "bg-orange-light",
-                  )}
-                />
-              </div>
-
-              <div className="relative flex-grow">
-                <h3 className="font-medium text-dark dark:text-white">
-                  {user.firstName} {user.lastName}
-                </h3>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="truncate text-sm font-medium text-dark-4 dark:text-dark-6 xl:max-w-[8rem]">
-                    {user.email}
-                  </span>
-
-                  <span className="text-xs text-dark-4 dark:text-dark-6">
-                    {user.department?.name || 'No Department'}
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-2 mt-1">
+      <table className="min-w-full divide-y divide-gray-100">
+        <thead className="bg-white">
+          <tr>
+            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider border-b border-b-[#00A79D]">Name</th>
+            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider border-b border-b-[#00A79D]">Email</th>
+            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider border-b border-b-[#00A79D]">Department</th>
+            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider border-b border-b-[#00A79D]">Status</th>
+            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider border-b border-b-[#00A79D]">Joined</th>
+          </tr>
+        </thead>
+        <tbody className="bg-white divide-y divide-gray-100">
+          {users.map((user: RecentUser, key: number) => (
+            <tr key={key} className="hover:bg-[#F6FAF9] transition-colors">
+              <td className="px-6 py-4 whitespace-nowrap flex items-center gap-3">
+                <span className="inline-flex items-center justify-center h-9 w-9 rounded-full border border-gray-200 bg-white text-base font-semibold text-gray-700" style={{ borderColor: '#00A79D' }}>
+                  {user.firstName?.[0]}{user.lastName?.[0]}
+                </span>
+                <span className="font-medium text-gray-900">{user.firstName} {user.lastName}</span>
+              </td>
+              <td className="px-6 py-4 whitespace-nowrap text-gray-700">{user.email}</td>
+              <td className="px-6 py-4 whitespace-nowrap text-gray-600">{user.department?.name || 'No Department'}</td>
+              <td className="px-6 py-4 whitespace-nowrap">
+                <span className="inline-flex items-center gap-2">
                   <span className={cn(
-                    "size-4 rounded-full",
-                    user.verified ? "bg-green" : "bg-orange-light"
+                    "h-2.5 w-2.5 rounded-full",
+                    user.verified ? "bg-[#00A79D]" : "bg-[#EF8201]"
                   )} />
-                  <span className="text-xs text-dark-4 dark:text-dark-6">
-                    {user.verified ? 'Verified' : 'Pending'}
-                  </span>
-                </div>
-
-                <time
-                  className="text-xs text-dark-4 dark:text-dark-6"
-                  dateTime={user.createdAt}
-                >
-                  Joined {formatMessageTime(user.createdAt)}
-                </time>
-              </div>
-            </div>
-          </li>
-        ))}
-      </ul>
-
-      {users.length === 0 && (
-        <div className="px-7.5 py-8 text-center text-dark-4 dark:text-dark-6">
-          No recent users found
-        </div>
-      )}
+                  <span className="text-xs text-gray-600">{user.verified ? 'Verified' : 'Pending'}</span>
+                </span>
+              </td>
+              <td className="px-6 py-4 whitespace-nowrap text-xs text-gray-500">{formatMessageTime(user.createdAt)}</td>
+            </tr>
+          ))}
+          {users.length === 0 && (
+            <tr>
+              <td colSpan={5} className="px-6 py-8 text-center text-gray-400">No recent users found</td>
+            </tr>
+          )}
+        </tbody>
+      </table>
     </div>
   );
 } 

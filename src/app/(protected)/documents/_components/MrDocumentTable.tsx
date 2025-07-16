@@ -27,8 +27,7 @@ pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
 export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boolean, setUploadOpen: (open: boolean) => void }) {
   const { token, user } = useAuth();
   const router = useRouter();
-  const { documents, setDocuments, addDocument, updateDocument } = useDocumentsStore();
-  const [loading, setLoading] = useState(true);
+  const { documents, setDocuments, addDocument, updateDocument, loading, error, fetchDocuments } = useDocumentsStore();
   const [confirmArchive, setConfirmArchive] = useState<string | null>(null);
   const [form, setForm] = useState({ title: "", description: "", file: null as File | null });
   const [confirmSubmitId, setConfirmSubmitId] = useState<string | null>(null);
@@ -54,32 +53,11 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
   // Use the custom hook for upload logic
   const { handleUpload, uploading, formError, setFormError } = useDocumentUpload(token);
 
-  const fetchDocuments = async () => {
-    try {
-      const res = await fetch("https://auth-mfby.onrender.com/api/documents", {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      
-      if (!res.ok) {
-        throw new Error("Failed to fetch documents");
-      }
-      
-      const data = await res.json();
-      setDocuments(Array.isArray(data.documents) ? data.documents : []);
-    } catch (err: any) {
-      console.error('Error fetching documents:', err);
-      toast.error(err.message || "Failed to load documents");
-      setDocuments([]);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
     if (token) {
-      fetchDocuments();
+      fetchDocuments(token);
     }
-  }, [token]);
+  }, [token, fetchDocuments]);
 
   const handleArchive = async (id: string) => {
     try {
@@ -94,6 +72,7 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
       const data = await res.json();
       updateDocument(id, { status: 'OBSOLETE' });
       toast.success('Document archived successfully!');
+      if (token) fetchDocuments(token, true); // force refresh
     } catch (err: any) {
       toast.error(err.message || 'Failed to archive document');
     } finally {
@@ -115,6 +94,7 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
       const data = await res.json();
       updateDocument(id, { status: 'UNDER_REVIEW' });
       toast.success('Document submitted for approval! System Admins have been notified.');
+      if (token) fetchDocuments(token, true); // force refresh
     } catch (err: any) {
       toast.error(err.message || 'Failed to submit for approval');
     }
@@ -134,6 +114,7 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
       const data = await res.json();
       updateDocument(id, { status: 'DRAFT' });
       toast.success('Document resubmitted successfully! You can now make changes and submit for approval again.');
+      if (token) fetchDocuments(token, true); // force refresh
     } catch (err: any) {
       toast.error(err.message || 'Failed to resubmit document');
     }
@@ -153,6 +134,7 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
       // Remove from store
       setDocuments(documents.filter(doc => doc.id !== id));
       toast.success('Document deleted successfully!');
+      if (token) fetchDocuments(token, true); // force refresh
     } catch (err: any) {
       toast.error(err.message || 'Failed to delete document');
     }
@@ -170,11 +152,15 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
     if (success) {
       setUploadOpen(false);
       setForm({ title: "", description: "", file: null });
+      if (token) fetchDocuments(token, true); // force refresh
     }
   };
 
   if (loading) {
     return <div className="py-8 text-center text-gray-500 dark:text-gray-400">Loading documents...</div>;
+  }
+  if (error) {
+    return <div className="py-8 text-center text-red-500 dark:text-red-400">{error}</div>;
   }
 
   // Filter documents based on showArchived state

@@ -1,6 +1,10 @@
 import { SVGProps } from "react";
 
-export type PropsType = SVGProps<SVGSVGElement>;
+export type PropsType = SVGProps<SVGSVGElement> & { sidebar?: boolean };
+
+// Brand colors
+const BRAND_PRIMARY = "#00A79D";
+const BRAND_ACCENT = "#EF8201";
 
 export function ChevronUp(props: PropsType) {
   return (
@@ -20,13 +24,14 @@ export function ChevronUp(props: PropsType) {
   );
 }
 
-export function HomeIcon(props: PropsType) {
+export function HomeIcon({ sidebar, ...props }: PropsType) {
+  const color = sidebar ? BRAND_PRIMARY : props.color || "currentColor";
   return (
     <svg
       width={24}
       height={24}
       viewBox="0 0 24 24"
-      fill="currentColor"
+      fill={color}
       {...props}
     >
       <path d="M9 17.25a.75.75 0 000 1.5h6a.75.75 0 000-1.5H9z" />
@@ -63,14 +68,15 @@ export function Calendar(props: PropsType) {
   );
 }
 
-export function User(props: PropsType) {
+export function User({ sidebar, ...props }: PropsType) {
+  const color = sidebar ? BRAND_PRIMARY : props.color || "currentColor";
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
       width={24}
       height={24}
       viewBox="0 0 24 24"
-      fill="none"
+      fill={color}
       {...props}
     >
       <path
@@ -83,14 +89,15 @@ export function User(props: PropsType) {
   );
 }
 
-export function Alphabet(props: PropsType) {
+export function Alphabet({ sidebar, ...props }: PropsType) {
+  const color = sidebar ? BRAND_PRIMARY : props.color || "currentColor";
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
       width={24}
       height={24}
       viewBox="0 0 24 24"
-      fill="none"
+      fill={color}
       {...props}
     >
       <path
@@ -103,14 +110,15 @@ export function Alphabet(props: PropsType) {
   );
 }
 
-export function Table(props: PropsType) {
+export function Table({ sidebar, ...props }: PropsType) {
+  const color = sidebar ? BRAND_PRIMARY : props.color || "currentColor";
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
       width={24}
       height={24}
       viewBox="0 0 24 24"
-      fill="currentColor"
+      fill={color}
       {...props}
     >
       <path
@@ -122,18 +130,17 @@ export function Table(props: PropsType) {
   );
 }
 
-export function PieChart(props: PropsType) {
+export function PieChart({ sidebar, ...props }: PropsType) {
+  const color = sidebar ? BRAND_ACCENT : props.color || "currentColor";
   return (
-    <svg width={24} height={24} viewBox="0 0 24 24" fill="none" {...props}>
+    <svg width={24} height={24} viewBox="0 0 24 24" fill={color} {...props}>
       <path
         fillRule="evenodd"
         clipRule="evenodd"
         d="M14.254 1.365c-1.096-.306-2.122.024-2.851.695-.719.66-1.153 1.646-1.153 2.7v6.695a2.295 2.295 0 002.295 2.295h6.694c1.055 0 2.042-.434 2.701-1.153.67-.729 1.001-1.755.695-2.851a12.102 12.102 0 00-8.38-8.381zM11.75 4.76c0-.652.27-1.232.668-1.597.386-.355.886-.508 1.433-.355 3.55.991 6.349 3.79 7.34 7.34.153.548 0 1.048-.355 1.434-.365.397-.945.667-1.597.667h-6.694a.795.795 0 01-.795-.795V4.761z"
-        fill="currentColor"
       />
       <path
         d="M8.672 4.716a.75.75 0 00-.45-1.432C4.183 4.554 1.25 8.328 1.25 12.79c0 5.501 4.46 9.961 9.96 9.961 4.462 0 8.236-2.932 9.505-6.973a.75.75 0 10-1.43-.45 8.465 8.465 0 01-8.074 5.923 8.46 8.46 0 01-8.461-8.46 8.465 8.465 0 015.922-8.074z"
-        fill="currentColor"
       />
     </svg>
   );
@@ -186,19 +193,19 @@ export function ArrowLeftIcon(props: PropsType) {
     </svg>
   );
 }
-export function Folder(props: PropsType) {
+export function Folder({ sidebar, ...props }: PropsType) {
+  const color = sidebar ? BRAND_PRIMARY : props.color || "currentColor";
   return (
     <svg
       width={24}
       height={24}
       viewBox="0 0 24 24"
-      fill="none"
+      fill={color}
       xmlns="http://www.w3.org/2000/svg"
       {...props}
     >
       <path
         d="M4.5 6.75C4.5 6.33579 4.83579 6 5.25 6H9.75C10.1642 6 10.5 6.33579 10.5 6.75V7.5H18C18.4142 7.5 18.75 7.83579 18.75 8.25V17.25C18.75 17.6642 18.4142 18 18 18H5.25C4.83579 18 4.5 17.6642 4.5 17.25V6.75ZM9.75 8.25H5.25V17.25H18V8.25H10.5V7.5C10.5 7.08579 10.1642 6.75 9.75 6.75H5.25V8.25Z"
-        fill="currentColor"
       />
     </svg>
   );
@@ -267,19 +274,19 @@ export function CheckCircle(props: PropsType) {
 
 
 // Message
-export function Message(props: PropsType) {
+export function Message({ sidebar, ...props }: PropsType) {
+  const color = sidebar ? BRAND_ACCENT : props.color || "currentColor";
   return (
     <svg
       width={24}
       height={24}
       viewBox="0 0 24 24"
-      fill="none"
+      fill={color}
       xmlns="http://www.w3.org/2000/svg"
       {...props}
     >
       <path
         d="M12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2ZM16.5 11.25H7.5V12.75H16.5V11.25ZM16.5 15H7.5V16.5H16.5V15Z"
-        fill="currentColor"
       />
     </svg>
   );
@@ -304,19 +311,19 @@ export function Field(props: PropsType) {
 }
 
 // Shield
-export function Shield(props: PropsType) {
+export function Shield({ sidebar, ...props }: PropsType) {
+  const color = sidebar ? BRAND_ACCENT : props.color || "currentColor";
   return (
     <svg
       width={24}
       height={24}
       viewBox="0 0 24 24"
-      fill="none"
+      fill={color}
       xmlns="http://www.w3.org/2000/svg"
       {...props}
     >
       <path
         d="M12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2ZM16.5 11.25H7.5V12.75H16.5V11.25ZM16.5 15H7.5V16.5H16.5V15Z"
-        fill="currentColor"
       />
     </svg>
   );
