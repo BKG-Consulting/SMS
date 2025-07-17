@@ -1,6 +1,6 @@
 import { Toaster } from "react-hot-toast";
 import type { Metadata } from "next";
-import { getBranding } from "@/lib/getBranding";
+
 
 export const metadata: Metadata = {
   title: {

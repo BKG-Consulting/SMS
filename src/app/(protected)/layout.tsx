@@ -14,7 +14,7 @@ import type { PropsWithChildren } from "react";
 import { Providers } from "../../providers";
 import ProtectedRoute from "./ProtectedRoute";
 import SessionManager from "@/components/Auth/SessionManager";
-import { getBranding } from "@/lib/getBranding";
+
 
 export const metadata: Metadata = {
   title: {
@@ -26,17 +26,12 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: PropsWithChildren) {
-  const branding = await getBranding();
+  
   return (
     <Providers>
       <ProtectedRoute>
         <NextTopLoader color="#5750F1" showSpinner={false} />
-        <header className="flex items-center justify-center py-6">
-          {branding.logoUrl && (
-            <img src={branding.logoUrl} alt={branding.name} className="h-12" />
-          )}
-          <span className="ml-4 text-2xl font-bold">{branding.name}</span>
-        </header>
+
         <Toaster
           position="top-right"
           toastOptions={{
