@@ -114,6 +114,7 @@ export function useInstitutionDashboard({ tenantId }: UseInstitutionDashboardPro
           break;
       }
       closeModal();
+      await refreshData(); // Always refresh after any update to ensure latest data
     } catch (err: any) {
       setError(err.message);
     } finally {

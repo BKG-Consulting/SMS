@@ -65,7 +65,7 @@ export const useMRDashboardStore = create<MRDashboardStore>((set, get) => ({
     set({ loading: true, error: null });
     
     try {
-      const res = await fetch("https://auth-mfby.onrender.com/api/dashboard/mr", {
+      const res = await fetch("https://dualdauth.onrender.com/api/dashboard/mr", {
         headers: { Authorization: `Bearer ${token}` },
         cache: "no-store",
       });

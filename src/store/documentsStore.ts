@@ -66,7 +66,7 @@ export const useDocumentsStore = create<DocumentsStore & {
     if (!forceRefresh && lastFetched && now - lastFetched < 5 * 60 * 1000) return;
     set({ loading: true, error: null });
     try {
-      const res = await fetch("https://auth-mfby.onrender.com/api/documents", {
+      const res = await fetch("https://dualdauth.onrender.com/api/documents", {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (!res.ok) {

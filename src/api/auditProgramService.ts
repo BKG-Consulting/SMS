@@ -193,7 +193,7 @@ class RequestDeduplicator {
 const requestDeduplicator = new RequestDeduplicator();
 
 // ===== API BASE CONFIGURATION =====
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'https://auth-mfby.onrender.com/api';
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'https://dualdauth.onrender.com/api';
 
 const createApiClient = () => {
   const { accessToken } = useAuthStore.getState();

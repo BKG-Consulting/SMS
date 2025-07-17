@@ -36,7 +36,7 @@ export const useSystemAdminDashboardStore = create<SystemAdminDashboardStore>((s
 
     set({ loading: true, error: null });
     try {
-      const res = await fetch("https://auth-mfby.onrender.com/api/dashboard/system-admin", {
+      const res = await fetch("https://dualdauth.onrender.com/api/dashboard/system-admin", {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (!res.ok) throw new Error(`Failed to fetch dashboard data: ${res.status} ${res.statusText}`);
@@ -72,7 +72,7 @@ export const useSystemAdminDashboardStore = create<SystemAdminDashboardStore>((s
 
     set({ loading: true, error: null });
     try {
-      const res = await fetch(`https://auth-mfby.onrender.com/api/dashboard/system-admin/user-growth?timeFrame=${timeFrame}`,
+      const res = await fetch(`https://dualdauth.onrender.com/api/dashboard/system-admin/user-growth?timeFrame=${timeFrame}`,
         {
           headers: { Authorization: `Bearer ${token}` },
         }

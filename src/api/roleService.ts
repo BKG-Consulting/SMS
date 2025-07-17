@@ -1,4 +1,4 @@
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || "https://auth-mfby.onrender.com/api";
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || "https://dualdauth.onrender.com/api";
 
 export async function fetchRolePermissions(tenantId: string, token: string) {
   const res = await fetch(`${API_BASE_URL}/roles/role-permissions?tenantId=${tenantId}`, {

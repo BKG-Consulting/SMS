@@ -68,18 +68,20 @@ export function UserFormModal({ isOpen, onClose, onSubmit, user, departments, ro
     });
     // Initialize selectedDepartments and departmentRolesMap from user (edit mode)
     if (user && Array.isArray(user.userDepartmentRoles)) {
-      const deptIds = user.userDepartmentRoles.map((dr: any) => dr.departmentId);
+      const deptIds = user.userDepartmentRoles.filter(Boolean).map((dr: any) => dr?.departmentId).filter(Boolean);
       setSelectedDepartments(deptIds);
       const map: Record<string, string> = {};
-      user.userDepartmentRoles.forEach((dr: any) => {
-        map[dr.departmentId] = dr.roleId;
+      user.userDepartmentRoles.filter(Boolean).forEach((dr: any) => {
+        if (dr?.departmentId && dr?.roleId) {
+          map[dr.departmentId] = dr.roleId;
+        }
       });
       setDepartmentRolesMap(map);
     } else {
       setSelectedDepartments([]);
       setDepartmentRolesMap({});
     }
-    setTenantRoleIds(user?.roles?.filter(isTenantScopedRole).map(r => r.id) || []);
+    setTenantRoleIds(user?.roles?.filter(isTenantScopedRole).filter(Boolean).map(r => r?.id).filter(Boolean) || []);
     // Set defaultRole from user.defaultRole if present
     const anyUser = user as any;
     if (anyUser && anyUser.defaultRole) {
@@ -277,8 +279,8 @@ export function UserFormModal({ isOpen, onClose, onSubmit, user, departments, ro
                         <SelectValue placeholder="Select role..." />
                       </SelectTrigger>
                       <SelectContent>
-                        {departmentRoleOptions.map(role => (
-                          <SelectItem key={role.id} value={role.id}>{role.name}</SelectItem>
+                        {departmentRoleOptions.filter(Boolean).map(role => (
+                          <SelectItem key={role?.id} value={role?.id}>{role?.name}</SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
@@ -294,15 +296,17 @@ export function UserFormModal({ isOpen, onClose, onSubmit, user, departments, ro
             </div>
             <div className="flex flex-wrap gap-3">
               {roles.filter(isTenantScopedRole).map(role => (
-                <label key={role.id} className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={tenantRoleIds.includes(role.id)}
-                    onChange={() => handleTenantRoleToggle(role.id)}
-                    className="accent-cyan-500"
-                  />
-                  <span className="text-gray-800 font-medium">{role.name}</span>
-                </label>
+                role && (
+                  <label key={role.id} className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={tenantRoleIds.includes(role.id)}
+                      onChange={() => handleTenantRoleToggle(role.id)}
+                      className="accent-cyan-500"
+                    />
+                    <span className="text-gray-800 font-medium">{role.name}</span>
+                  </label>
+                )
               ))}
             </div>
           </div>
@@ -332,20 +336,22 @@ export function UserFormModal({ isOpen, onClose, onSubmit, user, departments, ro
               {user?.userRoles && user.userRoles.length > 0 && (
                 <div>
                   <div className="font-medium text-gray-800 mb-1">Institution Roles</div>
-                  {user.userRoles.map((ur: any) => (
-                    <label key={ur.role.id} className="flex items-center gap-2 cursor-pointer">
-                      <input
-                        type="radio"
-                        name="defaultRole"
-                        checked={defaultRole?.id === ur.role.id && defaultRole?.type === 'userRole'}
-                        onChange={() => handleSetDefaultRole(ur.role.id, 'userRole')}
-                        className="accent-cyan-500"
-                      />
-                      <span className="text-gray-800">{ur.role.name}</span>
-                      {defaultRole?.id === ur.role.id && defaultRole?.type === 'userRole' && (
-                        <span className="ml-2 text-xs text-cyan-600 font-semibold">(Default)</span>
-                      )}
-                    </label>
+                  {user.userRoles.filter(Boolean).map((ur: any) => (
+                    ur?.role && (
+                      <label key={ur.role.id} className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="radio"
+                          name="defaultRole"
+                          checked={defaultRole?.id === ur.role.id && defaultRole?.type === 'userRole'}
+                          onChange={() => handleSetDefaultRole(ur.role.id, 'userRole')}
+                          className="accent-cyan-500"
+                        />
+                        <span className="text-gray-800">{ur.role.name}</span>
+                        {defaultRole?.id === ur.role.id && defaultRole?.type === 'userRole' && (
+                          <span className="ml-2 text-xs text-cyan-600 font-semibold">(Default)</span>
+                        )}
+                      </label>
+                    )
                   ))}
                 </div>
               )}
@@ -353,20 +359,22 @@ export function UserFormModal({ isOpen, onClose, onSubmit, user, departments, ro
               {user?.userDepartmentRoles && user.userDepartmentRoles.length > 0 && (
                 <div>
                   <div className="font-medium text-gray-800 mb-1 mt-2">Department Roles</div>
-                  {user.userDepartmentRoles.map((udr: any) => (
-                    <label key={udr.id} className="flex items-center gap-2 cursor-pointer">
-                      <input
-                        type="radio"
-                        name="defaultRole"
-                        checked={defaultRole?.id === udr.role.id && defaultRole?.type === 'userDepartmentRole'}
-                        onChange={() => handleSetDefaultRole(udr.role.id, 'userDepartmentRole')}
-                        className="accent-cyan-500"
-                      />
-                      <span className="text-gray-800">{udr.role.name} {udr.department ? `(${udr.department.name})` : ''}</span>
-                      {defaultRole?.id === udr.role.id && defaultRole?.type === 'userDepartmentRole' && (
-                        <span className="ml-2 text-xs text-cyan-600 font-semibold">(Default)</span>
-                      )}
-                    </label>
+                  {user.userDepartmentRoles.filter(Boolean).map((udr: any) => (
+                    udr?.role && (
+                      <label key={udr.id} className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="radio"
+                          name="defaultRole"
+                          checked={defaultRole?.id === udr.role.id && defaultRole?.type === 'userDepartmentRole'}
+                          onChange={() => handleSetDefaultRole(udr.role.id, 'userDepartmentRole')}
+                          className="accent-cyan-500"
+                        />
+                        <span className="text-gray-800">{udr.role.name} {udr.department ? `(${udr.department.name})` : ''}</span>
+                        {defaultRole?.id === udr.role.id && defaultRole?.type === 'userDepartmentRole' && (
+                          <span className="ml-2 text-xs text-cyan-600 font-semibold">(Default)</span>
+                        )}
+                      </label>
+                    )
                   ))}
                 </div>
               )}
@@ -382,7 +390,7 @@ export function UserFormModal({ isOpen, onClose, onSubmit, user, departments, ro
               <div><b>Departments:</b> {selectedDepartments.map(deptId => {
                 const dept = departments.find(d => d.id === deptId);
                 const role = roles.find(r => r.id === departmentRolesMap[deptId]) || departmentRoleOptions.find(r => r.name.trim().toUpperCase() === 'STAFF');
-                return dept && role ? `${dept.name} (${role.name})` : null;
+                return dept && role && role.name ? `${dept.name} (${role.name})` : null;
               }).filter(Boolean).join(', ') || 'None'}</div>
               <div><b>Tenant Roles:</b> {tenantRoleIds.map(id => roles.find(r => r.id === id)?.name).filter(Boolean).join(', ') || 'None'}</div>
             </div>

@@ -1,6 +1,6 @@
 import { api } from "./authService";
 
-const API_BASE_URL = "https://auth-mfby.onrender.com/api";
+const API_BASE_URL = "https://dualdauth.onrender.com/api";
 
 export async function createInstitution(data: any, token: string) {
   const res = await fetch(`${API_BASE_URL}/tenants`, {

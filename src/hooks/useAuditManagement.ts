@@ -16,7 +16,7 @@ import { auditProgramService } from '@/api/auditProgramService';
 import { getAuditById } from '@/api/auditService';
 import { useAuthStore } from '@/store/authStore';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "https://auth-mfby.onrender.com";
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "https://dualdauth.onrender.com";
 
 export interface UseAuditManagementProps {
   programId: string;

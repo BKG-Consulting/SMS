@@ -87,7 +87,7 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const refreshSession = async () => {
     try {
-      const response = await fetch('https://auth-mfby.onrender.com/api/auth/refresh-session', {
+      const response = await fetch('https://dualdauth.onrender.com/api/auth/refresh-session', {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${accessToken}`,

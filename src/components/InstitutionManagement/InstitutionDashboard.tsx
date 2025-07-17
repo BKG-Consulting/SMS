@@ -180,14 +180,16 @@ export function InstitutionDashboard({ tenantId, className = '' }: InstitutionDa
             {Array.isArray(user.userDepartmentRoles) && user.userDepartmentRoles.map((udr: any, idx: number) => (
               <span key={udr.id} style={{ marginRight: 8 }}>
                 {udr.role?.name}{udr.department ? ` (${udr.department.name})` : ''}
-                <button
-                  onClick={() => handleSetDefaultRole(user, udr.role.id, 'userDepartmentRole')}
-                  disabled={defaultRoleId === udr.role.id && defaultRoleType === 'userDepartmentRole'}
-                  title={defaultRoleId === udr.role.id && defaultRoleType === 'userDepartmentRole' ? 'Current Default Role' : 'Make this the Default Role'}
-                  style={{ background: 'none', border: 'none', cursor: 'pointer', verticalAlign: 'middle', marginLeft: 4 }}
-                >
-                  <Star size={16} color={defaultRoleId === udr.role.id && defaultRoleType === 'userDepartmentRole' ? '#FFD700' : '#bbb'} fill={defaultRoleId === udr.role.id && defaultRoleType === 'userDepartmentRole' ? '#FFD700' : 'none'} />
-                </button>
+                {udr.role && (
+                  <button
+                    onClick={() => handleSetDefaultRole(user, udr.role.id, 'userDepartmentRole')}
+                    disabled={defaultRoleId === udr.role.id && defaultRoleType === 'userDepartmentRole'}
+                    title={defaultRoleId === udr.role.id && defaultRoleType === 'userDepartmentRole' ? 'Current Default Role' : 'Make this the Default Role'}
+                    style={{ background: 'none', border: 'none', cursor: 'pointer', verticalAlign: 'middle', marginLeft: 4 }}
+                  >
+                    <Star size={16} color={defaultRoleId === udr.role.id && defaultRoleType === 'userDepartmentRole' ? '#FFD700' : '#bbb'} fill={defaultRoleId === udr.role.id && defaultRoleType === 'userDepartmentRole' ? '#FFD700' : 'none'} />
+                  </button>
+                )}
                 {idx < departmentRoles.length - 1 ? ', ' : ''}
               </span>
             ))}

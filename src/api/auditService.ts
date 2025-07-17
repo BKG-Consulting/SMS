@@ -1,4 +1,4 @@
-const API_BASE_URL = "https://auth-mfby.onrender.com/api";
+const API_BASE_URL = "https://dualdauth.onrender.com/api";
 
 export interface UserOption {
   id: string;

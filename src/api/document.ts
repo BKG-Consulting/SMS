@@ -9,7 +9,7 @@ export async function uploadDocument(
   if (form.description) formData.append("description", form.description);
   formData.append("file", form.file);
 
-  const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "https://auth-mfby.onrender.com"}/api/documents`, {
+  const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "https://dualdauth.onrender.com"}/api/documents`, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}` },
     body: formData,
@@ -25,7 +25,7 @@ export async function uploadDocument(
 
 export async function fetchSecurePdfUrl(documentId: string, token: string): Promise<string> {
   const res = await fetch(
-    `${process.env.NEXT_PUBLIC_API_URL || "https://auth-mfby.onrender.com"}/api/documents/${documentId}/secure-view`,
+    `${process.env.NEXT_PUBLIC_API_URL || "https://dualdauth.onrender.com"}/api/documents/${documentId}/secure-view`,
     { headers: { Authorization: `Bearer ${token}` } }
   );
   if (!res.ok) throw new Error("Failed to fetch secure PDF URL");
@@ -34,7 +34,7 @@ export async function fetchSecurePdfUrl(documentId: string, token: string): Prom
 }
 
 export async function submitDocumentForApproval(documentId: string, token: string): Promise<Document> {
-  const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "https://auth-mfby.onrender.com"}/api/documents/${documentId}/submit-for-approval`, {
+  const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "https://dualdauth.onrender.com"}/api/documents/${documentId}/submit-for-approval`, {
     method: 'POST',
     headers: { 'Authorization': `Bearer ${token}` },
   });
@@ -43,7 +43,7 @@ export async function submitDocumentForApproval(documentId: string, token: strin
 }
 
 export async function approveDocument(documentId: string, comment: string, token: string): Promise<Document> {
-  const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "https://auth-mfby.onrender.com"}/api/documents/${documentId}/approve`, {
+  const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "https://dualdauth.onrender.com"}/api/documents/${documentId}/approve`, {
     method: 'POST',
     headers: {
       'Authorization': `Bearer ${token}`,
@@ -56,7 +56,7 @@ export async function approveDocument(documentId: string, comment: string, token
 }
 
 export async function rejectDocument(documentId: string, comment: string, token: string): Promise<Document> {
-  const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "https://auth-mfby.onrender.com"}/api/documents/${documentId}/reject`, {
+  const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "https://dualdauth.onrender.com"}/api/documents/${documentId}/reject`, {
     method: 'POST',
     headers: {
       'Authorization': `Bearer ${token}`,

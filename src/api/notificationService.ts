@@ -32,7 +32,7 @@ export interface NotificationResponse {
   totalPages: number;
 }
 
-const API_BASE_URL = 'https://auth-mfby.onrender.com/api';
+const API_BASE_URL = 'https://dualdauth.onrender.com/api';
 
 class NotificationService {
   private getHeaders(token: string) {
