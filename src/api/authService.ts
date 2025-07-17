@@ -1,7 +1,7 @@
 import axios from "axios";
 import { useAuthStore } from "@/store/authStore";
 
-const baseURL = "https://auth-mfby.onrender.com/api";
+const baseURL = " https://dualdauth.onrender.com/api";
 console.log('API Base URL:', baseURL);
 
 // Separate API instance for login/logout without interceptors

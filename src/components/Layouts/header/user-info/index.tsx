@@ -22,7 +22,7 @@ export function UserInfo() {
 
   // Get user roles for dashboard routing
   const userRoles = user?.roles?.map((r: { name: string }) => r.name) || [];
-  const dashboardRoute = getDashboardRoute(userRoles);
+  const dashboardRoute = getDashboardRoute(user);
 
   // Fallbacks if user is not loaded yet
   const name = user?.firstName && user?.lastName

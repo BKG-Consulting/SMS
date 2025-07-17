@@ -20,8 +20,9 @@ try {
 
 const AuthContext = createContext();
 
-const getRedirectRoute = (primaryRole) => {
-  return getDashboardRoute(primaryRole);
+const getRedirectRoute = (user) => {
+  if (!user) return "/sign-in";
+  return getDashboardRoute(user);
 };
 
 export const AuthProvider = ({ children }) => {
@@ -99,6 +100,10 @@ export const AuthProvider = ({ children }) => {
         primaryRole: userData.primaryRole || null,
         primaryDepartment: userData.primaryDepartment || null,
       };
+      // Debug logs for routing
+      console.log("[DEBUG] Routing with user object:", userObj);
+      console.log("[DEBUG] Default role:", userObj.defaultRole);
+      console.log("[DEBUG] Dashboard route:", getRedirectRoute(userObj));
       console.log('Login successful - token:', token.substring(0, 20) + '...', 'role:', userObj.primaryRole);
       setAccessToken(token);
       setAuthUser(userObj);
@@ -111,7 +116,7 @@ export const AuthProvider = ({ children }) => {
         }
       }
       // Use primaryRole for routing
-      router.push(getRedirectRoute(userObj.primaryRole));
+      router.push(getRedirectRoute(userObj));
     } catch (error) {
       console.error("Login failed:", error);
       const errorMessage = error.response?.data?.error?.message || error.message || "Login failed. Please check your credentials.";

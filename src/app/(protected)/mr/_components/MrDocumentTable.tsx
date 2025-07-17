@@ -22,11 +22,12 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useDocumentUpload } from "@/hooks/useDocumentUpload";
+import { hasDefaultRole } from "@/utils/roleUtils";
 
 pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
 
 export function MrDocumentTable() {
-  const { token } = useAuth();
+  const { token, user } = useAuth();
   const router = useRouter();
   const { documents, setDocuments, addDocument, updateDocument } = useDocumentsStore();
   const [loading, setLoading] = useState(true);
@@ -37,6 +38,9 @@ export function MrDocumentTable() {
   const [uploading, setUploading] = useState(false);
   const [form, setForm] = useState({ title: "", description: "", file: null as File | null });
   const [formError, setFormError] = useState<string | null>(null);
+
+  // Update any existing role check to use hasDefaultRole
+  const isMR = user ? hasDefaultRole(user, 'MR') : false;
 
   useEffect(() => {
     const fetchDocuments = async () => {

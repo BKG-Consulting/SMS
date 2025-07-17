@@ -15,47 +15,10 @@ import { getDashboardRoute } from "@/utils/institutionUtils";
 
 export function Header() {
   const { toggleSidebar, isMobile } = useSidebarContext();
-  const { user, accessToken } = useAuth(); // <-- get user and accessToken
+  const { user, loading } = useAuth(); // <-- get user and accessToken
 
-  // Get user roles for dashboard routing
-  const userRoles = user?.roles?.map((r: { name: string }) => r.name) || [];
-  const dashboardRoute = getDashboardRoute(userRoles);
-
-  // Helper to format role name
-  const getRoleLabel = () => {
-    if (!user?.primaryRole) return "";
-    // Format: SUPER_ADMIN -> Super Admin
-    return user.primaryRole
-      .toLowerCase()
-      .split("_")
-      .map((s: string) => s.charAt(0).toUpperCase() + s.slice(1))
-      .join(" ");
-  };
-
-  // Unread message count state
-  const [unreadCount, setUnreadCount] = useState(0);
-
-  // Fetch unread message count
-  useEffect(() => {
-    let interval: NodeJS.Timeout;
-    const fetchUnread = async () => {
-      if (!accessToken) return;
-      try {
-        const res = await fetch("/api/messages?folder=unread", {
-          headers: { Authorization: `Bearer ${accessToken}` },
-        });
-        if (!res.ok) throw new Error("Failed to fetch unread messages");
-        const data = await res.json();
-        setUnreadCount(Array.isArray(data.messages) ? data.messages.length : 0);
-      } catch (e) {
-        setUnreadCount(0);
-      }
-    };
-    fetchUnread();
-    interval = setInterval(fetchUnread, 30000); // Poll every 30s
-    return () => clearInterval(interval);
-  }, [accessToken]);
-
+  // Always render the header structure
+  // Only use user/loading for user-specific elements below
   return (
     <header className="sticky top-0 z-30 flex items-center justify-between border-b border-stroke bg-white px-4 py-5 shadow-1 dark:border-stroke-dark dark:bg-gray-dark md:px-5 2xl:px-10">
       <button
@@ -80,7 +43,7 @@ export function Header() {
 
       <div className="max-xl:hidden">
         <Link 
-          href={dashboardRoute}
+          href={getDashboardRoute(user)}
           className="mb-0.5 text-heading-5 font-bold text-dark dark:text-white hover:text-primary transition-colors cursor-pointer"
         >
           Dashboard

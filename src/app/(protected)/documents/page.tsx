@@ -52,7 +52,8 @@ export default function DocumentsPage() {
 
   // Helper: is current user MR?
   function isMR() {
-    return user?.primaryRole === 'MR';
+    // Use defaultRole for robust check
+    return user?.defaultRole?.name === 'MR';
   }
 
   return (
@@ -77,7 +78,8 @@ export default function DocumentsPage() {
               <Filter className="mr-2 h-4 w-4" />
               Filter
             </Button>
-            <Button size="sm" onClick={() => setUploadOpen(true)}>
+            {/* Only show upload if user is present (optional) */}
+            <Button size="sm" onClick={() => setUploadOpen(true)} disabled={!user}>
               <Upload className="mr-2 h-4 w-4" />
               Upload Document
             </Button>

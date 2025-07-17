@@ -109,19 +109,17 @@ export function UserFormModal({ isOpen, onClose, onSubmit, user, departments, ro
         isPrimaryRole: false,
       }));
 
-      // Build roleIds array for tenant/global roles (checkboxes or similar)
-      const roleIds = selectedDepartments.length > 0
-        ? selectedDepartments.map((deptId: string) => departmentRolesMap[deptId] || departmentRoleOptions.find(r => r.name.trim().toUpperCase() === 'STAFF')?.id || '')
+      // Get all department roleIds
+      const departmentRoleIds = Array.isArray(departmentRoles)
+        ? departmentRoles.map((dr: any) => dr.roleId)
         : [];
-
-      // Build payload with required fields
+      // Use tenantRoleIds from state, not data.roleIds
+      const filteredRoleIds = tenantRoleIds.filter((roleId: string) => !departmentRoleIds.includes(roleId));
+      // Build the payload
       const payload = {
-        firstName: data.firstName,
-        lastName: data.lastName,
-        email: data.email,
-        password: data.password,
+        ...data,
         departmentRoles,
-        roleIds, // <-- always present, even if empty
+        roleIds: filteredRoleIds,
       };
 
       await onSubmit(payload);
@@ -163,7 +161,7 @@ export function UserFormModal({ isOpen, onClose, onSubmit, user, departments, ro
   const handleSetDefaultRole = async (roleId: string, type: 'userRole' | 'userDepartmentRole') => {
     if (!user) return;
     try {
-      await axios.patch(`/users/${user.id}/default-role`, { roleId, type });
+      await axios.patch(`https://dualdauth.onrender.com/api/users/${user.id}/default-role`, { roleId, type });
       setDefaultRole({ id: roleId, type });
       toast.success('Default role updated');
     } catch (error: any) {

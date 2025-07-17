@@ -25,8 +25,7 @@ export const metadata: Metadata = {
     "Dual Dimension Consulting is a leading consulting firm specializing in Quality Management Systems and ISMS implementation. We help businesses achieve ISO certifications and enhance their operational efficiency.",
 };
 
-export default async function RootLayout({ children }: PropsWithChildren) {
-  
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <Providers>
       <ProtectedRoute>

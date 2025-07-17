@@ -15,31 +15,22 @@ import { getDashboardRoute } from "@/utils/institutionUtils";
 import { MessageCircle } from "lucide-react";
 import { isSuperAdmin } from '@/utils/roleUtils';
 
-// Helper to check if user has access
-const hasRole = (itemRoles: string[] | undefined, userRoles: string[]) => {
-  if (!itemRoles || itemRoles.length === 0) return true;
-  // Normalize both itemRoles and userRoles to uppercase for robust comparison
-  const normalizedItemRoles = itemRoles.map(r => r.trim().toUpperCase());
-  const normalizedUserRoles = userRoles.map(r => r.trim().toUpperCase());
-  return normalizedItemRoles.some((role) => normalizedUserRoles.includes(role));
-};
+
 
 export function Sidebar() {
+  // Only use auth for user-specific parts
   const { user, loading } = useAuth();
-  // Normalize user roles for robust matching
+  // Sidebar structure is always rendered
   const userRoles = user?.roles?.map((r: { name: string }) => (typeof r === "string" ? r : r.name)?.trim().toUpperCase()) || [];
   const pathname = usePathname();
   const { setIsOpen, isOpen, isMobile, toggleSidebar } = useSidebarContext();
   const [expandedItems, setExpandedItems] = useState<string[]>([]);
-
-  if (loading) return <SidebarSkeleton />;
 
   const toggleExpanded = (title: string) => {
     setExpandedItems((prev) => (prev.includes(title) ? [] : [title]));
   };
 
   useEffect(() => {
-    // Keep collapsible open, when it's subpage is active
     NAV_DATA.some((section) => {
       return section.items.some((item) => {
         return item.items?.some((subItem) => {
@@ -83,6 +74,7 @@ export function Sidebar() {
               onClick={() => isMobile && toggleSidebar()}
               className="px-0 py-2.5 min-[850px]:py-0 flex items-center"
             >
+              {/* You can use user for logo/tenant info if needed */}
               <Logo logoUrl={user?.tenantLogoUrl} tenantName={user?.tenantName} />
               <span className="ml-2 text-xl font-bold text-primary">
                 {user?.tenantName || "Dual Dimension"}
@@ -163,10 +155,11 @@ export function Sidebar() {
                                       .split(" ")
                                       .join("-");
                               if (item.title === "Dashboard") {
+                                // You can use user for role-based routing if needed
                                 if (isSuperAdmin(user)) {
                                   href = "/admin";
                                 } else if (!item.url || item.url === "") {
-                                  href = getDashboardRoute(userRoles);
+                                  href = getDashboardRoute(user);
                                 }
                               }
                               return (

@@ -307,13 +307,23 @@ export const calculatePagination = (total: number, page: number, limit: number) 
   };
 };
 
-export const getDashboardRoute = (primaryRole?: { name?: string } | null): string => {
-  if (!primaryRole || !primaryRole.name) return "/dashboard";
-  const role = primaryRole.name.trim().toUpperCase();
-  if (role === "MR") return "/mr";
-  if (role === "SUPER_ADMIN") return "/admin";
-  if (["SYSTEM_ADMIN", "HOD", "PRINCIPAL", "HOD AUDITOR"].includes(role)) return "/system_admin";
-  if (role === "AUDITOR") return "/auditors";
-  return "/dashboard";
+export const getDashboardRoute = (user: any): string => {
+  // Only use defaultRole for routing
+  const role = user?.defaultRole?.name || "";
+  switch (role.trim().toUpperCase()) {
+    case "MR":
+      return "/mr";
+    case "SUPER_ADMIN":
+      return "/admin";
+    case "SYSTEM_ADMIN":
+    case "HOD":
+    case "PRINCIPAL":
+    case "HOD AUDITOR":
+      return "/system_admin";
+    case "AUDITOR":
+      return "/auditors";
+    default:
+      return "/dashboard";
+  }
 };
  
