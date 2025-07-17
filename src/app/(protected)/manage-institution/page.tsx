@@ -1,14 +1,25 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { motion } from 'framer-motion';
+import { departmentService } from '@/api/departmentService';
+import { fetchUsers } from '@/api/tenantService';
 import { useAuthStore } from '@/store/authStore';
 import { InstitutionDashboard } from '@/components/InstitutionManagement';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { AlertCircle, Shield, Building2, Users } from 'lucide-react';
+import { RequireNotSuperAdmin } from '@/components/RequireNotSuperAdmin';
+import { UserFormModal } from '@/components/InstitutionManagement/UserFormModal';
+import { DepartmentFormModal } from '@/components/InstitutionManagement/DepartmentFormModal';
+import { useInstitutionBaseStore } from '@/store/institutionBaseStore';
+import { useDepartments, useDepartmentActions } from '@/store/departmentStore';
+import { useUsers, useUserActions } from '@/store/userStore';
 
 export default function ManageInstitutionPage() {
   const { user, isAuthenticated } = useAuthStore();
+  const [userModalOpen, setUserModalOpen] = useState(false);
+  const [departmentModalOpen, setDepartmentModalOpen] = useState(false);
+  const { user: currentUser } = useAuthStore();
 
   // Handle authentication check
   if (!isAuthenticated || !user) {
@@ -41,79 +52,41 @@ export default function ManageInstitutionPage() {
     );
   }
 
+  // Enhanced user creation handler
+  const handleUserCreated = useCallback(async (userPayload: any) => {
+    // Refetch users and departments after user creation
+    try {
+      if (currentUser?.tenantId) {
+        await fetchUsers(currentUser.tenantId, currentUser.token);
+        await departmentService.getDepartments();
+      } else {
+        // Fallback: reload the page if tenantId is not available
+        window.location.reload();
+      }
+    } catch (e) {
+      // As a last resort, reload the page
+      window.location.reload();
+    }
+  }, [currentUser]);
+
   return (
-    <div className="min-h-screen bg-gradient-to-b from-gray-50 to-gray-100 p-6 md:p-8">
-      <div className="max-w-7xl mx-auto">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-          className="space-y-6"
-        >
-          
-           
-
-          {/* Feature Highlights
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.1 }}
-              className="bg-white rounded-lg p-6 shadow-sm border border-gray-200"
-            >
-              <div className="flex items-center space-x-3 mb-4">
-                <div className="p-2 bg-green-100 rounded-lg">
-                  <Building2 className="h-5 w-5 text-green-600" />
-                </div>
-                <h3 className="font-semibold text-gray-900">Department Management</h3>
-              </div>
-              <p className="text-gray-600 text-sm">
-                Create and manage departments, assign heads, and track organizational structure.
-              </p>
-            </motion.div>
-
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.2 }}
-              className="bg-white rounded-lg p-6 shadow-sm border border-gray-200"
-            >
-              <div className="flex items-center space-x-3 mb-4">
-                <div className="p-2 bg-purple-100 rounded-lg">
-                  <Shield className="h-5 w-5 text-purple-600" />
-                </div>
-                <h3 className="font-semibold text-gray-900">Role & Permissions</h3>
-              </div>
-              <p className="text-gray-600 text-sm">
-                Define custom roles, assign permissions, and manage access control.
-              </p>
-            </motion.div>
-
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.3 }}
-              className="bg-white rounded-lg p-6 shadow-sm border border-gray-200"
-            >
-              <div className="flex items-center space-x-3 mb-4">
-                <div className="p-2 bg-blue-100 rounded-lg">
-                  <Users className="h-5 w-5 text-blue-600" />
-                </div>
-                <h3 className="font-semibold text-gray-900">User Management</h3>
-              </div>
-              <p className="text-gray-600 text-sm">
-                Add, edit, and manage users with role assignments and department affiliations.
-              </p>
-            </motion.div>
-          </div> */}
-
-          {/* Main Dashboard */}
-          <InstitutionDashboard 
-            tenantId={user.tenantId}
-            className="bg-white rounded-xl shadow-lg border border-gray-200 p-6"
-          />
-        </motion.div>
+    <RequireNotSuperAdmin>
+      <div className="min-h-screen bg-gradient-to-b from-gray-50 to-gray-100 p-6 md:p-8">
+        <div className="max-w-7xl mx-auto">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5 }}
+            className="space-y-6"
+          >
+            {/* Main Dashboard */}
+            <InstitutionDashboard 
+              tenantId={user.tenantId}
+              className="bg-white rounded-xl shadow-lg border border-gray-200 p-6"
+            />
+          </motion.div>
+        </div>
       </div>
-    </div>
+    </RequireNotSuperAdmin>
   );
 }

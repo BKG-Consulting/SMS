@@ -146,11 +146,8 @@ export function useInstitutionDashboard({ tenantId }: UseInstitutionDashboardPro
     try {
       await handleSetDepartmentHOD(departmentId, hodId);
       console.log('HOD assignment successful, refreshing data...');
-      // Force refresh by adding a small delay and then fetching fresh data
-      setTimeout(async () => {
-        await fetchInstitutionDetails(tenantId);
-        console.log('Data refresh completed');
-      }, 100);
+      await fetchInstitutionDetails(tenantId); // Immediately fetch updated data
+      console.log('Data refresh completed');
     } catch (error) {
       console.error('Error assigning HOD:', error);
     }

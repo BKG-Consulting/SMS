@@ -74,6 +74,11 @@ export const transformRoleData = (data: any): Role => ({
   createdAt: data.createdAt,
   updatedAt: data.updatedAt,
   createdBy: data.createdBy,
+  // Add advanced fields from backend
+  loginDestination: data.loginDestination,
+  defaultContext: data.defaultContext,
+  isDefault: data.isDefault,
+  isRemovable: data.isRemovable,
 });
 
 export const transformUserData = (data: any): User => ({
@@ -93,6 +98,7 @@ export const transformUserData = (data: any): User => ({
   createdAt: data?.createdAt || '',
   updatedAt: data?.updatedAt || '',
   createdBy: data?.createdBy || '',
+  userDepartmentRoles: data?.userDepartmentRoles || [],
 });
 
 // Computed data utilities
@@ -301,17 +307,13 @@ export const calculatePagination = (total: number, page: number, limit: number) 
   };
 };
 
-export const getDashboardRoute = (userRoles: string[] = []): string => {
-  const roles = userRoles
-    .filter(Boolean) // Ensure no undefined/null
-    .map((r) => r.trim().toUpperCase());
-
-  if (roles.includes("MR")) return "/mr";
-  if (roles.includes("SUPER_ADMIN")) return "/admin";
-  if (roles.includes("SYSTEM_ADMIN") || roles.includes("HOD") || roles.includes("PRINCIPAL") || roles.includes("HOD AUDITOR")) {
-    return "/system_admin";
-  }
-  if (roles.includes("AUDITOR")) return "/auditors";
+export const getDashboardRoute = (primaryRole?: { name?: string } | null): string => {
+  if (!primaryRole || !primaryRole.name) return "/dashboard";
+  const role = primaryRole.name.trim().toUpperCase();
+  if (role === "MR") return "/mr";
+  if (role === "SUPER_ADMIN") return "/admin";
+  if (["SYSTEM_ADMIN", "HOD", "PRINCIPAL", "HOD AUDITOR"].includes(role)) return "/system_admin";
+  if (role === "AUDITOR") return "/auditors";
   return "/dashboard";
 };
  

@@ -6,7 +6,6 @@ import { Suspense } from "react";
 import { OverviewCardsGroup } from "./_components/overview-cards";
 import { RecentUsersCard } from "./_components/recent-users-card";
 import { OverviewCardsSkeleton } from "./_components/overview-cards/skeleton";
-import { RegionLabels } from "./_components/region-labels";
 import { ErrorBoundary } from "./_components/error-boundary";
 
 type PropsType = {
@@ -38,10 +37,7 @@ export default async function SystemAdminDashboard({ searchParams }: PropsType) 
           key={extractTimeFrame("system_admin_weeks_profit")}
           timeFrame={extractTimeFrame("system_admin_weeks_profit")?.split(":")[1]}
           className="col-span-12 xl:col-span-5"
-        />
-
-
-        
+        />        
 
         <Suspense fallback={null}>
           <RecentUsersCard className="col-span-12" />

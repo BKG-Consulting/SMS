@@ -1,6 +1,6 @@
 import React from 'react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { AlertCircle, RefreshCw, Settings, Trash2, ShieldCheck, Building2, Shield, Users } from 'lucide-react';
+import { AlertCircle, RefreshCw, Settings, Trash2, ShieldCheck, Building2, Shield, Users, Star } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { DepartmentFormModal } from './DepartmentFormModal';
 import { UserFormModal } from './UserFormModal';
@@ -15,6 +15,10 @@ import { RolesTab } from './tabs/RolesTab';
 import { UsersTab } from './tabs/UsersTab';
 import { useInstitutionDashboard } from '@/hooks/useInstitutionDashboard';
 import { FeatureCard } from './FeatureCard';
+import { PermissionMatrix } from './tabs/PermissionMatrix';
+import { useState } from 'react';
+import { toast } from 'react-toastify';
+import { userService } from '@/api/userService';
 
 
 interface InstitutionDashboardProps {
@@ -23,10 +27,9 @@ interface InstitutionDashboardProps {
 }
 
 export function InstitutionDashboard({ tenantId, className = '' }: InstitutionDashboardProps) {
+  const [activeTab, setActiveTab] = useState('overview');
   const {
     // State
-    activeTab,
-    setActiveTab,
     modalState,
     hodModal,
     institution,
@@ -56,6 +59,19 @@ export function InstitutionDashboard({ tenantId, className = '' }: InstitutionDa
     // Quick actions
     quickActions,
   } = useInstitutionDashboard({ tenantId });
+
+  const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || '';
+
+  // Add handler for setting default role
+  const handleSetDefaultRole = async (user: any, roleId: string, type: 'userRole' | 'userDepartmentRole') => {
+    try {
+      await userService.setDefaultRole(user.id, roleId, type);
+      toast.success('Default role updated');
+      refreshData();
+    } catch (error) {
+      toast.error('Failed to set default role');
+    }
+  };
 
   // Table configurations - temporarily hardcoded for testing
   const departmentColumns = [
@@ -90,6 +106,26 @@ export function InstitutionDashboard({ tenantId, className = '' }: InstitutionDa
       render: (role: any) => 
         role.isActive ? 'Active' : 'Inactive',
     },
+    {
+      key: 'loginDestination',
+      label: 'Login Destination',
+      render: (role: any) => role.loginDestination || '-',
+    },
+    {
+      key: 'defaultContext',
+      label: 'Default Context',
+      render: (role: any) => role.defaultContext || '-',
+    },
+    {
+      key: 'isDefault',
+      label: 'Default',
+      render: (role: any) => role.isDefault ? '✔️' : '',
+    },
+    {
+      key: 'isRemovable',
+      label: 'Removable',
+      render: (role: any) => role.isRemovable ? '✔️' : '❌',
+    },
   ];
 
   const userColumns = [
@@ -97,20 +133,73 @@ export function InstitutionDashboard({ tenantId, className = '' }: InstitutionDa
     { key: 'lastName', label: 'Last Name', sortable: true },
     { key: 'email', label: 'Email', sortable: true },
     {
-      key: 'department',
-      label: 'Department',
-      render: (user: any) => user.department?.name || 'Not assigned',
+      key: 'departments',
+      label: 'Department(s)',
+      render: (user: any) =>
+        Array.isArray(user.userDepartmentRoles) && user.userDepartmentRoles.length > 0
+          ? user.userDepartmentRoles.map((udr: any) => udr.department?.name).filter(Boolean).join(', ')
+          : '—',
     },
     {
       key: 'roles',
-      label: 'Roles',
-      render: (user: any) => 
-        user.roles?.map((role: any) => role.name).join(', ') || 'No roles',
+      label: 'Role(s)',
+      render: (user: any) => {
+        // Institution/global roles
+        const institutionRoles = Array.isArray(user.roles)
+          ? user.roles.map((r: any) => r.name).filter(Boolean)
+          : [];
+        // Department roles
+        const departmentRoles = Array.isArray(user.userDepartmentRoles)
+          ? user.userDepartmentRoles.map((udr: any) =>
+              udr.role?.name
+                ? `${udr.role.name}${udr.department ? ` (${udr.department.name})` : ''}`
+                : null
+            ).filter(Boolean)
+          : [];
+        // Render with Make Default button
+        const defaultRoleId = user.defaultRole?.id;
+        const defaultRoleType = user.defaultRole?.type;
+        return (
+          <>
+            {/* Institution roles */}
+            {Array.isArray(user.roles) && user.roles.map((r: any, idx: number) => (
+              <span key={r.id} style={{ marginRight: 8 }}>
+                {r.name}
+                <button
+                  onClick={() => handleSetDefaultRole(user, r.id, 'userRole')}
+                  disabled={defaultRoleId === r.id && defaultRoleType === 'userRole'}
+                  title={defaultRoleId === r.id && defaultRoleType === 'userRole' ? 'Current Default Role' : 'Make this the Default Role'}
+                  style={{ background: 'none', border: 'none', cursor: 'pointer', verticalAlign: 'middle', marginLeft: 4 }}
+                >
+                  <Star size={16} color={defaultRoleId === r.id && defaultRoleType === 'userRole' ? '#FFD700' : '#bbb'} fill={defaultRoleId === r.id && defaultRoleType === 'userRole' ? '#FFD700' : 'none'} />
+                </button>
+                {idx < institutionRoles.length - 1 || departmentRoles.length > 0 ? ', ' : ''}
+              </span>
+            ))}
+            {/* Department roles */}
+            {Array.isArray(user.userDepartmentRoles) && user.userDepartmentRoles.map((udr: any, idx: number) => (
+              <span key={udr.id} style={{ marginRight: 8 }}>
+                {udr.role?.name}{udr.department ? ` (${udr.department.name})` : ''}
+                <button
+                  onClick={() => handleSetDefaultRole(user, udr.role.id, 'userDepartmentRole')}
+                  disabled={defaultRoleId === udr.role.id && defaultRoleType === 'userDepartmentRole'}
+                  title={defaultRoleId === udr.role.id && defaultRoleType === 'userDepartmentRole' ? 'Current Default Role' : 'Make this the Default Role'}
+                  style={{ background: 'none', border: 'none', cursor: 'pointer', verticalAlign: 'middle', marginLeft: 4 }}
+                >
+                  <Star size={16} color={defaultRoleId === udr.role.id && defaultRoleType === 'userDepartmentRole' ? '#FFD700' : '#bbb'} fill={defaultRoleId === udr.role.id && defaultRoleType === 'userDepartmentRole' ? '#FFD700' : 'none'} />
+                </button>
+                {idx < departmentRoles.length - 1 ? ', ' : ''}
+              </span>
+            ))}
+            {(institutionRoles.length === 0 && departmentRoles.length === 0) && '—'}
+          </>
+        );
+      },
     },
     {
       key: 'isActive',
       label: 'Status',
-      render: (user: any) => 
+      render: (user: any) =>
         user.isActive ? 'Active' : 'Inactive',
     },
   ];
@@ -145,14 +234,14 @@ export function InstitutionDashboard({ tenantId, className = '' }: InstitutionDa
       icon: Settings,
       onClick: (role: any) => openModal('role', 'edit', role),
       variant: 'outline' as const,
-      disabled: (role: any) => role.isSystemRole,
+      disabled: (role: any) => role.isRemovable === false,
     },
     {
       label: 'Delete',
       icon: Trash2,
       onClick: (role: any) => deleteRole(role.id),
       variant: 'destructive' as const,
-      disabled: (role: any) => role.isSystemRole,
+      disabled: (role: any) => role.isRemovable === false,
     },
   ];
 
@@ -247,11 +336,12 @@ export function InstitutionDashboard({ tenantId, className = '' }: InstitutionDa
 
       {/* Main Content Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <TabsList className="grid w-full grid-cols-4">
+        <TabsList className="grid w-full grid-cols-5">
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="departments">Departments</TabsTrigger>
           <TabsTrigger value="roles">Roles</TabsTrigger>
           <TabsTrigger value="users">Users</TabsTrigger>
+          <TabsTrigger value="permissions">Permissions</TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview">
@@ -277,6 +367,7 @@ export function InstitutionDashboard({ tenantId, className = '' }: InstitutionDa
             onRefresh={refreshData}
             loading={loading}
             error={error}
+            active={activeTab === 'roles'}
           />
         </TabsContent>
 
@@ -290,6 +381,10 @@ export function InstitutionDashboard({ tenantId, className = '' }: InstitutionDa
             error={error}
           />
         </TabsContent>
+
+        <TabsContent value="permissions">
+          <PermissionMatrix active={activeTab === 'permissions'} />
+        </TabsContent>
       </Tabs>
 
       {/* Form Modals */}
@@ -299,7 +394,6 @@ export function InstitutionDashboard({ tenantId, className = '' }: InstitutionDa
           onClose={closeModal}
           onSubmit={handleSubmit}
           department={modalState.mode === 'edit' ? modalState.data : undefined}
-          hodCandidates={hodCandidates}
         />
       )}
       

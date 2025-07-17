@@ -62,7 +62,7 @@ export function RecentUsersCard({ className = "" }: { className?: string }) {
           Recent Users
         </h2>
         <div className="px-7.5 py-8 text-center text-red-500">
-          Error loading recent users: {error}
+          Error loading recent users: {typeof error === 'string' ? error : (error as any)?.message || JSON.stringify(error)}
         </div>
       </div>
     );

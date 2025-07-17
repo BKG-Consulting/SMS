@@ -68,6 +68,17 @@ class UserService {
             throw error;
         }
     }
+
+    async setDefaultRole(userId: string, roleId: string, type: 'userRole' | 'userDepartmentRole') {
+        try {
+            // PATCH /users/:id/default-role
+            const response = await api.patch(`/users/users/${userId}/default-role`, { roleId, type });
+            return response.data;
+        } catch (error) {
+            console.error('Error setting default role:', error);
+            throw error;
+        }
+    }
 }
 
 export const userService = new UserService(); 

@@ -5,66 +5,72 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
-import { Department, User } from '@/types/institution';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Department } from '@/types/institution';
+import { useState } from 'react';
+import { X } from 'lucide-react';
 
 interface DepartmentFormModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSubmit: (data: any) => Promise<void>;
   department?: Department;
-  hodCandidates: User[];
 }
 
-export function DepartmentFormModal({ isOpen, onClose, onSubmit, department, hodCandidates }: DepartmentFormModalProps) {
-  const { register, handleSubmit, formState: { errors }, reset, setValue, watch } = useForm({
+export function DepartmentFormModal({ isOpen, onClose, onSubmit, department }: DepartmentFormModalProps) {
+  const [loading, setLoading] = useState(false);
+  const { register, handleSubmit, formState: { errors }, reset } = useForm({
     defaultValues: department ? {
       ...department,
-      hodId: department.hod?.id || 'none',
     } : {
       name: '',
       code: '',
-      hodId: 'none',
     },
   });
 
   useEffect(() => {
     reset(department ? {
       ...department,
-      hodId: department.hod?.id || 'none',
     } : {
       name: '',
       code: '',
-      hodId: 'none',
     });
   }, [department, reset]);
 
   const onFormSubmit = async (data: any) => {
+    setLoading(true);
     try {
-      const payload = {
-        ...data,
-        hodId: data.hodId === 'none' ? undefined : data.hodId,
-      };
-      await onSubmit(payload);
+      await onSubmit({
+        name: data.name,
+        code: data.code,
+      });
       reset();
       onClose();
+      toast.success('Department saved successfully');
     } catch (error: any) {
       toast.error(error.message || 'Failed to save department');
+    } finally {
+      setLoading(false);
     }
   };
 
-  const hodId = watch('hodId');
-
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[600px] bg-white/95 backdrop-blur-md">
+      <DialogContent className="sm:max-w-[600px] bg-white/95 backdrop-blur-md rounded-2xl shadow-xl animate-fade-in">
+        <button
+          type="button"
+          onClick={onClose}
+          className="absolute right-4 top-4 text-gray-400 hover:text-gray-700 focus:outline-none"
+          aria-label="Close"
+        >
+          <X className="w-5 h-5" />
+        </button>
         <DialogHeader>
           <DialogTitle className="text-xl font-semibold text-gray-800">
             {department ? 'Edit Department' : 'Add Department'}
           </DialogTitle>
         </DialogHeader>
-        <form onSubmit={handleSubmit(onFormSubmit)} className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <form onSubmit={handleSubmit(onFormSubmit)} className="space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-2">
               <Label htmlFor="name" className="text-gray-700">Name *</Label>
               <Input
@@ -72,6 +78,7 @@ export function DepartmentFormModal({ isOpen, onClose, onSubmit, department, hod
                 {...register('name', { required: 'Name is required' })}
                 placeholder="e.g., Computer Science"
                 className="border-gray-300 focus:ring-cyan-500"
+                autoFocus
               />
               {errors.name && <p className="text-red-500 text-sm">{errors.name.message}</p>}
             </div>
@@ -85,40 +92,23 @@ export function DepartmentFormModal({ isOpen, onClose, onSubmit, department, hod
               />
               {errors.code && <p className="text-red-500 text-sm">{errors.code.message}</p>}
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="hodId" className="text-gray-700">Head of Department</Label>
-              <input type="hidden" {...register('hodId')} />
-              <Select
-                onValueChange={(value) => setValue('hodId', value, { shouldValidate: true })}
-                value={hodId}
-              >
-                <SelectTrigger className="border-gray-300 focus:ring-cyan-500">
-                  <SelectValue placeholder="Select HOD (optional)" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem key="none" value="none">None</SelectItem>
-                  {hodCandidates.map((user) => (
-                    <SelectItem key={user.id} value={user.id}>
-                      {user.firstName} {user.lastName} ({user.email})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
           </div>
-          <DialogFooter>
+          <DialogFooter className="mt-6 flex flex-col gap-2">
             <Button
               type="button"
               variant="outline"
               onClick={onClose}
-              className="border-gray-300 hover:bg-gray-100"
+              className="border-gray-300 hover:bg-gray-100 w-full"
+              disabled={loading}
             >
               Cancel
             </Button>
             <Button
               type="submit"
-              className="bg-cyan-500 hover:bg-cyan-600 text-white"
+              className="bg-cyan-500 hover:bg-cyan-600 text-white w-full font-semibold text-base py-2.5"
+              disabled={loading}
             >
+              {loading ? <span className="animate-spin mr-2">⏳</span> : null}
               {department ? 'Update' : 'Add'} Department
             </Button>
           </DialogFooter>

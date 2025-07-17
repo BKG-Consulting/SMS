@@ -193,7 +193,7 @@ export function DocumentOverview({ document, loading }: DocumentOverviewProps) {
               {document.currentVersion?.id ? (
                 <div className="space-y-4">
                   <div className="p-6 bg-gradient-to-br from-purple-50 to-blue-50 dark:from-purple-900/20 dark:to-blue-900/20 rounded-lg border-2 border-dashed border-purple-200 dark:border-purple-800">
-                    <div className="text-center space-y-4">
+                    <div className="text-center space-y-4 max-h-[500px] overflow-y-auto scrollbar-thin scrollbar-thumb-purple-200 scrollbar-track-purple-50">
                       <div className="text-4xl">📄</div>
                       <div>
                         <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
@@ -214,7 +214,6 @@ export function DocumentOverview({ document, loading }: DocumentOverviewProps) {
                       </div>
                     </div>
                   </div>
-                  
                   <div className="grid grid-cols-2 gap-4 text-sm">
                     <div className="text-center p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
                       <div className="font-medium text-gray-900 dark:text-white">Version</div>

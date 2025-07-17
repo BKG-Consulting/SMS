@@ -13,6 +13,7 @@ import { useSidebarContext } from "./sidebar-context";
 import { useAuth } from "@/context/auth-context";
 import { getDashboardRoute } from "@/utils/institutionUtils";
 import { MessageCircle } from "lucide-react";
+import { isSuperAdmin } from '@/utils/roleUtils';
 
 // Helper to check if user has access
 const hasRole = (itemRoles: string[] | undefined, userRoles: string[]) => {
@@ -107,7 +108,6 @@ export function Sidebar() {
                 <nav role="navigation" aria-label={section.label}>
                   <ul className="space-y-2">
                     {section.items
-                      .filter((item) => hasRole(item.roles, userRoles))
                       .map((item) => (
                         <li key={item.title}>
                           {item.items && item.items.length > 0 ? (
@@ -138,11 +138,7 @@ export function Sidebar() {
                                   className="ml-9 mr-0 space-y-1.5 pb-[15px] pr-0 pt-2"
                                   role="menu"
                                 >
-                                  {item.items
-                                    .filter((subItem) =>
-                                      hasRole(subItem.roles, userRoles),
-                                    )
-                                    .map((subItem) => (
+                                  {item.items.map((subItem) => (
                                         <li key={subItem.title} role="none">
                                           <MenuItem
                                             as="link"
@@ -166,8 +162,12 @@ export function Sidebar() {
                                       .toLowerCase()
                                       .split(" ")
                                       .join("-");
-                              if (item.title === "Dashboard" && (!item.url || item.url === "")) {
-                                href = getDashboardRoute(userRoles);
+                              if (item.title === "Dashboard") {
+                                if (isSuperAdmin(user)) {
+                                  href = "/admin";
+                                } else if (!item.url || item.url === "") {
+                                  href = getDashboardRoute(userRoles);
+                                }
                               }
                               return (
                                 <MenuItem

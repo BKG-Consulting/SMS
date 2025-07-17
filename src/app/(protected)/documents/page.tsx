@@ -19,6 +19,7 @@ import { toast } from 'sonner';
 import { useDocumentsStore } from '@/store/documentsStore';
 import { useAuthStore } from '@/store/authStore';
 import { Document as BaseDocument } from '@/store/documentsStore';
+import { RequireNotSuperAdmin } from '@/components/RequireNotSuperAdmin';
 
 type AuditReportDocument = BaseDocument & { auditId?: string };
 
@@ -55,7 +56,7 @@ export default function DocumentsPage() {
   }
 
   return (
-    <>
+    <RequireNotSuperAdmin>
       {/* Header */}
       <div className="mb-8">
         <div className="flex items-center justify-between">
@@ -141,6 +142,6 @@ export default function DocumentsPage() {
           <ChatsCard />
         </Suspense> */}
       </div>
-    </>
+    </RequireNotSuperAdmin>
   );
 }

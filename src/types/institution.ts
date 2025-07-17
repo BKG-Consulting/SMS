@@ -49,6 +49,11 @@ export interface Role extends BaseEntity {
   tenantId: string;
   isSystemRole: boolean;
   isActive: boolean;
+  // Advanced role management fields (from backend)
+  loginDestination?: string; // Where to redirect after login
+  defaultContext?: string;   // Default context to load
+  isDefault?: boolean;       // Assign to new users by default?
+  isRemovable?: boolean;     // Can this role be removed?
 }
 
 export interface Permission {
@@ -69,6 +74,7 @@ export interface User extends BaseEntity {
   department?: Department;
   roles: Role[];
   userRoles?: { role: Role }[];
+  userDepartmentRoles?: any[]; // Add this line for department-role assignments
   isActive: boolean;
   isVerified: boolean;
   lastLoginAt?: string;
@@ -104,6 +110,11 @@ export interface RoleFormData {
   name: string;
   description?: string;
   permissions: string[];
+  // Advanced role management fields (optional for form)
+  loginDestination?: string;
+  defaultContext?: string;
+  isDefault?: boolean;
+  isRemovable?: boolean;
 }
 
 export interface UserFormData {

@@ -9,6 +9,7 @@ import { FeedbackFormModal } from "./FeedbackFormModal";
 import { Department } from "@/types/institution";
 import { useAuth } from "@/context/auth-context";
 import { feedbackService } from "@/api/feedbackService";
+import { RequireNotSuperAdmin } from '@/components/RequireNotSuperAdmin';
 
 export interface Feedback {
   id: string;
@@ -65,30 +66,32 @@ export default function FeedbackPage() {
   }, [token]);
 
   return (
-    <div className="container mx-auto px-4 py-8">
-      <div className="flex items-center justify-between mb-8">
-        <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Feedback</h1>
-        <Button onClick={() => setModalOpen(true)} className="bg-cyan-600 hover:bg-cyan-700 text-white font-semibold rounded-lg shadow">
-          Add Feedback
-        </Button>
+    <RequireNotSuperAdmin>
+      <div className="container mx-auto px-4 py-8">
+        <div className="flex items-center justify-between mb-8">
+          <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Feedback</h1>
+          <Button onClick={() => setModalOpen(true)} className="bg-cyan-600 hover:bg-cyan-700 text-white font-semibold rounded-lg shadow">
+            Add Feedback
+          </Button>
+        </div>
+        <FeedbackTable
+          feedbacks={feedbacks}
+          loading={loading}
+          error={error}
+        />
+        <Dialog open={modalOpen} onOpenChange={setModalOpen}>
+          <DialogContent className="max-w-lg w-full p-0 bg-white dark:bg-gray-900">
+            <FeedbackFormModal
+              departments={departments}
+              onSuccess={() => {
+                setModalOpen(false);
+                toast.success("Feedback submitted successfully!");
+              }}
+              onCancel={() => setModalOpen(false)}
+            />
+          </DialogContent>
+        </Dialog>
       </div>
-      <FeedbackTable
-        feedbacks={feedbacks}
-        loading={loading}
-        error={error}
-      />
-      <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-        <DialogContent className="max-w-lg w-full p-0 bg-white dark:bg-gray-900">
-          <FeedbackFormModal
-            departments={departments}
-            onSuccess={() => {
-              setModalOpen(false);
-              toast.success("Feedback submitted successfully!");
-            }}
-            onCancel={() => setModalOpen(false)}
-          />
-        </DialogContent>
-      </Dialog>
-    </div>
+    </RequireNotSuperAdmin>
   );
 } 
