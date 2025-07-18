@@ -162,6 +162,12 @@ export function Sidebar() {
                                   href = getDashboardRoute(user);
                                 }
                               }
+                              // Enhanced: Prevent non-SUPER_ADMIN from routing to SUPER_ADMIN-only routes
+                              const isSuperAdminOnly = item.roles && item.roles.length === 1 && item.roles[0] === "SUPER_ADMIN";
+                              const isUserSuperAdmin = userRoles.includes("SUPER_ADMIN");
+                              if (isSuperAdminOnly && !isUserSuperAdmin) {
+                                href = getDashboardRoute(user);
+                              }
                               return (
                                 <MenuItem
                                   className="flex items-center gap-3 py-3"

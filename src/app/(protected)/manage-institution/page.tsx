@@ -8,7 +8,7 @@ import { useAuthStore } from '@/store/authStore';
 import { InstitutionDashboard } from '@/components/InstitutionManagement';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { AlertCircle, Shield, Building2, Users } from 'lucide-react';
-import { RequireNotSuperAdmin } from '@/components/RequireNotSuperAdmin';
+import { RequireSystemAdmin } from '@/components/RequireSystemAdmin';
 import { UserFormModal } from '@/components/InstitutionManagement/UserFormModal';
 import { DepartmentFormModal } from '@/components/InstitutionManagement/DepartmentFormModal';
 import { useInstitutionBaseStore } from '@/store/institutionBaseStore';
@@ -70,7 +70,7 @@ export default function ManageInstitutionPage() {
   }, [currentUser]);
 
   return (
-    <RequireNotSuperAdmin>
+    <RequireSystemAdmin>
       <div className="min-h-screen bg-gradient-to-b from-gray-50 to-gray-100 p-6 md:p-8">
         <div className="max-w-7xl mx-auto">
           <motion.div
@@ -87,6 +87,6 @@ export default function ManageInstitutionPage() {
           </motion.div>
         </div>
       </div>
-    </RequireNotSuperAdmin>
+    </RequireSystemAdmin>
   );
 }

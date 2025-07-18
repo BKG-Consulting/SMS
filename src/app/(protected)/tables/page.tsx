@@ -3,7 +3,7 @@
 import Breadcrumb from "@/components/Breadcrumbs/Breadcrumb";
 import { TopChannels } from "@/components/Tables/top-channels";
 import { TopChannelsSkeleton } from "@/components/Tables/top-channels/skeleton";
-
+import { RequireSuperAdmin } from '@/components/RequireSuperAdmin';
 
 
 import { Metadata } from "next";
@@ -15,21 +15,16 @@ export const metadata: Metadata = {
 
 const TablesPage = () => {
   return (
-    <>
-      <Breadcrumb pageName="Institutions" />
-
-      <div className="space-y-10">
-        <Suspense fallback={<TopChannelsSkeleton />}>
-          <TopChannels />
-        </Suspense>
-        
-        {/* <Suspense fallback={<TopProductsSkeleton />}>
-          <TopProducts />
-        </Suspense>
-
-        <InvoiceTable /> */}
-      </div>
-    </>
+    <RequireSuperAdmin>
+      <>
+        <Breadcrumb pageName="Institutions" />
+        <div className="space-y-10">
+          <Suspense fallback={<TopChannelsSkeleton />}>
+            <TopChannels />
+          </Suspense>
+        </div>
+      </>
+    </RequireSuperAdmin>
   );
 };
 
