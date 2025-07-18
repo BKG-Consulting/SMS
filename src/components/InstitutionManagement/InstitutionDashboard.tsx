@@ -19,6 +19,7 @@ import { PermissionMatrix } from './tabs/PermissionMatrix';
 import { useState } from 'react';
 import { toast } from 'react-toastify';
 import { userService } from '@/api/userService';
+import { Switch } from '@/components/ui/switch';
 
 
 interface InstitutionDashboardProps {
@@ -156,39 +157,41 @@ export function InstitutionDashboard({ tenantId, className = '' }: InstitutionDa
                 : null
             ).filter(Boolean)
           : [];
-        // Render with Make Default button
+        // Default role info
         const defaultRoleId = user.defaultRole?.id;
         const defaultRoleType = user.defaultRole?.type;
         return (
           <>
-            {/* Institution roles */}
+            {/* Institution roles with toggle */}
             {Array.isArray(user.roles) && user.roles.map((r: any, idx: number) => (
-              <span key={r.id} style={{ marginRight: 8 }}>
+              <span key={r.id} style={{ marginRight: 8, display: 'inline-flex', alignItems: 'center' }}>
                 {r.name}
-                <button
-                  onClick={() => handleSetDefaultRole(user, r.id, 'userRole')}
+                <Switch
+                  checked={defaultRoleId === r.id && defaultRoleType === 'userRole'}
+                  onCheckedChange={checked => {
+                    if (checked) handleSetDefaultRole(user, r.id, 'userRole');
+                  }}
                   disabled={defaultRoleId === r.id && defaultRoleType === 'userRole'}
-                  title={defaultRoleId === r.id && defaultRoleType === 'userRole' ? 'Current Default Role' : 'Make this the Default Role'}
-                  style={{ background: 'none', border: 'none', cursor: 'pointer', verticalAlign: 'middle', marginLeft: 4 }}
-                >
-                  <Star size={16} color={defaultRoleId === r.id && defaultRoleType === 'userRole' ? '#FFD700' : '#bbb'} fill={defaultRoleId === r.id && defaultRoleType === 'userRole' ? '#FFD700' : 'none'} />
-                </button>
+                  className="ml-2"
+                  aria-label={defaultRoleId === r.id && defaultRoleType === 'userRole' ? 'Current Default Role' : 'Make this the Default Role'}
+                />
                 {idx < institutionRoles.length - 1 || departmentRoles.length > 0 ? ', ' : ''}
               </span>
             ))}
-            {/* Department roles */}
+            {/* Department roles with toggle */}
             {Array.isArray(user.userDepartmentRoles) && user.userDepartmentRoles.map((udr: any, idx: number) => (
-              <span key={udr.id} style={{ marginRight: 8 }}>
+              <span key={udr.id} style={{ marginRight: 8, display: 'inline-flex', alignItems: 'center' }}>
                 {udr.role?.name}{udr.department ? ` (${udr.department.name})` : ''}
                 {udr.role && (
-                  <button
-                    onClick={() => handleSetDefaultRole(user, udr.role.id, 'userDepartmentRole')}
+                  <Switch
+                    checked={defaultRoleId === udr.role.id && defaultRoleType === 'userDepartmentRole'}
+                    onCheckedChange={checked => {
+                      if (checked) handleSetDefaultRole(user, udr.role.id, 'userDepartmentRole');
+                    }}
                     disabled={defaultRoleId === udr.role.id && defaultRoleType === 'userDepartmentRole'}
-                    title={defaultRoleId === udr.role.id && defaultRoleType === 'userDepartmentRole' ? 'Current Default Role' : 'Make this the Default Role'}
-                    style={{ background: 'none', border: 'none', cursor: 'pointer', verticalAlign: 'middle', marginLeft: 4 }}
-                  >
-                    <Star size={16} color={defaultRoleId === udr.role.id && defaultRoleType === 'userDepartmentRole' ? '#FFD700' : '#bbb'} fill={defaultRoleId === udr.role.id && defaultRoleType === 'userDepartmentRole' ? '#FFD700' : 'none'} />
-                  </button>
+                    className="ml-2"
+                    aria-label={defaultRoleId === udr.role.id && defaultRoleType === 'userDepartmentRole' ? 'Current Default Role' : 'Make this the Default Role'}
+                  />
                 )}
                 {idx < departmentRoles.length - 1 ? ', ' : ''}
               </span>

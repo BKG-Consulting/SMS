@@ -10,6 +10,7 @@ import { Role, User, Department } from '@/types/institution';
 import { Separator } from '@/components/ui/separator';
 import { X } from 'lucide-react';
 import axios from 'axios';
+import { Switch } from '@/components/ui/switch';
 
 type UserFormFields = Omit<User, 'roles'> & {
   password?: string;
@@ -337,11 +338,12 @@ export function UserFormModal({ isOpen, onClose, onSubmit, user, departments, ro
                   {user.userRoles.filter(Boolean).map((ur: any) => (
                     ur?.role && (
                       <label key={ur.role.id} className="flex items-center gap-2 cursor-pointer">
-                        <input
-                          type="radio"
-                          name="defaultRole"
+                        <Switch
                           checked={defaultRole?.id === ur.role.id && defaultRole?.type === 'userRole'}
-                          onChange={() => handleSetDefaultRole(ur.role.id, 'userRole')}
+                          onCheckedChange={checked => {
+                            if (checked) handleSetDefaultRole(ur.role.id, 'userRole');
+                          }}
+                          disabled={defaultRole?.id === ur.role.id && defaultRole?.type === 'userRole'}
                           className="accent-cyan-500"
                         />
                         <span className="text-gray-800">{ur.role.name}</span>
@@ -360,11 +362,12 @@ export function UserFormModal({ isOpen, onClose, onSubmit, user, departments, ro
                   {user.userDepartmentRoles.filter(Boolean).map((udr: any) => (
                     udr?.role && (
                       <label key={udr.id} className="flex items-center gap-2 cursor-pointer">
-                        <input
-                          type="radio"
-                          name="defaultRole"
+                        <Switch
                           checked={defaultRole?.id === udr.role.id && defaultRole?.type === 'userDepartmentRole'}
-                          onChange={() => handleSetDefaultRole(udr.role.id, 'userDepartmentRole')}
+                          onCheckedChange={checked => {
+                            if (checked) handleSetDefaultRole(udr.role.id, 'userDepartmentRole');
+                          }}
+                          disabled={defaultRole?.id === udr.role.id && defaultRole?.type === 'userDepartmentRole'}
                           className="accent-cyan-500"
                         />
                         <span className="text-gray-800">{udr.role.name} {udr.department ? `(${udr.department.name})` : ''}</span>
