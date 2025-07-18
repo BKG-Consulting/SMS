@@ -1,5 +1,5 @@
 export async function fetchAuditsDashboard(token: string) {
-  const res = await fetch("https://auth-mfby.onrender.com/api/dashboard/mr", {
+  const res = await fetch("https://dualdauth.onrender.com/api/dashboard/mr", {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!res.ok) throw new Error("Failed to fetch audits dashboard");
@@ -8,7 +8,7 @@ export async function fetchAuditsDashboard(token: string) {
 
 export async function getOverviewData(token: string) {
   try {
-    const res = await fetch("https://auth-mfby.onrender.com/api/dashboard/mr", {
+    const res = await fetch("https://dualdauth.onrender.com/api/dashboard/mr", {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
     });
@@ -80,7 +80,7 @@ export async function getOverviewData(token: string) {
 }
 
 export async function fetchAuditProgram(programId: string, token: string) {
-  const res = await fetch(`https://auth-mfby.onrender.com/api/audit-programs/${programId}`, {
+  const res = await fetch(`https://dualdauth.onrender.com/api/audit-programs/${programId}`, {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!res.ok) throw new Error("Failed to fetch audit program");
@@ -88,7 +88,7 @@ export async function fetchAuditProgram(programId: string, token: string) {
 }
 
 export async function getAuditProgramDetails(programId: string, token: string) {
-  const res = await fetch(`https://auth-mfby.onrender.com/api/audit-programs/${programId}`, {
+  const res = await fetch(`https://dualdauth.onrender.com/api/audit-programs/${programId}`, {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!res.ok) throw new Error("Failed to fetch audit program details");
