@@ -24,15 +24,21 @@ interface UserProfile {
   department?: {
     id: string;
     name: string;
-    code: string;
+    code?: string;
   };
-  roles: Array<{
-    id: string;
-    name: string;
-  }>;
   verified: boolean;
   createdAt: string;
   updatedAt: string;
+  // New fields from backend
+  userRoles?: Array<{ id: string; name: string; isDefault?: boolean }>;
+  departmentRoles?: Array<{
+    id: string;
+    department: { id: string; name: string };
+    role: { id: string; name: string };
+    isPrimaryDepartment?: boolean;
+    isPrimaryRole?: boolean;
+  }>;
+  defaultRole?: { id: string; name: string };
 }
 
 export default function ProfilePage() {
@@ -296,12 +302,38 @@ export default function ProfilePage() {
             <div className="space-y-2">
               <Label className="text-sm font-medium text-gray-500">Your Roles</Label>
               <div className="flex flex-wrap gap-2">
-                {profile.roles.map((role) => (
-                  <Badge key={role.id} variant="outline">
-                    {role.name}
-                  </Badge>
-                ))}
+                {/* Global roles */}
+                {Array.isArray(profile.userRoles) && profile.userRoles.length > 0 ? (
+                  profile.userRoles.map((role) => (
+                    <Badge key={role.id} variant={profile.defaultRole?.id === role.id ? "default" : "outline"}>
+                      {role.name}
+                      {profile.defaultRole?.id === role.id && " (Default)"}
+                    </Badge>
+                  ))
+                ) : (
+                  <span>No global roles assigned</span>
+                )}
               </div>
+              <Label className="text-sm font-medium text-gray-500 mt-2">Department Roles</Label>
+              <div className="flex flex-wrap gap-2">
+                {Array.isArray(profile.departmentRoles) && profile.departmentRoles.length > 0 ? (
+                  profile.departmentRoles.map((dr) => (
+                    <Badge key={dr.id} variant={profile.defaultRole?.id === dr.role.id ? "default" : "outline"}>
+                      {dr.role.name} ({dr.department.name})
+                      {profile.defaultRole?.id === dr.role.id && " (Default)"}
+                    </Badge>
+                  ))
+                ) : (
+                  <span>No department roles assigned</span>
+                )}
+              </div>
+              {/* Show default role summary */}
+              {profile.defaultRole && (
+                <div className="mt-2">
+                  <Label className="text-sm font-medium text-gray-500">Default Role</Label>
+                  <Badge variant="default">{profile.defaultRole.name}</Badge>
+                </div>
+              )}
             </div>
           </CardContent>
         </Card>
