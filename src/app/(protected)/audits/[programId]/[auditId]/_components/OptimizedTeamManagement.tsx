@@ -43,6 +43,12 @@ export default function OptimizedTeamManagement({
   const team = useTeamManagement(audit, program, currentUser);
   const [selectedMembers, setSelectedMembers] = useState<string[]>([]);
 
+  // Debug logs
+  console.log('eligibleUsers.members', team.eligibleUsers.members);
+  console.log('canAssignMembers', team.memberEnabled);
+  console.log('canEdit', canEdit);
+  console.log('audit.teamMembers', audit.teamMembers);
+
   // Timeline calculations
   const now = new Date();
   const leaderDate = audit.teamLeaderAppointmentDate ? new Date(audit.teamLeaderAppointmentDate) : null;
@@ -194,6 +200,13 @@ export default function OptimizedTeamManagement({
 
   return (
     <div className="space-y-6">
+      {/* Manual refresh button for eligible users */}
+      <div className="mb-4">
+        <Button size="sm" variant="outline" onClick={team.refreshEligibleUsers} disabled={team.isLoadingUsers}>
+          {team.isLoadingUsers ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+          Refresh Eligible Users
+        </Button>
+      </div>
       {/* Timeline Section */}
       <Card>
         <CardHeader>

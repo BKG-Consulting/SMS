@@ -15,6 +15,7 @@ import {
 import { auditProgramService } from '@/api/auditProgramService';
 import { getAuditById } from '@/api/auditService';
 import { useAuthStore } from '@/store/authStore';
+import { roleCheck } from '@/utils/roleUtils';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "https://dualdauth.onrender.com";
 
@@ -52,9 +53,8 @@ export function useAuditManagement({
   const [responding, setResponding] = useState(false);
 
   // ===== DERIVED STATE =====
-  const userRoles = currentUser?.roles?.map((r: any) => r.name) || [];
-  const isMR = userRoles.includes('MR');
-  const isPrincipal = userRoles.includes('Principal');
+  const isMR = roleCheck(currentUser, 'MR');
+  const isPrincipal = currentUser?.roles?.find((r: any) => r.name === 'Principal');
   const isTeamLeader = state.audit?.teamMembers?.find((m) => 
     m.role === "TEAM_LEADER" && m.user.id === currentUser?.id
   );

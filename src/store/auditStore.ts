@@ -587,3 +587,16 @@ export const isEligibleUsersCacheValid = (cache: EligibleUsersCache | undefined)
   if (!cache) return false;
   return !isExpired(cache.fetchedAt, CACHE_TTL.ELIGIBLE_USERS);
 }; 
+
+// Constant for empty eligible users to avoid new object reference on each call
+const EMPTY_ELIGIBLE_USERS = { members: [], leaders: [] };
+
+// Selector for eligible users by auditId
+export const selectEligibleUsers = (auditId: string) => (state: AuditStoreState) => {
+  const entry = state.cache.eligibleUsers.get(auditId);
+  if (!entry) return EMPTY_ELIGIBLE_USERS;
+  if (isExpired(entry.fetchedAt, CACHE_TTL.ELIGIBLE_USERS)) {
+    return EMPTY_ELIGIBLE_USERS;
+  }
+  return entry.users;
+}; 
