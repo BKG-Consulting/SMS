@@ -20,8 +20,7 @@ interface TeamMember {
   appointedAt?: string;
 }
 interface EligibleUsers {
-  members: User[];
-  leaders: User[];
+  users: User[];
 }
 interface Option {
   value: string;
@@ -49,8 +48,8 @@ export function useTeamManagement(audit: any, program: any, currentUser: any) {
   // Store
   const setEligibleUsers = useAuditStore(state => state.setEligibleUsers);
   const clearEligibleUsers = useAuditStore(state => state.clearEligibleUsers);
-  const eligibleUsers: EligibleUsers = useAuditStore(selectEligibleUsers(audit?.id));
-  const isCacheValid = !!eligibleUsers && (eligibleUsers.members.length > 0 || eligibleUsers.leaders.length > 0);
+  const eligibleUsers: User[] = useAuditStore(selectEligibleUsers(audit?.id));
+  const isCacheValid = !!eligibleUsers && eligibleUsers.length > 0;
 
   // Fetch eligible users if not cached or expired
   useEffect(() => {
@@ -61,15 +60,9 @@ export function useTeamManagement(audit: any, program: any, currentUser: any) {
       setIsLoadingUsers(true);
       setUserError(null);
       try {
-        const [membersRes, leadersRes] = await Promise.all([
-          auditProgramService.getEligibleTeamMembers(audit.id),
-          auditProgramService.getEligibleTeamLeaders(audit.id),
-        ]);
+        const membersRes = await auditProgramService.getEligibleTeamMembers(audit.id);
         if (!cancelled) {
-          setEligibleUsers(audit.id, {
-            members: membersRes.users || [],
-            leaders: leadersRes.users || [],
-          });
+          setEligibleUsers(audit.id, membersRes.users || []);
         }
       } catch (error: unknown) {
         if (!cancelled) {
@@ -90,14 +83,8 @@ export function useTeamManagement(audit: any, program: any, currentUser: any) {
     setIsLoadingUsers(true);
     setUserError(null);
     try {
-      const [membersRes, leadersRes] = await Promise.all([
-        auditProgramService.getEligibleTeamMembers(audit.id),
-        auditProgramService.getEligibleTeamLeaders(audit.id),
-      ]);
-      setEligibleUsers(audit.id, {
-        members: membersRes.users || [],
-        leaders: leadersRes.users || [],
-      });
+      const membersRes = await auditProgramService.getEligibleTeamMembers(audit.id);
+      setEligibleUsers(audit.id, membersRes.users || []);
       toast.success("Eligible users refreshed.");
     } catch (error: unknown) {
       setUserError("Failed to refresh eligible users");
@@ -142,7 +129,7 @@ export function useTeamManagement(audit: any, program: any, currentUser: any) {
 
   // Handler: Assign team leader
   const handleAssignTeamLeader = async (userId: string) => {
-    const newLeaderUser = eligibleUsers.leaders.find(u => u.id === userId);
+    const newLeaderUser = eligibleUsers.find(u => u.id === userId);
     if (!newLeaderUser) return;
     const prevTeamMembers = audit.teamMembers;
     const newTeamMembers: TeamMember[] = [

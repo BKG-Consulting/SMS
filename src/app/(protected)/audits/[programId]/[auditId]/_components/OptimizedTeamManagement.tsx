@@ -44,7 +44,7 @@ export default function OptimizedTeamManagement({
   const [selectedMembers, setSelectedMembers] = useState<string[]>([]);
 
   // Debug logs
-  console.log('eligibleUsers.members', team.eligibleUsers.members);
+  console.log('eligibleUsers', team.eligibleUsers);
   console.log('canAssignMembers', team.memberEnabled);
   console.log('canEdit', canEdit);
   console.log('audit.teamMembers', audit.teamMembers);
@@ -321,10 +321,9 @@ export default function OptimizedTeamManagement({
                   </Tooltip>
                 )}
               </div>
-              
-              {team.eligibleUsers.leaders.length > 0 ? (
+              {team.eligibleUsers.length > 0 ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
-                  {team.eligibleUsers.leaders.map((leader) => {
+                  {team.eligibleUsers.map((leader) => {
                     const isAssigned = audit.teamMembers?.some((tm: any) => tm.role === "TEAM_LEADER" && tm.userId === leader.id);
                     return (
                       <Button
@@ -373,10 +372,10 @@ export default function OptimizedTeamManagement({
                 )}
               </div>
 
-              {team.eligibleUsers.members.length > 0 ? (
+              {team.eligibleUsers.length > 0 ? (
                 <div className="space-y-3">
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
-                    {team.eligibleUsers.members.map((member) => (
+                    {team.eligibleUsers.map((member) => (
                       <Button
                         key={member.id}
                         variant={selectedMembers.includes(member.id) ? "default" : "outline"}

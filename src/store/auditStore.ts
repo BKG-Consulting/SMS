@@ -14,13 +14,8 @@ import {
 } from "@/types/common";
 
 // ===== TYPES =====
-interface EligibleUsers {
-  members: User[];
-  leaders: User[];
-}
-
 interface EligibleUsersCache {
-  users: EligibleUsers;
+  users: User[];
   fetchedAt: number;
 }
 
@@ -112,8 +107,8 @@ interface AuditStoreState {
   clearActionState: (actionId: string) => void;
   
   // Eligible Users
-  setEligibleUsers: (auditId: string, users: EligibleUsers) => void;
-  getEligibleUsers: (auditId: string) => EligibleUsers | null;
+  setEligibleUsers: (auditId: string, users: User[]) => void;
+  getEligibleUsers: (auditId: string) => User[] | null;
   clearEligibleUsers: (auditId: string) => void;
   
   // Findings
@@ -499,7 +494,7 @@ export const useAuditStore = create<AuditStoreState>()(
           cache.eligibleUsers.delete(auditId);
           return null;
         }
-        return entry.users;
+        return entry.users || EMPTY_ELIGIBLE_USERS;
       },
       
       clearEligibleUsers: (auditId) => {
@@ -589,7 +584,7 @@ export const isEligibleUsersCacheValid = (cache: EligibleUsersCache | undefined)
 }; 
 
 // Constant for empty eligible users to avoid new object reference on each call
-const EMPTY_ELIGIBLE_USERS = { members: [], leaders: [] };
+const EMPTY_ELIGIBLE_USERS: User[] = [];
 
 // Selector for eligible users by auditId
 export const selectEligibleUsers = (auditId: string) => (state: AuditStoreState) => {
@@ -598,5 +593,5 @@ export const selectEligibleUsers = (auditId: string) => (state: AuditStoreState)
   if (isExpired(entry.fetchedAt, CACHE_TTL.ELIGIBLE_USERS)) {
     return EMPTY_ELIGIBLE_USERS;
   }
-  return entry.users;
+  return entry.users || EMPTY_ELIGIBLE_USERS;
 }; 
