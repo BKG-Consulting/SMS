@@ -145,15 +145,11 @@ export const AuditsTable: React.FC<AuditsTableProps> = ({
               return (
                 <div
                   key={audit.id}
-                  className={`border border-slate-200/60 rounded-lg p-4 transition-all duration-200 ${
-                    canInteractWithAudits
-                      ? 'cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50 hover:shadow-sm'
-                      : ''
-                  }`}
+                  className={
+                    'border border-slate-200/60 rounded-lg p-4 transition-all duration-200 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50 hover:shadow-sm'
+                  }
                   onClick={() => {
-                    if (canInteractWithAudits) {
-                      onAuditClick(convertRawAudit(audit as RawAudit));
-                    }
+                    onAuditClick(convertRawAudit(audit as RawAudit));
                   }}
                 >
                   <div className="flex items-center justify-between mb-2">

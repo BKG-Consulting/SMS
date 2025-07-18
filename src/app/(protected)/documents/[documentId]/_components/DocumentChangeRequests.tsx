@@ -29,6 +29,7 @@ import {
   X
 } from "lucide-react";
 import { approveChangeRequest, rejectChangeRequest, verifyChangeRequest, applyChangeRequest } from "@/api/changeRequest";
+import { roleCheck } from "@/utils/roleUtils";
 
 interface ChangeRequest {
   id: string;
@@ -83,10 +84,9 @@ export function DocumentChangeRequests({ changeRequests, loading, highlightId, o
   }, [highlightId, changeRequests]);
 
   // Get user roles
-  const userRoles = user?.roles?.map((ur: { name: string }) => ur.name) || [];
-  const isHOD = userRoles.includes('HOD');
-  const isPrincipal = userRoles.includes('Principal');
-  const isMR = userRoles.includes('MR');
+  const isHOD = roleCheck(user, 'HOD');
+  const isPrincipal = roleCheck(user, 'Principal');
+  const isMR = roleCheck(user, 'MR');
 
   const getStatusBadge = (status: string) => {
     switch (status) {

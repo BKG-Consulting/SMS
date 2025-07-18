@@ -24,7 +24,7 @@ export function MessageDropdown() {
   const user = useAuthStore((s) => s.user);
   const socket = useSocket();
   const router = useRouter();
-  const messageServiceUrl = process.env.NEXT_PUBLIC_API_URL || 'https://auth-mfby.onrender.com';
+  const messageServiceUrl = process.env.NEXT_PUBLIC_API_URL || 'https://dualdauth.onrender.com';
 
   // Compute unread count
   const unreadCount = messages.filter((m) => m.unread).length;
@@ -81,7 +81,7 @@ export function MessageDropdown() {
     if (!accessToken || !user?.id) return;
     setLoading(true);
     setError(null);
-    fetch(`${messageServiceUrl}/api/messages?folder=inbox&limit=5`, {
+    fetch(`${messageServiceUrl}/messages?folder=inbox&limit=5`, {
       headers: { Authorization: `Bearer ${accessToken}` },
     })
       .then((res) => {

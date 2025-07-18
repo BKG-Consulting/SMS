@@ -20,7 +20,7 @@ export default function DashboardPage() {
       <section>
         <h2 className="text-xl font-semibold mb-2">Audit Programs</h2>
         {/* Minimal audit programs table */}
-        <AuditProgramTable />
+        {/* <AuditProgramTable /> */}
       </section>
     </div>
   );

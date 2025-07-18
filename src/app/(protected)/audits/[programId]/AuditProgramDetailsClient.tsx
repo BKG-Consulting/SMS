@@ -25,6 +25,7 @@ import { toast } from "sonner";
 import { auditProgramService, convertRawAudit, RawAudit, RawAuditProgram } from "@/api/auditProgramService";
 import { useAuthStore } from "@/store/authStore";
 import { useAuditStore } from "@/store/auditStore";
+import { roleCheck } from "@/utils/roleUtils";
 import { AddAuditModal } from "./_components/AddAuditModal";
 import { CreateAuditData } from "@/api/auditProgramService";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription, DialogClose } from "@/components/ui/dialog";
@@ -87,15 +88,14 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
   const [selectedAuditForReview, setSelectedAuditForReview] = useState<any>(null);
   const [isAuditDetailsModalOpen, setIsAuditDetailsModalOpen] = useState(false);
 
-  // Memoized user roles and permissions
-  const { userRoles, isMR, isPrincipal, isAuditor, validatedProgram } = useMemo(() => {
-    const userRoles = user?.roles?.map((r: any) => r.name) || [];
-    const isMR = userRoles.includes('MR');
-    const isPrincipal = userRoles.includes('Principal');
-    const isAuditor = userRoles.includes('AUDITOR') || userRoles.includes('HOD AUDITOR');
+  // Use roleCheck utility for robust role detection
+  const isMR = roleCheck(user, 'MR');
+  const isPrincipal = roleCheck(user, 'Principal');
+  const isAuditor = roleCheck(user, 'AUDITOR') || roleCheck(user, 'HOD AUDITOR');
 
-    // Validate and normalize program data
-    const validatedProgram = program ? {
+  // Validate and normalize program data
+  const validatedProgram = useMemo(() => {
+    return program ? {
       ...program,
       id: program.id || '',
       title: program.title || '',
@@ -115,15 +115,7 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
         auditDateTo: audit.auditDateTo || null,
       })) : []
     } : null;
-
-    return {
-      userRoles,
-      isMR,
-      isPrincipal,
-      isAuditor,
-      validatedProgram
-    };
-  }, [user?.roles, program]);
+  }, [program]);
 
   const {
     isCommitting,
@@ -174,7 +166,7 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
       {/* Header */}
       <AuditProgramHeader
         program={strictProgram}
-        userRoles={userRoles}
+        userRoles={user?.roles?.map((r: any) => r.name) || []}
         isMR={isMR}
         isPrincipal={isPrincipal}
         onBack={() => router.push("/audits")}
@@ -194,7 +186,7 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
           <AuditsTable
             audits={auditsArray}
             program={strictProgram}
-            userRoles={userRoles}
+            userRoles={user?.roles?.map((r: any) => r.name) || []}
             isMR={isMR}
             isPrincipal={isPrincipal}
             onAddAudit={() => setIsAddAuditModalOpen(true)}

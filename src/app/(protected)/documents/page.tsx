@@ -20,6 +20,7 @@ import { useDocumentsStore } from '@/store/documentsStore';
 import { useAuthStore } from '@/store/authStore';
 import { Document as BaseDocument } from '@/store/documentsStore';
 import { RequireNotSuperAdmin } from '@/components/RequireNotSuperAdmin';
+import { roleCheck } from '@/utils/roleUtils';
 
 type AuditReportDocument = BaseDocument & { auditId?: string };
 
@@ -52,8 +53,7 @@ export default function DocumentsPage() {
 
   // Helper: is current user MR?
   function isMR() {
-    // Use defaultRole for robust check
-    return user?.defaultRole?.name === 'MR';
+    return roleCheck(user, 'MR');
   }
 
   return (
@@ -79,10 +79,12 @@ export default function DocumentsPage() {
               Filter
             </Button>
             {/* Only show upload if user is present (optional) */}
-            <Button size="sm" onClick={() => setUploadOpen(true)} disabled={!user}>
-              <Upload className="mr-2 h-4 w-4" />
-              Upload Document
-            </Button>
+            {isMR() && (
+              <Button size="sm" onClick={() => setUploadOpen(true)} disabled={!user}>
+                <Upload className="mr-2 h-4 w-4" />
+                Upload Document
+              </Button>
+            )}
           </div>
         </div>
       </div>

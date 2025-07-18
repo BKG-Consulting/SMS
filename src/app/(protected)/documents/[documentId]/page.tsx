@@ -27,18 +27,29 @@ export default function DocumentDetailsPage({ params }: { params: any }) {
   const crParam = searchParams.get("cr");
   const [tab, setTab] = useState(tabParam || "overview");
 
+  // Sync tab state with URL
+  const handleTabChange = (newTab: string) => {
+    setTab(newTab);
+    const params = new URLSearchParams(window.location.search);
+    params.set('tab', newTab);
+    router.replace(`?${params.toString()}`);
+  };
+
   useEffect(() => {
     if (tabParam && tabParam !== tab) {
       setTab(tabParam);
     }
-  }, [tabParam, tab]);
+  }, [tabParam]);
 
   // Force tab to changeRequests if crParam is present
   useEffect(() => {
     if (crParam && tab !== 'changeRequests') {
       setTab('changeRequests');
+      const params = new URLSearchParams(window.location.search);
+      params.set('tab', 'changeRequests');
+      router.replace(`?${params.toString()}`);
     }
-  }, [crParam, tab]);
+  }, [crParam]);
 
   const handleSuccess = () => {
     // Refresh the data instead of reloading the page
@@ -223,7 +234,7 @@ export default function DocumentDetailsPage({ params }: { params: any }) {
             {/* Tabs */}
             <Card className="border border-slate-200/60 shadow-sm bg-white/80 dark:bg-slate-800/80 backdrop-blur-sm rounded-xl overflow-hidden">
               <CardContent className="p-0">
-                <Tabs value={tab} onValueChange={setTab} className="w-full">
+                <Tabs value={tab} onValueChange={handleTabChange} className="w-full">
                   <div className="border-b border-slate-200/60 bg-gradient-to-r from-slate-50 to-white dark:from-slate-800 dark:to-slate-700">
                     <TabsList className="grid w-full grid-cols-4 h-14 bg-transparent border-0 rounded-none">
                       <TabsTrigger 
