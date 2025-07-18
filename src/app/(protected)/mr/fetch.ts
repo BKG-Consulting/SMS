@@ -1,6 +1,6 @@
 export async function getOverviewData(token: string) {
   try {
-    const res = await fetch("https://auth-mfby.onrender.com/api/dashboard/mr", {
+    const res = await fetch("https://dualdauth.onrender.com/api/dashboard/mr", {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
     });
@@ -140,7 +140,7 @@ export async function getChatsData() {
 }
 
 export async function fetchMrDashboard(token: string) {
-  const res = await fetch("https://auth-mfby.onrender.com/api/dashboard/mr", {
+  const res = await fetch("https://dualdauth.onrender.com/api/dashboard/mr", {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!res.ok) throw new Error("Failed to fetch MR dashboard");
