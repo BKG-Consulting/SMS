@@ -24,7 +24,7 @@ export function MessageDropdown() {
   const user = useAuthStore((s) => s.user);
   const socket = useSocket();
   const router = useRouter();
-  const messageServiceUrl = process.env.NEXT_PUBLIC_API_URL || 'https://dualdauth.onrender.com';
+  const messageServiceUrl = process.env.NEXT_PUBLIC_API_URL || 'https://dualdauth.onrender.com/api';
 
   // Compute unread count
   const unreadCount = messages.filter((m) => m.unread).length;

@@ -28,7 +28,7 @@ export default function MessagesPage() {
   const accessToken = useAuthStore((s) => s.accessToken);
   const user = useAuthStore((s) => s.user);
   const socketRef = useRef<Socket | null>(null);
-  const messageServiceUrl = process.env.NEXT_PUBLIC_API_URL || 'https://auth-mfby.onrender.com';
+  const messageServiceUrl = process.env.NEXT_PUBLIC_API_URL || 'https://auth-mfby.onrender.com/api';
 
   // Filter messages based on search
   const filteredMessages = messages.filter(message => {
