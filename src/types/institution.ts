@@ -79,6 +79,7 @@ export interface User extends BaseEntity {
   isVerified: boolean;
   lastLoginAt?: string;
   tenantId: string;
+  defaultRole?: { id: string; type: 'userRole' | 'userDepartmentRole' }; // <-- Added for UI toggle
 }
 
 // Form Data Types

@@ -51,6 +51,7 @@ export function InstitutionDashboard({ tenantId, className = '' }: InstitutionDa
     handleAssignHod,
     getEligibleHodCandidates,
     refreshData,
+    invalidateCache, // <-- Use this
     
     // CRUD actions
     deleteUser,
@@ -68,9 +69,12 @@ export function InstitutionDashboard({ tenantId, className = '' }: InstitutionDa
     try {
       await userService.setDefaultRole(user.id, roleId, type);
       toast.success('Default role updated');
-      refreshData();
+      invalidateCache(); // <-- Invalidate cache before refresh
+      await refreshData();
+      console.log('refreshData completed.');
     } catch (error) {
       toast.error('Failed to set default role');
+      console.error('Error in handleSetDefaultRole:', error);
     }
   };
 

@@ -206,6 +206,7 @@ export function useInstitutionDashboard({ tenantId }: UseInstitutionDashboardPro
     handleAssignHod,
     getEligibleHodCandidates,
     refreshData: () => fetchInstitutionDetails(tenantId),
+    invalidateCache, // <-- Expose this
     
     // CRUD actions
     createUser,

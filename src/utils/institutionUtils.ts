@@ -81,25 +81,44 @@ export const transformRoleData = (data: any): Role => ({
   isRemovable: data.isRemovable,
 });
 
-export const transformUserData = (data: any): User => ({
-  id: data?.id || '',
-  email: data?.email || '',
-  firstName: data?.firstName || '',
-  lastName: data?.lastName || '',
-  phone: data?.phone || '',
-  avatar: data?.avatar || '',
-  departmentId: data?.departmentId || '',
-  department: data?.department ? transformDepartmentData(data.department) : undefined,
-  roles: data?.roles || data?.userRoles?.map((ur: any) => transformRoleData(ur.role)) || [],
-  isActive: data?.isActive ?? data?.verified ?? false,
-  isVerified: data?.isVerified ?? data?.verified ?? false,
-  lastLoginAt: data?.lastLoginAt || null,
-  tenantId: data?.tenantId || '',
-  createdAt: data?.createdAt || '',
-  updatedAt: data?.updatedAt || '',
-  createdBy: data?.createdBy || '',
-  userDepartmentRoles: data?.userDepartmentRoles || [],
-});
+export const transformUserData = (data: any): User => {
+  // Find default institution/global role
+  let defaultRole: { id: string; type: 'userRole' | 'userDepartmentRole' } | undefined = undefined;
+  if (Array.isArray(data.userRoles)) {
+    const defaultUserRole = data.userRoles.find((ur: any) => ur.isDefault);
+    if (defaultUserRole) {
+      defaultRole = { id: String(defaultUserRole.roleId), type: 'userRole' };
+    }
+  }
+  // If not found, check department roles
+  if (!defaultRole && Array.isArray(data.userDepartmentRoles)) {
+    const defaultDeptRole = data.userDepartmentRoles.find((udr: any) => udr.isDefault);
+    if (defaultDeptRole) {
+      defaultRole = { id: String(defaultDeptRole.roleId), type: 'userDepartmentRole' };
+    }
+  }
+
+  return {
+    id: data?.id || '',
+    email: data?.email || '',
+    firstName: data?.firstName || '',
+    lastName: data?.lastName || '',
+    phone: data?.phone || '',
+    avatar: data?.avatar || '',
+    departmentId: data?.departmentId || '',
+    department: data?.department ? transformDepartmentData(data.department) : undefined,
+    roles: data?.roles || data?.userRoles?.map((ur: any) => transformRoleData(ur.role)) || [],
+    isActive: data?.isActive ?? data?.verified ?? false,
+    isVerified: data?.isVerified ?? data?.verified ?? false,
+    lastLoginAt: data?.lastLoginAt || null,
+    tenantId: data?.tenantId || '',
+    createdAt: data?.createdAt || '',
+    updatedAt: data?.updatedAt || '',
+    createdBy: data?.createdBy || '',
+    userDepartmentRoles: data?.userDepartmentRoles || [],
+    defaultRole, // <-- add this line
+  };
+};
 
 // Computed data utilities
 export const computeAnalytics = (users: User[], departments: Department[], roles: Role[]): InstitutionAnalytics => {
