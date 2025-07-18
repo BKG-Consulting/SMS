@@ -74,17 +74,7 @@ export default function ChangeRequestDetailsPage() {
     changeRequest?.status === 'UNDER_REVIEW') ||
     (isPrincipal && changeRequest?.status === 'UNDER_REVIEW');
 
-  // Debug logging
-  console.log('Debug - User roles:', user?.roles);
-  console.log('Debug - Is HOD:', isHOD);
-  console.log('Debug - Is Principal:', isPrincipal);
-  console.log('Debug - User department:', user?.department);
-  console.log('Debug - User primaryDepartment:', user?.primaryDepartment);
-  console.log('Debug - User headedDepartments:', user?.headedDepartments);
-  console.log('Debug - userDepartmentId:', userDepartmentId);
-  console.log('Debug - Requester department:', changeRequest?.requestedBy?.department);
-  console.log('Debug - Change request status:', changeRequest?.status);
-  console.log('Debug - Can approve:', canApprove);
+
 
   useEffect(() => {
     if (!id || !token) return;
@@ -401,37 +391,6 @@ export default function ChangeRequestDetailsPage() {
                   Reject
                 </Button>
               </div>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Debug Information for HODs and Principals */}
-        {(isHOD || isPrincipal) && !canApprove && (
-          <Card className="border-blue-200 dark:border-blue-800 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20">
-            <CardHeader>
-              <CardTitle className="text-blue-800 dark:text-blue-200 flex items-center gap-2">
-                <AlertTriangle className="h-5 w-5" />
-                Debug Information
-              </CardTitle>
-              <CardDescription className="text-blue-700 dark:text-blue-300">
-                You are an {isHOD ? 'HOD' : 'Principal'} but cannot approve this change request. Here's why:
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-2 text-sm">
-              <div>• Your roles: {user?.roles?.map((r: any) => r.name || r).join(', ')}</div>
-              <div>• Is HOD: {isHOD ? 'Yes' : 'No'}</div>
-              <div>• Is Principal: {isPrincipal ? 'Yes' : 'No'}</div>
-              {isHOD && (
-                <>
-                  <div>• Your department: {user?.department?.name || 'Not set'} (ID: {user?.department?.id || 'Not set'})</div>
-                  <div>• Your primary department: {user?.primaryDepartment?.name || 'Not set'} (ID: {user?.primaryDepartment?.id || 'Not set'})</div>
-                  <div>• Your headed departments: {user?.headedDepartments?.map((d: any) => `${d.name} (ID: ${d.id})`).join(', ')}</div>
-                  <div>• Requester's department: {changeRequest.requestedBy?.department?.name || 'Not set'} (ID: {changeRequest.requestedBy?.department?.id || 'Not set'})</div>
-                  <div>• Departments match: {userDepartmentId === changeRequest.requestedBy?.department?.id ? 'Yes' : 'No'}</div>
-                </>
-              )}
-              <div>• Change request status: {changeRequest.status}</div>
-              <div>• Status is UNDER_REVIEW: {changeRequest.status === 'UNDER_REVIEW' ? 'Yes' : 'No'}</div>
             </CardContent>
           </Card>
         )}
