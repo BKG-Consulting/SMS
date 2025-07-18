@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useDocumentUpload } from "@/hooks/useDocumentUpload";
 import { hasDefaultRole } from "@/utils/roleUtils";
+import { uploadDocument, archiveDocument, publishDocument, deleteDocument } from "@/api/document";
 
 pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
 
@@ -30,7 +31,7 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
   const router = useRouter();
   const { documents, setDocuments, addDocument, updateDocument, loading, error, fetchDocuments } = useDocumentsStore();
   const [confirmArchive, setConfirmArchive] = useState<string | null>(null);
-  const [form, setForm] = useState({ title: "", description: "", file: null as File | null });
+  const [form, setForm] = useState({ title: "", description: "", file: undefined as File | undefined });
   const [confirmSubmitId, setConfirmSubmitId] = useState<string | null>(null);
   const [confirmResubmitId, setConfirmResubmitId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -52,20 +53,26 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
     }
   }, [token, fetchDocuments]);
 
+  // Remove submit for approval and resubmit logic
+  // Add publish logic
+  const handlePublish = async (id: string) => {
+    try {
+      await publishDocument(id, token);
+      updateDocument(id, { status: 'PUBLISHED' });
+      toast.success('Document published successfully!');
+      if (token) fetchDocuments(token, true);
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to publish document');
+    }
+  };
+
+  // Update archive and delete to use api/document.ts
   const handleArchive = async (id: string) => {
     try {
-      const res = await fetch(`https://auth-mfby.onrender.com/api/documents/${id}/archive`, {
-        method: 'PATCH',
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.message || 'Failed to archive document');
-      }
-      const data = await res.json();
+      await archiveDocument(id, token);
       updateDocument(id, { status: 'OBSOLETE' });
       toast.success('Document archived successfully!');
-      if (token) fetchDocuments(token, true); // force refresh
+      if (token) fetchDocuments(token, true);
     } catch (err: any) {
       toast.error(err.message || 'Failed to archive document');
     } finally {
@@ -73,61 +80,13 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
     }
   };
 
-  const handleSubmitForApproval = async (id: string) => {
-    setConfirmSubmitId(null);
-    try {
-      const res = await fetch(`https://auth-mfby.onrender.com/api/documents/${id}/submit-for-approval`, {
-        method: 'PATCH',
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.message || 'Failed to submit for approval');
-      }
-      const data = await res.json();
-      updateDocument(id, { status: 'UNDER_REVIEW' });
-      toast.success('Document submitted for approval! System Admins have been notified.');
-      if (token) fetchDocuments(token, true); // force refresh
-    } catch (err: any) {
-      toast.error(err.message || 'Failed to submit for approval');
-    }
-  };
-
-  const handleResubmitDocument = async (id: string) => {
-    setConfirmResubmitId(null);
-    try {
-      const res = await fetch(`https://auth-mfby.onrender.com/api/documents/${id}/resubmit`, {
-        method: 'PATCH',
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.message || 'Failed to resubmit document');
-      }
-      const data = await res.json();
-      updateDocument(id, { status: 'DRAFT' });
-      toast.success('Document resubmitted successfully! You can now make changes and submit for approval again.');
-      if (token) fetchDocuments(token, true); // force refresh
-    } catch (err: any) {
-      toast.error(err.message || 'Failed to resubmit document');
-    }
-  };
-
   const handleDeleteDocument = async (id: string) => {
     setConfirmDeleteId(null);
     try {
-      const res = await fetch(`https://auth-mfby.onrender.com/api/documents/${id}`, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.message || 'Failed to delete document');
-      }
-      // Remove from store
+      await deleteDocument(id, token);
       setDocuments(documents.filter(doc => doc.id !== id));
       toast.success('Document deleted successfully!');
-      if (token) fetchDocuments(token, true); // force refresh
+      if (token) fetchDocuments(token, true);
     } catch (err: any) {
       toast.error(err.message || 'Failed to delete document');
     }
@@ -138,14 +97,21 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
     toast.info('Edit functionality coming soon');
   };
 
-  // Replace handleUpload with onSubmit
+  // Update upload to use api/document.ts
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const success = await handleUpload(form);
-    if (success) {
+    if (!form.file) {
+      setFormError('Please select a PDF file to upload');
+      return;
+    }
+    try {
+      const newDoc = await uploadDocument({ ...form, file: form.file! }, token);
       setUploadOpen(false);
-      setForm({ title: "", description: "", file: null });
-      if (token) fetchDocuments(token, true); // force refresh
+      setForm({ title: "", description: "", file: undefined });
+      addDocument(newDoc);
+      if (token) fetchDocuments(token, true);
+    } catch (err: any) {
+      setFormError(err.message || 'Upload failed');
     }
   };
 
@@ -293,26 +259,7 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
                         </TooltipContent>
                       </Tooltip>
 
-                      {/* Status-based Actions - Only for MR users */}
-                      {isMR && doc.status === "DRAFT" && (
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => setConfirmSubmitId(doc.id)}
-                              className="text-yellow-600 hover:text-yellow-800 dark:text-yellow-400 dark:hover:text-yellow-300"
-                            >
-                              <Send className="h-4 w-4" />
-                            </Button>
-                          </TooltipTrigger>
-                          <TooltipContent className="bg-gray-800 text-white dark:bg-gray-200 dark:text-gray-900">
-                            Submit for Approval
-                          </TooltipContent>
-                        </Tooltip>
-                      )}
-
-                      {/* Dropdown Menu for Additional Actions - Only for MR users */}
+                      {/* Dropdown Menu for All Actions (Modern UI) */}
                       {isMR && (
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
@@ -321,59 +268,34 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end" className="w-48">
-                            {/* For rejected documents - show specific actions */}
-                            {doc.status === "REJECTED" ? (
-                              <>
-                                <DropdownMenuItem onClick={() => setConfirmResubmitId(doc.id)}>
-                                  <Send className="mr-2 h-4 w-4" />
-                                  Resubmit for Approval
-                                </DropdownMenuItem>
-                                <DropdownMenuItem onClick={() => setConfirmArchive(doc.id)}>
-                                  <Archive className="mr-2 h-4 w-4" />
-                                  Archive Document
-                                </DropdownMenuItem>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuItem 
-                                  onClick={() => setConfirmDeleteId(doc.id)}
-                                  className="text-red-600 focus:text-red-600"
-                                >
-                                  <Archive className="mr-2 h-4 w-4" />
-                                  Delete Document
-                                </DropdownMenuItem>
-                              </>
-                            ) : doc.status === "OBSOLETE" ? (
-                              <>
-                                <DropdownMenuItem onClick={() => handleEdit(doc.id)}>
-                                  <Edit className="mr-2 h-4 w-4" />
-                                  View Details
-                                </DropdownMenuItem>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuItem 
-                                  onClick={() => setConfirmDeleteId(doc.id)}
-                                  className="text-red-600 focus:text-red-600"
-                                >
-                                  <Archive className="mr-2 h-4 w-4" />
-                                  Delete Permanently
-                                </DropdownMenuItem>
-                              </>
-                            ) : (
-                              <>
-                                <DropdownMenuItem onClick={() => handleEdit(doc.id)}>
-                                  <Edit className="mr-2 h-4 w-4" />
-                                  Edit Document
-                                </DropdownMenuItem>
-                                <DropdownMenuSeparator />
-                                {doc.status !== "OBSOLETE" && (
-                                  <DropdownMenuItem 
-                                    onClick={() => setConfirmArchive(doc.id)}
-                                    className="text-red-600 focus:text-red-600"
-                                  >
-                                    <Archive className="mr-2 h-4 w-4" />
-                                    Archive Document
-                                  </DropdownMenuItem>
-                                )}
-                              </>
+                            {/* Publish only for DRAFT */}
+                            {doc.status === "DRAFT" && (
+                              <DropdownMenuItem onClick={() => handlePublish(doc.id)}>
+                                <CheckCircle className="mr-2 h-4 w-4 text-green-600" />
+                                Publish Document
+                              </DropdownMenuItem>
                             )}
+                            <DropdownMenuItem onClick={() => handleEdit(doc.id)}>
+                              <Edit className="mr-2 h-4 w-4" />
+                              Edit Document
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            {doc.status !== "OBSOLETE" && (
+                              <DropdownMenuItem 
+                                onClick={() => setConfirmArchive(doc.id)}
+                                className="text-yellow-600 focus:text-yellow-600"
+                              >
+                                <Archive className="mr-2 h-4 w-4" />
+                                Archive Document
+                              </DropdownMenuItem>
+                            )}
+                            <DropdownMenuItem 
+                              onClick={() => setConfirmDeleteId(doc.id)}
+                              className="text-red-600 focus:text-red-600"
+                            >
+                              <Archive className="mr-2 h-4 w-4" />
+                              Delete Permanently
+                            </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
                       )}
@@ -418,7 +340,7 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
                   type="file"
                   accept="application/pdf"
                   onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                    setForm((f) => ({ ...f, file: e.target.files?.[0] || null }))
+                    setForm((f) => ({ ...f, file: e.target.files?.[0] || undefined }))
                   }
                   required
                 />
@@ -465,51 +387,7 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
         </Dialog>
         )}
 
-        {/* Submit Confirmation Modal - Only for MR users */}
-        {isMR && (
-        <Dialog open={!!confirmSubmitId} onOpenChange={() => setConfirmSubmitId(null)}>
-          <DialogContent>
-            <DialogTitle>Submit Document for Approval</DialogTitle>
-            <DialogDescription>
-              Are you sure you want to submit this document for approval? You will not be able to edit it until it is reviewed by the Principal.
-            </DialogDescription>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setConfirmSubmitId(null)}>
-                Cancel
-              </Button>
-              <Button
-                variant="default"
-                onClick={() => confirmSubmitId && handleSubmitForApproval(confirmSubmitId)}
-              >
-                Submit for Approval
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-        )}
-
-        {/* Resubmit Confirmation Modal - Only for MR users */}
-        {isMR && (
-        <Dialog open={!!confirmResubmitId} onOpenChange={() => setConfirmResubmitId(null)}>
-          <DialogContent>
-            <DialogTitle>Resubmit Document for Approval</DialogTitle>
-            <DialogDescription>
-              This will move the document back to DRAFT status. You can then make changes and submit for approval again. Are you sure you want to proceed?
-            </DialogDescription>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setConfirmResubmitId(null)}>
-                Cancel
-              </Button>
-              <Button
-                variant="default"
-                onClick={() => confirmResubmitId && handleResubmitDocument(confirmResubmitId)}
-              >
-                Resubmit
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-        )}
+        {/* Remove submit for approval, resubmit, and related modals */}
 
         {/* Delete Confirmation Modal - Only for MR users */}
         {isMR && (

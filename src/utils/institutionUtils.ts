@@ -308,9 +308,17 @@ export const calculatePagination = (total: number, page: number, limit: number) 
 };
 
 export const getDashboardRoute = (user: any): string => {
-  // Only use defaultRole for routing
-  const role = user?.defaultRole?.name || "";
-  switch (role.trim().toUpperCase()) {
+  // Prefer defaultRole, but fallback to roles array if not set
+  let role = user?.defaultRole?.name;
+  if (!role && Array.isArray(user?.roles) && user.roles.length > 0) {
+    // Try to find a primary role in the roles array
+    if (typeof user.roles[0] === 'object' && user.roles[0]?.name) {
+      role = user.roles[0].name;
+    } else if (typeof user.roles[0] === 'string') {
+      role = user.roles[0];
+    }
+  }
+  switch ((role || "").trim().toUpperCase()) {
     case "MR":
       return "/mr";
     case "SUPER_ADMIN":

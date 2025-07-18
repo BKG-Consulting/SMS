@@ -18,6 +18,7 @@ import { Loader2 } from "lucide-react";
 import { useAuditPrograms } from "@/hooks/useAuditPrograms";
 import AuditAnalytics from "./_components/AuditAnalytics";
 import { RequireNotSuperAdmin } from '@/components/RequireNotSuperAdmin';
+import { hasDefaultRole } from "@/utils/roleUtils";
 
 type PropsType = {
   searchParams: Promise<{
@@ -71,7 +72,8 @@ export default function AuditsPage({ searchParams }: PropsType) {
   const audits = safePrograms.find((p: any) => p.id === selectedProgramId)?.audits || [];
 
   // Only show to auditors
-  const isAuditor = user?.roles?.some((role: any) => role.name === 'AUDITOR');
+  const isAuditor = user ? hasDefaultRole(user, 'AUDITOR') : false;
+  const isMR = user ? hasDefaultRole(user, 'MR') : false;
 
   const handleSchedule = () => {
     if (selectedProgramId && selectedAuditId) {
@@ -113,7 +115,7 @@ export default function AuditsPage({ searchParams }: PropsType) {
                   <BarChart3 className="mr-2 h-4 w-4" />
                   Audit Reports
                 </Button>
-                {user?.roles?.some((role: any) => role.name === 'MR') && (
+                {isMR && (
                   <Button 
                     size="sm"
                     onClick={() => setIsCreateModalOpen(true)}

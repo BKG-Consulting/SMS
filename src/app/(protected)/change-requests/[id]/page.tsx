@@ -40,25 +40,37 @@ export default function ChangeRequestDetailsPage() {
   const [actionLoading, setActionLoading] = useState(false);
 
   // Check if user is HOD
-  const isHOD = user?.roles?.some((role: any) => {
-    if (typeof role === 'string') return role.toUpperCase() === 'HOD';
-    if (typeof role === 'object' && role.name) return role.name.toUpperCase() === 'HOD';
-    return false;
-  }) || false;
+  const isHOD = (
+    user?.roles?.some((role: any) => {
+      if (typeof role === 'string') return role.toUpperCase() === 'HOD';
+      if (typeof role === 'object' && role.name) return role.name.toUpperCase() === 'HOD';
+      return false;
+    }) ||
+    (user?.defaultRole?.name?.toUpperCase() === 'HOD')
+  ) || false;
 
   // Check if user is Principal
-  const isPrincipal = user?.roles?.some((role: any) => {
-    if (typeof role === 'string') return role.toUpperCase() === 'PRINCIPAL';
-    if (typeof role === 'object' && role.name) return role.name.toUpperCase() === 'PRINCIPAL';
-    return false;
-  }) || false;
+  const isPrincipal = (
+    user?.roles?.some((role: any) => {
+      if (typeof role === 'string') return role.toUpperCase() === 'PRINCIPAL';
+      if (typeof role === 'object' && role.name) return role.name.toUpperCase() === 'PRINCIPAL';
+      return false;
+    }) ||
+    (user?.defaultRole?.name?.toUpperCase() === 'PRINCIPAL')
+  ) || false;
+
+  // Get user department id from multiple possible sources
+  const userDepartmentId =
+    user?.department?.id ||
+    user?.primaryDepartment?.id ||
+    (user?.headedDepartments?.length ? user.headedDepartments[0].id : undefined);
 
   // Check if user can approve this change request
   // HOD can approve if: they are HOD, same department, and status is UNDER_REVIEW
   // Principal can approve if: they are Principal and status is UNDER_REVIEW (after HOD approval)
   const canApprove = (isHOD && 
     changeRequest?.requestedBy?.department?.id && 
-    user?.department?.id === changeRequest.requestedBy.department.id &&
+    userDepartmentId === changeRequest.requestedBy.department.id &&
     changeRequest?.status === 'UNDER_REVIEW') ||
     (isPrincipal && changeRequest?.status === 'UNDER_REVIEW');
 
@@ -67,6 +79,9 @@ export default function ChangeRequestDetailsPage() {
   console.log('Debug - Is HOD:', isHOD);
   console.log('Debug - Is Principal:', isPrincipal);
   console.log('Debug - User department:', user?.department);
+  console.log('Debug - User primaryDepartment:', user?.primaryDepartment);
+  console.log('Debug - User headedDepartments:', user?.headedDepartments);
+  console.log('Debug - userDepartmentId:', userDepartmentId);
   console.log('Debug - Requester department:', changeRequest?.requestedBy?.department);
   console.log('Debug - Change request status:', changeRequest?.status);
   console.log('Debug - Can approve:', canApprove);
@@ -409,8 +424,10 @@ export default function ChangeRequestDetailsPage() {
               {isHOD && (
                 <>
                   <div>• Your department: {user?.department?.name || 'Not set'} (ID: {user?.department?.id || 'Not set'})</div>
+                  <div>• Your primary department: {user?.primaryDepartment?.name || 'Not set'} (ID: {user?.primaryDepartment?.id || 'Not set'})</div>
+                  <div>• Your headed departments: {user?.headedDepartments?.map((d: any) => `${d.name} (ID: ${d.id})`).join(', ')}</div>
                   <div>• Requester's department: {changeRequest.requestedBy?.department?.name || 'Not set'} (ID: {changeRequest.requestedBy?.department?.id || 'Not set'})</div>
-                  <div>• Departments match: {user?.department?.id === changeRequest.requestedBy?.department?.id ? 'Yes' : 'No'}</div>
+                  <div>• Departments match: {userDepartmentId === changeRequest.requestedBy?.department?.id ? 'Yes' : 'No'}</div>
                 </>
               )}
               <div>• Change request status: {changeRequest.status}</div>

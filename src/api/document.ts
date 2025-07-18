@@ -67,3 +67,36 @@ export async function rejectDocument(documentId: string, comment: string, token:
   if (!res.ok) throw new Error((await res.json()).message || 'Failed to reject document');
   return (await res.json()).document;
 }
+
+export async function archiveDocument(documentId: string, token: string) {
+  const res = await fetch(
+    `${process.env.NEXT_PUBLIC_API_URL || "https://dualdauth.onrender.com"}/api/documents/${documentId}/archive`,
+    {
+      method: "PATCH",
+      headers: { Authorization: `Bearer ${token}` },
+    }
+  );
+  if (!res.ok) throw new Error((await res.json()).message || "Failed to archive document");
+}
+
+export async function publishDocument(documentId: string, token: string) {
+  const res = await fetch(
+    `${process.env.NEXT_PUBLIC_API_URL || "https://dualdauth.onrender.com"}/api/documents/${documentId}/publish`,
+    {
+      method: "PATCH",
+      headers: { Authorization: `Bearer ${token}` },
+    }
+  );
+  if (!res.ok) throw new Error((await res.json()).message || "Failed to publish document");
+}
+
+export async function deleteDocument(documentId: string, token: string) {
+  const res = await fetch(
+    `${process.env.NEXT_PUBLIC_API_URL || "https://dualdauth.onrender.com"}/api/documents/${documentId}`,
+    {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${token}` },
+    }
+  );
+  if (!res.ok) throw new Error((await res.json()).message || "Failed to delete document");
+}

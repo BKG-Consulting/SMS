@@ -86,7 +86,7 @@ export default function SecurePdfViewerPage() {
 
   const fetchDocument = async () => {
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "https://auth-mfby.onrender.com"}/api/documents/${documentId}`, {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "https://dualdauth.onrender.com"}/api/documents/${documentId}`, {
         headers: {
           Authorization: `Bearer ${token}`,
         },
@@ -454,6 +454,11 @@ export default function SecurePdfViewerPage() {
                           : 'border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600'
                       }`}
                       onClick={() => {
+                        // Scroll to the selected page
+                        const pageElem = document.getElementById(`pdf-page-${index}`);
+                        if (pageElem) {
+                          pageElem.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        }
                         setCurrentPage(index + 1);
                         setPanOffset({x: 0, y: 0});
                       }}
@@ -476,32 +481,9 @@ export default function SecurePdfViewerPage() {
             </div>
           )}
 
-          {/* Document Viewer */}
-          <div className="flex-1 relative overflow-hidden bg-gray-100 dark:bg-gray-900">
-            <div
-              ref={pageContainerRef}
-              className="w-full h-full flex items-center justify-center p-6"
-              style={{
-                cursor: zoom !== 1 ? (isPanning ? "grabbing" : "grab") : "default",
-              }}
-              onMouseDown={handleMouseDown}
-              onMouseMove={handleMouseMove}
-              onMouseUp={handleMouseUp}
-              onMouseLeave={handleMouseUp}
-              onWheel={handleWheel}
-            >
-              {/* Security Overlay */}
-              <div
-                className="absolute inset-0 z-20 pointer-events-none"
-                style={{
-                  userSelect: 'none',
-                  WebkitUserSelect: 'none',
-                  MozUserSelect: 'none',
-                  msUserSelect: 'none',
-                }}
-                onContextMenu={e => e.preventDefault()}
-              />
-
+          {/* Document Viewer - Scrollable Pages */}
+          <div className="flex-1 relative overflow-y-auto bg-gray-100 dark:bg-gray-900" style={{ scrollBehavior: 'smooth' }}>
+            <div className="flex flex-col items-center gap-8 py-8">
               {/* Loading State */}
               {pdfLoading && (
                 <div className="text-center">
@@ -510,44 +492,43 @@ export default function SecurePdfViewerPage() {
                 </div>
               )}
 
-              {/* Document Page */}
+              {/* All Document Pages - Scrollable */}
               {!pdfLoading && images.length > 0 && (
-                <div className="relative">
-                  <img
-                    src={images[currentPage - 1]}
-                    alt={`Page ${currentPage}`}
-                    className="rounded-lg shadow-2xl bg-white"
-                    draggable={false}
-                    style={{
-                      maxWidth: '90vw',
-                      maxHeight: '80vh',
-                      width: `calc(100% * ${zoom})`,
-                      height: 'auto',
-                      transform: `translate(${panOffset.x}px, ${panOffset.y}px) scale(${zoom})`,
-                      transition: isPanning ? 'none' : 'transform 0.2s ease-out',
-                      userSelect: 'none',
-                      WebkitUserSelect: 'none',
-                      MozUserSelect: 'none',
-                      msUserSelect: 'none',
-                    }}
-                    onContextMenu={e => e.preventDefault()}
-                  />
-                  
-                  {/* Watermark */}
-                  {showWatermark && (
-                    <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-10">
-                      <div className="text-6xl font-extrabold text-gray-800 dark:text-gray-200 select-none transform -rotate-45">
-                        CONFIDENTIAL
+                images.map((img, idx) => (
+                  <div key={idx} id={`pdf-page-${idx}`} className="relative w-full flex justify-center">
+                    <img
+                      src={img}
+                      alt={`Page ${idx + 1}`}
+                      className="rounded-lg shadow-2xl bg-white"
+                      draggable={false}
+                      style={{
+                        maxWidth: '90vw',
+                        width: `calc(100% * ${zoom})`,
+                        height: 'auto',
+                        userSelect: 'none',
+                        WebkitUserSelect: 'none',
+                        MozUserSelect: 'none',
+                        msUserSelect: 'none',
+                        transform: `scale(${zoom})`,
+                        transition: isPanning ? 'none' : 'transform 0.2s ease-out',
+                      }}
+                      onContextMenu={e => e.preventDefault()}
+                    />
+                    {/* Watermark */}
+                    {showWatermark && (
+                      <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-10">
+                        <div className="text-6xl font-extrabold text-gray-800 dark:text-gray-200 select-none transform -rotate-45">
+                          CONFIDENTIAL
+                        </div>
                       </div>
+                    )}
+                    {/* Page Info */}
+                    <div className="absolute bottom-2 left-2 bg-black/50 text-white px-2 py-0.5 rounded text-xs">
+                      Page {idx + 1} of {images.length}
                     </div>
-                  )}
-                </div>
+                  </div>
+                ))
               )}
-
-              {/* Page Info */}
-              <div className="absolute bottom-4 left-4 bg-black/50 text-white px-3 py-1 rounded text-sm">
-                Page {currentPage} of {totalPages}
-              </div>
             </div>
           </div>
         </div>

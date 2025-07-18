@@ -69,7 +69,7 @@ export function DocumentActions({ document, documentId, token, onSuccess, change
     setReviewError(null);
     setReviewSuccess(null);
     try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "https://auth-mfby.onrender.com"}/api/documents/${documentId}/${action}`, {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "https://dualdauth.onrender.com"}/api/documents/${documentId}/${action}`, {
         method: "PATCH",
         headers: {
           Authorization: `Bearer ${token}`,
@@ -97,7 +97,7 @@ export function DocumentActions({ document, documentId, token, onSuccess, change
     setReviewError(null);
     setReviewSuccess(null);
     try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "https://auth-mfby.onrender.com"}/api/documents/${documentId}/publish`, {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "https://dualdauth.onrender.com"}/api/documents/${documentId}/publish`, {
         method: 'PATCH',
         headers: {
           Authorization: `Bearer ${token}`,
@@ -135,7 +135,7 @@ export function DocumentActions({ document, documentId, token, onSuccess, change
     setShowConfirmation(false);
     
     try {
-      const res = await fetch(`https://auth-mfby.onrender.com/api/documents/${documentId}/change-request`, {
+      const res = await fetch(`https://dualdauth.onrender.com/api/documents/${documentId}/change-request`, {
         method: 'POST',
         headers: { 
           'Content-Type': 'application/json',
