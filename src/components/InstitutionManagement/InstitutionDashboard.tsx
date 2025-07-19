@@ -1,10 +1,12 @@
 import React from 'react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { AlertCircle, RefreshCw, Settings, Trash2, ShieldCheck, Building2, Shield, Users, Star } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { AlertCircle, RefreshCw, Settings, Trash2, ShieldCheck, Building2, Shield, Users, Star, Crown } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { DepartmentFormModal } from './DepartmentFormModal';
 import { UserFormModal } from './UserFormModal';
 import { RoleFormModal } from './RoleFormModal';
+import { EnhancedRoleFormModal } from './EnhancedRoleFormModal';
 import { InstitutionHeader } from './InstitutionHeader';
 import { AnalyticsCards } from './AnalyticsCards';
 import { QuickActions } from './QuickActions';
@@ -20,6 +22,7 @@ import { useState } from 'react';
 import { toast } from 'react-toastify';
 import { userService } from '@/api/userService';
 import { Switch } from '@/components/ui/switch';
+import { useInstitutionBaseStore } from '@/store/institutionBaseStore';
 
 
 interface InstitutionDashboardProps {
@@ -64,17 +67,52 @@ export function InstitutionDashboard({ tenantId, className = '' }: InstitutionDa
 
   const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || '';
 
-  // Add handler for setting default role
+  // Add handler for setting default role with optimistic updates
   const handleSetDefaultRole = async (user: any, roleId: string, type: 'userRole' | 'userDepartmentRole') => {
     try {
-      await userService.setDefaultRole(user.id, roleId, type);
-      toast.success('Default role updated');
-      invalidateCache(); // <-- Invalidate cache before refresh
-      await refreshData();
-      console.log('refreshData completed.');
+      // Optimistic update - immediately update the UI
+      const updatedUser = {
+        ...user,
+        defaultRole: {
+          id: roleId,
+          type: type
+        }
+      };
+      
+      // Update the user in the store immediately
+      const currentUsers = users.map(u => 
+        u.id === user.id ? updatedUser : u
+      );
+      
+      // Update the store with the optimistic change
+      useInstitutionBaseStore.setState({ users: currentUsers });
+      
+      // Make the API call
+      const response = await userService.setDefaultRole(user.id, roleId, type);
+      console.log('API Response:', response);
+      
+      // Show success message
+      toast.success('Default role updated successfully');
+      
+      // Keep the optimistic update - don't refresh immediately
+      // The optimistic update will persist until the next manual refresh or page reload
+      // This ensures the UI stays consistent with the user's action
+      
     } catch (error) {
-      toast.error('Failed to set default role');
+      // Revert optimistic update on error
       console.error('Error in handleSetDefaultRole:', error);
+      toast.error('Failed to set default role');
+      
+      // Revert the optimistic update by refreshing data from server
+      invalidateCache();
+      setTimeout(async () => {
+        try {
+          await refreshData();
+          console.log('Data reverted after error');
+        } catch (refreshError) {
+          console.error('Error reverting data:', refreshError);
+        }
+      }, 500);
     }
   };
 
@@ -149,59 +187,66 @@ export function InstitutionDashboard({ tenantId, className = '' }: InstitutionDa
       key: 'roles',
       label: 'Role(s)',
       render: (user: any) => {
-        // Institution/global roles
-        const institutionRoles = Array.isArray(user.roles)
-          ? user.roles.map((r: any) => r.name).filter(Boolean)
-          : [];
-        // Department roles
-        const departmentRoles = Array.isArray(user.userDepartmentRoles)
-          ? user.userDepartmentRoles.map((udr: any) =>
-              udr.role?.name
-                ? `${udr.role.name}${udr.department ? ` (${udr.department.name})` : ''}`
-                : null
-            ).filter(Boolean)
-          : [];
         // Default role info
         const defaultRoleId = user.defaultRole?.id;
         const defaultRoleType = user.defaultRole?.type;
+        
+        // Institution/global roles
+        const institutionRoles = Array.isArray(user.roles)
+          ? user.roles.map((r: any) => ({
+              ...r,
+              isDefault: defaultRoleId === r.id && defaultRoleType === 'userRole',
+              type: 'userRole' as const
+            }))
+          : [];
+        
+        // Department roles
+        const departmentRoles = Array.isArray(user.userDepartmentRoles)
+          ? user.userDepartmentRoles.map((udr: any) => ({
+              ...udr.role,
+              department: udr.department,
+              isDefault: defaultRoleId === udr.role?.id && defaultRoleType === 'userDepartmentRole',
+              type: 'userDepartmentRole'
+            })).filter((r: any) => r.id) // Filter out roles without IDs
+          : [];
+        
+        const allRoles = [...institutionRoles, ...departmentRoles];
+        
+        if (allRoles.length === 0) return '—';
+        
         return (
-          <>
-            {/* Institution roles with toggle */}
-            {Array.isArray(user.roles) && user.roles.map((r: any, idx: number) => (
-              <span key={r.id} style={{ marginRight: 8, display: 'inline-flex', alignItems: 'center' }}>
-                {r.name}
-                <Switch
-                  checked={defaultRoleId === r.id && defaultRoleType === 'userRole'}
-                  onCheckedChange={checked => {
-                    if (checked) handleSetDefaultRole(user, r.id, 'userRole');
-                  }}
-                  disabled={defaultRoleId === r.id && defaultRoleType === 'userRole'}
-                  className="ml-2"
-                  aria-label={defaultRoleId === r.id && defaultRoleType === 'userRole' ? 'Current Default Role' : 'Make this the Default Role'}
-                />
-                {idx < institutionRoles.length - 1 || departmentRoles.length > 0 ? ', ' : ''}
-              </span>
-            ))}
-            {/* Department roles with toggle */}
-            {Array.isArray(user.userDepartmentRoles) && user.userDepartmentRoles.map((udr: any, idx: number) => (
-              <span key={udr.id} style={{ marginRight: 8, display: 'inline-flex', alignItems: 'center' }}>
-                {udr.role?.name}{udr.department ? ` (${udr.department.name})` : ''}
-                {udr.role && (
-                  <Switch
-                    checked={defaultRoleId === udr.role.id && defaultRoleType === 'userDepartmentRole'}
-                    onCheckedChange={checked => {
-                      if (checked) handleSetDefaultRole(user, udr.role.id, 'userDepartmentRole');
-                    }}
-                    disabled={defaultRoleId === udr.role.id && defaultRoleType === 'userDepartmentRole'}
-                    className="ml-2"
-                    aria-label={defaultRoleId === udr.role.id && defaultRoleType === 'userDepartmentRole' ? 'Current Default Role' : 'Make this the Default Role'}
-                  />
+          <div className="space-y-1">
+            {allRoles.map((role, idx) => (
+              <div key={`${role.id}-${role.type}`} className="flex items-center justify-between group">
+                <div className="flex items-center space-x-2">
+                  <span className="text-sm text-gray-700">
+                    {role.name}
+                    {role.department && (
+                      <span className="text-gray-500 text-xs ml-1">
+                        ({role.department.name})
+                      </span>
+                    )}
+                  </span>
+                  {role.isDefault && (
+                    <Badge variant="default" className="text-xs bg-green-100 text-green-800 border-green-200 flex items-center gap-1">
+                      <div className="w-1.5 h-1.5 bg-green-600 rounded-full animate-pulse"></div>
+                      Default
+                    </Badge>
+                  )}
+                </div>
+                {!role.isDefault && (
+                  <button
+                    onClick={() => handleSetDefaultRole(user, role.id, role.type)}
+                    className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-xs text-blue-600 hover:text-blue-800 font-medium flex items-center gap-1 hover:bg-blue-50 px-2 py-1 rounded"
+                    title="Set as default role"
+                  >
+                    <Crown className="h-3 w-3" />
+                    Set as Default
+                  </button>
                 )}
-                {idx < departmentRoles.length - 1 ? ', ' : ''}
-              </span>
+              </div>
             ))}
-            {(institutionRoles.length === 0 && departmentRoles.length === 0) && '—'}
-          </>
+          </div>
         );
       },
     },
@@ -363,8 +408,10 @@ export function InstitutionDashboard({ tenantId, className = '' }: InstitutionDa
             columns={departmentColumns}
             actions={departmentActions}
             onRefresh={refreshData}
+            onAddDepartment={() => openModal('department', 'create')}
             loading={loading}
             error={error}
+            active={activeTab === 'departments'}
           />
         </TabsContent>
 
@@ -374,6 +421,7 @@ export function InstitutionDashboard({ tenantId, className = '' }: InstitutionDa
             columns={roleColumns}
             actions={roleActions}
             onRefresh={refreshData}
+            onAddRole={() => openModal('role', 'create')}
             loading={loading}
             error={error}
             active={activeTab === 'roles'}
@@ -386,8 +434,10 @@ export function InstitutionDashboard({ tenantId, className = '' }: InstitutionDa
             columns={userColumns}
             actions={userActions}
             onRefresh={refreshData}
+            onAddUser={() => openModal('user', 'create')}
             loading={loading}
             error={error}
+            active={activeTab === 'users'}
           />
         </TabsContent>
 
@@ -418,7 +468,7 @@ export function InstitutionDashboard({ tenantId, className = '' }: InstitutionDa
       )}
       
       {modalState.isOpen && modalState.type === 'role' && (
-        <RoleFormModal
+        <EnhancedRoleFormModal
           isOpen={modalState.isOpen}
           onClose={closeModal}
           onSubmit={handleSubmit}

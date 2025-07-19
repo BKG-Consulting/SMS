@@ -1,6 +1,6 @@
 import { useAuthStore } from '@/store/authStore';
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'https://dualdauth.onrender.com/api';
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'https://auth-mfby.onrender.com/api';
 
 export interface Message {
   id: string;

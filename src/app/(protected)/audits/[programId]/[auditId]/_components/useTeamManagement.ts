@@ -11,6 +11,12 @@ interface User {
   firstName: string;
   lastName: string;
   email: string;
+  roles?: Array<{
+    name: string;
+    type?: 'global' | 'department';
+    department?: string;
+  }>;
+  isPreferredLeader?: boolean;
 }
 interface TeamMember {
   user: User;

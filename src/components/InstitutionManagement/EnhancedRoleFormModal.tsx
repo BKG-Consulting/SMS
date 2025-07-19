@@ -1,0 +1,322 @@
+import { useEffect, useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { toast } from 'react-hot-toast';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Button } from '@/components/ui/button';
+import { Role } from '@/types/institution';
+import { Switch } from '@/components/ui/switch';
+import { X, Info, CheckCircle, AlertCircle } from 'lucide-react';
+import { Separator } from '@/components/ui/separator';
+import { Badge } from '@/components/ui/badge';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { buildApiUrl } from '@/config/api';
+import { useAuthStore } from '@/store/authStore';
+
+interface PredefinedRole {
+  name: string;
+  description: string;
+}
+
+interface RoleFormModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSubmit: (data: any) => Promise<void>;
+  role?: Role;
+}
+
+export function EnhancedRoleFormModal({ isOpen, onClose, onSubmit, role }: RoleFormModalProps) {
+  const { accessToken } = useAuthStore();
+  const [predefinedRoles, setPredefinedRoles] = useState<PredefinedRole[]>([]);
+  const [selectedPredefinedRole, setSelectedPredefinedRole] = useState<string>('');
+  const [isLoadingRoles, setIsLoadingRoles] = useState(false);
+  const [usePredefinedRole, setUsePredefinedRole] = useState(false);
+
+  const { register, handleSubmit, formState: { errors }, reset, setValue, watch } = useForm({
+    defaultValues: role || { 
+      name: '', 
+      description: '', 
+      isDefault: false, 
+      isRemovable: true,
+      loginDestination: '',
+      defaultContext: ''
+    },
+  });
+
+  // Watch form values with proper typing
+  const isDefault = watch('isDefault') as boolean;
+  const isRemovable = watch('isRemovable') as boolean;
+  const roleName = watch('name') as string;
+
+  // Fetch predefined roles
+  useEffect(() => {
+    if (isOpen) {
+      fetchPredefinedRoles();
+    }
+  }, [isOpen]);
+
+  const fetchPredefinedRoles = async () => {
+    setIsLoadingRoles(true);
+    try {
+      if (!accessToken) {
+        console.error('No access token available');
+        return;
+      }
+      
+      const response = await fetch(buildApiUrl('/api/roles/available-roles'), {
+        headers: {
+          'Authorization': `Bearer ${accessToken}`,
+          'Content-Type': 'application/json'
+        }
+      });
+      
+      if (response.ok) {
+        const data = await response.json();
+        setPredefinedRoles(data.availableRoles || []);
+      } else {
+        console.error('Failed to fetch predefined roles:', response.status, response.statusText);
+      }
+    } catch (error) {
+      console.error('Failed to fetch predefined roles:', error);
+    } finally {
+      setIsLoadingRoles(false);
+    }
+  };
+
+  // Handle predefined role selection
+  const handlePredefinedRoleSelect = (roleName: string) => {
+    setSelectedPredefinedRole(roleName);
+    const selectedRole = predefinedRoles.find(r => r.name === roleName);
+    if (selectedRole) {
+      setValue('name', selectedRole.name);
+      setValue('description', selectedRole.description);
+    }
+  };
+
+  // Reset form when role changes
+  useEffect(() => {
+    reset(role || { 
+      name: '', 
+      description: '', 
+      isDefault: false, 
+      isRemovable: true,
+      loginDestination: '',
+      defaultContext: ''
+    });
+    setUsePredefinedRole(false);
+    setSelectedPredefinedRole('');
+  }, [role, reset]);
+
+  const onFormSubmit = async (data: any) => {
+    try {
+      await onSubmit(data);
+      reset();
+      onClose();
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to save role');
+    }
+  };
+
+  // Check if current role name matches a predefined role
+  const isPredefinedRole = predefinedRoles.some(r => r.name === roleName);
+  const currentPredefinedRole = predefinedRoles.find(r => r.name === roleName);
+
+  return (
+    <Dialog open={isOpen} onOpenChange={onClose}>
+      <DialogContent className="sm:max-w-[800px] bg-white/80 backdrop-blur-xl rounded-2xl shadow-2xl p-0 overflow-hidden animate-fade-in">
+        <div className="flex justify-between items-center px-6 pt-6 pb-2 border-b">
+          <DialogTitle className="text-2xl font-bold text-gray-800">
+            {role ? 'Edit Role' : 'Add Role'}
+          </DialogTitle>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-700 focus:outline-none" aria-label="Close">
+            <X className="h-6 w-6" />
+          </button>
+        </div>
+        
+        <form onSubmit={handleSubmit(onFormSubmit)} className="px-6 py-4 space-y-6">
+          {/* Predefined Role Selection */}
+          <div>
+            <h3 className="text-lg font-semibold text-gray-700 mb-3">Role Type</h3>
+            <div className="space-y-3">
+              <div className="flex items-center space-x-3">
+                <Switch
+                  id="usePredefinedRole"
+                  checked={usePredefinedRole}
+                  onCheckedChange={setUsePredefinedRole}
+                />
+                <Label htmlFor="usePredefinedRole" className="text-gray-700">
+                  Use Predefined Role Template
+                </Label>
+              </div>
+              
+              {usePredefinedRole && (
+                <div className="space-y-2">
+                  <Label className="text-gray-700">Select Predefined Role</Label>
+                  <Select 
+                    value={selectedPredefinedRole} 
+                    onValueChange={handlePredefinedRoleSelect}
+                    disabled={isLoadingRoles}
+                  >
+                    <SelectTrigger className="border-gray-300 focus:ring-cyan-500">
+                      <SelectValue placeholder={isLoadingRoles ? "Loading roles..." : "Choose a predefined role"} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {predefinedRoles.map((role) => (
+                        <SelectItem key={role.name} value={role.name}>
+                          <div className="flex flex-col">
+                            <span className="font-medium">{role.name}</span>
+                            <span className="text-sm text-gray-500">{role.description}</span>
+                          </div>
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-gray-500">
+                    Predefined roles automatically get appropriate permissions assigned.
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <Separator className="my-2" />
+
+          {/* Basic Info */}
+          <div>
+            <h3 className="text-lg font-semibold text-gray-700 mb-2">Basic Info</h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="name" className="text-gray-700">Name *</Label>
+                <Input
+                  id="name"
+                  {...register('name', { required: 'Name is required' })}
+                  placeholder="e.g., MR, PRINCIPAL, AUDITOR"
+                  className="border-gray-300 focus:ring-cyan-500"
+                  disabled={usePredefinedRole && !!selectedPredefinedRole}
+                />
+                {errors.name && <p className="text-red-500 text-sm">{errors.name.message}</p>}
+                
+                {/* Show predefined role indicator */}
+                {isPredefinedRole && currentPredefinedRole && (
+                  <div className="flex items-center gap-2 mt-2">
+                    <CheckCircle className="h-4 w-4 text-green-500" />
+                    <Badge variant="secondary" className="text-xs">
+                      Predefined Role
+                    </Badge>
+                    <span className="text-xs text-gray-500">
+                      Will auto-assign {currentPredefinedRole.description}
+                    </span>
+                  </div>
+                )}
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="description" className="text-gray-700">Description</Label>
+                <Input
+                  id="description"
+                  {...register('description')}
+                  placeholder="e.g., Management Representative for audit oversight"
+                  className="border-gray-300 focus:ring-cyan-500"
+                  disabled={usePredefinedRole && !!selectedPredefinedRole}
+                />
+              </div>
+            </div>
+          </div>
+
+          <Separator className="my-2" />
+
+          {/* Advanced Settings */}
+          <div>
+            <h3 className="text-lg font-semibold text-gray-700 mb-2">Advanced Settings</h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="loginDestination" className="text-gray-700">Login Destination</Label>
+                <Input
+                  id="loginDestination"
+                  {...register('loginDestination')}
+                  placeholder="e.g., /dashboard"
+                  className="border-gray-300 focus:ring-cyan-500"
+                />
+                <p className="text-xs text-gray-500">Where users with this role are redirected after login.</p>
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="defaultContext" className="text-gray-700">Default Context</Label>
+                <Input
+                  id="defaultContext"
+                  {...register('defaultContext')}
+                  placeholder="e.g., dashboard"
+                  className="border-gray-300 focus:ring-cyan-500"
+                />
+                <p className="text-xs text-gray-500">Default context or module loaded for this role.</p>
+              </div>
+              
+              <div className="flex items-center space-x-3 mt-2">
+                <Switch
+                  id="isDefault"
+                  checked={isDefault || false}
+                  onCheckedChange={v => setValue('isDefault', v)}
+                />
+                <Label htmlFor="isDefault" className="text-gray-700">Default Role</Label>
+                <p className="text-xs text-gray-500 ml-2">Assign to new users by default</p>
+              </div>
+              
+              <div className="flex items-center space-x-3 mt-2">
+                <Switch
+                  id="isRemovable"
+                  checked={isRemovable || false}
+                  disabled
+                />
+                <Label htmlFor="isRemovable" className="text-gray-700">Removable</Label>
+                <p className="text-xs text-gray-500 ml-2">System roles cannot be removed</p>
+                <input type="hidden" {...register('isRemovable')} />
+              </div>
+            </div>
+          </div>
+
+          {/* Permission Information */}
+          {isPredefinedRole && currentPredefinedRole && (
+            <>
+              <Separator className="my-2" />
+              <div>
+                <h3 className="text-lg font-semibold text-gray-700 mb-2">Auto-Assigned Permissions</h3>
+                <Card className="bg-blue-50 border-blue-200">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm flex items-center gap-2">
+                      <Info className="h-4 w-4 text-blue-600" />
+                      Automatic Permission Assignment
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="pt-0">
+                    <p className="text-sm text-blue-800 mb-2">
+                      This predefined role will automatically receive the following permissions:
+                    </p>
+                    <div className="text-xs text-blue-700">
+                      <p><strong>Role:</strong> {currentPredefinedRole.name}</p>
+                      <p><strong>Description:</strong> {currentPredefinedRole.description}</p>
+                      <p className="mt-2">
+                        <strong>Permissions:</strong> Audit management, team assignment, document access, 
+                        and other role-specific permissions will be automatically configured.
+                      </p>
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+            </>
+          )}
+
+          <DialogFooter className="pt-4">
+            <Button
+              type="submit"
+              className="w-full bg-cyan-600 hover:bg-cyan-700 text-white text-lg font-semibold rounded-xl py-3 shadow-md transition-all duration-200"
+            >
+              {role ? 'Update' : 'Add'} Role
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+} 

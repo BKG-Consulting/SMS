@@ -9,6 +9,7 @@ interface RolesTabProps {
   columns: any[];
   actions: any[];
   onRefresh: () => void;
+  onAddRole?: () => void;
   loading: boolean;
   error: string | null;
   active: boolean;
@@ -19,6 +20,7 @@ export function RolesTab({
   columns, 
   actions, 
   onRefresh, 
+  onAddRole,
   loading, 
   error,
   active
@@ -93,10 +95,10 @@ export function RolesTab({
         />
       </div>
       {/* Floating Add Role Button */}
-      {active && (
+      {active && onAddRole && (
         <button
           className="fixed bottom-10 right-10 z-50 bg-cyan-600 hover:bg-cyan-700 text-white rounded-full shadow-lg p-4 transition-all duration-200 flex items-center gap-2"
-          onClick={onRefresh} // Should be replaced with openModal from parent for real add
+          onClick={onAddRole}
         >
           <Plus className="h-5 w-5" />
           <span className="hidden md:inline">Add Role</span>

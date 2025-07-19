@@ -66,7 +66,8 @@ export const useDocumentsStore = create<DocumentsStore & {
     if (!forceRefresh && lastFetched && now - lastFetched < 5 * 60 * 1000) return;
     set({ loading: true, error: null });
     try {
-      const res = await fetch("https://dualdauth.onrender.com/api/documents", {
+      const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || "https://dualdauth.onrender.com/api";
+      const res = await fetch(`${API_BASE_URL}/documents`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (!res.ok) {

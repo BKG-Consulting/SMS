@@ -9,7 +9,7 @@ import { ComposeModal, ComposeMessage } from "./_components/ComposeModal";
 import { ConnectionStatus } from "./_components/ConnectionStatus";
 import { messageService } from "./_components/messageService";
 import { useAuthStore } from '@/store/authStore';
-import { io, Socket } from "socket.io-client";
+import { useSocket } from '@/context/SocketContext';
 
 export default function MessagesPage() {
   const [messages, setMessages] = useState<Message[]>([]);
@@ -27,8 +27,7 @@ export default function MessagesPage() {
   
   const accessToken = useAuthStore((s) => s.accessToken);
   const user = useAuthStore((s) => s.user);
-  const socketRef = useRef<Socket | null>(null);
-  const messageServiceUrl = process.env.NEXT_PUBLIC_API_URL || 'https://auth-mfby.onrender.com/api';
+  const socket = useSocket();
 
   // Filter messages based on search
   const filteredMessages = messages.filter(message => {
@@ -46,28 +45,10 @@ export default function MessagesPage() {
 
   // Setup WebSocket connection for real-time updates
   useEffect(() => {
-    if (!user?.tenantId || !accessToken || !user?.id) return;
-    
-    if (socketRef.current) {
-      socketRef.current.disconnect();
-    }
+    if (!socket || !user?.id) return;
 
     setIsConnecting(true);
     setLastSocketError(undefined);
-
-    const socket = io(messageServiceUrl, {
-      query: {
-        tenantId: user.tenantId,
-        userId: user.id,
-      },
-      transports: ["websocket"],
-      reconnection: true,
-      reconnectionAttempts: 5,
-      reconnectionDelay: 1000,
-      auth: { token: accessToken },
-    });
-
-    socketRef.current = socket;
 
     socket.on("connect", () => {
       console.log("Socket connected to messages");
@@ -83,7 +64,7 @@ export default function MessagesPage() {
       setIsConnecting(false);
     });
 
-    socket.on("connect_error", (error) => {
+    socket.on("connect_error", (error: any) => {
       console.error("Socket connection error:", error);
       setIsConnecting(false);
       setIsConnected(false);
@@ -142,11 +123,16 @@ export default function MessagesPage() {
     });
 
     return () => {
-      if (socketRef.current) {
-        socketRef.current.disconnect();
+      if (socket) {
+        socket.off("connect");
+        socket.off("disconnect");
+        socket.off("connect_error");
+        socket.off("messageCreated");
+        socket.off("messageUpdated");
+        socket.off("messageDeleted");
       }
     };
-  }, [user?.tenantId, user?.id, accessToken, messageServiceUrl]);
+  }, [socket, user?.id, user?.tenantId]);
 
   // Load messages from API
   const loadMessages = async () => {

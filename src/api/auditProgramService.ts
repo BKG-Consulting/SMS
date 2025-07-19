@@ -328,7 +328,7 @@ export const auditProgramService = {
   // ===== AUDITS =====
   async deleteAudit(auditId: string): Promise<{ success: boolean }> {
     const { baseURL, headers } = createApiClient();
-    const response = await fetch(`${baseURL}/api/audits/${auditId}`, {
+    const response = await fetch(`${baseURL}/audits/${auditId}`, {
       method: 'DELETE',
       headers,
     });
@@ -338,7 +338,7 @@ export const auditProgramService = {
 
   async respondToTeamAppointment(auditId: string, userId: string, status: string, declineReason?: string): Promise<{ teamMember: any }> {
     const { baseURL, headers } = createApiClient();
-    const response = await fetch(`${baseURL}/api/audits/${auditId}/team-members/${userId}/respond`, {
+    const response = await fetch(`${baseURL}/audits/${auditId}/team-members/${userId}/respond`, {
       method: 'PATCH',
       headers,
       body: JSON.stringify({ status, declineReason }),
@@ -360,7 +360,7 @@ export const auditProgramService = {
 
   async updateAudit(auditId: string, data: UpdateAuditData): Promise<{ audit: any }> {
     const { baseURL, headers } = createApiClient();
-    const response = await fetch(`${baseURL}/api/audits/${auditId}`, {
+    const response = await fetch(`${baseURL}/audits/${auditId}`, {
       method: 'PUT',
       headers,
       body: JSON.stringify(data),
@@ -374,7 +374,7 @@ export const auditProgramService = {
     
     return requestDeduplicator.deduplicate(requestKey, async () => {
       const { baseURL, headers } = createApiClient();
-      const response = await fetch(`${baseURL}/api/audits/program/${programId}`, {
+      const response = await fetch(`${baseURL}/audits/program/${programId}`, {
         method: 'GET',
         headers,
       });
@@ -393,7 +393,7 @@ export const auditProgramService = {
     type?: string;
   }): Promise<{ meeting: any }> {
     const { baseURL, headers } = createApiClient();
-    const response = await fetch(`${baseURL}/api/audits/${auditId}/planning-meetings`, {
+    const response = await fetch(`${baseURL}/audits/${auditId}/planning-meetings`, {
       method: 'POST',
       headers,
       body: JSON.stringify(data),
@@ -409,8 +409,8 @@ export const auditProgramService = {
     return requestDeduplicator.deduplicate(requestKey, async () => {
       const { baseURL, headers } = createApiClient();
       const url = type 
-        ? `${baseURL}/api/audits/${auditId}/planning-meetings?type=${type}`
-        : `${baseURL}/api/audits/${auditId}/planning-meetings`;
+        ? `${baseURL}/audits/${auditId}/planning-meetings?type=${type}`
+        : `${baseURL}/audits/${auditId}/planning-meetings`;
       
       const response = await fetch(url, {
         method: 'GET',
@@ -426,7 +426,7 @@ export const auditProgramService = {
     
     return requestDeduplicator.deduplicate(requestKey, async () => {
       const { baseURL, headers } = createApiClient();
-      const response = await fetch(`${baseURL}/api/planning-meetings/${meetingId}`, {
+      const response = await fetch(`${baseURL}/planning-meetings/${meetingId}`, {
         method: 'GET',
         headers,
       });
@@ -442,7 +442,7 @@ export const auditProgramService = {
     statusUpdate?: string;
   }): Promise<{ result: any }> {
     const { baseURL, headers } = createApiClient();
-    const response = await fetch(`${baseURL}/api/planning-meetings/${meetingId}/batch-update`, {
+    const response = await fetch(`${baseURL}/planning-meetings/${meetingId}/batch`, {
       method: 'PUT',
       headers,
       body: JSON.stringify(data),
@@ -466,7 +466,7 @@ export const auditProgramService = {
     requirements?: string;
   }): Promise<{ auditPlan: any }> {
     const { baseURL, headers } = createApiClient();
-    const response = await fetch(`${baseURL}/api/audits/${auditId}/plans`, {
+    const response = await fetch(`${baseURL}/audits/${auditId}/plans`, {
       method: 'POST',
       headers,
       body: JSON.stringify(data),
@@ -480,7 +480,7 @@ export const auditProgramService = {
     
     return requestDeduplicator.deduplicate(requestKey, async () => {
       const { baseURL, headers } = createApiClient();
-      const response = await fetch(`${baseURL}/api/audits/${auditId}/plans`, {
+      const response = await fetch(`${baseURL}/audits/${auditId}/plans`, {
         method: 'GET',
         headers,
       });
@@ -494,7 +494,7 @@ export const auditProgramService = {
     
     return requestDeduplicator.deduplicate(requestKey, async () => {
       const { baseURL, headers } = createApiClient();
-      const response = await fetch(`${baseURL}/api/audit-plans/${planId}`, {
+      const response = await fetch(`${baseURL}/audit-plans/${planId}`, {
         method: 'GET',
         headers,
       });
@@ -505,7 +505,7 @@ export const auditProgramService = {
 
   async updateAuditPlan(planId: string, updates: any): Promise<{ auditPlan: any }> {
     const { baseURL, headers } = createApiClient();
-    const response = await fetch(`${baseURL}/api/audit-plans/${planId}`, {
+    const response = await fetch(`${baseURL}/audit-plans/${planId}`, {
       method: 'PUT',
       headers,
       body: JSON.stringify(updates),
@@ -517,7 +517,7 @@ export const auditProgramService = {
   // ===== AUDIT PLAN APPROVAL =====
   async submitAuditPlanForApproval(planId: string): Promise<{ auditPlan: any }> {
     const { baseURL, headers } = createApiClient();
-    const response = await fetch(`${baseURL}/api/audit-plans/${planId}/submit`, {
+    const response = await fetch(`${baseURL}/audit-plans/${planId}/submit`, {
       method: 'POST',
       headers,
     });
@@ -537,7 +537,7 @@ export const auditProgramService = {
 
   async rejectAuditPlan(planId: string, reason: string): Promise<{ auditPlan: any }> {
     const { baseURL, headers } = createApiClient();
-    const response = await fetch(`${baseURL}/api/audit-plans/${planId}/reject`, {
+    const response = await fetch(`${baseURL}/audit-plans/${planId}/reject`, {
       method: 'POST',
       headers,
       body: JSON.stringify({ reason }),
@@ -563,7 +563,7 @@ export const auditProgramService = {
     assigneeIds: string[];
   }): Promise<{ checklist: any }> {
     const { baseURL, headers } = createApiClient();
-    const response = await fetch(`${baseURL}/api/audit-plans/${planId}/checklists`, {
+    const response = await fetch(`${baseURL}/audit-plans/${planId}/checklists`, {
       method: 'POST',
       headers,
       body: JSON.stringify(data),
@@ -589,7 +589,7 @@ export const auditProgramService = {
     }>;
   }): Promise<{ checklist: any }> {
     const { baseURL, headers } = createApiClient();
-    const response = await fetch(`${baseURL}/api/checklists/${checklistId}`, {
+    const response = await fetch(`${baseURL}/checklists/${checklistId}`, {
       method: 'PUT',
       headers,
       body: JSON.stringify(data),
@@ -623,7 +623,7 @@ export const auditProgramService = {
 
   async assignTeamLeader(auditId: string, teamLeaderId: string): Promise<any> {
     const { baseURL, headers } = createApiClient();
-    const response = await fetch(`${baseURL}/api/audits/${auditId}/assign-team-leader`, {
+    const response = await fetch(`${baseURL}/audits/${auditId}/assign-team-leader`, {
       method: 'PATCH',
       headers,
       body: JSON.stringify({ teamLeaderId }),
@@ -633,7 +633,7 @@ export const auditProgramService = {
 
   async addTeamMembers(auditId: string, userIds: string[]): Promise<any> {
     const { baseURL, headers } = createApiClient();
-    const response = await fetch(`${baseURL}/api/audits/${auditId}/team-members`, {
+    const response = await fetch(`${baseURL}/audits/${auditId}/team-members`, {
       method: 'POST',
       headers,
       body: JSON.stringify({ userIds }),
@@ -643,7 +643,7 @@ export const auditProgramService = {
 
   async removeTeamMember(auditId: string, userId: string): Promise<any> {
     const { baseURL, headers } = createApiClient();
-    const response = await fetch(`${baseURL}/api/audits/${auditId}/team-members/${userId}`, {
+    const response = await fetch(`${baseURL}/audits/${auditId}/team-members/${userId}`, {
       method: 'DELETE',
       headers,
     });
@@ -652,7 +652,7 @@ export const auditProgramService = {
 
   async getAuditById(auditId: string): Promise<{ audit: Audit }> {
     const { baseURL, headers } = createApiClient();
-    const response = await fetch(`${baseURL}/api/audits/${auditId}`, {
+    const response = await fetch(`${baseURL}/audits/${auditId}`, {
       method: 'GET',
       headers,
     });

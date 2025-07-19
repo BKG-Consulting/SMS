@@ -61,7 +61,8 @@ export interface VerificationData {
 // Get all change requests for the tenant (filtered by user role)
 export async function fetchChangeRequests(token: string): Promise<ChangeRequest[]> {
   try {
-    const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "https://dualdauth.onrender.com"}/api/change-requests`, {
+    const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || "https://dualdauth.onrender.com/api";
+    const response = await fetch(`${API_BASE_URL}/change-requests`, {
       headers: {
         Authorization: `Bearer ${token}`,
       },
@@ -82,7 +83,8 @@ export async function fetchChangeRequests(token: string): Promise<ChangeRequest[
 // Get change requests with optional filtering parameters
 export async function getChangeRequests(token: string, params?: { status?: string }): Promise<{ changeRequests: ChangeRequest[] }> {
   try {
-    const url = new URL(`${process.env.NEXT_PUBLIC_API_URL || "https://dualdauth.onrender.com"}/api/change-requests`);
+    const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || "https://dualdauth.onrender.com/api";
+    const url = new URL(`${API_BASE_URL}/change-requests`);
     
     if (params?.status && params.status !== 'all') {
       url.searchParams.append('status', params.status);
@@ -109,7 +111,8 @@ export async function getChangeRequests(token: string, params?: { status?: strin
 // Get specific change request
 export async function fetchChangeRequestById(id: string, token: string): Promise<ChangeRequest> {
   try {
-    const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "https://dualdauth.onrender.com"}/api/change-requests/${id}`, {
+    const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || "https://dualdauth.onrender.com/api";
+    const response = await fetch(`${API_BASE_URL}/change-requests/${id}`, {
       headers: {
         Authorization: `Bearer ${token}`,
       },
@@ -142,7 +145,8 @@ export async function submitChangeRequest(
   token: string
 ): Promise<ChangeRequest> {
   try {
-    const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "https://dualdauth.onrender.com"}/api/documents/${documentId}/change-request`, {
+    const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || "https://dualdauth.onrender.com/api";
+    const response = await fetch(`${API_BASE_URL}/documents/${documentId}/change-request`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -171,7 +175,8 @@ export async function approveChangeRequest(
   token: string
 ): Promise<ChangeRequest> {
   try {
-    const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "https://dualdauth.onrender.com"}/api/change-requests/${id}/approve`, {
+    const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || "https://dualdauth.onrender.com/api";
+    const response = await fetch(`${API_BASE_URL}/change-requests/${id}/approve`, {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
@@ -200,7 +205,8 @@ export async function rejectChangeRequest(
   token: string
 ): Promise<ChangeRequest> {
   try {
-    const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "https://dualdauth.onrender.com"}/api/change-requests/${id}/reject`, {
+    const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || "https://dualdauth.onrender.com/api";
+    const response = await fetch(`${API_BASE_URL}/change-requests/${id}/reject`, {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
@@ -230,7 +236,8 @@ export async function verifyChangeRequest(
   token: string
 ): Promise<ChangeRequest> {
   try {
-    const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "https://dualdauth.onrender.com"}/api/change-requests/${id}/verify`, {
+    const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || "https://dualdauth.onrender.com/api";
+    const response = await fetch(`${API_BASE_URL}/change-requests/${id}/verify`, {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
@@ -252,7 +259,7 @@ export async function verifyChangeRequest(
   }
 }
 
-// MR applies approved change request
+// MR (Document Custodian) applies approved change request
 export async function applyChangeRequest(
   id: string,
   file: File,
@@ -264,7 +271,8 @@ export async function applyChangeRequest(
     const formData = new FormData();
     formData.append('file', file);
 
-    const url = `${process.env.NEXT_PUBLIC_API_URL || "https://dualdauth.onrender.com"}/api/change-requests/${id}/apply`;
+    const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || "https://dualdauth.onrender.com/api";
+    const url = `${API_BASE_URL}/change-requests/${id}/apply`;
     console.log('API: Making request to', url);
 
     const response = await fetch(url, {
