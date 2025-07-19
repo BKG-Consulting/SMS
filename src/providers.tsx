@@ -5,6 +5,7 @@ import { ThemeProvider } from "next-themes";
 import { AuthProvider } from "@/context/auth-context";
 import { SessionProvider } from "@/context/session-context";
 import { SocketProvider } from "@/context/SocketContext";
+import { TenantProvider } from "@/context/tenant-context";
 import { useAuthStore } from "@/store/authStore";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
@@ -23,11 +24,13 @@ function InnerProviders({ children }: { readonly children: React.ReactNode }) {
 export function Providers({ children }: { readonly children: React.ReactNode }) {
   return (
     <ThemeProvider defaultTheme="light" attribute="class">
-      <AuthProvider>
-        <SessionProvider>
-          <InnerProviders>{children}</InnerProviders>
-        </SessionProvider>
-      </AuthProvider>
+      <TenantProvider>
+        <AuthProvider>
+          <SessionProvider>
+            <InnerProviders>{children}</InnerProviders>
+          </SessionProvider>
+        </AuthProvider>
+      </TenantProvider>
     </ThemeProvider>
   );
 }

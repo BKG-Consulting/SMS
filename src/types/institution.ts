@@ -142,6 +142,41 @@ export interface TenantFormData {
   currency: string;
   accreditationNumber: string;
   establishedYear: string;
+  
+  // Enhanced Branding Fields
+  primaryColor: string;
+  secondaryColor: string;
+  tagline: string;
+  description: string;
+  website: string;
+  country: string;
+  postalCode: string;
+  
+  // Social Media
+  socialMedia: {
+    facebook: string;
+    twitter: string;
+    linkedin: string;
+    instagram: string;
+  };
+  
+  // SEO & Marketing
+  metaTitle: string;
+  metaDescription: string;
+  metaKeywords: string;
+  
+  // Legal & Compliance
+  registrationNumber: string;
+  legalName: string;
+  contactPerson: string;
+  contactPhone: string;
+  contactEmail: string;
+  
+  // Subscription & Billing
+  subscriptionPlan: string;
+  maxUsers: string;
+  maxStorageGB: string;
+  
   adminUser: {
     email: string;
     firstName: string;

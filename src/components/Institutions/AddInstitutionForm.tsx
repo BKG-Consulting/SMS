@@ -7,8 +7,20 @@ import { validateEmail } from "@/utils/validate";
 import { cn } from "@/lib/utils";
 import { createInstitution } from "@/api/tenantService";
 import InstitutionDetails from "./InstitutionDetails";
+import BrandingDetails from "./BrandingDetails";
+import LegalDetails from "./LegalDetails";
 import AdminDetails from "./AdminDetails";
 import { TenantFormData, TenantFormErrors } from "@/types/institution";
+
+// URL validation helper
+const isValidUrl = (url: string): boolean => {
+  try {
+    new URL(url);
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 const initialState: TenantFormData = {
   name: "",
@@ -24,6 +36,41 @@ const initialState: TenantFormData = {
   currency: "KES",
   accreditationNumber: "",
   establishedYear: "",
+  
+  // Enhanced Branding Fields
+  primaryColor: "#00A79D",
+  secondaryColor: "#EF8201",
+  tagline: "",
+  description: "",
+  website: "",
+  country: "Kenya",
+  postalCode: "",
+  
+  // Social Media
+  socialMedia: {
+    facebook: "",
+    twitter: "",
+    linkedin: "",
+    instagram: "",
+  },
+  
+  // SEO & Marketing
+  metaTitle: "",
+  metaDescription: "",
+  metaKeywords: "",
+  
+  // Legal & Compliance
+  registrationNumber: "",
+  legalName: "",
+  contactPerson: "",
+  contactPhone: "",
+  contactEmail: "",
+  
+  // Subscription & Billing
+  subscriptionPlan: "BASIC",
+  maxUsers: "10",
+  maxStorageGB: "5",
+  
   adminUser: {
     email: "",
     firstName: "",
@@ -35,6 +82,8 @@ const initialState: TenantFormData = {
 
 const steps = [
   { label: "Institution Details" },
+  { label: "Branding & Marketing" },
+  { label: "Legal & Compliance" },
   { label: "System Admin Details" },
 ];
 
@@ -58,6 +107,20 @@ const AddInstitutionForm: React.FC = () => {
       if (!data.type) newErrors.type = "Type is required";
       if (!data.county) newErrors.county = "County is required";
     } else if (step === 1) {
+      // Branding & Marketing validation
+      if (!data.tagline) newErrors.tagline = "Tagline is required";
+      if (!data.description) newErrors.description = "Description is required";
+      if (!data.primaryColor) newErrors.primaryColor = "Primary color is required";
+      if (!data.secondaryColor) newErrors.secondaryColor = "Secondary color is required";
+      if (data.website && !isValidUrl(data.website)) newErrors.website = "Valid website URL is required";
+    } else if (step === 2) {
+      // Legal & Compliance validation
+      if (!data.legalName) newErrors.legalName = "Legal name is required";
+      if (!data.contactPerson) newErrors.contactPerson = "Contact person is required";
+      if (!data.contactEmail) newErrors.contactEmail = "Contact email is required";
+      else if (!validateEmail(data.contactEmail)) newErrors.contactEmail = "Valid contact email is required";
+      if (!data.contactPhone) newErrors.contactPhone = "Contact phone is required";
+    } else if (step === 3) {
       if (!newErrors.adminUser) newErrors.adminUser = {};
       if (!data.adminUser.email) newErrors.adminUser.email = "Admin email is required";
       else if (!validateEmail(data.adminUser.email)) newErrors.adminUser.email = "Valid admin email is required";
@@ -86,6 +149,12 @@ const AddInstitutionForm: React.FC = () => {
       setErrors((prev) => ({
         ...prev,
         adminUser: { ...((prev.adminUser as object) || {}), [name.replace("adminUser.", "")]: undefined },
+      }));
+    } else if (name.startsWith("socialMedia.")) {
+      const socialPlatform = name.replace("socialMedia.", "");
+      setData((prev) => ({
+        ...prev,
+        socialMedia: { ...prev.socialMedia, [socialPlatform]: value },
       }));
     } else {
       setData((prev) => ({ ...prev, [name]: value }));
@@ -180,7 +249,9 @@ const AddInstitutionForm: React.FC = () => {
       </div>
       {/* Step Content */}
       {currentStep === 0 && <InstitutionDetails data={data} errors={errors} handleChange={handleChange} loading={loading} />}
-      {currentStep === 1 && <AdminDetails data={data} errors={errors} handleChange={handleChange} loading={loading} />}
+      {currentStep === 1 && <BrandingDetails data={data} errors={errors} handleChange={handleChange} loading={loading} />}
+      {currentStep === 2 && <LegalDetails data={data} errors={errors} handleChange={handleChange} loading={loading} />}
+      {currentStep === 3 && <AdminDetails data={data} errors={errors} handleChange={handleChange} loading={loading} />}
       {/* Error and Success */}
       {errors.form && (
         <div className="text-red-500 text-center" role="alert">

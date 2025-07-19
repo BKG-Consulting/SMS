@@ -11,6 +11,7 @@ import { ArrowLeftIcon, ChevronUp } from "./icons";
 import { MenuItem } from "./menu-item";
 import { useSidebarContext } from "./sidebar-context";
 import { useAuth } from "@/context/auth-context";
+import { useTenant } from "@/context/tenant-context";
 import { getDashboardRoute } from "@/utils/institutionUtils";
 import { MessageCircle } from "lucide-react";
 import { isSuperAdmin } from '@/utils/roleUtils';
@@ -20,6 +21,7 @@ import { isSuperAdmin } from '@/utils/roleUtils';
 export function Sidebar() {
   // Only use auth for user-specific parts
   const { user, loading } = useAuth();
+  const { branding } = useTenant();
   // Sidebar structure is always rendered
   const userRoles = user?.roles?.map((r: { name: string }) => (typeof r === "string" ? r : r.name)?.trim().toUpperCase()) || [];
   const pathname = usePathname();
@@ -74,10 +76,10 @@ export function Sidebar() {
               onClick={() => isMobile && toggleSidebar()}
               className="px-0 py-2.5 min-[850px]:py-0 flex items-center"
             >
-              {/* You can use user for logo/tenant info if needed */}
-              <Logo logoUrl={user?.tenantLogoUrl} tenantName={user?.tenantName} />
+              {/* Use tenant context for branding */}
+              <Logo logoUrl={branding.logoUrl} tenantName={branding.name} />
               <span className="ml-2 text-xl font-bold text-primary">
-                {user?.tenantName || "Dual Dimension"}
+                {branding.name}
               </span>
             </Link>
             {isMobile && (

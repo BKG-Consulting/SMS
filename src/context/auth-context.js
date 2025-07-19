@@ -54,10 +54,13 @@ export const AuthProvider = ({ children }) => {
         // Always use all roles as objects and include primaryRole/primaryDepartment
         const userObj = {
           ...response.data,
-          roles: response.data.roles || [],
+          // Ensure roles are properly set from userRoles if roles is empty
+          roles: response.data.roles || response.data.userRoles || [],
+          userRoles: response.data.userRoles || response.data.roles || [],
           primaryRole: response.data.primaryRole || null,
           primaryDepartment: response.data.primaryDepartment || null,
         };
+        console.log('Auth check - processed user object:', userObj);
         setUser(userObj);
         setAuthUser(userObj);
       }
@@ -96,7 +99,9 @@ export const AuthProvider = ({ children }) => {
       // Always use all roles as objects and include primaryRole/primaryDepartment
       const userObj = {
         ...userData,
-        roles: userData.roles || [],
+        // Ensure roles are properly set from userRoles if roles is empty
+        roles: userData.roles || userData.userRoles || [],
+        userRoles: userData.userRoles || userData.roles || [],
         primaryRole: userData.primaryRole || null,
         primaryDepartment: userData.primaryDepartment || null,
       };

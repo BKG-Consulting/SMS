@@ -327,30 +327,65 @@ export const calculatePagination = (total: number, page: number, limit: number) 
 };
 
 export const getDashboardRoute = (user: any): string => {
-  // Prefer defaultRole, but fallback to roles array if not set
+  // For routing decisions, prioritize the default role as the primary context
   let role = user?.defaultRole?.name;
-  if (!role && Array.isArray(user?.roles) && user.roles.length > 0) {
-    // Try to find a primary role in the roles array
-    if (typeof user.roles[0] === 'object' && user.roles[0]?.name) {
-      role = user.roles[0].name;
-    } else if (typeof user.roles[0] === 'string') {
-      role = user.roles[0];
+  
+  console.log('getDashboardRoute Debug:', {
+    userEmail: user?.email,
+    defaultRole: user?.defaultRole,
+    primaryRole: user?.primaryRole,
+    userRoles: user?.userRoles,
+    roles: user?.roles,
+    selectedRole: role,
+    routingDecision: role || 'No default role found'
+  });
+
+  // Fallback to other role sources if default role is not available
+  if (!role) {
+    if (user?.primaryRole?.name) {
+      role = user.primaryRole.name;
+      console.log('getDashboardRoute: Using primaryRole as fallback:', role);
+    } else if (Array.isArray(user?.userRoles) && user.userRoles.length > 0) {
+      // Try to find a default role in userRoles
+      const defaultUserRole = user.userRoles.find((ur: any) => ur.isDefault);
+      if (defaultUserRole?.name) {
+        role = defaultUserRole.name;
+        console.log('getDashboardRoute: Using default userRole as fallback:', role);
+      } else if (user.userRoles[0]?.name) {
+        role = user.userRoles[0].name;
+        console.log('getDashboardRoute: Using first userRole as fallback:', role);
+      }
+    } else if (Array.isArray(user?.roles) && user.roles.length > 0) {
+      // Legacy fallback to roles array
+      if (typeof user.roles[0] === 'object' && user.roles[0]?.name) {
+        role = user.roles[0].name;
+        console.log('getDashboardRoute: Using first role from roles array as fallback:', role);
+      } else if (typeof user.roles[0] === 'string') {
+        role = user.roles[0];
+        console.log('getDashboardRoute: Using first string role as fallback:', role);
+      }
     }
   }
-  switch ((role || "").trim().toUpperCase()) {
-    case "MR":
-      return "/mr";
-    case "SUPER_ADMIN":
-      return "/admin";
-    case "SYSTEM_ADMIN":
-    case "HOD":
-    case "PRINCIPAL":
-    case "HOD AUDITOR":
-      return "/system_admin";
-    case "AUDITOR":
-      return "/auditors";
-    default:
-      return "/dashboard";
-  }
+
+  const route = (() => {
+    switch ((role || "").trim().toUpperCase()) {
+      case "MR":
+        return "/mr";
+      case "SUPER_ADMIN":
+        return "/admin";
+      case "SYSTEM_ADMIN":
+      case "HOD":
+      case "PRINCIPAL":
+      case "HOD AUDITOR":
+        return "/system_admin";
+      case "AUDITOR":
+        return "/auditors";
+      default:
+        return "/dashboard";
+    }
+  })();
+
+  console.log('getDashboardRoute: Final routing decision:', { role, route });
+  return route;
 };
  

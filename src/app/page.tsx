@@ -1,5 +1,5 @@
-import { redirect } from "next/navigation";
+import { TenantLandingPage } from "@/components/TenantLandingPage";
 
 export default function LandingPage() {
-  redirect("/sign-in"); // Change to your desired default route
+  return <TenantLandingPage />;
 }

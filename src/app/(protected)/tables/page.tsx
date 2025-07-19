@@ -5,7 +5,6 @@ import { TopChannels } from "@/components/Tables/top-channels";
 import { TopChannelsSkeleton } from "@/components/Tables/top-channels/skeleton";
 import { RequireSuperAdmin } from '@/components/RequireSuperAdmin';
 
-
 import { Metadata } from "next";
 import { Suspense } from "react";
 
