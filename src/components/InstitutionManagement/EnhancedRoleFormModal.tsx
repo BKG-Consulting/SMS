@@ -125,8 +125,8 @@ export function EnhancedRoleFormModal({ isOpen, onClose, onSubmit, role }: RoleF
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[800px] bg-white/80 backdrop-blur-xl rounded-2xl shadow-2xl p-0 overflow-hidden animate-fade-in">
-        <div className="flex justify-between items-center px-6 pt-6 pb-2 border-b">
+      <DialogContent className="sm:max-w-[800px] max-h-[90vh] bg-white/80 backdrop-blur-xl rounded-2xl shadow-2xl p-0 overflow-hidden animate-fade-in flex flex-col">
+        <div className="flex justify-between items-center px-6 pt-6 pb-2 border-b flex-shrink-0">
           <DialogTitle className="text-2xl font-bold text-gray-800">
             {role ? 'Edit Role' : 'Add Role'}
           </DialogTitle>
@@ -135,179 +135,181 @@ export function EnhancedRoleFormModal({ isOpen, onClose, onSubmit, role }: RoleF
           </button>
         </div>
         
-        <form onSubmit={handleSubmit(onFormSubmit)} className="px-6 py-4 space-y-6">
-          {/* Predefined Role Selection */}
-          <div>
-            <h3 className="text-lg font-semibold text-gray-700 mb-3">Role Type</h3>
-            <div className="space-y-3">
-              <div className="flex items-center space-x-3">
-                <Switch
-                  id="usePredefinedRole"
-                  checked={usePredefinedRole}
-                  onCheckedChange={setUsePredefinedRole}
-                />
-                <Label htmlFor="usePredefinedRole" className="text-gray-700">
-                  Use Predefined Role Template
-                </Label>
-              </div>
-              
-              {usePredefinedRole && (
-                <div className="space-y-2">
-                  <Label className="text-gray-700">Select Predefined Role</Label>
-                  <Select 
-                    value={selectedPredefinedRole} 
-                    onValueChange={handlePredefinedRoleSelect}
-                    disabled={isLoadingRoles}
-                  >
-                    <SelectTrigger className="border-gray-300 focus:ring-cyan-500">
-                      <SelectValue placeholder={isLoadingRoles ? "Loading roles..." : "Choose a predefined role"} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {predefinedRoles.map((role) => (
-                        <SelectItem key={role.name} value={role.name}>
-                          <div className="flex flex-col">
-                            <span className="font-medium">{role.name}</span>
-                            <span className="text-sm text-gray-500">{role.description}</span>
-                          </div>
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <p className="text-xs text-gray-500">
-                    Predefined roles automatically get appropriate permissions assigned.
-                  </p>
+        <form onSubmit={handleSubmit(onFormSubmit)} className="flex flex-col flex-1 overflow-hidden">
+          <div className="flex-1 overflow-y-auto px-6 py-4 space-y-6">
+            {/* Predefined Role Selection */}
+            <div>
+              <h3 className="text-lg font-semibold text-gray-700 mb-3">Role Type</h3>
+              <div className="space-y-3">
+                <div className="flex items-center space-x-3">
+                  <Switch
+                    id="usePredefinedRole"
+                    checked={usePredefinedRole}
+                    onCheckedChange={setUsePredefinedRole}
+                  />
+                  <Label htmlFor="usePredefinedRole" className="text-gray-700">
+                    Use Predefined Role Template
+                  </Label>
                 </div>
-              )}
-            </div>
-          </div>
-
-          <Separator className="my-2" />
-
-          {/* Basic Info */}
-          <div>
-            <h3 className="text-lg font-semibold text-gray-700 mb-2">Basic Info</h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="name" className="text-gray-700">Name *</Label>
-                <Input
-                  id="name"
-                  {...register('name', { required: 'Name is required' })}
-                  placeholder="e.g., MR, PRINCIPAL, AUDITOR"
-                  className="border-gray-300 focus:ring-cyan-500"
-                  disabled={usePredefinedRole && !!selectedPredefinedRole}
-                />
-                {errors.name && <p className="text-red-500 text-sm">{errors.name.message}</p>}
                 
-                {/* Show predefined role indicator */}
-                {isPredefinedRole && currentPredefinedRole && (
-                  <div className="flex items-center gap-2 mt-2">
-                    <CheckCircle className="h-4 w-4 text-green-500" />
-                    <Badge variant="secondary" className="text-xs">
-                      Predefined Role
-                    </Badge>
-                    <span className="text-xs text-gray-500">
-                      Will auto-assign {currentPredefinedRole.description}
-                    </span>
+                {usePredefinedRole && (
+                  <div className="space-y-2">
+                    <Label className="text-gray-700">Select Predefined Role</Label>
+                    <Select 
+                      value={selectedPredefinedRole} 
+                      onValueChange={handlePredefinedRoleSelect}
+                      disabled={isLoadingRoles}
+                    >
+                      <SelectTrigger className="border-gray-300 focus:ring-cyan-500">
+                        <SelectValue placeholder={isLoadingRoles ? "Loading roles..." : "Choose a predefined role"} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {predefinedRoles.map((role) => (
+                          <SelectItem key={role.name} value={role.name}>
+                            <div className="flex flex-col">
+                              <span className="font-medium">{role.name}</span>
+                              <span className="text-sm text-gray-500">{role.description}</span>
+                            </div>
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <p className="text-xs text-gray-500">
+                      Predefined roles automatically get appropriate permissions assigned.
+                    </p>
                   </div>
                 )}
               </div>
-              
-              <div className="space-y-2">
-                <Label htmlFor="description" className="text-gray-700">Description</Label>
-                <Input
-                  id="description"
-                  {...register('description')}
-                  placeholder="e.g., Management Representative for audit oversight"
-                  className="border-gray-300 focus:ring-cyan-500"
-                  disabled={usePredefinedRole && !!selectedPredefinedRole}
-                />
-              </div>
             </div>
-          </div>
 
-          <Separator className="my-2" />
+            <Separator className="my-2" />
 
-          {/* Advanced Settings */}
-          <div>
-            <h3 className="text-lg font-semibold text-gray-700 mb-2">Advanced Settings</h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="loginDestination" className="text-gray-700">Login Destination</Label>
-                <Input
-                  id="loginDestination"
-                  {...register('loginDestination')}
-                  placeholder="e.g., /dashboard"
-                  className="border-gray-300 focus:ring-cyan-500"
-                />
-                <p className="text-xs text-gray-500">Where users with this role are redirected after login.</p>
-              </div>
-              
-              <div className="space-y-2">
-                <Label htmlFor="defaultContext" className="text-gray-700">Default Context</Label>
-                <Input
-                  id="defaultContext"
-                  {...register('defaultContext')}
-                  placeholder="e.g., dashboard"
-                  className="border-gray-300 focus:ring-cyan-500"
-                />
-                <p className="text-xs text-gray-500">Default context or module loaded for this role.</p>
-              </div>
-              
-              <div className="flex items-center space-x-3 mt-2">
-                <Switch
-                  id="isDefault"
-                  checked={isDefault || false}
-                  onCheckedChange={v => setValue('isDefault', v)}
-                />
-                <Label htmlFor="isDefault" className="text-gray-700">Default Role</Label>
-                <p className="text-xs text-gray-500 ml-2">Assign to new users by default</p>
-              </div>
-              
-              <div className="flex items-center space-x-3 mt-2">
-                <Switch
-                  id="isRemovable"
-                  checked={isRemovable || false}
-                  disabled
-                />
-                <Label htmlFor="isRemovable" className="text-gray-700">Removable</Label>
-                <p className="text-xs text-gray-500 ml-2">System roles cannot be removed</p>
-                <input type="hidden" {...register('isRemovable')} />
-              </div>
-            </div>
-          </div>
-
-          {/* Permission Information */}
-          {isPredefinedRole && currentPredefinedRole && (
-            <>
-              <Separator className="my-2" />
-              <div>
-                <h3 className="text-lg font-semibold text-gray-700 mb-2">Auto-Assigned Permissions</h3>
-                <Card className="bg-blue-50 border-blue-200">
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-sm flex items-center gap-2">
-                      <Info className="h-4 w-4 text-blue-600" />
-                      Automatic Permission Assignment
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="pt-0">
-                    <p className="text-sm text-blue-800 mb-2">
-                      This predefined role will automatically receive the following permissions:
-                    </p>
-                    <div className="text-xs text-blue-700">
-                      <p><strong>Role:</strong> {currentPredefinedRole.name}</p>
-                      <p><strong>Description:</strong> {currentPredefinedRole.description}</p>
-                      <p className="mt-2">
-                        <strong>Permissions:</strong> Audit management, team assignment, document access, 
-                        and other role-specific permissions will be automatically configured.
-                      </p>
+            {/* Basic Info */}
+            <div>
+              <h3 className="text-lg font-semibold text-gray-700 mb-2">Basic Info</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="name" className="text-gray-700">Name *</Label>
+                  <Input
+                    id="name"
+                    {...register('name', { required: 'Name is required' })}
+                    placeholder="e.g., MR, PRINCIPAL, AUDITOR"
+                    className="border-gray-300 focus:ring-cyan-500"
+                    disabled={usePredefinedRole && !!selectedPredefinedRole}
+                  />
+                  {errors.name && <p className="text-red-500 text-sm">{errors.name.message}</p>}
+                  
+                  {/* Show predefined role indicator */}
+                  {isPredefinedRole && currentPredefinedRole && (
+                    <div className="flex items-center gap-2 mt-2">
+                      <CheckCircle className="h-4 w-4 text-green-500" />
+                      <Badge variant="secondary" className="text-xs">
+                        Predefined Role
+                      </Badge>
+                      <span className="text-xs text-gray-500">
+                        Will auto-assign {currentPredefinedRole.description}
+                      </span>
                     </div>
-                  </CardContent>
-                </Card>
+                  )}
+                </div>
+                
+                <div className="space-y-2">
+                  <Label htmlFor="description" className="text-gray-700">Description</Label>
+                  <Input
+                    id="description"
+                    {...register('description')}
+                    placeholder="e.g., Management Representative for audit oversight"
+                    className="border-gray-300 focus:ring-cyan-500"
+                    disabled={usePredefinedRole && !!selectedPredefinedRole}
+                  />
+                </div>
               </div>
-            </>
-          )}
+            </div>
 
-          <DialogFooter className="pt-4">
+            <Separator className="my-2" />
+
+            {/* Advanced Settings */}
+            <div>
+              <h3 className="text-lg font-semibold text-gray-700 mb-2">Advanced Settings</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="loginDestination" className="text-gray-700">Login Destination</Label>
+                  <Input
+                    id="loginDestination"
+                    {...register('loginDestination')}
+                    placeholder="e.g., /dashboard"
+                    className="border-gray-300 focus:ring-cyan-500"
+                  />
+                  <p className="text-xs text-gray-500">Where users with this role are redirected after login.</p>
+                </div>
+                
+                <div className="space-y-2">
+                  <Label htmlFor="defaultContext" className="text-gray-700">Default Context</Label>
+                  <Input
+                    id="defaultContext"
+                    {...register('defaultContext')}
+                    placeholder="e.g., dashboard"
+                    className="border-gray-300 focus:ring-cyan-500"
+                  />
+                  <p className="text-xs text-gray-500">Default context or module loaded for this role.</p>
+                </div>
+                
+                <div className="flex items-center space-x-3 mt-2">
+                  <Switch
+                    id="isDefault"
+                    checked={isDefault || false}
+                    onCheckedChange={v => setValue('isDefault', v)}
+                  />
+                  <Label htmlFor="isDefault" className="text-gray-700">Default Role</Label>
+                  <p className="text-xs text-gray-500 ml-2">Assign to new users by default</p>
+                </div>
+                
+                <div className="flex items-center space-x-3 mt-2">
+                  <Switch
+                    id="isRemovable"
+                    checked={isRemovable || false}
+                    disabled
+                  />
+                  <Label htmlFor="isRemovable" className="text-gray-700">Removable</Label>
+                  <p className="text-xs text-gray-500 ml-2">System roles cannot be removed</p>
+                  <input type="hidden" {...register('isRemovable')} />
+                </div>
+              </div>
+            </div>
+
+            {/* Permission Information */}
+            {isPredefinedRole && currentPredefinedRole && (
+              <>
+                <Separator className="my-2" />
+                <div>
+                  <h3 className="text-lg font-semibold text-gray-700 mb-2">Auto-Assigned Permissions</h3>
+                  <Card className="bg-blue-50 border-blue-200">
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-sm flex items-center gap-2">
+                        <Info className="h-4 w-4 text-blue-600" />
+                        Automatic Permission Assignment
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="pt-0">
+                      <p className="text-sm text-blue-800 mb-2">
+                        This predefined role will automatically receive the following permissions:
+                      </p>
+                      <div className="text-xs text-blue-700">
+                        <p><strong>Role:</strong> {currentPredefinedRole.name}</p>
+                        <p><strong>Description:</strong> {currentPredefinedRole.description}</p>
+                        <p className="mt-2">
+                          <strong>Permissions:</strong> Audit management, team assignment, document access, 
+                          and other role-specific permissions will be automatically configured.
+                        </p>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </div>
+              </>
+            )}
+          </div>
+
+          <DialogFooter className="px-6 py-4 border-t bg-gray-50 flex-shrink-0">
             <Button
               type="submit"
               className="w-full bg-cyan-600 hover:bg-cyan-700 text-white text-lg font-semibold rounded-xl py-3 shadow-md transition-all duration-200"
