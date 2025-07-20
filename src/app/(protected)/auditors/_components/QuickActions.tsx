@@ -12,7 +12,7 @@ import {
   StopCircle
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { type AuditAssignment } from "./utils/dataTransformers";
 
 // Utility: is user team leader for assignment
@@ -32,6 +32,7 @@ export default function QuickActions({
   onScheduleMeeting 
 }: QuickActionsProps) {
   const router = useRouter();
+  const [loadingAuditId, setLoadingAuditId] = useState<string | null>(null);
 
   // Filter assignments where current user is team leader
   const teamLeaderAssignments = useMemo(() =>
@@ -39,9 +40,13 @@ export default function QuickActions({
     [auditAssignments]
   );
 
-  const handleScheduleMeeting = (assignment: AuditAssignment) => {
-    if (onScheduleMeeting) {
-      onScheduleMeeting(assignment);
+  const handleScheduleMeeting = async (assignment: AuditAssignment) => {
+    if (!onScheduleMeeting) return;
+    setLoadingAuditId(assignment.auditId);
+    try {
+      await onScheduleMeeting(assignment);
+    } finally {
+      setLoadingAuditId(null);
     }
   };
 
@@ -109,6 +114,7 @@ export default function QuickActions({
                   size="sm"
                   className="w-full justify-start h-10"
                   onClick={() => handleScheduleMeeting(assignment)}
+                  disabled={loadingAuditId === assignment.auditId}
                 >
                   <Plus className="h-4 w-4 mr-2" />
                   <div className="text-left">
@@ -117,6 +123,9 @@ export default function QuickActions({
                       {assignment.type.replace(/_/g, ' ')}
                     </div>
                   </div>
+                  {loadingAuditId === assignment.auditId && (
+                    <span className="ml-2 animate-spin"><Clock className="h-4 w-4" /></span>
+                  )}
                 </Button>
               ))}
               {teamLeaderAssignments.length > 3 && (

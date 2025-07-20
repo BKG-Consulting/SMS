@@ -8,7 +8,7 @@ import { useRouter } from 'next/navigation';
 interface PlanningMeetingsSectionProps {
   meetings: any[];
   auditAssignments: any[];
-  onCreateMeeting: () => void;
+  onCreateMeeting: (assignment: any) => void;
   loading?: boolean;
 }
 
@@ -26,11 +26,8 @@ function PlanningMeetingsSkeleton() {
 }
 
 export default function PlanningMeetingsSection({ meetings, auditAssignments, onCreateMeeting, loading }: PlanningMeetingsSectionProps) {
-  const router = useRouter();
-  const handleScheduleMeeting = () => {
-    // Navigate to planning meetings page with ?autoOpenCreate=1 to trigger modal
-    router.push('/auditors/planning-meetings?autoOpenCreate=1');
-  };
+  // Use the streamlined handler directly
+  const handleScheduleMeeting = onCreateMeeting;
   return (
     <Card>
       <CardHeader>
@@ -39,10 +36,12 @@ export default function PlanningMeetingsSection({ meetings, auditAssignments, on
             <Calendar className="h-5 w-5" />
             Planning Meetings
           </span>
+          {/* Remove the old handler indirection, just use onCreateMeeting directly */}
           <Button 
             variant="outline" 
             size="sm"
-            onClick={handleScheduleMeeting}
+            onClick={() => { /* No-op or show info, as instant creation requires an assignment */ }}
+            disabled
           >
             Schedule Meeting
           </Button>

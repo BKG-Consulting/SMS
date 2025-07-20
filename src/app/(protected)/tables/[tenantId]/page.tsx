@@ -14,8 +14,12 @@ function EditProfileModal({ tenant, open, onClose }: { tenant: any, open: boolea
   const [form, setForm] = useState({ ...tenant });
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const updateTenantInStore = useTenantsStore((state) => state.updateTenantInStore);
+  const { updateTenant, loading, error } = useTenantsStore();
   const { token } = useAuth();
+
+  useEffect(() => {
+    setForm({ ...tenant });
+  }, [tenant]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -26,21 +30,7 @@ function EditProfileModal({ tenant, open, onClose }: { tenant: any, open: boolea
     setSaving(true);
     setMessage(null);
     try {
-      // Call the backend API to update the tenant
-      const res = await fetch(`https://auth-mfby.onrender.com/api/tenants/${form.id}`, {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(form),
-      });
-      if (!res.ok) {
-        const error = await res.json();
-        throw new Error(error.message || "Failed to update profile.");
-      }
-      const data = await res.json();
-      updateTenantInStore(data.tenant);
+      await updateTenant(form.id, form, token);
       setMessage("Profile updated!");
       setTimeout(() => {
         setMessage(null);
@@ -58,6 +48,7 @@ function EditProfileModal({ tenant, open, onClose }: { tenant: any, open: boolea
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
       <div className="bg-white dark:bg-gray-900 rounded-xl shadow-lg p-8 w-full max-w-lg">
         <h2 className="text-xl font-bold mb-4">Edit Profile</h2>
+        {error && <div className="mb-2 text-red-600 text-sm">{error}</div>}
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-sm font-medium mb-1">Name</label>
@@ -77,8 +68,8 @@ function EditProfileModal({ tenant, open, onClose }: { tenant: any, open: boolea
           </div>
           <div className="flex gap-2 mt-4">
             <button type="button" onClick={onClose} className="px-4 py-2 rounded bg-gray-200 dark:bg-gray-700">Cancel</button>
-            <button type="submit" className="px-4 py-2 rounded bg-blue-600 text-white" disabled={saving}>
-              {saving ? "Saving..." : "Save"}
+            <button type="submit" className="px-4 py-2 rounded bg-blue-600 text-white" disabled={saving || loading}>
+              {saving || loading ? "Saving..." : "Save"}
             </button>
           </div>
           {message && <div className="text-green-600 text-sm mt-2">{message}</div>}

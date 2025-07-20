@@ -314,5 +314,7 @@ export function useAuditManagement({
     // Auth
     currentUser,
     hydrated,
+    // Add refreshData to return
+    refreshData,
   };
 } 

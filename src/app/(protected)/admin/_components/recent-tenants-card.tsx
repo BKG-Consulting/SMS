@@ -131,9 +131,9 @@ export function RecentTenantsCard() {
                 </div>
 
                 <div className="flex items-center gap-4 mt-1 text-xs text-dark-4 dark:text-dark-6">
-                  <span>{tenant._count.users} users</span>
-                  <span>{tenant._count.departments} depts</span>
-                  <span>{tenant._count.campuses} campuses</span>
+                  <span>{tenant._count?.users ?? 0} users</span>
+                  <span>{tenant._count?.departments ?? 0} depts</span>
+                  <span>{tenant._count?.campuses ?? 0} campuses</span>
                 </div>
 
                 <time

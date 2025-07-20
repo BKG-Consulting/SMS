@@ -140,13 +140,16 @@ export const dashboardService = {
       page: page.toString(),
       limit: limit.toString(),
     });
-    
     if (search) {
       params.append("search", search);
     }
-
-    const response = await api.get(`/tenants/with-stats?${params.toString()}`);
-    return response.data.data;
+    // Use /tenants endpoint, not /with-stats
+    const response = await api.get(`/tenants?${params.toString()}`);
+    // Support both { tenants, pagination } and { data: { tenants, pagination } }
+    if (response.data.data) {
+      return response.data.data;
+    }
+    return response.data;
   },
 
   // Get tenant analytics

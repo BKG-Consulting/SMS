@@ -215,6 +215,22 @@ export async function deleteInstitution(tenantId: string, token: string) {
   return res.json();
 }
 
+export async function updateInstitution(id: string, data: any, token: string) {
+  const res = await fetch(`${API_BASE_URL}/tenants/${id}`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) {
+    const error = await res.json();
+    throw new Error(error.error || "Failed to update institution");
+  }
+  return res.json();
+}
+
 export async function getTenantDistribution() {
   const response = await api.get("/tenants/distribution");
   return response.data;

@@ -55,7 +55,7 @@ interface PlanningMeeting {
 
 interface PlanningMeetingsProps {
   meetings?: PlanningMeeting[];
-  onCreateMeeting: () => void;
+  onCreateMeeting: (assignment: any) => void;
   auditAssignments: any[];
 }
 
@@ -70,17 +70,11 @@ export default function PlanningMeetings({
   const router = useRouter();
   const [selectedMeeting, setSelectedMeeting] = useState<PlanningMeeting | null>(null);
   const [isMeetingModalOpen, setIsMeetingModalOpen] = useState(false);
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  // Remove isCreateModalOpen, meetingForm, and related modal logic
   const [isLoading, setIsLoading] = useState(false);
   const [selectedProgram, setSelectedProgram] = useState("");
   const [selectedAudit, setSelectedAudit] = useState("");
   const [newAgendaItem, setNewAgendaItem] = useState("");
-
-  // Meeting form state
-  const [meetingForm, setMeetingForm] = useState({
-    scheduledAt: "",
-    notes: ""
-  });
 
   // Enhanced meeting data from hook
   const {
@@ -143,7 +137,7 @@ export default function PlanningMeetings({
     try {
       await deleteMeeting(meetingId);
       toast.success('Meeting archived');
-      onCreateMeeting();
+     
     } catch (error: any) {
       toast.error(error.message || 'Failed to archive meeting');
     } finally {
@@ -151,30 +145,31 @@ export default function PlanningMeetings({
     }
   };
 
-  const handleCreateMeeting = async () => {
-    if (!selectedAudit) {
-      toast.error("Please select an audit");
-      return;
-    }
-    setIsLoading(true);
-    try {
-      await createMeeting(selectedAudit, {
-        scheduledAtLocal: meetingForm.scheduledAt,
-        timeZone: "Africa/Nairobi",
-        notes: meetingForm.notes
-      });
-      toast.success("Planning meeting created successfully!");
-      setIsCreateModalOpen(false);
-      setMeetingForm({ scheduledAt: "", notes: "" });
-      setSelectedProgram("");
-      setSelectedAudit("");
-      onCreateMeeting();
-    } catch (error: any) {
-      toast.error(error.message || "Failed to create meeting");
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  // Remove handleCreateMeeting function
+  // const handleCreateMeeting = async () => {
+  //   if (!selectedAudit) {
+  //     toast.error("Please select an audit");
+  //     return;
+  //   }
+  //   setIsLoading(true);
+  //   try {
+  //     await createMeeting(selectedAudit, {
+  //       scheduledAtLocal: meetingForm.scheduledAt,
+  //       timeZone: "Africa/Nairobi",
+  //       notes: meetingForm.notes
+  //     });
+  //     toast.success("Planning meeting created successfully!");
+  //     setIsCreateModalOpen(false);
+  //     setMeetingForm({ scheduledAt: "", notes: "" });
+  //     setSelectedProgram("");
+  //     setSelectedAudit("");
+  //     onCreateMeeting();
+  //   } catch (error: any) {
+  //     toast.error(error.message || "Failed to create meeting");
+  //   } finally {
+  //     setIsLoading(false);
+  //   }
+  // };
 
   const handleViewMeeting = async (meeting: PlanningMeeting) => {
     setSelectedMeeting(meeting);
@@ -352,6 +347,9 @@ export default function PlanningMeetings({
     return new Date(m1.scheduledAt).getTime() - new Date(m2.scheduledAt).getTime();
   });
 
+  // Add instant creation button for team leaders
+  const teamLeaderAssignments = auditAssignments.filter((a: any) => a.role === 'TEAM_LEADER');
+
   return (
     <>
       {/* Filter Controls */}
@@ -382,6 +380,25 @@ export default function PlanningMeetings({
           </select>
         </div>
       </div>
+      {/* Instant Planning Meeting Creation for Team Leaders */}
+      {teamLeaderAssignments.length > 0 && (
+        <div className="mb-4">
+          <label className="block text-sm font-medium mb-2">Quick Create Planning Meeting</label>
+          <div className="flex flex-wrap gap-2">
+            {teamLeaderAssignments.map((assignment: any) => (
+              <Button
+                key={assignment.auditId}
+                variant="outline"
+                size="sm"
+                onClick={() => onCreateMeeting(assignment)}
+              >
+                <Plus className="h-4 w-4 mr-2" />
+                {assignment.auditNo} - {assignment.type}
+              </Button>
+            ))}
+          </div>
+        </div>
+      )}
       {sortedMeetings.length === 0 ? (
         <div className="text-center py-8 text-gray-500">
           <Calendar className="h-12 w-12 mx-auto mb-4 opacity-50" />
@@ -516,89 +533,7 @@ export default function PlanningMeetings({
       )}
 
       {/* Create Meeting Modal */}
-      <Dialog open={isCreateModalOpen} onOpenChange={setIsCreateModalOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Schedule Planning Meeting</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div>
-              <Label htmlFor="program">Select Program</Label>
-              <Select value={selectedProgram} onValueChange={setSelectedProgram}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Choose a program" />
-                </SelectTrigger>
-                <SelectContent>
-                  {programs.map((programId) => {
-                    const program = userAssignments.find((a: any) => a.programId === programId);
-                    const programIdStr = String(programId);
-                    return (
-                      <SelectItem key={programIdStr} value={programIdStr}>
-                        {program?.programTitle || programIdStr}
-                      </SelectItem>
-                    );
-                  })}
-                </SelectContent>
-              </Select>
-            </div>
-            
-            <div>
-              <Label htmlFor="audit">Select Audit</Label>
-              <Select 
-                value={selectedAudit} 
-                onValueChange={setSelectedAudit}
-                disabled={!selectedProgram}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Choose an audit" />
-                </SelectTrigger>
-                <SelectContent>
-                  {auditsForProgram.map((assignment: any) => (
-                    <SelectItem key={assignment.auditId} value={assignment.auditId}>
-                      {assignment.auditNo} - {assignment.type}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div>
-              <Label htmlFor="scheduledAt">Meeting Date</Label>
-              <Input
-                id="scheduledAt"
-                type="date"
-                value={meetingForm.scheduledAt ? meetingForm.scheduledAt.slice(0, 10) : ""}
-                onChange={(e) => setMeetingForm(prev => ({ ...prev, scheduledAt: e.target.value }))}
-                min={new Date().toISOString().slice(0, 10)}
-              />
-            </div>
-            <div>
-              <Label htmlFor="notes">Meeting Notes</Label>
-              <Textarea
-                id="notes"
-                placeholder="Optional meeting notes or agenda..."
-                value={meetingForm.notes}
-                onChange={(e) => setMeetingForm(prev => ({ ...prev, notes: e.target.value }))}
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsCreateModalOpen(false)}>
-              Cancel
-            </Button>
-            <Button onClick={handleCreateMeeting} disabled={isLoading || !selectedAudit}>
-              {isLoading ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Creating...
-                </>
-              ) : (
-                "Create Meeting"
-              )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {/* Remove Create Meeting Modal */}
 
       {/* View Meeting Modal */}
       <Dialog open={isMeetingModalOpen} onOpenChange={setIsMeetingModalOpen}>

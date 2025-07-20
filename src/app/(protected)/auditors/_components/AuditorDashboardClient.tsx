@@ -40,6 +40,7 @@ import AuditExecutionSection from "./sections/AuditExecutionSection";
 import ImprovementsSection from "./sections/ImprovementsSection";
 
 import { getChecklistById } from "@/api/auditService";
+import { useAuditPlanningMeeting } from "@/hooks/useAuditPlanningMeeting";
 
 interface AuditorDashboardClientProps {
   selectedTimeFrame: string;
@@ -122,6 +123,38 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
   const notifications = useMemo(() => 
     dashboardData?.notifications || [], 
     [dashboardData?.notifications]
+  );
+
+  // Streamlined handler for instant planning meeting creation
+  const { createMeeting } = useAuditPlanningMeeting(accessToken || "");
+  const handleQuickCreatePlanningMeeting = useCallback(
+    async (auditAssignment: AuditAssignment) => {
+      // 1. Check if a planning meeting already exists for this audit
+      const existingMeeting = planningMeetings.find(
+        m => m.auditId === auditAssignment.auditId && (m.type === 'PLANNING' || !m.type)
+      );
+      if (existingMeeting) {
+        // Route to the existing meeting
+        router.push(`/audits/${auditAssignment.programId}/${auditAssignment.auditId}/planning-meeting?meetingId=${existingMeeting.id}`);
+        return;
+      }
+      // 2. If not, create a new one
+      try {
+        const now = new Date();
+        const scheduledAtLocal = now.toISOString().slice(0, 16); // 'YYYY-MM-DDTHH:mm'
+        const meeting = await createMeeting(auditAssignment.auditId, {
+          scheduledAtLocal,
+          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          notes: ""
+        });
+        toast.success("Planning meeting created!");
+        reload();
+        router.push(`/audits/${auditAssignment.programId}/${auditAssignment.auditId}/planning-meeting?meetingId=${meeting.id}`);
+      } catch (error: any) {
+        toast.error(error?.message || "Failed to create planning meeting");
+      }
+    },
+    [createMeeting, reload, router, planningMeetings]
   );
 
   // Optimized event handlers using useCallback
@@ -372,7 +405,7 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
       <QuickActions
         auditAssignments={auditAssignments}
         currentUser={currentUser}
-        onScheduleMeeting={handleCreateMeeting}
+        onScheduleMeeting={handleQuickCreatePlanningMeeting}
       />
 
       {/* Planning Meetings Section */}
@@ -380,11 +413,7 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
         loading={isLoading}
         meetings={planningMeetings.slice(0, 3)}
         auditAssignments={auditAssignments}
-        onCreateMeeting={() => {
-          // For general meeting creation, we don't have a specific audit assignment
-          // This will be handled by the planning meetings page
-          router.push('/auditors/planning-meetings');
-        }}
+        onCreateMeeting={handleQuickCreatePlanningMeeting}
       />
 
       {/* Audit Assignments */}

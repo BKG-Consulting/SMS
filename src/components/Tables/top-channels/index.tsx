@@ -11,52 +11,42 @@ import { cn } from "@/lib/utils";
 import Image from "next/image";
 import { useAuth } from "@/context/auth-context";
 import { useEffect, useState } from "react";
-import { getInstitutions, suspendInstitution, deleteInstitution } from "@/api/tenantService";
-import { dashboardService } from "@/api/dashboardService";
 import { useTenantsStore } from "@/store/tenantsStore";
 import { useRouter } from "next/navigation";
-import { Eye, Pause, Trash2, Users, Building, Calendar, Globe } from "lucide-react";
+import { Eye, Pause, Trash2, Users, Building, Calendar, Globe, Search, ChevronLeft, ChevronRight } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Dialog, DialogContent, DialogHeader, DialogFooter, DialogTitle } from "@/components/ui/dialog";
+import * as tenantService from "@/api/tenantService";
 
 export function TopChannels({ className }: { className?: string }) {
   const { token } = useAuth();
-  const [data, setData] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
   const router = useRouter();
-  const updateTenantInStore = useTenantsStore((state) => state.updateTenantInStore);
+  const {
+    tenants,
+    loading,
+    error,
+    fetchTenants,
+    suspendTenant,
+    deleteTenant,
+    pagination,
+    setPagination,
+    search,
+    setSearch,
+    updateTenantInStore,
+  } = useTenantsStore();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [confirmAction, setConfirmAction] = useState<null | "suspend" | "delete">(null);
   const [selectedInstitution, setSelectedInstitution] = useState<any>(null);
   const [pending, setPending] = useState(false);
+  const [searchInput, setSearchInput] = useState(search);
 
   useEffect(() => {
     if (token) {
-      // Use the new enhanced API endpoint
-      dashboardService.getTenantsWithStats(1, 50)
-        .then((res) => {
-          const enhancedTenants = res.tenants.map((tenant: any) => ({
-            ...tenant,
-            // Ensure we have the basic fields for backward compatibility
-            status: tenant.status || "ACTIVE",
-            type: tenant.type || "UNIVERSITY",
-          }));
-          setData(enhancedTenants);
-          useTenantsStore.getState().setTenants(enhancedTenants);
-        })
-        .catch((error) => {
-          console.error("Error fetching tenants:", error);
-          // Fallback to old API if new one fails
-          getInstitutions(token)
-            .then((res) => {
-              setData(res.tenants ?? []);
-              useTenantsStore.getState().setTenants(res.tenants ?? []);
-            })
-            .catch(() => setData([]));
-        })
-        .finally(() => setLoading(false));
+      // Use the correct /api/tenants endpoint with pagination and search
+      fetchTenants(token, pagination.page, search);
     }
-  }, [token]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, pagination.page, search]);
 
   const openConfirm = (action: "suspend" | "delete", institution: any) => {
     setSelectedInstitution(institution);
@@ -64,28 +54,19 @@ export function TopChannels({ className }: { className?: string }) {
     setConfirmOpen(true);
   };
 
-  const removeTenantFromStore = (id: string) => {
-    useTenantsStore.setState((state) => ({
-      tenants: state.tenants.filter((t) => t.id !== id),
-    }));
-    setData((prev) => prev.filter((t) => t.id !== id));
-  };
-
   const handleConfirm = async () => {
-    if (!selectedInstitution || !confirmAction) return;
+    if (!selectedInstitution || !confirmAction || !token) return;
     setPending(true);
     try {
       if (confirmAction === "suspend") {
-        const res = await suspendInstitution(selectedInstitution.id, token);
-        updateTenantInStore(res.tenant);
+        await suspendTenant(selectedInstitution.id, token);
       } else if (confirmAction === "delete") {
-        await deleteInstitution(selectedInstitution.id, token);
-        removeTenantFromStore(selectedInstitution.id);
+        await deleteTenant(selectedInstitution.id, token);
       }
       setConfirmOpen(false);
     } catch (err: any) {
       // Optionally show error toast
-      console.error("Error performing action:", err);
+      // error is handled by store
     } finally {
       setPending(false);
     }
@@ -96,7 +77,6 @@ export function TopChannels({ className }: { className?: string }) {
       const date = new Date(dateString);
       const now = new Date();
       const diffInDays = Math.floor((now.getTime() - date.getTime()) / (1000 * 60 * 60 * 24));
-      
       if (diffInDays === 0) return "Today";
       if (diffInDays === 1) return "Yesterday";
       if (diffInDays < 7) return `${diffInDays} days ago`;
@@ -108,13 +88,20 @@ export function TopChannels({ className }: { className?: string }) {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center p-6 text-lg font-medium text-gray-600 dark:text-gray-300">
-        Loading institutions...
-      </div>
-    );
-  }
+  // Pagination controls
+  const handlePrevPage = () => {
+    if (pagination.page > 1) setPagination({ page: pagination.page - 1 });
+  };
+  const handleNextPage = () => {
+    if (pagination.page < pagination.totalPages) setPagination({ page: pagination.page + 1 });
+  };
+
+  // Search controls
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    setSearch(searchInput);
+    setPagination({ page: 1 });
+  };
 
   return (
     <div
@@ -126,6 +113,29 @@ export function TopChannels({ className }: { className?: string }) {
       <h2 className="mb-6 text-2xl font-semibold text-gray-900 dark:text-white">
         Institutions
       </h2>
+      {/* Error Banner */}
+      {error && (
+        <div className="mb-4 rounded bg-red-100 text-red-800 px-4 py-2 text-sm dark:bg-red-900 dark:text-red-100">
+          {error}
+        </div>
+      )}
+      {/* Search Bar */}
+      <form onSubmit={handleSearch} className="mb-4 flex items-center gap-2">
+        <div className="relative w-full max-w-xs">
+          <input
+            type="text"
+            className="w-full rounded border border-gray-300 px-3 py-2 pr-10 text-sm focus:border-blue-500 focus:outline-none dark:bg-gray-900 dark:text-white"
+            placeholder="Search institutions..."
+            value={searchInput}
+            onChange={e => setSearchInput(e.target.value)}
+            aria-label="Search institutions"
+          />
+          <button type="submit" className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-blue-600">
+            <Search size={18} />
+          </button>
+        </div>
+      </form>
+      {/* Table */}
       <div className="overflow-x-auto">
         <Table className="min-w-full">
           <TableHeader>
@@ -166,7 +176,20 @@ export function TopChannels({ className }: { className?: string }) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {data.map((institution: any) => (
+            {loading ? (
+              <TableRow>
+                <TableCell colSpan={7} className="text-center py-8 text-gray-500 dark:text-gray-400">
+                  Loading institutions...
+                </TableCell>
+              </TableRow>
+            ) : tenants.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={7} className="text-center py-8 text-gray-500 dark:text-gray-400">
+                  No institutions found.
+                </TableCell>
+              </TableRow>
+            ) : (
+              tenants.map((institution: any) => (
               <TableRow
                 key={institution.id}
                 className="border-b border-gray-100 hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-700 transition-colors"
@@ -288,15 +311,31 @@ export function TopChannels({ className }: { className?: string }) {
                   </Tooltip>
                 </TableCell>
               </TableRow>
-            ))}
+              ))
+            )}
           </TableBody>
         </Table>
       </div>
-      {data.length === 0 && (
-        <div className="mt-4 text-center text-sm text-gray-500 dark:text-gray-400">
-          No institutions found.
+      {/* Pagination Controls */}
+      <div className="flex items-center justify-between mt-4">
+        <button
+          className="flex items-center gap-1 px-3 py-1 rounded bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 disabled:opacity-50"
+          onClick={handlePrevPage}
+          disabled={pagination.page === 1}
+        >
+          <ChevronLeft size={18} /> Prev
+        </button>
+        <span className="text-sm text-gray-600 dark:text-gray-300">
+          Page {pagination.page} of {pagination.totalPages}
+        </span>
+        <button
+          className="flex items-center gap-1 px-3 py-1 rounded bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 disabled:opacity-50"
+          onClick={handleNextPage}
+          disabled={pagination.page === pagination.totalPages}
+        >
+          Next <ChevronRight size={18} />
+        </button>
         </div>
-      )}
       {/* Confirmation Modal */}
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <DialogContent>

@@ -93,7 +93,7 @@ export default function PlanningMeetingPage() {
   // Fetch meetings only if not already in store for this auditId
   useEffect(() => {
     if (!auditId) return;
-    const meetingsForAudit = meetings.filter(m => m.auditId === auditId);
+    const meetingsForAudit = (meetings ?? []).filter(m => m.auditId === auditId);
     if (meetingsForAudit.length === 0 && accessToken) {
       fetchMeetings(auditId);
     }
@@ -101,7 +101,7 @@ export default function PlanningMeetingPage() {
 
   // Set latest meeting in local state if not already set
   useEffect(() => {
-    const meetingsForAudit = meetings.filter(m => m.auditId === auditId);
+    const meetingsForAudit = (meetings ?? []).filter(m => m.auditId === auditId);
     if (meetingsForAudit.length > 0 && !localMeetingId) {
       setLocalMeetingId(meetingsForAudit[0].id);
     }

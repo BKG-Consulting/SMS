@@ -83,6 +83,8 @@ export default function AuditManagementClient({
     // Auth
     currentUser,
     hydrated,
+    // Add refreshData to destructure
+    refreshData,
   } = useAuditManagement({
     programId: params.programId,
     auditId: params.auditId,
@@ -230,10 +232,7 @@ export default function AuditManagementClient({
                   audit={audit}
                   program={program}
                   currentUser={currentUser}
-                  onUpdate={async () => {
-                    toast.success("Team updated successfully!");
-                    // Refresh data if needed
-                  }}
+                  onUpdate={refreshData}
                   canEdit={userPermissions.canManageTeam}
                 />
               </TabsContent>
