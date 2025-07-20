@@ -520,6 +520,21 @@ export async function fetchGeneralAuditNotificationDate(auditId: string, token: 
   return res.json();
 }
 
+export async function sendGeneralAuditNotification(auditId: string, token: string) {
+  const res = await fetch(`${API_BASE_URL}/audits/${auditId}/general-notification`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || 'Failed to send general audit notification');
+  }
+  return res.json();
+}
+
 // Submit audit plan for approval
 export async function submitAuditPlanForApproval(planId: string, token: string) {
   const res = await fetch(`${API_BASE_URL}/audits/plans/${planId}/submit`, {

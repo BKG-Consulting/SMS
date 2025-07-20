@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { auditProgramService, CreateAuditData } from "@/api/auditProgramService";
+import { sendGeneralAuditNotification } from "@/api/auditService";
 import { useAuditStore } from "@/store/auditStore";
 import { toast } from "sonner";
 import { useAuthStore } from "@/store/authStore";
@@ -119,19 +120,13 @@ export function useAuditProgramActions(program: any) {
   };
 
   const handleGeneralAuditNotification = async (audit: any, onSuccess: () => void) => {
+    if (!accessToken) {
+      toast.error('Authentication required');
+      return;
+    }
     setIsNotifying(true);
     try {
-      const res = await fetch(`https://auth-mfby.onrender.com/api/audits/${audit.id}/general-notification`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${accessToken}`,
-        },
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.message || 'Failed to send notification');
-      }
+      await sendGeneralAuditNotification(audit.id, accessToken);
       toast.success('General Audit Notification sent!');
       onSuccess();
     } catch (error: any) {
