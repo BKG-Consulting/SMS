@@ -28,9 +28,13 @@ export function useInstitutionManagement({ tenantId, token }: UseInstitutionMana
     updateTenantInStore,
   } = useTenantsStore();
 
-  const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // Helper getters for arrays
+  const departments = currentInstitution?.departments ?? [];
+  const roles = currentInstitution?.roles ?? [];
+  const users = currentInstitution?.users ?? [];
 
   useEffect(() => {
     const loadData = async () => {
@@ -49,8 +53,9 @@ export function useInstitutionManagement({ tenantId, token }: UseInstitutionMana
         setCurrentInstitution({
           ...instData.details,
           departments: mappedDepartments,
+          users: instData.details.users ?? [],
+          roles: instData.details.roles ?? [],
         });
-        setUsers(instData.details.users ?? []);
         setError(null);
       } catch (err: any) {
         setError(err.message || 'Failed to load data');
@@ -69,13 +74,13 @@ export function useInstitutionManagement({ tenantId, token }: UseInstitutionMana
       setCurrentInstitution((prev) => prev ? {
         ...prev,
         departments: [
-          ...(prev.departments || []),
+          ...(prev.departments ?? []),
           {
             ...newDept.department,
             head: newDept.department.hod,
           },
         ],
-      } : null);
+      } : prev);
       toast.success('Department added successfully');
     } catch (err: any) {
       throw new Error(err.message || 'Failed to add department');
@@ -88,10 +93,8 @@ export function useInstitutionManagement({ tenantId, token }: UseInstitutionMana
       const updatedDept = await updateDepartment(id, data, token);
       setCurrentInstitution((prev) => prev ? {
         ...prev,
-        departments: (prev.departments || []).map((dept) =>
-          dept.id === id ? updatedDept : dept
-        ),
-      } : null);
+        departments: (prev.departments ?? []).map((dept) => (dept.id === id ? updatedDept : dept)),
+      } : prev);
       toast.success('Department updated successfully');
     } catch (err: any) {
       throw new Error(err.message || 'Failed to update department');
@@ -104,8 +107,8 @@ export function useInstitutionManagement({ tenantId, token }: UseInstitutionMana
       await deleteDepartment(tenantId, id, token);
       setCurrentInstitution((prev) => prev ? {
         ...prev,
-        departments: (prev.departments || []).filter((dept) => dept.id !== id),
-      } : null);
+        departments: (prev.departments ?? []).filter((dept) => dept.id !== id),
+      } : prev);
       toast.success('Department deleted successfully');
     } catch (err: any) {
       throw new Error(err.message || 'Failed to delete department');
@@ -119,8 +122,11 @@ export function useInstitutionManagement({ tenantId, token }: UseInstitutionMana
       const roleObj = newRole.role ?? newRole;
       setCurrentInstitution((prev) => prev ? {
         ...prev,
-        roles: [...(prev.roles || []), roleObj],
-      } : null);
+        roles: [
+          ...(prev.roles ?? []),
+          roleObj,
+        ],
+      } : prev);
       toast.success('Role added successfully');
     } catch (err: any) {
       throw new Error(err.message || 'Failed to add role');
@@ -133,8 +139,8 @@ export function useInstitutionManagement({ tenantId, token }: UseInstitutionMana
       const updatedRole = await updateRole(tenantId, id, data, token);
       setCurrentInstitution((prev) => prev ? {
         ...prev,
-        roles: (prev.roles || []).map((role) => (role.id === id ? updatedRole : role)),
-      } : null);
+        roles: (prev.roles ?? []).map((role) => (role.id === id ? updatedRole : role)),
+      } : prev);
       toast.success('Role updated successfully');
     } catch (err: any) {
       throw new Error(err.message || 'Failed to update role');
@@ -147,8 +153,8 @@ export function useInstitutionManagement({ tenantId, token }: UseInstitutionMana
       await deleteRole(tenantId, id, token);
       setCurrentInstitution((prev) => prev ? {
         ...prev,
-        roles: (prev.roles || []).filter((role) => role.id !== id),
-      } : null);
+        roles: (prev.roles ?? []).filter((role) => role.id !== id),
+      } : prev);
       toast.success('Role deleted successfully');
     } catch (err: any) {
       throw new Error(err.message || 'Failed to delete role');
@@ -160,7 +166,13 @@ export function useInstitutionManagement({ tenantId, token }: UseInstitutionMana
     try {
       const user = await addUser(tenantId, data, token);
       const userObj = user.user ?? user;
-      setUsers((prev) => [...prev, userObj]);
+      setCurrentInstitution((prev) => prev ? {
+        ...prev,
+        users: [
+          ...(prev.users ?? []),
+          userObj,
+        ],
+      } : prev);
       toast.success('User added successfully');
     } catch (err: any) {
       throw new Error(err.message || 'Failed to add user');
@@ -171,10 +183,11 @@ export function useInstitutionManagement({ tenantId, token }: UseInstitutionMana
     if (!tenantId || !token) throw new Error('Missing tenant ID or token');
     try {
       const response = await updateUser(tenantId, id, data, token);
-      const updatedUser = response.data || response; // Handle both response formats
-      setUsers((prev) =>
-        prev.map((user) => (user.id === id ? updatedUser : user))
-      );
+      const updatedUser = response.data || response;
+      setCurrentInstitution((prev) => prev ? {
+        ...prev,
+        users: (prev.users ?? []).map((user) => (user.id === id ? updatedUser : user)),
+      } : prev);
       toast.success('User updated successfully');
     } catch (err: any) {
       throw new Error(err.message || 'Failed to update user');
@@ -185,7 +198,10 @@ export function useInstitutionManagement({ tenantId, token }: UseInstitutionMana
     if (!tenantId || !token) throw new Error('Missing tenant ID or token');
     try {
       await deleteUser(tenantId, id, token);
-      setUsers((prev) => prev.filter((user) => user.id !== id));
+      setCurrentInstitution((prev) => prev ? {
+        ...prev,
+        users: (prev.users ?? []).filter((user) => user.id !== id),
+      } : prev);
       toast.success('User deleted successfully');
     } catch (err: any) {
       throw new Error(err.message || 'Failed to delete user');
@@ -202,10 +218,10 @@ export function useInstitutionManagement({ tenantId, token }: UseInstitutionMana
         ...dept,
         head: dept.hod,
       }));
-      setCurrentInstitution({
-        ...instData.details,
+      setCurrentInstitution((prev) => prev ? {
+        ...prev,
         departments: mappedDepartments,
-      });
+      } : prev);
       toast.success('HOD updated successfully');
     } catch (err: any) {
       toast.error(err.message || 'Failed to update HOD');
@@ -216,6 +232,8 @@ export function useInstitutionManagement({ tenantId, token }: UseInstitutionMana
   return {
     institution: currentInstitution,
     users,
+    departments,
+    roles,
     loading,
     error,
     handleAddDepartment,

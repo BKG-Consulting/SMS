@@ -28,6 +28,10 @@ export interface Institution extends BaseEntity {
     departments: number;
     campuses: number;
   };
+  // Add these lines for compatibility with institution management hooks and UI
+  departments?: Department[];
+  roles?: Role[];
+  users?: User[];
 }
 
 export type InstitutionType = 'UNIVERSITY' | 'COLLEGE' | 'SCHOOL' | 'INSTITUTE' | 'OTHER';
