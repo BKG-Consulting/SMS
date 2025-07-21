@@ -72,6 +72,24 @@ export function Notification() {
         );
       }
       
+      // Show toast for team appointment response notifications
+      if (notification.type === 'TEAM_APPOINTMENT_RESPONSE') {
+        toast.info(
+          <div>
+            <div className="font-medium">{notification.title}</div>
+            <div className="text-sm">{notification.message}</div>
+          </div>,
+          {
+            position: "top-right",
+            autoClose: 6000,
+            hideProgressBar: false,
+            closeOnClick: true,
+            pauseOnHover: true,
+            draggable: true,
+          }
+        );
+      }
+      
       // Show toast for change request notifications
       if (notification.type === 'CHANGE_REQUEST_HOD' || 
           notification.type === 'CHANGE_REQUEST' ||

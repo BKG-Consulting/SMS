@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -50,6 +50,7 @@ export default function AuditManagementClient({
   const router = useRouter();
   const [tab, setTab] = useState("details");
   const [isDeclineModalOpen, setIsDeclineModalOpen] = useState(false);
+  const prevTab = useRef(tab);
 
   // ===== CUSTOM HOOK =====
   const {
@@ -91,6 +92,14 @@ export default function AuditManagementClient({
     initialAudit,
     initialProgram,
   });
+
+  useEffect(() => {
+    // If the Teams tab is activated (either on mount or via tab change), refresh data
+    if (tab === "team" && prevTab.current !== "team") {
+      refreshData();
+    }
+    prevTab.current = tab;
+  }, [tab, refreshData]);
 
   // ===== HANDLERS =====
   const handleEdit = () => {
