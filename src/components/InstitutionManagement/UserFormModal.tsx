@@ -55,6 +55,7 @@ interface UserFormModalProps {
 
 // Helper to determine if a role is tenant-scoped (not STAFF or HOD)
 const isTenantScopedRole = (role: Role) => {
+  if (!role || typeof role.name !== 'string') return false;
   const name = role.name.trim().toUpperCase();
   return name !== 'STAFF' && name !== 'HOD';
 };

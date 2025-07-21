@@ -97,7 +97,7 @@ export const useUserActions = () => {
     }
   };
 
-  const updateUser = async (id: string, data: Partial<UserFormData>) => {
+  const updateUser = async (id: string, data: Partial<UserFormData> & { defaultRole?: { id: string; type: 'userRole' | 'userDepartmentRole' } }) => {
     set({ loading: true, error: null });
     try {
       if (!institution?.id) throw new Error('No institution context found');

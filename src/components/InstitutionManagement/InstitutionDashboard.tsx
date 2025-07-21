@@ -23,6 +23,7 @@ import { toast } from 'react-toastify';
 import { userService } from '@/api/userService';
 import { Switch } from '@/components/ui/switch';
 import { useInstitutionBaseStore } from '@/store/institutionBaseStore';
+import { LoadingSkeleton } from './LoadingSkeleton';
 
 
 interface InstitutionDashboardProps {
@@ -315,15 +316,9 @@ export function InstitutionDashboard({ tenantId, className = '' }: InstitutionDa
   ];
 
   // Loading state
+  // Show skeleton overlay if loading and no institution data yet
   if (loading && !institution) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="flex items-center space-x-2">
-          <RefreshCw className="h-6 w-6 animate-spin text-blue-500" />
-          <span className="text-gray-600">Loading institution data...</span>
-        </div>
-      </div>
-    );
+    return <LoadingSkeleton />;
   }
 
   // Error state
@@ -419,6 +414,7 @@ export function InstitutionDashboard({ tenantId, className = '' }: InstitutionDa
         <TabsContent value="users">
           <UsersTab
             onAddUser={() => openModal('user', 'create')}
+            onEditUser={(user) => openModal('user', 'edit', user)}
             active={activeTab === 'users'}
           />
         </TabsContent>

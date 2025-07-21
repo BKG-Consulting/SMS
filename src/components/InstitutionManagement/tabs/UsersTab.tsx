@@ -7,9 +7,10 @@ import { useUsers, useUserActions } from '@/store/userStore';
 interface UsersTabProps {
   onAddUser?: () => void;
   active?: boolean;
+  onEditUser?: (user: any) => void;
 }
 
-export function UsersTab({ onAddUser, active }: UsersTabProps) {
+export function UsersTab({ onAddUser, active, onEditUser }: UsersTabProps) {
   const users = useUsers();
   const { fetchUsersForTenant, setDefaultRole, updateUser, deleteUser } = useUserActions();
   const [loading, setLoading] = useState(false);
@@ -42,14 +43,10 @@ export function UsersTab({ onAddUser, active }: UsersTabProps) {
       key: 'roles',
       label: 'Role(s)',
       render: (user: any) => {
-        console.log('User row:', user);
-        console.log('defaultRole:', user.defaultRole);
-        console.log('userDepartmentRoles:', user.userDepartmentRoles);
-        console.log('userRoles:', user.userRoles);
         const defaultRoleId = user.defaultRole?.id;
         const defaultRoleType = user.defaultRole?.type;
-        const institutionRoles = Array.isArray(user.roles)
-          ? user.roles.map((r: any) => ({
+        const institutionRoles = Array.isArray(user.userRoles)
+          ? user.userRoles.map((r: any) => ({
               ...r,
               isDefault: defaultRoleId === r.id && defaultRoleType === 'userRole',
               type: 'userRole' as const
@@ -67,15 +64,13 @@ export function UsersTab({ onAddUser, active }: UsersTabProps) {
         if (allRoles.length === 0) return '\u2014';
         return (
           <div className="space-y-1">
-            {allRoles.map((role, idx) => (
-              <div key={`${role.id}-${role.type}`} className="flex items-center justify-between group">
+            {allRoles.map((role: any, idx: number) => (
+              <div key={`${role.id}-${role.type}-${role.department?.id || ''}`} className="flex items-center justify-between group">
                 <div className="flex items-center space-x-2">
                   <span className="text-sm text-gray-700">
                     {role.name}
                     {role.department && (
-                      <span className="text-gray-500 text-xs ml-1">
-                        ({role.department.name})
-                      </span>
+                      <span className="text-gray-500 text-xs ml-1">({role.department.name})</span>
                     )}
                   </span>
                   {role.isDefault && (
@@ -113,7 +108,7 @@ export function UsersTab({ onAddUser, active }: UsersTabProps) {
     {
       label: 'Edit',
       icon: undefined,
-      onClick: (user: any) => updateUser(user.id, user),
+      onClick: (user: any) => onEditUser ? onEditUser(user) : undefined,
       variant: 'outline' as const,
     },
     {
