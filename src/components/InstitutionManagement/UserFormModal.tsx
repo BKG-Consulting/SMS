@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'react-hot-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
@@ -11,6 +11,28 @@ import { Separator } from '@/components/ui/separator';
 import { X } from 'lucide-react';
 import axios from 'axios';
 import { Switch } from '@/components/ui/switch';
+
+// If '@/components/ui/radio-group' does not exist, define fallback here:
+// Remove this block if you have a real radio-group component
+import * as React from 'react';
+const RadioGroup = ({ value, onValueChange, children, className }: any) => (
+  <div role="radiogroup" className={className}>{
+    React.Children.map(children, child => {
+      if (!React.isValidElement(child)) return child;
+      const el = child as React.ReactElement<any>;
+      return React.cloneElement(el, {
+        checked: el.props.value === value,
+        onChange: () => onValueChange(el.props.value)
+      });
+    })
+  }</div>
+);
+const RadioGroupItem = ({ value, checked, onChange, children, className }: any) => (
+  <label className={className + ' flex items-center gap-2 cursor-pointer'}>
+    <input type="radio" value={value} checked={checked} onChange={onChange} className="accent-cyan-500" />
+    {children}
+  </label>
+);
 
 type UserFormFields = Omit<User, 'roles'> & {
   password?: string;
@@ -45,6 +67,7 @@ export function UserFormModal({ isOpen, onClose, onSubmit, user, departments, ro
   const [departmentRolesMap, setDepartmentRolesMap] = useState<Record<string, string>>({});
   const [tenantRoleIds, setTenantRoleIds] = useState<string[]>([]);
   const [defaultRole, setDefaultRole] = useState<{ id: string; type: 'userRole' | 'userDepartmentRole' } | null>(null);
+  const [defaultRoleError, setDefaultRoleError] = useState<string | null>(null);
   const { register, handleSubmit, formState: { errors }, reset } = useForm({
     defaultValues: user ? {
       ...user,
@@ -98,9 +121,16 @@ export function UserFormModal({ isOpen, onClose, onSubmit, user, departments, ro
   // Role options for department assignment (STAFF, HOD, etc. but not tenant-scoped roles)
   const departmentRoleOptions = roles.filter(r => !isTenantScopedRole(r));
 
+  // Memoized assignedRoles for use in render and validation
+  const assignedRoles = useMemo(() => [
+    ...tenantRoleIds.map(id => ({ id, type: 'userRole' as const })),
+    ...selectedDepartments.map(deptId => ({ id: departmentRolesMap[deptId], type: 'userDepartmentRole' as const })),
+  ].filter(r => r.id), [tenantRoleIds, selectedDepartments, departmentRolesMap]);
+
   // In the submit handler (e.g., onFormSubmit or handleSubmit)
   const onFormSubmit = async (data: any) => {
     setLoading(true);
+    setDefaultRoleError(null);
     try {
       // Build departmentRoles array as before
       const departmentRoles = selectedDepartments.map((deptId: string) => ({
@@ -109,20 +139,25 @@ export function UserFormModal({ isOpen, onClose, onSubmit, user, departments, ro
         isPrimaryDepartment: false,
         isPrimaryRole: false,
       }));
-
       // Get all department roleIds
       const departmentRoleIds = Array.isArray(departmentRoles)
         ? departmentRoles.map((dr: any) => dr.roleId)
         : [];
       // Use tenantRoleIds from state, not data.roleIds
       const filteredRoleIds = tenantRoleIds.filter((roleId: string) => !departmentRoleIds.includes(roleId));
+      // Unified default role validation
+      if (assignedRoles.length > 0 && !defaultRole) {
+        setDefaultRoleError('Please select a default role.');
+        setLoading(false);
+        return;
+      }
       // Build the payload
       const payload = {
         ...data,
         departmentRoles,
         roleIds: filteredRoleIds,
+        defaultRole: defaultRole ? { ...defaultRole } : undefined,
       };
-
       await onSubmit(payload);
       reset();
       onClose();
@@ -310,79 +345,59 @@ export function UserFormModal({ isOpen, onClose, onSubmit, user, departments, ro
             </div>
           </div>
           <Separator className="my-2" />
-          {/* Show current default role - prominent and above the Default Role section */}
-          {defaultRole && (
-            <div className="flex flex-col items-center mb-4">
-              <span className="text-gray-700 font-semibold text-base mb-1">Current Default Role</span>
-              <span className="bg-cyan-200 text-cyan-900 px-4 py-2 rounded-full text-lg font-bold shadow">
-                {defaultRole.type === 'userRole'
-                  ? (roles.find(r => r.id === defaultRole.id)?.name || ((user as any)?.userRoles?.find((ur: any) => ur.id === defaultRole.id)?.name) || 'Unknown')
-                  : (() => {
-                      const udr = (user as any)?.userDepartmentRoles?.find((udr: any) => udr.role?.id === defaultRole.id);
-                      return udr ? `${udr.role?.name ?? ''}${udr.department ? ` (${udr.department.name})` : ''}` : 'Unknown';
-                    })()
-                }
-              </span>
-            </div>
-          )}
-          {/* Default Role Selection UI */}
+          {/* Default Role Selection UI (unified for both types) */}
           <div>
             <div className="mb-2 flex items-center gap-4">
-              <Label className="text-gray-700">Default Role</Label>
+              <Label className="text-gray-700">Default Role <span className="text-red-500">*</span></Label>
+              <span className="text-gray-400 text-xs">(Choose one from assigned roles)</span>
             </div>
-            <div className="flex flex-col gap-2">
-              {/* Institution Roles (userRoles) */}
-              {user?.userRoles && user.userRoles.length > 0 && (
-                <div>
-                  <div className="font-medium text-gray-800 mb-1">Institution Roles</div>
-                  {user.userRoles.filter(Boolean).map((ur: any) => (
-                    ur?.role && (
-                      <label key={ur.role.id} className="flex items-center gap-2 cursor-pointer">
-                        <Switch
-                          checked={defaultRole?.id === ur.role.id && defaultRole?.type === 'userRole'}
-                          onCheckedChange={checked => {
-                            if (checked) handleSetDefaultRole(ur.role.id, 'userRole');
-                          }}
-                          disabled={defaultRole?.id === ur.role.id && defaultRole?.type === 'userRole'}
-                          className="accent-cyan-500"
-                        />
-                        <span className="text-gray-800">{ur.role.name}</span>
-                        {defaultRole?.id === ur.role.id && defaultRole?.type === 'userRole' && (
-                          <span className="ml-2 text-xs text-cyan-600 font-semibold">(Default)</span>
-                        )}
-                      </label>
-                    )
-                  ))}
-                </div>
+            <RadioGroup
+              value={defaultRole ? `${defaultRole.type}:${defaultRole.id}` : ''}
+              onValueChange={(val: string) => {
+                if (!val) return setDefaultRole(null);
+                const [type, id] = val.split(':');
+                if (type === 'userRole') {
+                  setDefaultRole({ id, type: 'userRole' });
+                } else {
+                  setDefaultRole({ id, type: 'userDepartmentRole' });
+                }
+                setDefaultRoleError(null);
+              }}
+              className="flex flex-col gap-2"
+            >
+              {/* Institution roles */}
+              {roles.filter(r => tenantRoleIds.includes(r.id)).map(role => (
+                <RadioGroupItem
+                  key={`userRole:${role.id}`}
+                  value={`userRole:${role.id}`}
+                  className="flex items-center gap-2"
+                >
+                  <span className="font-medium text-gray-800">{role.name}</span>
+                  <span className="ml-2 text-xs text-cyan-600">Institution Role</span>
+                </RadioGroupItem>
+              ))}
+              {/* Department roles */}
+              {selectedDepartments.map(deptId => {
+                const dept = departments.find(d => d.id === deptId);
+                const role = roles.find(r => r.id === departmentRolesMap[deptId]);
+                if (!dept || !role) return null;
+                return (
+                  <RadioGroupItem
+                    key={`userDepartmentRole:${role.id}:${dept.id}`}
+                    value={`userDepartmentRole:${role.id}:${dept.id}`}
+                    className="flex items-center gap-2"
+                  >
+                    <span className="font-medium text-gray-800">{role.name}</span>
+                    <span className="ml-2 text-xs text-cyan-600">Department Role</span>
+                    <span className="ml-2 text-xs text-gray-500">({dept.name})</span>
+                  </RadioGroupItem>
+                );
+              })}
+              {assignedRoles.length === 0 && (
+                <div className="text-gray-500 text-sm">Assign at least one role to set a default.</div>
               )}
-              {/* Department Roles (userDepartmentRoles) */}
-              {user?.userDepartmentRoles && user.userDepartmentRoles.length > 0 && (
-                <div>
-                  <div className="font-medium text-gray-800 mb-1 mt-2">Department Roles</div>
-                  {user.userDepartmentRoles.filter(Boolean).map((udr: any) => (
-                    udr?.role && (
-                      <label key={udr.id} className="flex items-center gap-2 cursor-pointer">
-                        <Switch
-                          checked={defaultRole?.id === udr.role.id && defaultRole?.type === 'userDepartmentRole'}
-                          onCheckedChange={checked => {
-                            if (checked) handleSetDefaultRole(udr.role.id, 'userDepartmentRole');
-                          }}
-                          disabled={defaultRole?.id === udr.role.id && defaultRole?.type === 'userDepartmentRole'}
-                          className="accent-cyan-500"
-                        />
-                        <span className="text-gray-800">{udr.role.name} {udr.department ? `(${udr.department.name})` : ''}</span>
-                        {defaultRole?.id === udr.role.id && defaultRole?.type === 'userDepartmentRole' && (
-                          <span className="ml-2 text-xs text-cyan-600 font-semibold">(Default)</span>
-                        )}
-                      </label>
-                    )
-                  ))}
-                </div>
-              )}
-              {(!user?.userRoles?.length && !user?.userDepartmentRoles?.length) && (
-                <div className="text-gray-500 text-sm">No roles assigned yet.</div>
-              )}
-            </div>
+            </RadioGroup>
+            {defaultRoleError && <div className="text-red-500 text-xs mt-1">{defaultRoleError}</div>}
           </div>
           <Separator className="my-2" />
           <div className="bg-gray-50 rounded-lg p-4 mt-2">
@@ -394,6 +409,10 @@ export function UserFormModal({ isOpen, onClose, onSubmit, user, departments, ro
                 return dept && role && role.name ? `${dept.name} (${role.name})` : null;
               }).filter(Boolean).join(', ') || 'None'}</div>
               <div><b>Tenant Roles:</b> {tenantRoleIds.map(id => roles.find(r => r.id === id)?.name).filter(Boolean).join(', ') || 'None'}</div>
+              <div><b>Default Role:</b> {defaultRole ? (defaultRole.type === 'userRole' ? (roles.find(r => r.id === defaultRole.id)?.name || ((user as any)?.userRoles?.find((ur: any) => ur.id === defaultRole.id)?.name) || 'Unknown') : (() => {
+                const udr = (user as any)?.userDepartmentRoles?.find((udr: any) => udr.role?.id === defaultRole.id);
+                return udr ? `${udr.role?.name ?? ''}${udr.department ? ` (${udr.department.name})` : ''}` : 'Unknown';
+              })()) : 'None'}</div>
             </div>
           </div>
           <DialogFooter className="mt-6 flex flex-col gap-2">

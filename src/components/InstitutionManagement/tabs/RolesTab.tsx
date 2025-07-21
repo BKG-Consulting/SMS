@@ -1,35 +1,30 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useCallback } from 'react';
 import { DataTable } from '../DataTable';
-import { Role } from '@/types/institution';
 import { Plus, Lock } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { useRoles, useRoleActions } from '@/store/roleStore';
 
 interface RolesTabProps {
-  roles: Role[];
-  columns: any[];
-  actions: any[];
-  onRefresh: () => void;
   onAddRole?: () => void;
-  loading: boolean;
-  error: string | null;
   active: boolean;
 }
 
-export function RolesTab({ 
-  roles, 
-  columns, 
-  actions, 
-  onRefresh, 
-  onAddRole,
-  loading, 
-  error,
-  active
-}: RolesTabProps) {
+export function RolesTab({ onAddRole, active }: RolesTabProps) {
+  const roles = useRoles();
+  const { fetchAllRoles, createRole, updateRole, deleteRole } = useRoleActions();
+  const [loading, setLoading] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+
+  // Fetch roles on mount or when tab becomes active
   useEffect(() => {
     if (active) {
-      onRefresh();
+      setLoading(true);
+      setError(null);
+      fetchAllRoles()
+        .catch((err) => setError(err.message || 'Failed to fetch roles'))
+        .finally(() => setLoading(false));
     }
-  }, [active, onRefresh]);
+  }, [active]);
 
   // Modern empty/loading/error states
   if (loading) {
@@ -57,39 +52,75 @@ export function RolesTab({
     );
   }
 
-  // Enhance columns for badges/icons
-  const enhancedColumns = columns.map(col => {
-    if (col.key === 'isDefault') {
-      return {
-        ...col,
-        render: (role: any) => role.isDefault ? <Badge className="bg-cyan-100 text-cyan-700">Default</Badge> : null,
-      };
-    }
-    if (col.key === 'isRemovable') {
-      return {
-        ...col,
-        render: (role: any) =>
-          role.isRemovable
-            ? null
-            : (
-              <span title="System role (not removable)">
-                <Lock className="h-4 w-4 text-gray-400" />
-              </span>
-            ),
-      };
-    }
-    return col;
-  });
+  // Columns definition (move to a shared config if needed)
+  const columns = [
+    { key: 'name', label: 'Name', sortable: true },
+    { key: 'description', label: 'Description' },
+    {
+      key: 'isSystemRole',
+      label: 'Type',
+      render: (role: any) => role.isSystemRole ? 'System' : 'Custom',
+    },
+    {
+      key: 'isActive',
+      label: 'Status',
+      render: (role: any) => role.isActive ? 'Active' : 'Inactive',
+    },
+    {
+      key: 'loginDestination',
+      label: 'Login Destination',
+      render: (role: any) => role.loginDestination || '-',
+    },
+    {
+      key: 'defaultContext',
+      label: 'Default Context',
+      render: (role: any) => role.defaultContext || '-',
+    },
+    {
+      key: 'isDefault',
+      label: 'Default',
+      render: (role: any) => role.isDefault ? <Badge className="bg-cyan-100 text-cyan-700">Default</Badge> : null,
+    },
+    {
+      key: 'isRemovable',
+      label: 'Removable',
+      render: (role: any) =>
+        role.isRemovable
+          ? null
+          : (
+            <span title="System role (not removable)">
+              <Lock className="h-4 w-4 text-gray-400" />
+            </span>
+          ),
+    },
+  ];
+
+  // Actions for DataTable (edit/delete)
+  const actions = [
+    {
+      label: 'Edit',
+      icon: undefined,
+      onClick: (role: any) => updateRole(role.id, role),
+      variant: 'outline' as const,
+      disabled: (role: any) => role.isRemovable === false,
+    },
+    {
+      label: 'Delete',
+      icon: undefined,
+      onClick: (role: any) => deleteRole(role.id),
+      variant: 'destructive' as const,
+      disabled: (role: any) => role.isRemovable === false,
+    },
+  ];
 
   return (
     <div className="relative">
       <div className="bg-white/80 rounded-xl shadow-lg p-4">
         <DataTable
           data={roles}
-          columns={enhancedColumns}
+          columns={columns}
           title="Roles"
           actions={actions}
-          onRefresh={onRefresh}
           loading={loading}
           error={error}
         />
@@ -104,7 +135,6 @@ export function RolesTab({
           <span className="hidden md:inline">Add Role</span>
         </button>
       )}
-      {/* Pagination controls can be added here if needed */}
     </div>
   );
 } 

@@ -404,39 +404,21 @@ export function InstitutionDashboard({ tenantId, className = '' }: InstitutionDa
 
         <TabsContent value="departments">
           <DepartmentsTab
-            departments={departments}
-            columns={departmentColumns}
-            actions={departmentActions}
-            onRefresh={refreshData}
             onAddDepartment={() => openModal('department', 'create')}
-            loading={loading}
-            error={error}
             active={activeTab === 'departments'}
           />
         </TabsContent>
 
         <TabsContent value="roles">
           <RolesTab
-            roles={roles}
-            columns={roleColumns}
-            actions={roleActions}
-            onRefresh={refreshData}
             onAddRole={() => openModal('role', 'create')}
-            loading={loading}
-            error={error}
             active={activeTab === 'roles'}
           />
         </TabsContent>
 
         <TabsContent value="users">
           <UsersTab
-            users={users}
-            columns={userColumns}
-            actions={userActions}
-            onRefresh={refreshData}
             onAddUser={() => openModal('user', 'create')}
-            loading={loading}
-            error={error}
             active={activeTab === 'users'}
           />
         </TabsContent>

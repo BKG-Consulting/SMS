@@ -8,6 +8,25 @@ import { toast } from 'react-hot-toast';
 export const useRoleActions = () => {
   const set = useInstitutionBaseStore.setState;
 
+  // Fetch all roles from the backend and update the store
+  const fetchAllRoles = async () => {
+    set({ loading: true, error: null });
+    try {
+      const response = await api.get('/roles/roles');
+      // Assume response.data is an array of roles
+      const roles = Array.isArray(response.data) ? response.data : response.data.roles || [];
+      set((state) => ({
+        roles: roles.map(transformRoleData),
+        loading: false,
+        error: null,
+      }));
+    } catch (error: any) {
+      const errorMessage = handleApiError(error, 'Failed to fetch roles');
+      set({ error: errorMessage, loading: false });
+      throw new Error(errorMessage);
+    }
+  };
+
   const createRole = async (data: RoleFormData) => {
     set({ loading: true, error: null });
     try {
@@ -72,7 +91,7 @@ export const useRoleActions = () => {
     }
   };
 
-  return { createRole, updateRole, deleteRole };
+  return { fetchAllRoles, createRole, updateRole, deleteRole };
 };
 
 // Role selectors

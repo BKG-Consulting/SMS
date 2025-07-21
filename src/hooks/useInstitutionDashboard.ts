@@ -71,13 +71,6 @@ export function useInstitutionDashboard({ tenantId }: UseInstitutionDashboardPro
     });
   }, [users]);
 
-  // Load data on mount
-  useEffect(() => {
-    if (tenantId) {
-      fetchInstitutionDetails(tenantId);
-    }
-  }, [tenantId, fetchInstitutionDetails]);
-
   // Modal handlers
   const openModal = (type: 'department' | 'role' | 'user', mode: 'create' | 'edit', data?: any) => {
     setModalState({ isOpen: true, type, mode, data });

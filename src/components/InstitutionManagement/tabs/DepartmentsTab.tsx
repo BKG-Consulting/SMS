@@ -1,29 +1,89 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { DataTable } from '../DataTable';
-import { Department } from '@/types/institution';
 import { Plus } from 'lucide-react';
+import { useDepartments, useDepartmentActions } from '@/store/departmentStore';
 
 interface DepartmentsTabProps {
-  departments: Department[];
-  columns: any[];
-  actions: any[];
-  onRefresh: () => void;
   onAddDepartment?: () => void;
-  loading: boolean;
-  error: string | null;
   active?: boolean;
 }
 
-export function DepartmentsTab({ 
-  departments, 
-  columns, 
-  actions, 
-  onRefresh, 
-  onAddDepartment,
-  loading, 
-  error,
-  active
-}: DepartmentsTabProps) {
+export function DepartmentsTab({ onAddDepartment, active }: DepartmentsTabProps) {
+  const departments = useDepartments();
+  const { fetchDepartments, updateDepartment, deleteDepartment } = useDepartmentActions();
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (active) {
+      setLoading(true);
+      setError(null);
+      fetchDepartments()
+        .catch((err) => setError(err.message || 'Failed to fetch departments'))
+        .finally(() => setLoading(false));
+    }
+  }, [active]);
+
+  // Columns definition
+  const columns = [
+    { key: 'name', label: 'Name', sortable: true },
+    { key: 'code', label: 'Code', sortable: true },
+    {
+      key: 'hod',
+      label: 'Head of Department',
+      render: (dept: any) =>
+        dept.hod ? `${dept.hod.firstName} ${dept.hod.lastName}` : 'Not assigned',
+    },
+    {
+      key: 'isActive',
+      label: 'Status',
+      render: (dept: any) =>
+        dept.isActive ? 'Active' : 'Inactive',
+    },
+  ];
+
+  // Actions for DataTable
+  const actions = [
+    {
+      label: 'Edit',
+      icon: undefined,
+      onClick: (dept: any) => updateDepartment(dept.id, dept),
+      variant: 'outline' as const,
+    },
+    {
+      label: 'Delete',
+      icon: undefined,
+      onClick: (dept: any) => deleteDepartment(dept.id),
+      variant: 'destructive' as const,
+      disabled: (dept: any) => false,
+    },
+  ];
+
+  if (loading) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[300px] bg-white/80 rounded-xl shadow-lg">
+        <span className="animate-spin text-cyan-500 mb-2"><Plus className="h-8 w-8" /></span>
+        <span className="text-gray-500">Loading departments...</span>
+      </div>
+    );
+  }
+  if (error) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[300px] bg-white/80 rounded-xl shadow-lg">
+        <span className="text-red-500 mb-2"><Plus className="h-8 w-8" /></span>
+        <span className="text-gray-500">{error}</span>
+      </div>
+    );
+  }
+  if (!departments || departments.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[300px] bg-white/80 rounded-xl shadow-lg">
+        <span className="text-cyan-500 mb-2"><Plus className="h-8 w-8" /></span>
+        <span className="text-gray-500">No departments found. Click 'Add Department' to create one.</span>
+      </div>
+    );
+  }
+
   return (
     <div className="relative">
       <DataTable
@@ -31,7 +91,6 @@ export function DepartmentsTab({
         columns={columns}
         title="Departments"
         actions={actions}
-        onRefresh={onRefresh}
         loading={loading}
         error={error}
       />

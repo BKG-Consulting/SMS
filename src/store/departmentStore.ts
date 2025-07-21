@@ -3,11 +3,30 @@ import { transformDepartmentData, handleApiError } from '@/utils/institutionUtil
 import { DepartmentFormData } from '@/types/institution';
 import { api } from '@/api/authService';
 import { toast } from 'react-hot-toast';
+import { departmentService } from '@/api/departmentService';
 
 // Department CRUD actions
 export const useDepartmentActions = () => {
   const institution = useInstitutionBaseStore((state) => state.institution);
   const set = useInstitutionBaseStore.setState;
+
+  // Fetch all departments for the current tenant
+  const fetchDepartments = async () => {
+    set({ loading: true, error: null });
+    try {
+      const response = await departmentService.getDepartments();
+      const departments = Array.isArray(response.departments) ? response.departments : [];
+      set((state) => ({
+        departments: departments.map(transformDepartmentData),
+        loading: false,
+        error: null,
+      }));
+    } catch (error: any) {
+      const errorMessage = handleApiError(error, 'Failed to fetch departments');
+      set({ error: errorMessage, loading: false });
+      throw new Error(errorMessage);
+    }
+  };
 
   const createDepartment = async (data: DepartmentFormData) => {
     const state = useInstitutionBaseStore.getState();
@@ -120,7 +139,7 @@ export const useDepartmentActions = () => {
     }
   };
 
-  return { createDepartment, updateDepartment, deleteDepartment };
+  return { fetchDepartments, createDepartment, updateDepartment, deleteDepartment };
 };
 
 // Department selectors
