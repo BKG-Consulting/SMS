@@ -73,17 +73,6 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  useEffect(() => {
-    console.log('[AuthContext] accessToken:', accessToken, 'loading:', loading);
-    // Skip auth check on auth-related pages
-    const authPages = ["/sign-in", "/login", "/signup"];
-    if (!authPages.includes(window.location.pathname)) {
-      checkUserLoggedIn();
-    } else {
-      setLoading(false);
-    }
-  }, [accessToken, loading]);
-
   const login = async (email, password) => {
     try {
       console.log('Login attempt for:', email);
@@ -113,7 +102,7 @@ export const AuthProvider = ({ children }) => {
       setAccessToken(token);
       setAuthUser(userObj);
       setCookie("accessToken", token, { httpOnly: false, secure: true, sameSite: "strict" });
-      setUser(userObj);
+      setUser(userObj); // <-- Set user context directly from login response
       if (sessionInfo) {
         console.log('Session info:', sessionInfo);
         if (sessionInfo.currentSessions >= sessionInfo.maxSessions) {
@@ -177,6 +166,22 @@ export const AuthProvider = ({ children }) => {
     setShowOtpModal(false);
     setOtpEmail("");
   };
+
+  // On mount or token change, only fetch /me if we have a token but no user context
+  useEffect(() => {
+    console.log('[AuthContext] accessToken:', accessToken, 'loading:', loading);
+    // Skip auth check on auth-related pages
+    const authPages = ["/sign-in", "/login", "/signup"];
+    if (!authPages.includes(window.location.pathname)) {
+      if (accessToken && !user) {
+        checkUserLoggedIn(); // Only fetch /me if we have a token but no user context
+      } else {
+        setLoading(false);
+      }
+    } else {
+      setLoading(false);
+    }
+  }, [accessToken, loading]);
 
   return (
     <AuthContext.Provider value={{ 

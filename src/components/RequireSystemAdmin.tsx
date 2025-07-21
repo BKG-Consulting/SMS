@@ -3,6 +3,7 @@ import { useAuth } from "@/context/auth-context";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { getDashboardRoute } from "@/utils/institutionUtils";
+import { SidebarSkeleton } from '@/components/Layouts/sidebar/SidebarSkeleton';
 
 function hasSystemAdminRole(user: any) {
   if (!user) return false;
@@ -16,17 +17,19 @@ function hasSystemAdminRole(user: any) {
 }
 
 export function RequireSystemAdmin({ children }: { children: React.ReactNode }) {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const router = useRouter();
 
   const isSystemAdmin = hasSystemAdminRole(user);
 
   useEffect(() => {
-    if (!isSystemAdmin) {
+    // Only redirect if not loading and user is present
+    if (!loading && user && !isSystemAdmin) {
       router.replace(getDashboardRoute(user));
     }
-  }, [isSystemAdmin, user, router]);
+  }, [isSystemAdmin, user, loading, router]);
 
+  if (loading || !user) return <SidebarSkeleton />;
   if (!isSystemAdmin) return null;
 
   return <>{children}</>;
