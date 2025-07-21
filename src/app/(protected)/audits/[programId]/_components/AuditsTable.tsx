@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import React, { useMemo } from "react";
 import { convertRawAudit, RawAudit } from '@/api/auditProgramService';
+import { useRouter } from "next/navigation";
 
 interface AuditsTableProps {
   audits: any[];
@@ -19,6 +20,7 @@ interface AuditsTableProps {
   notifyAuditId: string | null;
   setNotifyAuditId: (id: string | null) => void;
   isNotifying: boolean;
+  user?: any;
 }
 
 export const AuditsTable: React.FC<AuditsTableProps> = ({
@@ -33,6 +35,7 @@ export const AuditsTable: React.FC<AuditsTableProps> = ({
   notifyAuditId,
   setNotifyAuditId,
   isNotifying,
+  user,
 }) => {
   // Memoized validation and permissions
   const {
@@ -103,6 +106,8 @@ export const AuditsTable: React.FC<AuditsTableProps> = ({
     );
   }
 
+  const router = useRouter();
+
   return (
     <Card className="border border-slate-200/60 shadow-sm bg-white/80 dark:bg-slate-800/80 backdrop-blur-sm rounded-xl">
       <CardHeader>
@@ -142,6 +147,18 @@ export const AuditsTable: React.FC<AuditsTableProps> = ({
           <div className="space-y-4">
             {validatedAudits.map((audit: any) => {
               const validation = validateAudit(audit);
+              // Check if current user is team leader for this audit
+              const isTeamLeader = audit.teamMembers?.some(
+                (tm: any) => tm.userId === user?.id && tm.role === 'TEAM_LEADER'
+              );
+              // Debug logs
+              console.log('[Audit Row]', {
+                auditId: audit.id,
+                auditNo: audit.auditNo,
+                teamMembers: audit.teamMembers,
+                currentUser: user,
+                isTeamLeader
+              });
               return (
                 <div
                   key={audit.id}
@@ -217,6 +234,27 @@ export const AuditsTable: React.FC<AuditsTableProps> = ({
                               </button>
                             </TooltipTrigger>
                             <TooltipContent>General Audit Notification</TooltipContent>
+                          </Tooltip>
+                        </TooltipProvider>
+                      )}
+                      {/* Planning Meeting Icon for Team Leader */}
+                      {isTeamLeader && (
+                        <TooltipProvider>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <button
+                                type="button"
+                                className="ml-2 text-[#EF8201] hover:text-[#d97706] focus:outline-none transition-colors"
+                                onClick={e => {
+                                  e.stopPropagation();
+                                  router.push(`/audits/${program.id}/${audit.id}/planning-meeting`);
+                                }}
+                                aria-label="Planning Meeting"
+                              >
+                                <Calendar className="h-5 w-5" />
+                              </button>
+                            </TooltipTrigger>
+                            <TooltipContent>Start Planning Meeting</TooltipContent>
                           </Tooltip>
                         </TooltipProvider>
                       )}

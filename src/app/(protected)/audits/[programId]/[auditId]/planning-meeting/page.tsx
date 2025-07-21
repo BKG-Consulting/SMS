@@ -79,7 +79,14 @@ export default function PlanningMeetingPage() {
     fetchAgendas,
   } = useAuditPlanningMeeting(accessToken ?? '');
 
-  // Fetch program and audit context only if not in store
+  // Determine if a meetingId is present in the query params
+  const meetingId = searchParams.get('meetingId');
+
+  // If meetingId is present, load and edit as before
+  // If not, use local state only and only create meeting on save/close
+
+  // Remove all useEffect logic that pre-fetches or pre-creates meetings for the audit
+  // Only fetch audit and program context
   useEffect(() => {
     if (!programId || !auditId) return;
     if (!program || program.id !== programId) {
@@ -90,46 +97,27 @@ export default function PlanningMeetingPage() {
     }
   }, [programId, auditId, program, audit, setProgram, setAudit]);
 
-  // Fetch meetings only if not already in store for this auditId
+  // If meetingId is present, fetch meeting as before
   useEffect(() => {
-    if (!auditId) return;
-    const meetingsForAudit = (meetings ?? []).filter(m => m.auditId === auditId);
-    if (meetingsForAudit.length === 0 && accessToken) {
-      fetchMeetings(auditId);
+    if (meetingId && accessToken) {
+      fetchMeeting(meetingId);
     }
-  }, [auditId, meetings, fetchMeetings, accessToken]);
+  }, [meetingId, fetchMeeting, accessToken]);
 
-  // Set latest meeting in local state if not already set
+  // Sync local state with fetched meeting/attendance if meetingId is present
   useEffect(() => {
-    const meetingsForAudit = (meetings ?? []).filter(m => m.auditId === auditId);
-    if (meetingsForAudit.length > 0 && !localMeetingId) {
-      setLocalMeetingId(meetingsForAudit[0].id);
-    }
-  }, [meetings, auditId, localMeetingId]);
-
-  // Fetch meeting details only if not already loaded
+    if (meetingId && meeting) setLocalNotes(meeting.notes || "");
+  }, [meetingId, meeting]);
   useEffect(() => {
-    if (localMeetingId && (!meeting || meeting.id !== localMeetingId)) {
-      fetchMeeting(localMeetingId);
-    }
-  }, [localMeetingId, meeting, fetchMeeting]);
-
-  // Sync local state with fetched meeting/attendance
-  useEffect(() => {
-    if (meeting) setLocalNotes(meeting.notes || "");
-  }, [meeting]);
-  useEffect(() => {
-    if (attendances.length > 0) {
+    if (meetingId && attendances.length > 0) {
       const map: Record<string, boolean> = {};
       attendances.forEach(a => { map[a.userId] = a.present; });
       setLocalAttendance(map);
     }
-  }, [attendances]);
-
-  // Sync local agendas with fetched agendas
+  }, [meetingId, attendances]);
   useEffect(() => {
-    setLocalAgendas(agendas.map((a: any) => ({ ...a })));
-  }, [agendas]);
+    if (meetingId) setLocalAgendas(agendas.map((a: any) => ({ ...a })));
+  }, [meetingId, agendas]);
 
   // Only team leader can edit
   const isTeamLeader = useMemo(() => {
@@ -184,9 +172,30 @@ export default function PlanningMeetingPage() {
 
   // Save handler for all meeting data
   const handleSaveAll = async () => {
-    if (!meeting || typeof meeting.id !== 'string') return;
     setSaving(true);
     try {
+      if (!meetingId) {
+        // Create meeting on backend with allowed properties only
+        const scheduledAtLocal = new Date().toISOString().slice(0, 16);
+        const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Nairobi';
+        const createdMeeting = await createMeeting(auditId, {
+          scheduledAtLocal,
+          timeZone,
+          notes: localNotes
+        });
+        // After creation, add agendas and attendance
+        await Promise.all(localAgendas.map((a: any, idx: number) =>
+          addAgendaItem(createdMeeting.id, { agendaText: a.agendaText, order: idx + 1 })
+        ));
+        await Promise.all(Object.entries(localAttendance).map(([userId, present]) =>
+          addOrUpdateAttendance(createdMeeting.id, { userId, present })
+        ));
+        toast.success('Meeting created successfully!');
+        // Redirect to same page with meetingId in URL
+        router.replace(`/audits/${programId}/${auditId}/planning-meeting?meetingId=${createdMeeting.id}`);
+        return;
+      }
+      // If meetingId exists, update as before
       // Save attendance
       await Promise.all(
         audit?.teamMembers?.map((member: any) => {
@@ -201,12 +210,11 @@ export default function PlanningMeetingPage() {
       const localAgendaIds = localAgendas.map((a: any) => a.id);
       // Add or update agendas
       await Promise.all(
-        localAgendas.map(async (agenda: any) => {
+        localAgendas.map(async (agenda: any, idx: number) => {
           if (agenda.isLocal) {
-            await addAgendaItem(meeting.id, { agendaText: agenda.agendaText, order: agenda.order });
+            await addAgendaItem(meeting.id, { agendaText: agenda.agendaText, order: agenda.order || idx + 1 });
           } else {
             // Optionally update existing agenda if text/order changed
-            // (Assume backend supports updateAgendaItem)
           }
         })
       );
@@ -216,15 +224,15 @@ export default function PlanningMeetingPage() {
           (id: string) => deleteAgendaItem(id, meeting.id)
         )
       );
-      toast.success("Meeting details saved");
+      toast.success('Meeting details saved');
     } catch (e: any) {
-      toast.error(e.message || "Failed to save meeting details");
+      toast.error(e.message || 'Failed to save meeting details');
     } finally {
       setSaving(false);
     }
   };
 
-  const BACKEND_BASE_URL = 'https://auth-mfby.onrender.com'; // Production backend URL
+  const BACKEND_BASE_URL = 'https://dualdauth.onrender.com'; // Production backend URL
   // Close meeting handler (now with backend call and redirect)
   const handleCloseMeeting = async () => {
     setClosing(true);

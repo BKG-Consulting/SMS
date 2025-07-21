@@ -100,42 +100,6 @@ export default function QuickActions({
       </CardHeader>
       <CardContent>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Schedule Planning Meeting */}
-          <div className="space-y-4">
-            <div className="flex items-center gap-2">
-              <Calendar className="h-5 w-5 text-blue-600" />
-              <h3 className="font-semibold text-base">Schedule Planning Meeting</h3>
-            </div>
-            <div className="space-y-2">
-              {teamLeaderAssignments.slice(0, 3).map((assignment) => (
-                <Button
-                  key={`schedule-${assignment.id}`}
-                  variant="outline"
-                  size="sm"
-                  className="w-full justify-start h-10"
-                  onClick={() => handleScheduleMeeting(assignment)}
-                  disabled={loadingAuditId === assignment.auditId}
-                >
-                  <Plus className="h-4 w-4 mr-2" />
-                  <div className="text-left">
-                    <div className="font-medium">{assignment.auditNo}</div>
-                    <div className="text-xs text-gray-500">
-                      {assignment.type.replace(/_/g, ' ')}
-                    </div>
-                  </div>
-                  {loadingAuditId === assignment.auditId && (
-                    <span className="ml-2 animate-spin"><Clock className="h-4 w-4" /></span>
-                  )}
-                </Button>
-              ))}
-              {teamLeaderAssignments.length > 3 && (
-                <p className="text-xs text-gray-500 text-center">
-                  +{teamLeaderAssignments.length - 3} more audit{teamLeaderAssignments.length - 3 !== 1 ? 's' : ''}
-                </p>
-              )}
-            </div>
-          </div>
-
           {/* Start Opening Meeting */}
           <div className="space-y-4">
             <div className="flex items-center gap-2">

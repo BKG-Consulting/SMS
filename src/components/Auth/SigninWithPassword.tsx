@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Eye, EyeOff, Lock, Mail } from "lucide-react";
+import { useTenant } from '@/context/tenant-context';
 
 function Spinner() {
   return (
@@ -32,9 +33,10 @@ export default function SigninWithPassword() {
   const [rateLimitSeconds, setRateLimitSeconds] = useState(0);
   const [showPassword, setShowPassword] = useState(false);
   const { login, loading: authLoading } = useAuth();
+  const { branding, loading } = useTenant();
 
   // Wait for the AuthProvider to finish its initial check
-  if (authLoading) {
+  if (authLoading || loading) {
     return <Spinner />;
   }
 
@@ -118,8 +120,22 @@ export default function SigninWithPassword() {
   return (
     <>
       <div className="flex flex-col items-center mb-6">
-      
-        <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-1">Welcome back</h2>
+        {branding?.logoUrl && branding.logoUrl !== '/images/default-logo.png' ? (
+          <img
+            src={branding.logoUrl}
+            alt={branding.name}
+            width={48}
+            height={48}
+            className="mb-2 object-contain"
+          />
+        ) : (
+          <div className="mb-2 h-12 w-12 rounded-full bg-gray-200 flex items-center justify-center">
+            {/* fallback icon */}
+          </div>
+        )}
+        <h2 className="text-2xl font-bold mb-1" style={{ color: branding?.primaryColor }}>
+          {branding?.name || 'Welcome back'}
+        </h2>
         <p className="text-gray-500 dark:text-gray-400 text-sm">Sign in to your account</p>
       </div>
       <motion.form
@@ -210,7 +226,7 @@ export default function SigninWithPassword() {
         )}
         <Button
           type="submit"
-          style={{ backgroundColor: "#00a79d" }}
+          style={{ backgroundColor: branding?.primaryColor }}
           className="w-full flex justify-center items-center gap-2 text-white hover:brightness-110"
           variant="ghost"
           disabled={isSubmitting}

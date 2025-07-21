@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
-import { Eye, Target, ClipboardList } from "lucide-react";
+import { Eye, Target, ClipboardList, Calendar } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAuditStore } from "@/store/auditStore";
 import QuickScheduleMeeting from "./QuickScheduleMeeting";
@@ -147,15 +147,16 @@ export default function AuditAssignmentsTable({
                     >
                       <ClipboardList className="h-4 w-4" />
                     </Button>
-                    {/* New Findings action */}
-                    {/* Removed: Findings button, as findings are handled elsewhere */}
-                    {/* Quick Schedule Meeting for Team Leaders */}
-                    {assignment.role === 'TEAM_LEADER' && accessToken && (
-                      <QuickScheduleMeeting
-                        auditAssignment={assignment}
-                        accessToken={accessToken}
-                        onMeetingCreated={handleMeetingCreated}
-                      />
+                    {/* Planning Meeting for Team Leaders */}
+                    {assignment.role === 'TEAM_LEADER' && (
+                      <Button
+                        variant="default"
+                        size="sm"
+                        onClick={() => router.push(`/audits/${assignment.programId}/${assignment.auditId}/planning-meeting`)}
+                        title="Planning Meeting"
+                      >
+                        <Calendar className="h-4 w-4" />
+                      </Button>
                     )}
                   </div>
                 </TableCell>

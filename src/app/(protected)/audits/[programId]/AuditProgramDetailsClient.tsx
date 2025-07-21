@@ -43,6 +43,7 @@ import ProgramHistoryModal from "./_components/ProgramHistoryModal";
 import { ApproveProgramDialog } from "./_components/ApproveProgramDialog";
 import { DeclineProgramDialog } from "./_components/DeclineProgramDialog";
 import { AuditDetailsModal } from "./_components/AuditDetailsModal";
+import { useAuth } from '@/context/auth-context';
 
 interface AuditProgramDetailsClientProps {
   program: any;
@@ -76,7 +77,7 @@ function ensureArray<T>(arr: T[] | undefined): T[] {
 
 export default function AuditProgramDetailsClient({ program }: AuditProgramDetailsClientProps) {
   const router = useRouter();
-  const { user } = useAuthStore();
+  const { user } = useAuth();
 
   const [isAddAuditModalOpen, setIsAddAuditModalOpen] = useState(false);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
@@ -195,6 +196,7 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
             notifyAuditId={notifyAuditId}
             setNotifyAuditId={setNotifyAuditId}
             isNotifying={isNotifying}
+            user={user}
           />
         </div>
         {/* Sidebar */}
