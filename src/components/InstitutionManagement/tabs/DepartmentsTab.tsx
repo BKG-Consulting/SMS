@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { DataTable } from '../DataTable';
 import { Plus } from 'lucide-react';
-import { useDepartments, useDepartmentActions } from '@/store/departmentStore';
+import { departmentService } from '@/api/departmentService';
 
 interface DepartmentsTabProps {
   onAddDepartment?: () => void;
@@ -10,8 +10,7 @@ interface DepartmentsTabProps {
 }
 
 export function DepartmentsTab({ onAddDepartment, active, branding }: DepartmentsTabProps) {
-  const departments = useDepartments();
-  const { fetchDepartments, updateDepartment, deleteDepartment } = useDepartmentActions();
+  const [departments, setDepartments] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hasFetched, setHasFetched] = useState(false);
@@ -20,14 +19,14 @@ export function DepartmentsTab({ onAddDepartment, active, branding }: Department
     if (active && !hasFetched) {
       setLoading(true);
       setError(null);
-      fetchDepartments()
-        .catch((err) => setError(err.message || 'Failed to fetch departments'))
+      departmentService.getDepartments()
+        .then(res => setDepartments(res.departments || []))
+        .catch(err => setError(err.message || 'Failed to fetch departments'))
         .finally(() => {
           setLoading(false);
           setHasFetched(true);
         });
     }
-    // Optionally reset hasFetched if tab is deactivated
     if (!active && hasFetched) {
       setHasFetched(false);
     }
@@ -48,23 +47,6 @@ export function DepartmentsTab({ onAddDepartment, active, branding }: Department
       label: 'Status',
       render: (dept: any) =>
         dept.isActive ? 'Active' : 'Inactive',
-    },
-  ];
-
-  // Actions for DataTable
-  const actions = [
-    {
-      label: 'Edit',
-      icon: undefined,
-      onClick: (dept: any) => updateDepartment(dept.id, dept),
-      variant: 'outline' as const,
-    },
-    {
-      label: 'Delete',
-      icon: undefined,
-      onClick: (dept: any) => deleteDepartment(dept.id),
-      variant: 'destructive' as const,
-      disabled: (dept: any) => false,
     },
   ];
 
