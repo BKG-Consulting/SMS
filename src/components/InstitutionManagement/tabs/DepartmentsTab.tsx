@@ -31,7 +31,7 @@ export function DepartmentsTab({ onAddDepartment, active, branding }: Department
     if (!active && hasFetched) {
       setHasFetched(false);
     }
-  }, [active, hasFetched, fetchDepartments]);
+  }, [active, hasFetched]);
 
   // Columns definition
   const columns = [
