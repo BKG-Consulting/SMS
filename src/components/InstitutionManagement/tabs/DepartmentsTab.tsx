@@ -14,16 +14,24 @@ export function DepartmentsTab({ onAddDepartment, active, branding }: Department
   const { fetchDepartments, updateDepartment, deleteDepartment } = useDepartmentActions();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [hasFetched, setHasFetched] = useState(false);
 
   useEffect(() => {
-    if (active) {
+    if (active && !hasFetched) {
       setLoading(true);
       setError(null);
       fetchDepartments()
         .catch((err) => setError(err.message || 'Failed to fetch departments'))
-        .finally(() => setLoading(false));
+        .finally(() => {
+          setLoading(false);
+          setHasFetched(true);
+        });
     }
-  }, [active]);
+    // Optionally reset hasFetched if tab is deactivated
+    if (!active && hasFetched) {
+      setHasFetched(false);
+    }
+  }, [active, hasFetched, fetchDepartments]);
 
   // Columns definition
   const columns = [

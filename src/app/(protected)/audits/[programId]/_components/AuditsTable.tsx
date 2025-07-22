@@ -4,10 +4,12 @@ import { Calendar, Plus, Bell, Eye, CheckCircle, AlertCircle, FileText } from "l
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import React, { useMemo } from "react";
+import React, { useMemo, useState, useEffect } from "react";
 import { convertRawAudit, RawAudit } from '@/api/auditProgramService';
 import { useRouter } from "next/navigation";
 import { useAuditStore } from "@/store/auditStore";
+import { planningMeetingService } from '@/api/planningMeetingService';
+import { PlanningMeetingIcon } from '@/components/audit/PlanningMeetingIcon';
 
 interface AuditsTableProps {
   audits: any[];
@@ -63,6 +65,29 @@ export const AuditsTable: React.FC<AuditsTableProps> = ({
       validatedAudits
     };
   }, [audits, program?.status, isMR, userRoles, isPrincipal]);
+
+  // --- Planning Meeting Existence State ---
+  const [meetingMap, setMeetingMap] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    // Fetch planning meeting existence for each audit (only once per audits change)
+    if (!validatedAudits || validatedAudits.length === 0) return;
+    let isMounted = true;
+    const fetchMeetings = async () => {
+      const results: Record<string, boolean> = {};
+      await Promise.all(validatedAudits.map(async (audit: any) => {
+        try {
+          const res = await planningMeetingService.getPlanningMeetingForAudit(audit.id);
+          results[audit.id] = !!res.meeting;
+        } catch {
+          results[audit.id] = false;
+        }
+      }));
+      if (isMounted) setMeetingMap(results);
+    };
+    fetchMeetings();
+    return () => { isMounted = false; };
+  }, [validatedAudits]);
 
   // Validation function
   const validateAudit = (audit: any) => {
@@ -153,6 +178,7 @@ export const AuditsTable: React.FC<AuditsTableProps> = ({
               const isTeamLeader = audit.teamMembers?.some(
                 (tm: any) => tm.userId === user?.id && tm.role === 'TEAM_LEADER'
               );
+              const meetingExists = meetingMap[audit.id] || false;
               // Debug logs
               console.log('[Audit Row]', {
                 auditId: audit.id,
@@ -239,61 +265,13 @@ export const AuditsTable: React.FC<AuditsTableProps> = ({
                           </Tooltip>
                         </TooltipProvider>
                       )}
-                      {/* Planning Meeting Icon for Team Leader */}
-                      {isTeamLeader && (
-                        <TooltipProvider>
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <button
-                                type="button"
-                                className="ml-2 text-[#EF8201] hover:text-[#d97706] focus:outline-none transition-colors"
-                                onClick={e => {
-                                  e.stopPropagation();
-                                  router.push(`/audits/${program.id}/${audit.id}/planning-meeting`);
-                                }}
-                                aria-label="Planning Meeting"
-                              >
-                                <Calendar className="h-5 w-5" />
-                              </button>
-                            </TooltipTrigger>
-                            <TooltipContent>Start Planning Meeting</TooltipContent>
-                          </Tooltip>
-                          {/* Audit Plan Action for Team Leaders */}
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <button
-                                type="button"
-                                className="ml-2 text-[#00A79D] hover:text-[#00796b] focus:outline-none transition-colors"
-                                onClick={e => {
-                                  e.stopPropagation();
-                                  router.push(`/audits/${program.id}/${audit.id}/create-plan`);
-                                }}
-                                aria-label="Audit Plan"
-                              >
-                                <FileText className="h-5 w-5" />
-                              </button>
-                            </TooltipTrigger>
-                            <TooltipContent>Manage Audit Plan</TooltipContent>
-                          </Tooltip>
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <button
-                                type="button"
-                                className="ml-2 text-[#2563eb] hover:text-[#1d4ed8] focus:outline-none transition-colors"
-                                onClick={e => {
-                                  e.stopPropagation();
-                                  setCurrentAudit(audit); // Set audit context before navigation
-                                  router.push(`/audits/${program.id}/${audit.id}/findings-manager`); // Updated route
-                                }}
-                                aria-label="Manage Findings"
-                              >
-                                <AlertCircle className="h-5 w-5" />
-                              </button>
-                            </TooltipTrigger>
-                            <TooltipContent>Manage Findings</TooltipContent>
-                          </Tooltip>
-                        </TooltipProvider>
-                      )}
+                      {/* Planning Meeting Icon (sophisticated, understated) */}
+                      <PlanningMeetingIcon
+                        programId={program.id}
+                        auditId={audit.id}
+                        isTeamLeader={isTeamLeader}
+                        meetingExists={meetingExists}
+                      />
                     </div>
                   </div>
                   <p className="text-sm text-slate-600 dark:text-slate-400 mb-2">

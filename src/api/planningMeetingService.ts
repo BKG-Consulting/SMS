@@ -221,6 +221,17 @@ class PlanningMeetingService {
     // For now, we'll return a no-op unsubscribe function
     return () => {};
   }
+
+  // Get the first planning meeting of type PLANNING for a given audit
+  async getPlanningMeetingForAudit(auditId: string): Promise<{ meeting: PlanningMeeting | null }> {
+    try {
+      const response = await api.get(`${this.baseUrl}/${auditId}/planning-meeting`);
+      return response.data;
+    } catch (error: any) {
+      console.error('Error fetching planning meeting for audit:', error);
+      throw new Error(error.response?.data?.message || 'Failed to fetch planning meeting for audit');
+    }
+  }
 }
 
 export const planningMeetingService = new PlanningMeetingService(); 
