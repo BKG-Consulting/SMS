@@ -58,6 +58,7 @@ const initialState: InstitutionState = {
       data: undefined,
     },
   },
+  rolesHasFetched: false, // <-- Add this line to initial state
 };
 
 export const useInstitutionBaseStore = create<InstitutionState>()(
@@ -82,4 +83,4 @@ export const useInstitutionBaseStore = create<InstitutionState>()(
       )
     )
   )
-); 
+);

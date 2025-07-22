@@ -7,6 +7,7 @@ import { toast } from 'react-hot-toast';
 // Role CRUD actions
 export const useRoleActions = () => {
   const set = useInstitutionBaseStore.setState;
+  const get = useInstitutionBaseStore.getState;
 
   // Fetch all roles from the backend and update the store
   const fetchAllRoles = async () => {
@@ -19,6 +20,7 @@ export const useRoleActions = () => {
         roles: roles.map(transformRoleData),
         loading: false,
         error: null,
+        rolesHasFetched: true, // <-- set flag in store
       }));
     } catch (error: any) {
       const errorMessage = handleApiError(error, 'Failed to fetch roles');
@@ -96,6 +98,7 @@ export const useRoleActions = () => {
 
 // Role selectors
 export const useRoles = () => useInstitutionBaseStore((state) => state.roles);
+export const useRolesHasFetched = () => useInstitutionBaseStore((state) => state.rolesHasFetched);
 export const useActiveRoles = () => useInstitutionBaseStore((state) => state.computedData.activeRoles);
 export const useSystemRoles = () => useInstitutionBaseStore((state) => state.computedData.systemRoles);
-export const useCustomRoles = () => useInstitutionBaseStore((state) => state.computedData.customRoles); 
+export const useCustomRoles = () => useInstitutionBaseStore((state) => state.computedData.customRoles);

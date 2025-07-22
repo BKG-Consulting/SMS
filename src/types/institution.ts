@@ -337,6 +337,7 @@ export interface InstitutionState {
   optimisticUpdates: OptimisticUpdates;
   computedData: ComputedInstitutionData;
   ui: InstitutionUIState;
+  rolesHasFetched?: boolean; // <-- Add this line for persistent roles fetch flag
 }
 
 export interface InstitutionActions {

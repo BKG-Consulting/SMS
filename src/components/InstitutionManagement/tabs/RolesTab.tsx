@@ -1,8 +1,8 @@
-import React, { useEffect, useCallback } from 'react';
+import React, { useEffect } from 'react';
 import { DataTable } from '../DataTable';
 import { Plus, Lock } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import { useRoles, useRoleActions } from '@/store/roleStore';
+import { useRoles, useRoleActions, useRolesHasFetched } from '@/store/roleStore';
 
 interface RolesTabProps {
   onAddRole?: () => void;
@@ -12,25 +12,20 @@ interface RolesTabProps {
 
 export function RolesTab({ onAddRole, active, branding }: RolesTabProps) {
   const roles = useRoles();
-  const { fetchAllRoles, createRole, updateRole, deleteRole } = useRoleActions();
+  const { fetchAllRoles, updateRole, deleteRole } = useRoleActions();
+  const rolesHasFetched = useRolesHasFetched();
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
-  // Fetch roles on mount or when tab becomes active, but only once per activation
-  const hasFetchedRef = React.useRef(false);
   useEffect(() => {
-    if (active && !hasFetchedRef.current) {
+    if (active && !rolesHasFetched) {
       setLoading(true);
       setError(null);
       fetchAllRoles()
         .catch((err) => setError(err.message || 'Failed to fetch roles'))
         .finally(() => setLoading(false));
-      hasFetchedRef.current = true;
     }
-    if (!active) {
-      hasFetchedRef.current = false; // Reset when tab is not active
-    }
-  }, [active]);
+  }, [active, rolesHasFetched, fetchAllRoles]);
 
   // Modern empty/loading/error states
   if (loading) {
