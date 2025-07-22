@@ -24,4 +24,28 @@ export async function updateRolePermission(roleId: string, permissionId: string,
   });
   if (!res.ok) throw new Error('Failed to update role-permission');
   return res.json();
+}
+
+export async function getRolesForTenant(tenantId: string) {
+  const res = await fetch(`${API_BASE_URL}/roles/roles/tenants/${tenantId}/roles`);
+  if (!res.ok) throw new Error('Failed to fetch roles');
+  return res.json();
+}
+
+export async function getRoles(accessToken?: string) {
+  const headers: Record<string, string> = {};
+  if (accessToken) {
+    headers['Authorization'] = `Bearer ${accessToken}`;
+  }
+  const res = await fetch(`${API_BASE_URL}/roles/roles`, { headers });
+  if (!res.ok) throw new Error('Failed to fetch roles');
+  return res.json();
+}
+
+export async function getTenantRoles(accessToken: string) {
+  const res = await fetch(`${API_BASE_URL}/roles/tenant-roles`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  if (!res.ok) throw new Error('Failed to fetch tenant roles');
+  return res.json();
 } 

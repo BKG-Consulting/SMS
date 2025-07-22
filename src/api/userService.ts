@@ -39,6 +39,16 @@ class UserService {
         }
     }
 
+    async getUsersForTenant(tenantId: string): Promise<{ users: User[] }> {
+        try {
+            const response = await api.get(`/tenants/${tenantId}/users`);
+            return response.data;
+        } catch (error) {
+            console.error('Error fetching users for tenant:', error);
+            throw error;
+        }
+    }
+
     async getUsersByRoleAndTenant(roleId: string, tenantId: string): Promise<User[]> {
         try {
             const response = await api.get(`/users-by-role-tenant?roleId=${roleId}&tenantId=${tenantId}`);

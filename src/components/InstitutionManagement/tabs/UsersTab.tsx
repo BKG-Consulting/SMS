@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { DataTable } from '../DataTable';
 import { Plus, Crown } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import { useUsers, useUserActions } from '@/store/userStore';
+import { useAuth } from '@/context/auth-context';
+import { userService } from '@/api/userService';
 
 interface UsersTabProps {
   onAddUser?: () => void;
@@ -11,21 +12,32 @@ interface UsersTabProps {
   branding?: any;
 }
 
-export function UsersTab({ onAddUser, active, onEditUser, branding }: UsersTabProps) {
-  const users = useUsers();
-  const { fetchUsersForTenant, setDefaultRole, updateUser, deleteUser } = useUserActions();
+export function UsersTab({ onAddUser, onEditUser, branding }: UsersTabProps) {
+  const { user } = useAuth();
+  const tenantId = user?.tenantId;
+  const [users, setUsers] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (active) {
-      setLoading(true);
-      setError(null);
-      fetchUsersForTenant()
-        .catch((err) => setError(err.message || 'Failed to fetch users'))
-        .finally(() => setLoading(false));
-    }
-  }, [active]);
+    if (!tenantId) return;
+    console.log('UsersTab useEffect', { tenantId });
+    setLoading(true);
+    setError(null);
+    userService.getUsersForTenant(tenantId)
+      .then(res => setUsers(res.users || []))
+      .catch((err: Error) => setError(err.message || 'Failed to fetch users'))
+      .finally(() => setLoading(false));
+  }, [tenantId]);
+
+  if (!tenantId) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[300px] bg-white/80 rounded-xl shadow-lg">
+        <span className="animate-spin text-cyan-500 mb-2"><Plus className="h-8 w-8" /></span>
+        <span className="text-gray-500">Loading user/tenant...</span>
+      </div>
+    );
+  }
 
   // Columns definition
   const columns = [
@@ -81,16 +93,6 @@ export function UsersTab({ onAddUser, active, onEditUser, branding }: UsersTabPr
                     </Badge>
                   )}
                 </div>
-                {!role.isDefault && (
-                  <button
-                    onClick={() => setDefaultRole(user.id, role.id, role.type)}
-                    className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 text-xs text-blue-600 hover:text-blue-800 font-medium flex items-center gap-1 hover:bg-blue-50 px-2 py-1 rounded"
-                    title="Set as default role"
-                  >
-                    <Crown className="h-3 w-3" />
-                    Set as Default
-                  </button>
-                )}
               </div>
             ))}
           </div>
@@ -112,12 +114,7 @@ export function UsersTab({ onAddUser, active, onEditUser, branding }: UsersTabPr
       onClick: (user: any) => onEditUser ? onEditUser(user) : undefined,
       variant: 'outline' as const,
     },
-    {
-      label: 'Delete',
-      icon: undefined,
-      onClick: (user: any) => deleteUser(user.id),
-      variant: 'destructive' as const,
-    },
+    // Add delete or other actions as needed
   ];
 
   if (loading) {
@@ -156,7 +153,7 @@ export function UsersTab({ onAddUser, active, onEditUser, branding }: UsersTabPr
         error={error}
       />
       {/* Floating Add User Button */}
-      {active && onAddUser && (
+      {onAddUser && (
         <button
           className="fixed bottom-10 right-10 z-50 bg-cyan-600 hover:bg-cyan-700 text-white rounded-full shadow-lg p-4 transition-all duration-200 flex items-center gap-2"
           onClick={onAddUser}
