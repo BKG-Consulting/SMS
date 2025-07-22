@@ -149,14 +149,26 @@ export default function AuditAssignmentsTable({
                     </Button>
                     {/* Planning Meeting for Team Leaders */}
                     {assignment.role === 'TEAM_LEADER' && (
-                      <Button
-                        variant="default"
-                        size="sm"
-                        onClick={() => router.push(`/audits/${assignment.programId}/${assignment.auditId}/planning-meeting`)}
-                        title="Planning Meeting"
-                      >
-                        <Calendar className="h-4 w-4" />
-                      </Button>
+                      <>
+                        <Button
+                          variant="default"
+                          size="sm"
+                          onClick={() => router.push(`/audits/${assignment.programId}/${assignment.auditId}/planning-meeting`)}
+                          title="Planning Meeting"
+                        >
+                          <Calendar className="h-4 w-4" />
+                        </Button>
+                        {/* Audit Plan Action for Team Leaders */}
+                        <Button
+                          variant="default"
+                          size="sm"
+                          onClick={() => router.push(`/audits/${assignment.programId}/${assignment.auditId}/create-plan`)}
+                          title="Audit Plan"
+                          className="bg-blue-600 hover:bg-blue-700 text-white"
+                        >
+                          <ClipboardList className="h-4 w-4" />
+                        </Button>
+                      </>
                     )}
                   </div>
                 </TableCell>

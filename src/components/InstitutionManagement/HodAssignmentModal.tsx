@@ -10,6 +10,7 @@ interface HodAssignmentModalProps {
   eligibleCandidates: User[];
   onClose: () => void;
   onAssign: (departmentId: string, hodId: string) => Promise<void>;
+  branding?: any;
 }
 
 export function HodAssignmentModal({ 
@@ -17,7 +18,8 @@ export function HodAssignmentModal({
   department, 
   eligibleCandidates, 
   onClose, 
-  onAssign 
+  onAssign, 
+  branding
 }: HodAssignmentModalProps) {
   const [selectedHodId, setSelectedHodId] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -79,4 +81,4 @@ export function HodAssignmentModal({
       </DialogContent>
     </Dialog>
   );
-} 
+}

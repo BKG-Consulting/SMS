@@ -6,9 +6,10 @@ import { useDepartments, useDepartmentActions } from '@/store/departmentStore';
 interface DepartmentsTabProps {
   onAddDepartment?: () => void;
   active?: boolean;
+  branding?: any;
 }
 
-export function DepartmentsTab({ onAddDepartment, active }: DepartmentsTabProps) {
+export function DepartmentsTab({ onAddDepartment, active, branding }: DepartmentsTabProps) {
   const departments = useDepartments();
   const { fetchDepartments, updateDepartment, deleteDepartment } = useDepartmentActions();
   const [loading, setLoading] = useState(false);
@@ -89,8 +90,6 @@ export function DepartmentsTab({ onAddDepartment, active }: DepartmentsTabProps)
       <DataTable
         data={departments}
         columns={columns}
-        title="Departments"
-        actions={actions}
         loading={loading}
         error={error}
       />
@@ -106,4 +105,4 @@ export function DepartmentsTab({ onAddDepartment, active }: DepartmentsTabProps)
       )}
     </div>
   );
-} 
+}

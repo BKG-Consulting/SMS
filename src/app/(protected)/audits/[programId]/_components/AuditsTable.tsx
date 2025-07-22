@@ -1,6 +1,6 @@
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Calendar, Plus, Bell, Eye, CheckCircle, AlertCircle } from "lucide-react";
+import { Calendar, Plus, Bell, Eye, CheckCircle, AlertCircle, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -256,6 +256,23 @@ export const AuditsTable: React.FC<AuditsTableProps> = ({
                             </TooltipTrigger>
                             <TooltipContent>Start Planning Meeting</TooltipContent>
                           </Tooltip>
+                          {/* Audit Plan Action for Team Leaders */}
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <button
+                                type="button"
+                                className="ml-2 text-[#00A79D] hover:text-[#00796b] focus:outline-none transition-colors"
+                                onClick={e => {
+                                  e.stopPropagation();
+                                  router.push(`/audits/${program.id}/${audit.id}/create-plan`);
+                                }}
+                                aria-label="Audit Plan"
+                              >
+                                <FileText className="h-5 w-5" />
+                              </button>
+                            </TooltipTrigger>
+                            <TooltipContent>Manage Audit Plan</TooltipContent>
+                          </Tooltip>
                         </TooltipProvider>
                       )}
                     </div>
@@ -341,4 +358,4 @@ export const AuditsTable: React.FC<AuditsTableProps> = ({
       </CardContent>
     </Card>
   );
-}; 
+};

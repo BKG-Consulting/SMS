@@ -8,9 +8,10 @@ interface UsersTabProps {
   onAddUser?: () => void;
   active?: boolean;
   onEditUser?: (user: any) => void;
+  branding?: any;
 }
 
-export function UsersTab({ onAddUser, active, onEditUser }: UsersTabProps) {
+export function UsersTab({ onAddUser, active, onEditUser, branding }: UsersTabProps) {
   const users = useUsers();
   const { fetchUsersForTenant, setDefaultRole, updateUser, deleteUser } = useUserActions();
   const [loading, setLoading] = useState(false);
@@ -166,4 +167,4 @@ export function UsersTab({ onAddUser, active, onEditUser }: UsersTabProps) {
       )}
     </div>
   );
-} 
+}

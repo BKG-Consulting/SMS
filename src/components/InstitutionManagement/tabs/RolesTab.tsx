@@ -7,9 +7,10 @@ import { useRoles, useRoleActions } from '@/store/roleStore';
 interface RolesTabProps {
   onAddRole?: () => void;
   active: boolean;
+  branding?: any;
 }
 
-export function RolesTab({ onAddRole, active }: RolesTabProps) {
+export function RolesTab({ onAddRole, active, branding }: RolesTabProps) {
   const roles = useRoles();
   const { fetchAllRoles, createRole, updateRole, deleteRole } = useRoleActions();
   const [loading, setLoading] = React.useState(false);
@@ -137,4 +138,4 @@ export function RolesTab({ onAddRole, active }: RolesTabProps) {
       )}
     </div>
   );
-} 
+}

@@ -7,16 +7,17 @@ import { User, Institution } from '@/types/institution';
 interface OverviewTabProps {
   users: User[];
   institution: Institution | null;
+  branding?: any;
 }
 
-export function OverviewTab({ users, institution }: OverviewTabProps) {
+export function OverviewTab({ users, institution, branding }: OverviewTabProps) {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
       {/* Recent Activity */}
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center space-x-2">
-            <Activity className="h-5 w-5" />
+          <CardTitle className="flex items-center space-x-2" style={{ color: branding?.primaryColor }}>
+            <Activity className="h-5 w-5" style={{ color: branding?.primaryColor }} />
             <span>Recent Activity</span>
           </CardTitle>
         </CardHeader>
@@ -78,4 +79,4 @@ export function OverviewTab({ users, institution }: OverviewTabProps) {
       </Card>
     </div>
   );
-} 
+}

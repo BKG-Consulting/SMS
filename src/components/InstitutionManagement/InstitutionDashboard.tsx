@@ -24,6 +24,7 @@ import { userService } from '@/api/userService';
 import { Switch } from '@/components/ui/switch';
 import { useInstitutionBaseStore } from '@/store/institutionBaseStore';
 import { LoadingSkeleton } from './LoadingSkeleton';
+import { useTenant } from '@/context/tenant-context';
 
 
 interface InstitutionDashboardProps {
@@ -33,6 +34,7 @@ interface InstitutionDashboardProps {
 
 export function InstitutionDashboard({ tenantId, className = '' }: InstitutionDashboardProps) {
   const [activeTab, setActiveTab] = useState('overview');
+  const { branding } = useTenant();
   const {
     // State
     modalState,
@@ -333,97 +335,85 @@ export function InstitutionDashboard({ tenantId, className = '' }: InstitutionDa
     );
   }
 
-  // Remove QuickActions and replace feature highlights with actionable cards
   return (
-    <div className={`space-y-6 ${className}`}>
+    <div
+      className={`space-y-6 ${className}`}
+      style={{ background: branding?.primaryColor ? `${branding.primaryColor}11` : undefined }}
+    >
       {/* Header */}
+      <div className="flex flex-col items-center mb-6">
+        {branding?.logoUrl && branding.logoUrl !== '/images/default-logo.png' ? (
+          <img src={branding.logoUrl} alt={branding.name} width={48} height={48} className="mb-2 object-contain" />
+        ) : (
+          <div className="mb-2 h-12 w-12 rounded-full bg-gray-200 flex items-center justify-center" />
+        )}
+        <h2 className="text-2xl font-bold mb-1" style={{ color: branding?.primaryColor }}>
+          {branding?.name || 'Institution Management'}
+        </h2>
+      </div>
       <InstitutionHeader
         institution={institution}
         onRefresh={refreshData}
         loading={loading}
+        branding={branding}
       />
-
       {/* Analytics Cards */}
-      <AnalyticsCards analytics={analytics} />
-
-      {/* Actionable Feature Highlights */}
+      <AnalyticsCards analytics={analytics} branding={branding} />
+      {/* Feature Highlights */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
         <FeatureCard
           icon={<Building2 className="h-5 w-5 text-white" />}
-          iconBg="#00A79D"
+          iconBg={branding?.primaryColor || "#00A79D"}
           title="Department Management"
           description="Create and manage departments, assign heads, and track structure."
           primaryActionLabel="Add Department"
           onPrimaryAction={() => openModal('department', 'create')}
-          secondaryActions={[
-            { label: 'View All', onClick: () => setActiveTab('departments') }
-          ]}
+          secondaryActions={[{ label: 'View All', onClick: () => setActiveTab('departments') }]}
         />
         <FeatureCard
           icon={<Shield className="h-5 w-5 text-white" />}
-          iconBg="#EF8201"
+          iconBg={branding?.secondaryColor || "#EF8201"}
           title="Role & Permissions"
           description="Define custom roles, assign permissions, and manage access."
           primaryActionLabel="Add Role"
           onPrimaryAction={() => openModal('role', 'create')}
-          secondaryActions={[
-            { label: 'View All', onClick: () => setActiveTab('roles') }
-          ]}
+          secondaryActions={[{ label: 'View All', onClick: () => setActiveTab('roles') }]}
         />
         <FeatureCard
           icon={<Users className="h-5 w-5 text-white" />}
-          iconBg="#00A79D"
+          iconBg={branding?.primaryColor || "#00A79D"}
           title="User Management"
           description="Add, edit, and manage users with role assignments."
           primaryActionLabel="Add User"
           onPrimaryAction={() => openModal('user', 'create')}
-          secondaryActions={[
-            { label: 'View All', onClick: () => setActiveTab('users') }
-          ]}
+          secondaryActions={[{ label: 'View All', onClick: () => setActiveTab('users') }]}
         />
       </div>
-
       {/* Main Content Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <TabsList className="grid w-full grid-cols-5">
+        <TabsList className="grid w-full grid-cols-5" style={{ background: branding?.primaryColor ? `${branding.primaryColor}22` : undefined }}>
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="departments">Departments</TabsTrigger>
           <TabsTrigger value="roles">Roles</TabsTrigger>
           <TabsTrigger value="users">Users</TabsTrigger>
           <TabsTrigger value="permissions">Permissions</TabsTrigger>
         </TabsList>
-
         <TabsContent value="overview">
-          <OverviewTab users={users} institution={institution} />
+          <OverviewTab users={users} institution={institution} branding={branding} />
         </TabsContent>
-
         <TabsContent value="departments">
-          <DepartmentsTab
-            onAddDepartment={() => openModal('department', 'create')}
-            active={activeTab === 'departments'}
-          />
+          <DepartmentsTab onAddDepartment={() => openModal('department', 'create')} active={activeTab === 'departments'} branding={branding} />
         </TabsContent>
-
         <TabsContent value="roles">
-          <RolesTab
-            onAddRole={() => openModal('role', 'create')}
-            active={activeTab === 'roles'}
-          />
+          <RolesTab onAddRole={() => openModal('role', 'create')} active={activeTab === 'roles'} branding={branding} />
         </TabsContent>
-
         <TabsContent value="users">
-          <UsersTab
-            onAddUser={() => openModal('user', 'create')}
-            onEditUser={(user) => openModal('user', 'edit', user)}
-            active={activeTab === 'users'}
-          />
+          <UsersTab onAddUser={() => openModal('user', 'create')} onEditUser={(user) => openModal('user', 'edit', user)} active={activeTab === 'users'} branding={branding} />
         </TabsContent>
-
         <TabsContent value="permissions">
-          <PermissionMatrix active={activeTab === 'permissions'} />
+          <PermissionMatrix active={activeTab === 'permissions'} branding={branding} />
         </TabsContent>
       </Tabs>
-
       {/* Form Modals */}
       {modalState.isOpen && modalState.type === 'department' && (
         <DepartmentFormModal
@@ -453,7 +443,6 @@ export function InstitutionDashboard({ tenantId, className = '' }: InstitutionDa
           role={modalState.mode === 'edit' ? modalState.data : undefined}
         />
       )}
-
       {/* HOD Assignment Modal */}
       <HodAssignmentModal
         isOpen={hodModal.open}
@@ -461,7 +450,8 @@ export function InstitutionDashboard({ tenantId, className = '' }: InstitutionDa
         eligibleCandidates={hodModal.department ? getEligibleHodCandidates(hodModal.department) : []}
         onClose={closeHodModal}
         onAssign={handleAssignHod}
+        branding={branding}
       />
     </div>
   );
-} 
+}

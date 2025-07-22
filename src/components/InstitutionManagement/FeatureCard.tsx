@@ -15,6 +15,7 @@ export interface FeatureCardProps {
   onPrimaryAction: () => void;
   secondaryActions?: FeatureCardAction[];
   className?: string;
+  branding?: any;
 }
 
 export const FeatureCard: React.FC<FeatureCardProps> = ({
@@ -26,17 +27,18 @@ export const FeatureCard: React.FC<FeatureCardProps> = ({
   onPrimaryAction,
   secondaryActions = [],
   className = "",
+  branding,
 }) => {
   return (
     <div className={`bg-white rounded-lg p-6 shadow-sm border border-gray-200 flex flex-col justify-between h-full ${className}`}>
       <div>
         <div className="flex items-center space-x-3 mb-4">
-          <div className="p-2 rounded-lg" style={{ background: iconBg }}>
+          <div className="p-2 rounded-lg" style={{ background: iconBg || branding?.primaryColor }}>
             {icon}
           </div>
-          <h3 className="font-semibold text-gray-900">{title}</h3>
+          <h3 className="font-semibold" style={{ color: branding?.primaryColor || '#222' }}>{title}</h3>
         </div>
-        <p className="text-gray-600 text-sm mb-4">{description}</p>
+        <p className="text-sm mb-4" style={{ color: branding?.secondaryColor || '#666' }}>{description}</p>
       </div>
       <div className="flex gap-2">
         <button
@@ -59,4 +61,4 @@ export const FeatureCard: React.FC<FeatureCardProps> = ({
       </div>
     </div>
   );
-}; 
+};

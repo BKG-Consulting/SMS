@@ -10,7 +10,12 @@ type Role = { id: string; name: string };
 type Permission = { id: string; module: string; action: string; description?: string };
 type RolePermission = { id: string; roleId: string; permissionId: string; allowed: boolean };
 
-export function PermissionMatrix({ active }: { active: boolean }) {
+interface PermissionMatrixProps {
+  active: boolean;
+  branding?: any;
+}
+
+export function PermissionMatrix({ active, branding }: PermissionMatrixProps) {
   const { accessToken, user } = useAuthStore();
   const [roles, setRoles] = useState<Role[]>([]);
   const [permissions, setPermissions] = useState<Permission[]>([]);
@@ -170,4 +175,4 @@ export function PermissionMatrix({ active }: { active: boolean }) {
       {saving && <div className="text-sm text-gray-500 mt-2">Saving...</div>}
     </div>
   );
-} 
+}

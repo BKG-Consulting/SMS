@@ -6,16 +6,17 @@ import { InstitutionAnalytics } from '@/types/institution';
 
 interface AnalyticsCardsProps {
   analytics: InstitutionAnalytics;
+  branding?: any;
 }
 
-export function AnalyticsCards({ analytics }: AnalyticsCardsProps) {
+export function AnalyticsCards({ analytics, branding }: AnalyticsCardsProps) {
   const cards = [
     {
       title: 'Total Users',
       value: analytics.totalUsers,
       subtitle: `${analytics.activeUsers} active (${analytics.userGrowth}%)`,
       icon: Users,
-      gradient: 'from-blue-500 to-blue-600',
+      gradient: branding?.primaryColor ? `from-[${branding.primaryColor}] to-blue-600` : 'from-blue-500 to-blue-600',
       delay: 0.1,
     },
     {
@@ -23,7 +24,7 @@ export function AnalyticsCards({ analytics }: AnalyticsCardsProps) {
       value: analytics.totalDepartments,
       subtitle: `${analytics.activeDepartments} active (${analytics.departmentUtilization}%)`,
       icon: Building2,
-      gradient: 'from-green-500 to-green-600',
+      gradient: branding?.secondaryColor ? `from-[${branding.secondaryColor}] to-green-600` : 'from-green-500 to-green-600',
       delay: 0.2,
     },
     {
@@ -31,7 +32,7 @@ export function AnalyticsCards({ analytics }: AnalyticsCardsProps) {
       value: analytics.totalRoles,
       subtitle: `${analytics.activeRoles} active`,
       icon: Shield,
-      gradient: 'from-purple-500 to-purple-600',
+      gradient: branding?.primaryColor ? `from-[${branding.primaryColor}] to-purple-600` : 'from-purple-500 to-purple-600',
       delay: 0.3,
     },
     {
@@ -39,7 +40,7 @@ export function AnalyticsCards({ analytics }: AnalyticsCardsProps) {
       value: `+${analytics.userGrowth}%`,
       subtitle: 'User growth this month',
       icon: TrendingUp,
-      gradient: 'from-orange-500 to-orange-600',
+      gradient: branding?.accentColor ? `from-[${branding.accentColor}] to-teal-600` : 'from-teal-500 to-teal-600',
       delay: 0.4,
     },
   ];
@@ -69,4 +70,4 @@ export function AnalyticsCards({ analytics }: AnalyticsCardsProps) {
       ))}
     </div>
   );
-} 
+}
