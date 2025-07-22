@@ -1,14 +1,23 @@
 "use client";
 import React from "react";
-import { useAuditStore } from "@/store/auditStore";
 import { useAuthStore } from "@/store/authStore";
+import { useAuditStore } from "@/store/auditStore";
 import FindingsSection from "@/app/(protected)/auditors/_components/sections/FindingsSection";
 
-const FindingsPageComponent = () => {
-  const audit = useAuditStore((s) => s.currentAudit);
-  const user = useAuthStore((s) => s.user);
+interface FindingsPageComponentProps {
+  departments: string[];
+  findings?: any[]; // findings is now optional
+}
 
-  if (!audit) {
+const FindingsPageComponent: React.FC<FindingsPageComponentProps> = ({
+  findings,
+  departments,
+}) => {
+  const user = useAuthStore((s) => s.user);
+  const { currentAudit } = useAuditStore();
+
+  // Use audit context for assignedAudits
+  if (!currentAudit) {
     return (
       <div className="max-w-5xl mx-auto py-8 px-4">
         <div className="text-center text-red-500 py-16">
@@ -20,9 +29,10 @@ const FindingsPageComponent = () => {
 
   const assignedAudits = [
     {
-      auditId: audit.id,
-      title: audit.auditNo ? `Audit #${audit.auditNo}` : "Audit",
-      scope: audit.scope || [],
+      auditId: currentAudit.id,
+      title: currentAudit.auditNo ? `Audit #${currentAudit.auditNo}` : "Audit",
+      scope: departments,
+      findings,
     },
   ];
 
@@ -33,4 +43,4 @@ const FindingsPageComponent = () => {
   );
 };
 
-export default FindingsPageComponent; 
+export default FindingsPageComponent;

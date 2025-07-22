@@ -566,39 +566,35 @@ export default function FindingsSection({ assignedAudits = [], currentUser }: Fi
                           {lastUpdated ? lastUpdated.toLocaleDateString() : '-'}
                         </td>
                         <td className="px-4 py-3">
-                          <div className="flex flex-col gap-2">
-                            {findingsForDept.map((finding) => (
-                              <div key={finding.id} className="flex items-center gap-2">
-                                {/* Add Finding button for new findings */}
-                                {!readOnly && canAdd && (
-                                  <Button size="sm" onClick={() => handleAddFinding(dept)} className="bg-[#00A79D] hover:bg-[#00A79D]/90 text-white">
-                                    <Plus className="h-3 w-3 mr-1" /> Add
-                                  </Button>
-                                )}
-                                {/* Commit button for pending findings */}
-                                {!readOnly && canCommit && (
-                                  <Button size="sm" variant="outline" onClick={() => handleCommitFindings(dept)} disabled={loading} className="border-[#EF8201] text-[#EF8201] hover:bg-[#EF8201] hover:text-white">
-                                    Commit
-                                  </Button>
-                                )}
-                                {/* View button to open findings modal */}
-                                {findingsForDept.length > 0 && (
-                                  <Button size="sm" variant="ghost" onClick={() => openFindingsModal(dept, readOnly)} className="text-slate-600 hover:text-slate-900">
-                                    <Eye className="h-3 w-3 mr-1" /> View
-                                  </Button>
-                                )}
-                                {/* Categorize button for reviewed findings */}
-                                {canCategorize && (
-                                  <Button size="sm" variant="ghost" onClick={() => handleOpenCategorize(dept)} className="text-purple-600 hover:text-purple-700">
-                                    Categorize
-                                  </Button>
-                                )}
-                                {/* Analyze button for detailed analysis */}
-                                <Button size="sm" variant="ghost" onClick={() => handleAnalyze(dept)} className="text-slate-600 hover:text-slate-900">
-                                  Analyze
-                                </Button>
-                              </div>
-                            ))}
+                          <div className="flex items-center gap-2">
+                            {/* Add Finding button always visible before commit/categorize */}
+                            {!readOnly && canAdd && (
+                              <Button size="sm" onClick={() => handleAddFinding(dept)} className="bg-[#00A79D] hover:bg-[#00A79D]/90 text-white">
+                                <Plus className="h-3 w-3 mr-1" /> Add
+                              </Button>
+                            )}
+                            {/* Commit button for pending findings */}
+                            {!readOnly && canCommit && (
+                              <Button size="sm" variant="outline" onClick={() => handleCommitFindings(dept)} disabled={loading} className="border-[#EF8201] text-[#EF8201] hover:bg-[#EF8201] hover:text-white">
+                                Commit
+                              </Button>
+                            )}
+                            {/* View button to open findings modal */}
+                            {findingsForDept.length > 0 && (
+                              <Button size="sm" variant="ghost" onClick={() => openFindingsModal(dept, readOnly)} className="text-slate-600 hover:text-slate-900">
+                                <Eye className="h-3 w-3 mr-1" /> View
+                              </Button>
+                            )}
+                            {/* Categorize button for reviewed findings */}
+                            {canCategorize && (
+                              <Button size="sm" variant="ghost" onClick={() => handleOpenCategorize(dept)} className="text-purple-600 hover:text-purple-700">
+                                Categorize
+                              </Button>
+                            )}
+                            {/* Analyze button for detailed analysis */}
+                            <Button size="sm" variant="ghost" onClick={() => handleAnalyze(dept)} className="text-slate-600 hover:text-slate-900">
+                              Analyze
+                            </Button>
                           </div>
                         </td>
                       </tr>

@@ -283,7 +283,7 @@ export const AuditsTable: React.FC<AuditsTableProps> = ({
                                 onClick={e => {
                                   e.stopPropagation();
                                   setCurrentAudit(audit); // Set audit context before navigation
-                                  router.push(`/audits/${program.id}/${audit.id}/findings`);
+                                  router.push(`/audits/${program.id}/${audit.id}/findings-manager`); // Updated route
                                 }}
                                 aria-label="Manage Findings"
                               >
