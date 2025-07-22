@@ -43,6 +43,13 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
     loadTenant();
   }, []);
 
+  // Debug: Log the tenant object after fetch
+  useEffect(() => {
+    if (tenant) {
+      console.log('Tenant loaded in context:', tenant);
+    }
+  }, [tenant]);
+
   const branding = getTenantBranding(tenant);
 
   return (

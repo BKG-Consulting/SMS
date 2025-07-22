@@ -20,6 +20,9 @@ export function Logo({ logoUrl, tenantName }: { logoUrl?: string | null; tenantN
     finalLogoUrl = '/images/default-logo.png';
   }
 
+  // Debug: Log the logo URLs
+  console.log('Logo component:', { logoUrl, finalLogoUrl, error });
+
   // Show initials if logo is missing or image fails to load
   if (!finalLogoUrl || error) {
     return (

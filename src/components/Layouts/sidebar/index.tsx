@@ -28,6 +28,11 @@ export function Sidebar() {
   const { setIsOpen, isOpen, isMobile, toggleSidebar } = useSidebarContext();
   const [expandedItems, setExpandedItems] = useState<string[]>([]);
 
+  // Debug: Log branding.logoUrl and branding object on the client
+  useEffect(() => {
+    console.log('Sidebar branding:', { logoUrl: branding.logoUrl, branding });
+  }, [branding.logoUrl, branding]);
+
   // --- Robust scroll lock for mobile sidebar ---
   useEffect(() => {
     if (isMobile && isOpen) {
