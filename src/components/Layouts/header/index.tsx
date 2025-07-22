@@ -10,12 +10,14 @@ import { MessageDropdown } from "./messages";
 
 import { UserInfo } from "./user-info";
 import { useAuth } from "@/context/auth-context"; // <-- import useAuth for user and accessToken
+import { useTenant } from "@/context/tenant-context";
 import { useEffect, useState } from "react";
 import { getDashboardRoute } from "@/utils/institutionUtils";
 
 export function Header() {
   const { toggleSidebar, isMobile } = useSidebarContext();
   const { user, loading } = useAuth(); // <-- get user and accessToken
+  const { branding } = useTenant();
 
   // Always render the header structure
   // Only use user/loading for user-specific elements below
@@ -31,13 +33,23 @@ export function Header() {
 
       {isMobile && (
         <Link href={"/"} className="ml-2 max-[430px]:hidden min-[375px]:ml-4">
-          <Image
-            src={"/images/user/user-03.png"} // Path relative to public/
-            width={32}
-            height={32}
-            alt="User avatar"
-            role="presentation"
-          />
+          {branding.logoUrl && branding.logoUrl !== '/images/default-logo.png' ? (
+            <Image
+              src={branding.logoUrl}
+              width={32}
+              height={32}
+              alt={`${branding.name} logo`}
+              className="object-contain rounded"
+            />
+          ) : (
+            <Image
+              src={"/images/user/user-03.png"} // Path relative to public/
+              width={32}
+              height={32}
+              alt="User avatar"
+              role="presentation"
+            />
+          )}
         </Link>
       )}
 
@@ -45,8 +57,9 @@ export function Header() {
         <Link 
           href={getDashboardRoute(user)}
           className="mb-0.5 text-heading-5 font-bold text-dark dark:text-white hover:text-primary transition-colors cursor-pointer"
+          style={{ color: branding.primaryColor }}
         >
-          Dashboard
+          {branding.name} Dashboard
         </Link>
       </div>
 

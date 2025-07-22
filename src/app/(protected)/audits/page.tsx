@@ -6,6 +6,8 @@ import { Suspense } from "react";
 import { MrOverviewCardsClient } from "./_components/MrOverviewCardsClient";
 import { OverviewCardsSkeleton } from "./_components/overview-cards/skeleton";
 import { Button } from "@/components/ui/button";
+import { BrandedButton } from "@/components/ui/branded-button";
+import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ClipboardList, Plus, Calendar, BarChart3, RefreshCw, AlertCircle, ArrowLeft } from "lucide-react";
 import { AuditProgramTable } from "./_components/AuditProgramTable";
@@ -92,42 +94,42 @@ export default function AuditsPage({ searchParams }: PropsType) {
       <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-50 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900">
         <div className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
           {/* Header */}
-          <div className="mb-8">
-            <div className="flex items-center justify-between">
-             
-              <div className="flex gap-3">
-                {isAuditor && (
-                  <Button 
-                    variant="outline" 
-                    size="sm" 
-                    onClick={() => setIsScheduleModalOpen(true)}
-                    className="border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-[#EF8201]/30 hover:text-[#EF8201] dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:border-[#EF8201]/30 dark:hover:text-[#EF8201] transition-colors"
-                  >
-                    <Calendar className="mr-2 h-4 w-4" />
-                    Audit Plan Meeting
-                  </Button>
-                )}
+          <PageHeader
+            title="Audit Programs"
+            description="Manage your audit programs, schedule planning meetings, and track audit progress"
+            includeTenantName={false}
+          >
+            <div className="flex gap-3">
+              {isAuditor && (
                 <Button 
                   variant="outline" 
-                  size="sm"
-                  className="border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-[#00A79D]/30 hover:text-[#00A79D] dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:border-[#00A79D]/30 dark:hover:text-[#00A79D] transition-colors"
+                  size="sm" 
+                  onClick={() => setIsScheduleModalOpen(true)}
+                  className="border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-[#EF8201]/30 hover:text-[#EF8201] dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:border-[#EF8201]/30 dark:hover:text-[#EF8201] transition-colors"
                 >
-                  <BarChart3 className="mr-2 h-4 w-4" />
-                  Audit Reports
+                  <Calendar className="mr-2 h-4 w-4" />
+                  Audit Plan Meeting
                 </Button>
-                {isMR && (
-                  <Button 
-                    size="sm"
-                    onClick={() => setIsCreateModalOpen(true)}
-                    className="bg-[#00A79D] hover:bg-[#00A79D]/90 text-white border-0 shadow-sm transition-colors"
-                  >
-                    <Plus className="mr-2 h-4 w-4" />
-                    New Audit Program
-                  </Button>
-                )}
-              </div>
+              )}
+              <Button 
+                variant="outline" 
+                size="sm"
+                className="border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-[#00A79D]/30 hover:text-[#00A79D] dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:border-[#00A79D]/30 dark:hover:text-[#00A79D] transition-colors"
+              >
+                <BarChart3 className="mr-2 h-4 w-4" />
+                Audit Reports
+              </Button>
+              {isMR && (
+                <BrandedButton 
+                  size="sm"
+                  onClick={() => setIsCreateModalOpen(true)}
+                >
+                  <Plus className="mr-2 h-4 w-4" />
+                  New Audit Program
+                </BrandedButton>
+              )}
             </div>
-          </div>
+          </PageHeader>
 
           {/* Schedule Audit Modal */}
           <Dialog open={isScheduleModalOpen} onOpenChange={setIsScheduleModalOpen}>

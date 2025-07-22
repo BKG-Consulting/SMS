@@ -3,24 +3,42 @@ import React from "react";
 import { MrDocumentTable } from "../documents/_components/MrDocumentTable";
 import { AuditProgramTable } from "../audits/_components/AuditProgramTable";
 import { useAuth } from "@/context/auth-context";
+import { useTenant } from "@/context/tenant-context";
+import { PageHeader } from "@/components/ui/page-header";
+import { BrandedHeading } from "@/components/ui/branded-heading";
 
 export default function DashboardPage() {
   const { user } = useAuth();
+  const { branding } = useTenant();
+  
   return (
     <div className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
-      <header className="mb-8 flex flex-col gap-2">
-        <h1 className="text-2xl font-bold">Welcome, {user?.firstName || "User"}!</h1>
-        <p className="text-gray-600 dark:text-gray-400">This is your dashboard. You can view published documents and raise change requests.</p>
-      </header>
+      <PageHeader
+        title={`Welcome, ${user?.firstName || "User"}!`}
+        subtitle={`${branding.name} Dashboard`}
+        description={branding.tagline || "Access your documents, audit programs, and quality management tools."}
+        useTagline={false}
+      />
+      
       <section className="mb-10">
-        <h2 className="text-xl font-semibold mb-2">Published Documents</h2>
+        <BrandedHeading level={2} className="mb-6">
+          Published Documents
+        </BrandedHeading>
         {/* Reuse MrDocumentTable, but hide upload and admin actions for non-MR users */}
         <MrDocumentTable uploadOpen={false} setUploadOpen={() => {}} />
       </section>
+      
       <section>
-        <h2 className="text-xl font-semibold mb-2">Audit Programs</h2>
+        <BrandedHeading level={2} className="mb-6">
+          Audit Programs
+        </BrandedHeading>
         {/* Minimal audit programs table */}
         {/* <AuditProgramTable /> */}
+        <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-6">
+          <p className="text-gray-500 dark:text-gray-400 text-center">
+            Audit programs will be displayed here
+          </p>
+        </div>
       </section>
     </div>
   );

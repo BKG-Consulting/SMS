@@ -76,6 +76,48 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
+  
+  /* Tenant Branding Variables - Dynamically set by JavaScript */
+  --tenant-primary-color: var(--primary);
+  --tenant-secondary-color: #EF8201;
+  --tenant-accent-color: var(--tenant-secondary-color);
+}
+
+/* Utility classes for tenant branding */
+.text-tenant-primary {
+  color: var(--tenant-primary-color);
+}
+
+.bg-tenant-primary {
+  background-color: var(--tenant-primary-color);
+}
+
+.text-tenant-secondary {
+  color: var(--tenant-secondary-color);
+}
+
+.bg-tenant-secondary {
+  background-color: var(--tenant-secondary-color);
+}
+
+.border-tenant-primary {
+  border-color: var(--tenant-primary-color);
+}
+
+.border-tenant-secondary {
+  border-color: var(--tenant-secondary-color);
+}
+
+.hover\:bg-tenant-primary:hover {
+  background-color: var(--tenant-primary-color);
+}
+
+.hover\:text-tenant-primary:hover {
+  color: var(--tenant-primary-color);
+}
+
+.hover\:border-tenant-primary:hover {
+  border-color: var(--tenant-primary-color);
 }
 
 .dark {

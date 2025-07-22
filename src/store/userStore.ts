@@ -3,6 +3,7 @@ import { transformUserData, handleApiError } from '@/utils/institutionUtils';
 import { UserFormData } from '@/types/institution';
 import { api } from '@/api/authService';
 import { toast } from 'react-hot-toast';
+import { useAuthStore } from './authStore';
 
 // Add or update this utility function in userStore.ts or import it if you have a shared transformUserData
 function transformUserDataLocal(user: any) {
@@ -25,7 +26,8 @@ export const useUserActions = () => {
   const createUser = async (data: UserFormData & { defaultRole?: { id: string; type: 'userRole' | 'userDepartmentRole' } }) => {
     set({ loading: true, error: null });
     try {
-      if (!institution?.id) throw new Error('No institution context found');
+      const { user } = useAuthStore.getState();
+      if (!user?.tenantId) throw new Error('No tenant context found');
       const response = await api.post(`/tenants/users`, data);
       const newUser = transformUserDataLocal(response.data.user);
       set((state) => ({
@@ -55,8 +57,9 @@ export const useUserActions = () => {
   const fetchUsersForTenant = async () => {
     set({ loading: true, error: null });
     try {
-      if (!institution?.id) throw new Error('No institution context found');
-      const response = await api.get(`/tenants/${institution.id}/users`);
+      const { user } = useAuthStore.getState();
+      if (!user?.tenantId) throw new Error('No tenant context found');
+      const response = await api.get(`/tenants/${user.tenantId}/users`);
       // Assume response.data.users is the array
       const users = Array.isArray(response.data.users) ? response.data.users : [];
       set((state) => ({
@@ -100,8 +103,9 @@ export const useUserActions = () => {
   const updateUser = async (id: string, data: Partial<UserFormData> & { defaultRole?: { id: string; type: 'userRole' | 'userDepartmentRole' } }) => {
     set({ loading: true, error: null });
     try {
-      if (!institution?.id) throw new Error('No institution context found');
-      const response = await api.put(`/tenants/${institution.id}/users/${id}`, data);
+      const { user } = useAuthStore.getState();
+      if (!user?.tenantId) throw new Error('No tenant context found');
+      const response = await api.put(`/tenants/${user.tenantId}/users/${id}`, data);
       const updatedUser = transformUserDataLocal(response.data.data);
       set((state) => ({
         users: state.users.map((user) => (user.id === id ? updatedUser : user)),
@@ -120,8 +124,9 @@ export const useUserActions = () => {
   const deleteUser = async (id: string) => {
     set({ loading: true, error: null });
     try {
-      if (!institution?.id) throw new Error('No institution context found');
-      await api.delete(`/tenants/${institution.id}/users/${id}`);
+      const { user } = useAuthStore.getState();
+      if (!user?.tenantId) throw new Error('No tenant context found');
+      await api.delete(`/tenants/${user.tenantId}/users/${id}`);
       set((state) => ({
         users: state.users.filter((user) => user.id !== id),
         loading: false,

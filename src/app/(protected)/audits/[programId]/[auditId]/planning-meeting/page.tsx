@@ -6,24 +6,24 @@ import { useAuditPlanningMeeting } from "@/hooks/useAuditPlanningMeeting";
 import { useAuthStore } from "@/store/authStore";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
-import { Loader2, Plus, Trash2, CheckCircle } from "lucide-react";
+import { Loader2, Plus, Trash2, Calendar, Edit3 } from "lucide-react";
 import { auditProgramService } from "@/api/auditProgramService";
-import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useMeetingsStore } from "@/store/meetingsStore";
 import { useAuditStore } from "@/store/auditStore";
 import ChecklistTab from "./_components/ChecklistTab";
+import { AgendaRichTextEditor } from "@/components/ui/agenda-rich-text-editor";
 
 // Try to import Switch, fallback to checkbox if not available
 let SwitchComponent: any = undefined;
 try {
   // @ts-ignore
   SwitchComponent = require("@/components/ui/switch").Switch;
-} catch (e) {
+} catch {
+  // Switch component not available, using checkbox fallback
   SwitchComponent = undefined;
 }
 
@@ -34,25 +34,33 @@ export default function PlanningMeetingPage() {
   const { user, accessToken } = useAuthStore();
   const auditIdRaw = params?.auditId;
   const programIdRaw = params?.programId;
-  const auditId: string = typeof auditIdRaw === 'string' ? auditIdRaw : Array.isArray(auditIdRaw) ? auditIdRaw[0] : '';
-  const programId: string = typeof programIdRaw === 'string' ? programIdRaw : Array.isArray(programIdRaw) ? programIdRaw[0] : '';
-  const [agendaInput, setAgendaInput] = useState("");
-  const [agendaOrder, setAgendaOrder] = useState(1);
+  
+  // Extract audit and program IDs safely
+  let auditId = '';
+  if (typeof auditIdRaw === 'string') {
+    auditId = auditIdRaw;
+  } else if (Array.isArray(auditIdRaw)) {
+    auditId = auditIdRaw[0] || '';
+  }
+  
+  let programId = '';
+  if (typeof programIdRaw === 'string') {
+    programId = programIdRaw;
+  } else if (Array.isArray(programIdRaw)) {
+    programId = programIdRaw[0] || '';
+  }
   const [localNotes, setLocalNotes] = useState("");
-  const [creatingMeeting, setCreatingMeeting] = useState(false);
-  const [localAttendance, setLocalAttendance] = useState<Record<string, boolean>>({});
   const [saving, setSaving] = useState(false);
   const [closing, setClosing] = useState(false);
   const [isClosed, setIsClosed] = useState(false);
   const [activeTab, setActiveTab] = useState<string>(searchParams.get("tab") || "minutes");
+  const [localAttendance, setLocalAttendance] = useState<Record<string, boolean>>({});
   const [localAgendas, setLocalAgendas] = useState<any[]>([]);
-  const [localMeetingId, setLocalMeetingId] = useState<string | null>(null);
+  const [editingAgendaId, setEditingAgendaId] = useState<string | null>(null);
+  const [newAgendaContent, setNewAgendaContent] = useState("");
 
-  // Zustand meetings store
-  const meetingsStore = useMeetingsStore();
-  const meetings = meetingsStore.meetings;
-  const meetingsLoading = meetingsStore.loading;
-  const meetingsError = meetingsStore.error;
+  // Zustand meetings store (for future use)
+  // const meetingsStore = useMeetingsStore();
 
   // Zustand audit store
   const {
@@ -67,16 +75,12 @@ export default function PlanningMeetingPage() {
     attendances,
     agendas,
     loading,
-    error,
-    fetchMeetings,
     fetchMeeting,
     createMeeting,
     updateMeeting,
     addOrUpdateAttendance,
     addAgendaItem,
     deleteAgendaItem,
-    fetchAttendances,
-    fetchAgendas,
   } = useAuditPlanningMeeting(accessToken ?? '');
 
   // Determine if a meetingId is present in the query params
@@ -119,31 +123,18 @@ export default function PlanningMeetingPage() {
     if (meetingId) setLocalAgendas(agendas.map((a: any) => ({ ...a })));
   }, [meetingId, agendas]);
 
-  // Only team leader can edit
-  const isTeamLeader = useMemo(() => {
-    if (!audit || !user) return false;
-    const leader = audit.teamMembers?.find((m: any) => m.role === "TEAM_LEADER");
-    return leader && leader.user.id === user.id;
+  // Check user's role in the audit
+  const userRole = useMemo(() => {
+    if (!audit || !user) return null;
+    const teamMember = audit.teamMembers?.find((m: any) => m.user.id === user.id);
+    return teamMember?.role || null;
   }, [audit, user]);
 
-  // Debug: log user id and team leader from audit
-  console.log("user.id", user?.id, "teamLeader", audit?.teamMembers?.find((m: any) => m.role === "TEAM_LEADER"));
+  const isTeamLeader = userRole === "TEAM_LEADER";
+  const isTeamMember = userRole === "TEAM_MEMBER" || isTeamLeader;
 
-  // Create meeting if none exists
-  const handleCreateMeeting = async () => {
-    setCreatingMeeting(true);
-    try {
-      // Use current date/time as scheduledAtLocal and browser timeZone as fallback
-      const scheduledAtLocal = new Date().toISOString().slice(0, 16); // 'YYYY-MM-DDTHH:mm'
-      const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Nairobi';
-      await createMeeting(auditId, { scheduledAtLocal, timeZone, notes: localNotes });
-      toast.success("Planning meeting created");
-    } catch (e: any) {
-      toast.error(e.message || "Failed to create meeting");
-    } finally {
-      setCreatingMeeting(false);
-    }
-  };
+  // Debug: log user role
+  console.log("user.id", user?.id, "userRole", userRole, "isTeamLeader", isTeamLeader);
 
   // Attendance summary
   const presentCount = Object.values(localAttendance).filter(Boolean).length;
@@ -151,23 +142,38 @@ export default function PlanningMeetingPage() {
 
   // Add agenda locally
   const handleAddAgendaLocal = () => {
-    if (!agendaInput.trim()) return;
+    if (!newAgendaContent.trim()) return;
     setLocalAgendas(prev => [
       ...prev,
-      { id: `local-${Date.now()}`, agendaText: agendaInput, order: prev.length + 1, isLocal: true }
+      { 
+        id: `local-${Date.now()}`, 
+        agendaText: newAgendaContent, 
+        order: prev.length + 1, 
+        isLocal: true 
+      }
     ]);
-    setAgendaInput("");
-    setAgendaOrder(agendaOrder + 1);
+    setNewAgendaContent("");
   };
 
   // Edit agenda locally
   const handleEditAgendaLocal = (id: string, newText: string) => {
     setLocalAgendas(prev => prev.map(a => a.id === id ? { ...a, agendaText: newText } : a));
+    setEditingAgendaId(null);
   };
 
   // Delete agenda locally
   const handleDeleteAgendaLocal = (id: string) => {
     setLocalAgendas(prev => prev.filter(a => a.id !== id));
+  };
+
+  // Start editing agenda
+  const startEditingAgenda = (id: string) => {
+    setEditingAgendaId(id);
+  };
+
+  // Cancel editing agenda
+  const cancelEditingAgenda = () => {
+    setEditingAgendaId(null);
   };
 
   // Save handler for all meeting data
@@ -257,15 +263,9 @@ export default function PlanningMeetingPage() {
     }
   };
 
-  // Reopen meeting (for demo/testing)
-  const handleReopenMeeting = () => {
-    setIsClosed(false);
-    toast.info("Meeting reopened for editing");
-  };
-
   // Sticky header with audit info (only render if program and audit are loaded)
   const AuditHeader = program && audit ? (
-    <div className="sticky top-0 z-10 bg-white/80 backdrop-blur border-b border-gray-200 mb-6 py-4 px-4 rounded-b-lg shadow-sm">
+    <div className="sticky top-0 z-10 bg-white/95 backdrop-blur border-b border-gray-200 mb-6 py-4 px-4 rounded-b-lg shadow-sm">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
         <div>
           <div className="text-lg font-bold text-gray-900">{program.title}</div>
@@ -273,9 +273,27 @@ export default function PlanningMeetingPage() {
           <div className="text-gray-500 text-xs">Team Leader: {audit.teamMembers?.find((m: any) => m.role === "TEAM_LEADER")?.user?.firstName} {audit.teamMembers?.find((m: any) => m.role === "TEAM_LEADER")?.user?.lastName}</div>
         </div>
         <div className="flex gap-4 text-xs text-gray-500">
-          <div>Meeting Date: {meeting?.scheduledAt ? new Date(meeting.scheduledAt).toLocaleDateString() : 'N/A'}</div>
+          <div>Meeting Date: {meeting?.scheduledAt ? new Date(meeting.scheduledAt).toLocaleDateString() : 'TBD'}</div>
           <div>Last updated: {meeting?.updatedAt ? new Date(meeting.updatedAt).toLocaleDateString() : 'N/A'}</div>
         </div>
+      </div>
+      {/* Role-specific guidance */}
+      <div className="mt-3 p-2 rounded-lg text-xs" style={{
+        backgroundColor: isTeamLeader ? '#f0f9ff' : '#f8fafc',
+        border: `1px solid ${isTeamLeader ? '#0ea5e9' : '#cbd5e1'}`,
+        color: isTeamLeader ? '#0c4a6e' : '#475569'
+      }}>
+        {isTeamLeader ? (
+          <div className="flex items-center gap-2">
+            <span className="font-medium">Team Leader:</span>
+            <span>You can create meetings, manage agenda, record attendance, and take meeting notes.</span>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2">
+            <span className="font-medium">Team Member:</span>
+            <span>You can mark your own attendance and view meeting agenda and notes.</span>
+          </div>
+        )}
       </div>
     </div>
   ) : null;
@@ -297,6 +315,27 @@ export default function PlanningMeetingPage() {
     );
   }
 
+  // Access control: only team members can access this page
+  if (program && audit && user && !isTeamMember) {
+    return (
+      <div className="container mx-auto py-8 max-w-4xl">
+        <Card>
+          <CardContent className="pt-6">
+            <div className="text-center py-8">
+              <h2 className="text-xl font-semibold text-gray-800 mb-2">Access Denied</h2>
+              <p className="text-gray-600 mb-4">
+                You don't have permission to access this planning meeting. Only audit team members can participate.
+              </p>
+              <Button onClick={() => router.back()} variant="outline">
+                Go Back
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
   return (
     <div className="container mx-auto py-8 max-w-4xl">
       {AuditHeader}
@@ -310,55 +349,140 @@ export default function PlanningMeetingPage() {
         </TabsList>
         {/* Minutes Tab */}
         <TabsContent value="minutes" className="space-y-8">
+          {/* No meeting exists yet - show guidance */}
+          {!meetingId && !meeting && (
+            <Card>
+              <CardContent className="pt-6">
+                <div className="text-center py-8">
+                  {isTeamLeader ? (
+                    <>
+                      <Calendar className="h-12 w-12 mx-auto mb-4 text-blue-500" />
+                      <h3 className="text-lg font-semibold text-gray-800 mb-2">No Planning Meeting Yet</h3>
+                      <p className="text-gray-600 mb-4">
+                        Start by adding attendance and agenda items below. Your meeting record will be created automatically when you save.
+                      </p>
+                      <div className="text-sm text-blue-600 bg-blue-50 border border-blue-200 rounded-lg p-3 max-w-md mx-auto">
+                        <strong>Tip:</strong> Add agenda items and mark attendance, then click "Save All Changes" to create the meeting record.
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <Calendar className="h-12 w-12 mx-auto mb-4 text-gray-400" />
+                      <h3 className="text-lg font-semibold text-gray-800 mb-2">Planning Meeting</h3>
+                      <p className="text-gray-600 mb-4">
+                        The team leader will set up the meeting agenda and record attendance.
+                      </p>
+                      <p className="text-sm text-gray-500">
+                        You'll be able to mark your own attendance once the meeting is created.
+                      </p>
+                    </>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          )}
           {/* Modern Attendance Section */}
           <Card>
             <CardHeader>
-              <CardTitle>Attendance <span className="ml-2 text-xs text-gray-500">({presentCount}/{totalCount} Present)</span></CardTitle>
+              <CardTitle>
+                Attendance 
+                <span className="ml-2 text-xs text-gray-500">
+                  ({presentCount}/{totalCount} Present)
+                </span>
+                {!isTeamLeader && (
+                  <span className="ml-2 text-xs text-blue-600">
+                    • Mark your own attendance below
+                  </span>
+                )}
+              </CardTitle>
             </CardHeader>
             <CardContent>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {audit.teamMembers?.map((member: any) => (
-                  <div key={member.user.id} className="flex items-center gap-4 p-3 rounded-lg border bg-gray-50">
-                    <Avatar>
-                      <AvatarFallback>{member.user.firstName[0]}{member.user.lastName[0]}</AvatarFallback>
-                    </Avatar>
-                    <div className="flex-1">
-                      <div className="font-medium">{member.user.firstName} {member.user.lastName}</div>
-                      <div className="text-xs text-gray-500">{member.role.replace('_', ' ')}</div>
-                    </div>
-                    {/* Attendance toggle: use Switch if available, else fallback to checkbox */}
-                    {SwitchComponent ? (
-                      <SwitchComponent
-                        checked={!!localAttendance[member.user.id]}
-                        disabled={!isTeamLeader}
-                        onCheckedChange={async (checked: boolean) => {
-                          setLocalAttendance(prev => ({ ...prev, [member.user.id]: checked })); // Optimistic UI
-                          if (isTeamLeader && meeting && typeof meeting.id === 'string') {
-                            try {
-                              await addOrUpdateAttendance(meeting.id, { userId: member.user.id, present: checked });
-                            } catch (e: any) {
-                              toast.error(e.message || 'Failed to update attendance');
-                              // Optionally revert local state if needed
+                {audit.teamMembers?.map((member: any) => {
+                  const isCurrentUser = member.user.id === user?.id;
+                  const canToggleAttendance = isTeamLeader || isCurrentUser; // Team leader can toggle anyone, members can only toggle themselves
+                  
+                  return (
+                    <div key={member.user.id} className={`flex items-center gap-4 p-3 rounded-lg border ${isCurrentUser ? 'bg-blue-50 border-blue-200' : 'bg-gray-50'}`}>
+                      <Avatar>
+                        <AvatarFallback>{member.user.firstName[0]}{member.user.lastName[0]}</AvatarFallback>
+                      </Avatar>
+                      <div className="flex-1">
+                        <div className="font-medium">
+                          {member.user.firstName} {member.user.lastName}
+                          {isCurrentUser && <span className="ml-2 text-xs text-blue-600">(You)</span>}
+                        </div>
+                        <div className="text-xs text-gray-500">{member.role.replace('_', ' ')}</div>
+                      </div>
+                      {/* Attendance toggle: use Switch if available, else fallback to checkbox */}
+                      {SwitchComponent ? (
+                        <SwitchComponent
+                          checked={!!localAttendance[member.user.id]}
+                          disabled={!canToggleAttendance}
+                          onCheckedChange={async (checked: boolean) => {
+                            setLocalAttendance(prev => ({ ...prev, [member.user.id]: checked })); // Optimistic UI
+                            if (canToggleAttendance && meeting && typeof meeting.id === 'string') {
+                              try {
+                                await addOrUpdateAttendance(meeting.id, { 
+                                  userId: member.user.id, 
+                                  present: checked,
+                                  remarks: isCurrentUser ? (checked ? "Self-registered as present" : "Self-registered as absent") : undefined
+                                });
+                                if (isCurrentUser) {
+                                  toast.success(`Attendance marked as ${checked ? 'present' : 'absent'}`);
+                                }
+                              } catch (e: any) {
+                                toast.error(e.message || 'Failed to update attendance');
+                                // Revert local state on error
+                                setLocalAttendance(prev => ({ ...prev, [member.user.id]: !checked }));
+                              }
                             }
-                          }
-                        }}
-                      />
-                    ) : (
-                      <input
-                        type="checkbox"
-                        checked={!!localAttendance[member.user.id]}
-                        disabled={!isTeamLeader}
-                        onChange={e => setLocalAttendance(prev => ({ ...prev, [member.user.id]: e.target.checked }))}
-                        className="h-4 w-4"
-                      />
-                    )}
-                  </div>
-                ))}
+                          }}
+                        />
+                      ) : (
+                        <input
+                          type="checkbox"
+                          checked={!!localAttendance[member.user.id]}
+                          disabled={!canToggleAttendance}
+                          onChange={async (e) => {
+                            const checked = e.target.checked;
+                            setLocalAttendance(prev => ({ ...prev, [member.user.id]: checked }));
+                            if (canToggleAttendance && meeting && typeof meeting.id === 'string') {
+                              try {
+                                await addOrUpdateAttendance(meeting.id, { 
+                                  userId: member.user.id, 
+                                  present: checked,
+                                  remarks: isCurrentUser ? (checked ? "Self-registered as present" : "Self-registered as absent") : undefined
+                                });
+                                if (isCurrentUser) {
+                                  toast.success(`Attendance marked as ${checked ? 'present' : 'absent'}`);
+                                }
+                              } catch (e: any) {
+                                toast.error(e.message || 'Failed to update attendance');
+                                // Revert local state on error
+                                setLocalAttendance(prev => ({ ...prev, [member.user.id]: !checked }));
+                              }
+                            }
+                          }}
+                          className="h-4 w-4"
+                        />
+                      )}
+                    </div>
+                  );
+                })}
               </div>
               {isTeamLeader && (
                 <div className="flex gap-2 mt-4">
                   <Button size="sm" variant="outline" onClick={() => setLocalAttendance(audit?.teamMembers?.reduce((acc: any, m: any) => ({ ...acc, [m.user.id]: true }), {}) || {})}>Mark All Present</Button>
                   <Button size="sm" variant="outline" onClick={() => setLocalAttendance(audit?.teamMembers?.reduce((acc: any, m: any) => ({ ...acc, [m.user.id]: false }), {}) || {})}>Mark All Absent</Button>
+                </div>
+              )}
+              {!isTeamLeader && (
+                <div className="mt-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                  <p className="text-sm text-blue-800">
+                    <strong>Note:</strong> You can register your own attendance using the toggle above. 
+                    Your attendance will be recorded automatically.
+                  </p>
                 </div>
               )}
             </CardContent>
@@ -367,34 +491,126 @@ export default function PlanningMeetingPage() {
           {/* Modern Agenda Section */}
           <Card>
             <CardHeader>
-              <CardTitle>Meeting Agenda</CardTitle>
+              <CardTitle>
+                Meeting Agenda
+                {!isTeamLeader && (
+                  <span className="ml-2 text-xs text-gray-600">
+                    (Managed by Team Leader)
+                  </span>
+                )}
+              </CardTitle>
             </CardHeader>
             <CardContent>
-              <ol className="list-decimal pl-6 space-y-1">
-                {localAgendas.map((agenda: any, idx: number) => (
-                  <li key={agenda.id} className="flex items-center gap-2">
-                    <span className="flex-1">{idx + 1}. {agenda.agendaText}</span>
-                    {isTeamLeader && (
-                      <>
-                        <Button size="icon" variant="ghost" onClick={() => handleDeleteAgendaLocal(agenda.id)} disabled={!agenda.id}>
-                          <Trash2 className="h-4 w-4 text-red-500" />
-                        </Button>
-                      </>
-                    )}
-                  </li>
-                ))}
-              </ol>
+              {localAgendas.length > 0 ? (
+                <div className="space-y-4">
+                  {localAgendas.map((agenda: any, idx: number) => (
+                    <div key={agenda.id} className="flex items-start gap-3 p-4 bg-gray-50 border border-gray-200 rounded-lg">
+                      <div className="flex-shrink-0 w-8 h-8 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-sm font-medium">
+                        {idx + 1}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        {editingAgendaId === agenda.id ? (
+                          <div className="space-y-3">
+                            <AgendaRichTextEditor
+                              value={agenda.agendaText}
+                              onChange={(content) => handleEditAgendaLocal(agenda.id, content)}
+                              placeholder="Edit agenda item..."
+                              editable={isTeamLeader}
+                              compact={true}
+                            />
+                            <div className="flex gap-2">
+                              <Button 
+                                size="sm" 
+                                onClick={() => setEditingAgendaId(null)}
+                                className="h-7 px-3 text-xs"
+                              >
+                                Save
+                              </Button>
+                              <Button 
+                                size="sm" 
+                                variant="outline" 
+                                onClick={cancelEditingAgenda}
+                                className="h-7 px-3 text-xs"
+                              >
+                                Cancel
+                              </Button>
+                            </div>
+                          </div>
+                        ) : (
+                          <AgendaRichTextEditor
+                            value={agenda.agendaText}
+                            onChange={() => {}} // Read-only when not editing
+                            editable={false}
+                            compact={true}
+                          />
+                        )}
+                      </div>
+                      {isTeamLeader && editingAgendaId !== agenda.id && (
+                        <div className="flex gap-1">
+                          <Button 
+                            size="icon" 
+                            variant="ghost" 
+                            onClick={() => startEditingAgenda(agenda.id)}
+                            className="h-8 w-8"
+                            title="Edit agenda item"
+                          >
+                            <Edit3 className="h-4 w-4 text-blue-500" />
+                          </Button>
+                          <Button 
+                            size="icon" 
+                            variant="ghost" 
+                            onClick={() => handleDeleteAgendaLocal(agenda.id)} 
+                            disabled={!agenda.id}
+                            className="h-8 w-8"
+                            title="Delete agenda item"
+                          >
+                            <Trash2 className="h-4 w-4 text-red-500" />
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-8 text-gray-500">
+                  <Calendar className="h-12 w-12 mx-auto mb-4 text-gray-300" />
+                  <div className="text-sm mb-2">No agenda items yet</div>
+                  {isTeamLeader && (
+                    <div className="text-xs">Add agenda items below to structure the meeting</div>
+                  )}
+                </div>
+              )}
+              
               {isTeamLeader && (
-                <div className="flex gap-2 items-center mt-2">
-                  <Input
-                    value={agendaInput}
-                    onChange={e => setAgendaInput(e.target.value)}
-                    placeholder="Add agenda item..."
-                    className="flex-1"
-                  />
-                  <Button onClick={handleAddAgendaLocal} disabled={!agendaInput.trim()}>
-                    <Plus className="h-4 w-4 mr-1" /> Add
-                  </Button>
+                <div className="mt-6 pt-4 border-t">
+                  <h4 className="text-sm font-medium text-gray-700 mb-3">Add New Agenda Item</h4>
+                  <div className="space-y-3">
+                    <AgendaRichTextEditor
+                      value={newAgendaContent}
+                      onChange={setNewAgendaContent}
+                      placeholder="Enter a new agenda item..."
+                      editable={true}
+                      compact={false}
+                    />
+                    <div className="flex gap-2">
+                      <Button 
+                        onClick={handleAddAgendaLocal} 
+                        disabled={!newAgendaContent.trim()}
+                        className="flex items-center gap-2"
+                      >
+                        <Plus className="h-4 w-4" /> 
+                        Add Agenda Item
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              )}
+              
+              {!isTeamLeader && localAgendas.length === 0 && (
+                <div className="mt-4 p-3 bg-gray-50 border border-gray-200 rounded-lg">
+                  <p className="text-sm text-gray-600">
+                    The team leader will add agenda items to structure the meeting discussion.
+                  </p>
                 </div>
               )}
             </CardContent>
@@ -403,23 +619,78 @@ export default function PlanningMeetingPage() {
           {/* Notes Section */}
           <Card>
             <CardHeader>
-              <CardTitle>Meeting Notes</CardTitle>
+              <CardTitle>
+                Meeting Notes
+                {!isTeamLeader && (
+                  <span className="ml-2 text-xs text-gray-600">
+                    (Read-only for team members)
+                  </span>
+                )}
+              </CardTitle>
             </CardHeader>
             <CardContent>
-              <Textarea
-                value={localNotes}
-                onChange={e => setLocalNotes(e.target.value)}
-                placeholder="Meeting notes or summary"
-                disabled={!isTeamLeader}
-                className="mb-2"
-                maxLength={1000}
-              />
-              <div className="text-xs text-gray-400 mb-2">{localNotes.length}/1000 characters</div>
-              {isTeamLeader && (
-                <div className="flex gap-2">
-                  <Button onClick={handleSaveAll} disabled={saving}>Save All</Button>
-                  <Button onClick={handleCloseMeeting} disabled={closing} variant="outline">Close Meeting</Button>
-                </div>
+              {isTeamLeader ? (
+                <>
+                  <Textarea
+                    value={localNotes}
+                    onChange={e => setLocalNotes(e.target.value)}
+                    placeholder="Add meeting notes, key decisions, action items..."
+                    className="mb-2 min-h-[100px]"
+                    maxLength={2000}
+                  />
+                  <div className="text-xs text-gray-400 mb-4">{localNotes.length}/2000 characters</div>
+                  <div className="flex gap-2">
+                    <Button onClick={handleSaveAll} disabled={saving || !meetingId}>
+                      {saving ? (
+                        <>
+                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                          Saving...
+                        </>
+                      ) : (
+                        'Save All Changes'
+                      )}
+                    </Button>
+                    {meetingId && (
+                      <Button onClick={handleCloseMeeting} disabled={closing} variant="outline">
+                        {closing ? (
+                          <>
+                            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                            Closing...
+                          </>
+                        ) : (
+                          'Complete Meeting'
+                        )}
+                      </Button>
+                    )}
+                  </div>
+                  {!meetingId && (
+                    <div className="mt-2 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                      <p className="text-sm text-blue-800">
+                        <strong>Note:</strong> A meeting record will be created when you save your changes.
+                      </p>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <>
+                  {localNotes ? (
+                    <div className="p-4 bg-gray-50 border border-gray-200 rounded-lg min-h-[100px]">
+                      <p className="text-sm text-gray-700 whitespace-pre-wrap">{localNotes}</p>
+                    </div>
+                  ) : (
+                    <div className="p-4 bg-gray-50 border border-gray-200 rounded-lg min-h-[100px] flex items-center justify-center">
+                      <p className="text-sm text-gray-500 italic">
+                        No meeting notes added yet. The team leader will update this section.
+                      </p>
+                    </div>
+                  )}
+                  <div className="mt-3 p-3 bg-gray-50 border border-gray-200 rounded-lg">
+                    <p className="text-sm text-gray-600">
+                      <strong>Team Member View:</strong> You can view meeting notes and participate by marking your attendance. 
+                      The team leader manages notes and agenda.
+                    </p>
+                  </div>
+                </>
               )}
             </CardContent>
           </Card>

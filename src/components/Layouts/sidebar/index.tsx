@@ -78,7 +78,7 @@ export function Sidebar() {
             >
               {/* Use tenant context for branding */}
               <Logo logoUrl={branding.logoUrl} tenantName={branding.name} />
-              <span className="ml-2 text-xl font-bold text-primary">
+              <span className="ml-2 text-xl font-bold" style={{ color: branding.primaryColor }}>
                 {branding.name}
               </span>
             </Link>
@@ -113,9 +113,10 @@ export function Sidebar() {
                                 onClick={() => toggleExpanded(item.title)}
                               >
                                 <item.icon
-                                  className="w-6 h-6 shrink-0 text-primary"
+                                  className="w-6 h-6 shrink-0"
                                   aria-hidden="true"
                                   sidebar
+                                  style={{ color: branding.primaryColor }}
                                 />
                                 <span>{item.title}</span>
                                 <ChevronUp
@@ -176,12 +177,12 @@ export function Sidebar() {
                                   as="link"
                                   href={href}
                                   isActive={pathname === href}
-                                >
-                                  <item.icon
-                                    className="w-6 h-6 shrink-0 text-primary"
-                                    aria-hidden="true"
-                                    sidebar
-                                  />
+                                >                                    <item.icon
+                                      className="w-6 h-6 shrink-0"
+                                      aria-hidden="true"
+                                      sidebar
+                                      style={{ color: branding.primaryColor }}
+                                    />
                                   <span>{item.title}</span>
                                 </MenuItem>
                               );

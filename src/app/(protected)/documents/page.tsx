@@ -10,6 +10,8 @@ import { MrDocumentTable } from "./_components/MrDocumentTable";
 import { OverviewCardsSkeleton } from "./_components/overview-cards/skeleton";
 import { RegionLabels } from "./_components/region-labels";
 import { Button } from "@/components/ui/button";
+import { BrandedButton } from "@/components/ui/branded-button";
+import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { FileText, Upload, Search, Filter } from "lucide-react";
 import { useSearchParams } from "next/navigation";
@@ -59,35 +61,29 @@ export default function DocumentsPage() {
   return (
     <RequireNotSuperAdmin>
       {/* Header */}
-      <div className="mb-8">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
-              Document Management
-            </h1>
-            <p className="text-gray-600 dark:text-gray-400 mt-2">
-              Upload, review, and manage your institution's documents
-            </p>
-          </div>
-          <div className="flex gap-3">
-            <Button variant="outline" size="sm">
-              <Search className="mr-2 h-4 w-4" />
-              Search
-            </Button>
-            <Button variant="outline" size="sm">
-              <Filter className="mr-2 h-4 w-4" />
-              Filter
-            </Button>
-            {/* Only show upload if user is present (optional) */}
-            {isMR() && (
-              <Button size="sm" onClick={() => setUploadOpen(true)} disabled={!user}>
-                <Upload className="mr-2 h-4 w-4" />
-                Upload Document
-              </Button>
-            )}
-          </div>
+      <PageHeader
+        title="Document Management"
+        description="Upload, review, and manage your institution's documents"
+        includeTenantName={false}
+      >
+        <div className="flex gap-3">
+          <Button variant="outline" size="sm">
+            <Search className="mr-2 h-4 w-4" />
+            Search
+          </Button>
+          <Button variant="outline" size="sm">
+            <Filter className="mr-2 h-4 w-4" />
+            Filter
+          </Button>
+          {/* Only show upload if user is present (optional) */}
+          {isMR() && (
+            <BrandedButton size="sm" onClick={() => setUploadOpen(true)} disabled={!user}>
+              <Upload className="mr-2 h-4 w-4" />
+              Upload Document
+            </BrandedButton>
+          )}
         </div>
-      </div>
+      </PageHeader>
 
       {/* Document Overview Cards */}
       <div className="mb-8">
