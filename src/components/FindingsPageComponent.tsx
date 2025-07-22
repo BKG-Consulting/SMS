@@ -2,13 +2,12 @@
 import React from "react";
 import { useAuditStore } from "@/store/auditStore";
 import { useAuthStore } from "@/store/authStore";
-import FindingsSection from "../_components/sections/FindingsSection";
+import FindingsSection from "@/app/(protected)/auditors/_components/sections/FindingsSection";
 
-const FindingsPage = () => {
+const FindingsPageComponent = () => {
   const audit = useAuditStore((s) => s.currentAudit);
   const user = useAuthStore((s) => s.user);
 
-  // If audit context is missing, show error
   if (!audit) {
     return (
       <div className="max-w-5xl mx-auto py-8 px-4">
@@ -19,7 +18,6 @@ const FindingsPage = () => {
     );
   }
 
-  // Prepare assignedAudits prop for FindingsSection
   const assignedAudits = [
     {
       auditId: audit.id,
@@ -30,12 +28,9 @@ const FindingsPage = () => {
 
   return (
     <div className="max-w-5xl mx-auto py-8 px-4">
-      <FindingsSection
-        assignedAudits={assignedAudits}
-        currentUser={user}
-      />
+      <FindingsSection assignedAudits={assignedAudits} currentUser={user} />
     </div>
   );
 };
 
-export default FindingsPage;
+export default FindingsPageComponent; 

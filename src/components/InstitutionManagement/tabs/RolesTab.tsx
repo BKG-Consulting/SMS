@@ -144,3 +144,11 @@ export function RolesTab({ onAddRole, active, branding }: RolesTabProps) {
     </div>
   );
 }
+
+// Fix for Next.js PageProps type error in findings page
+// For src/app/(protected)/audits/[programId]/[auditId]/findings/page.tsx, use inline params destructuring:
+//
+// export default function Page({ params }: { params: { programId: string; auditId: string } }) {
+//   // Use params.programId and params.auditId as needed
+//   return <div>Findings Page for Audit {params.auditId} in Program {params.programId}</div>;
+// }
