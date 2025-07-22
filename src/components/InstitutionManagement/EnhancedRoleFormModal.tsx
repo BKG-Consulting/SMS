@@ -14,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { buildApiUrl } from '@/config/api';
 import { useAuthStore } from '@/store/authStore';
+import { useRoles } from '@/store/roleStore';
 
 interface PredefinedRole {
   name: string;
@@ -29,12 +30,14 @@ interface RoleFormModalProps {
 
 export function EnhancedRoleFormModal({ isOpen, onClose, onSubmit, role }: RoleFormModalProps) {
   const { accessToken } = useAuthStore();
+  const roles = useRoles();
   const [predefinedRoles, setPredefinedRoles] = useState<PredefinedRole[]>([]);
   const [selectedPredefinedRole, setSelectedPredefinedRole] = useState<string>('');
   const [isLoadingRoles, setIsLoadingRoles] = useState(false);
   const [usePredefinedRole, setUsePredefinedRole] = useState(false);
+  const [duplicateError, setDuplicateError] = useState<string | null>(null);
 
-  const { register, handleSubmit, formState: { errors }, reset, setValue, watch } = useForm({
+  const { register, handleSubmit, formState: { errors }, reset, setValue, watch, getValues } = useForm({
     defaultValues: role || { 
       name: '', 
       description: '', 
@@ -50,6 +53,27 @@ export function EnhancedRoleFormModal({ isOpen, onClose, onSubmit, role }: RoleF
   const isRemovable = watch('isRemovable') as boolean;
   const roleName = watch('name') as string;
 
+  // All existing role names (case-insensitive)
+  const existingRoleNames = (roles || []).map(r => r.name.toLowerCase());
+
+  // Check for duplicate role name
+  useEffect(() => {
+    if (!roleName) {
+      setDuplicateError(null);
+      return;
+    }
+    // Allow editing the same role (if editing)
+    if (role && role.name.toLowerCase() === roleName.toLowerCase()) {
+      setDuplicateError(null);
+      return;
+    }
+    if (existingRoleNames.includes(roleName.toLowerCase())) {
+      setDuplicateError('A role with this name already exists. Please choose a different name.');
+    } else {
+      setDuplicateError(null);
+    }
+  }, [roleName, existingRoleNames, role]);
+
   // Fetch predefined roles
   useEffect(() => {
     if (isOpen) {
@@ -64,14 +88,12 @@ export function EnhancedRoleFormModal({ isOpen, onClose, onSubmit, role }: RoleF
         console.error('No access token available');
         return;
       }
-      
       const response = await fetch(buildApiUrl('/api/roles/available-roles'), {
         headers: {
           'Authorization': `Bearer ${accessToken}`,
           'Content-Type': 'application/json'
         }
       });
-      
       if (response.ok) {
         const data = await response.json();
         setPredefinedRoles(data.availableRoles || []);
@@ -107,9 +129,11 @@ export function EnhancedRoleFormModal({ isOpen, onClose, onSubmit, role }: RoleF
     });
     setUsePredefinedRole(false);
     setSelectedPredefinedRole('');
+    setDuplicateError(null);
   }, [role, reset]);
 
   const onFormSubmit = async (data: any) => {
+    if (duplicateError) return;
     try {
       await onSubmit(data);
       reset();
@@ -123,6 +147,12 @@ export function EnhancedRoleFormModal({ isOpen, onClose, onSubmit, role }: RoleF
   const isPredefinedRole = predefinedRoles.some(r => r.name === roleName);
   const currentPredefinedRole = predefinedRoles.find(r => r.name === roleName);
 
+  // Predefined roles that are already created (case-insensitive)
+  const predefinedRolesWithStatus = predefinedRoles.map(r => ({
+    ...r,
+    exists: existingRoleNames.includes(r.name.toLowerCase()),
+  }));
+
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-[800px] max-h-[90vh] bg-white/80 backdrop-blur-xl rounded-2xl shadow-2xl p-0 overflow-hidden animate-fade-in flex flex-col">
@@ -134,7 +164,6 @@ export function EnhancedRoleFormModal({ isOpen, onClose, onSubmit, role }: RoleF
             <X className="h-6 w-6" />
           </button>
         </div>
-        
         <form onSubmit={handleSubmit(onFormSubmit)} className="flex flex-col flex-1 overflow-hidden">
           <div className="flex-1 overflow-y-auto px-6 py-4 space-y-6">
             {/* Predefined Role Selection */}
@@ -151,7 +180,6 @@ export function EnhancedRoleFormModal({ isOpen, onClose, onSubmit, role }: RoleF
                     Use Predefined Role Template
                   </Label>
                 </div>
-                
                 {usePredefinedRole && (
                   <div className="space-y-2">
                     <Label className="text-gray-700">Select Predefined Role</Label>
@@ -164,11 +192,14 @@ export function EnhancedRoleFormModal({ isOpen, onClose, onSubmit, role }: RoleF
                         <SelectValue placeholder={isLoadingRoles ? "Loading roles..." : "Choose a predefined role"} />
                       </SelectTrigger>
                       <SelectContent>
-                        {predefinedRoles.map((role) => (
-                          <SelectItem key={role.name} value={role.name}>
+                        {predefinedRolesWithStatus.map((role) => (
+                          <SelectItem key={role.name} value={role.name} disabled={role.exists}>
                             <div className="flex flex-col">
                               <span className="font-medium">{role.name}</span>
                               <span className="text-sm text-gray-500">{role.description}</span>
+                              {role.exists && (
+                                <span className="text-xs text-red-500">Already created</span>
+                              )}
                             </div>
                           </SelectItem>
                         ))}
@@ -181,9 +212,7 @@ export function EnhancedRoleFormModal({ isOpen, onClose, onSubmit, role }: RoleF
                 )}
               </div>
             </div>
-
             <Separator className="my-2" />
-
             {/* Basic Info */}
             <div>
               <h3 className="text-lg font-semibold text-gray-700 mb-2">Basic Info</h3>
@@ -198,7 +227,7 @@ export function EnhancedRoleFormModal({ isOpen, onClose, onSubmit, role }: RoleF
                     disabled={usePredefinedRole && !!selectedPredefinedRole}
                   />
                   {errors.name && <p className="text-red-500 text-sm">{errors.name.message}</p>}
-                  
+                  {duplicateError && <p className="text-red-500 text-sm">{duplicateError}</p>}
                   {/* Show predefined role indicator */}
                   {isPredefinedRole && currentPredefinedRole && (
                     <div className="flex items-center gap-2 mt-2">
@@ -212,7 +241,6 @@ export function EnhancedRoleFormModal({ isOpen, onClose, onSubmit, role }: RoleF
                     </div>
                   )}
                 </div>
-                
                 <div className="space-y-2">
                   <Label htmlFor="description" className="text-gray-700">Description</Label>
                   <Input
@@ -225,9 +253,7 @@ export function EnhancedRoleFormModal({ isOpen, onClose, onSubmit, role }: RoleF
                 </div>
               </div>
             </div>
-
             <Separator className="my-2" />
-
             {/* Advanced Settings */}
             <div>
               <h3 className="text-lg font-semibold text-gray-700 mb-2">Advanced Settings</h3>
@@ -242,7 +268,6 @@ export function EnhancedRoleFormModal({ isOpen, onClose, onSubmit, role }: RoleF
                   />
                   <p className="text-xs text-gray-500">Where users with this role are redirected after login.</p>
                 </div>
-                
                 <div className="space-y-2">
                   <Label htmlFor="defaultContext" className="text-gray-700">Default Context</Label>
                   <Input
@@ -253,7 +278,6 @@ export function EnhancedRoleFormModal({ isOpen, onClose, onSubmit, role }: RoleF
                   />
                   <p className="text-xs text-gray-500">Default context or module loaded for this role.</p>
                 </div>
-                
                 <div className="flex items-center space-x-3 mt-2">
                   <Switch
                     id="isDefault"
@@ -263,7 +287,6 @@ export function EnhancedRoleFormModal({ isOpen, onClose, onSubmit, role }: RoleF
                   <Label htmlFor="isDefault" className="text-gray-700">Default Role</Label>
                   <p className="text-xs text-gray-500 ml-2">Assign to new users by default</p>
                 </div>
-                
                 <div className="flex items-center space-x-3 mt-2">
                   <Switch
                     id="isRemovable"
@@ -276,7 +299,6 @@ export function EnhancedRoleFormModal({ isOpen, onClose, onSubmit, role }: RoleF
                 </div>
               </div>
             </div>
-
             {/* Permission Information */}
             {isPredefinedRole && currentPredefinedRole && (
               <>
@@ -308,11 +330,11 @@ export function EnhancedRoleFormModal({ isOpen, onClose, onSubmit, role }: RoleF
               </>
             )}
           </div>
-
           <DialogFooter className="px-6 py-4 border-t bg-gray-50 flex-shrink-0">
             <Button
               type="submit"
               className="w-full bg-cyan-600 hover:bg-cyan-700 text-white text-lg font-semibold rounded-xl py-3 shadow-md transition-all duration-200"
+              disabled={!!duplicateError}
             >
               {role ? 'Update' : 'Add'} Role
             </Button>
