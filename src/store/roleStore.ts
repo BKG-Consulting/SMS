@@ -13,9 +13,12 @@ export const useRoleActions = () => {
   const fetchAllRoles = async () => {
     set({ loading: true, error: null });
     try {
-      const response = await api.get('/roles/roles');
-      // Assume response.data is an array of roles
-      const roles = Array.isArray(response.data) ? response.data : response.data.roles || [];
+      // Use tenant-scoped endpoint instead of global roles endpoint
+      const response = await api.get('/roles/tenant/roles');
+      
+      // Handle the new response structure: { roles, tenantId, count, message }
+      const roles = response.data.roles || [];
+      
       set((state) => ({
         roles: roles.map(transformRoleData),
         loading: false,

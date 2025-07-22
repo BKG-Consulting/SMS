@@ -101,10 +101,64 @@ export const useInstitutionDataActions = () => {
     });
   };
 
+  const fetchTenantRoles = async (forceRefresh: boolean = false) => {
+    const state = get();
+    const now = Date.now();
+    
+    // Check cache validity for roles specifically
+    if (!forceRefresh && !state.cache.isStale && (now - state.cache.lastFetched) < state.cache.cacheExpiry) {
+      console.log('Using cached roles data');
+      return;
+    }
+    
+    set({ loading: true, error: null });
+    
+    try {
+      // Fetch roles using tenant-scoped endpoint
+      const response = await api.get('/roles/tenant/roles');
+      const roles = (response.data.roles || []).map(transformRoleData);
+      
+      // Recompute derived data with new roles
+      const { users, departments } = state;
+      const analytics = computeAnalytics(users, departments, roles);
+      const hodCandidates = computeHodCandidates(users, roles);
+      const activeRoles = roles.filter((role: any) => role.isActive);
+      const systemRoles = roles.filter((role: any) => role.isSystemRole);
+      const customRoles = roles.filter((role: any) => !role.isSystemRole);
+      
+      set({
+        roles,
+        loading: false,
+        error: null,
+        cache: {
+          ...state.cache,
+          lastFetched: now,
+          isStale: false,
+        },
+        computedData: {
+          ...state.computedData,
+          activeRoles,
+          systemRoles,
+          customRoles,
+          hodCandidates,
+          analytics,
+        },
+      });
+    } catch (error: any) {
+      console.error('Error fetching tenant roles:', error);
+      set({ 
+        loading: false, 
+        error: error.message || 'Failed to fetch tenant roles',
+      });
+      throw error;
+    }
+  };
+
   return { 
     fetchInstitutionDetails, 
     refreshData, 
     invalidateCache, 
-    clearOptimisticUpdates 
+    clearOptimisticUpdates,
+    fetchTenantRoles 
   };
 }; 

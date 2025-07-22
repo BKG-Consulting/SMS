@@ -7,7 +7,7 @@ import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Role } from '@/types/institution';
 import { Switch } from '@/components/ui/switch';
-import { X, Info, CheckCircle, AlertCircle } from 'lucide-react';
+import { X, Info, CheckCircle, AlertCircle, Building, ShieldCheck } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -169,6 +169,19 @@ export function EnhancedRoleFormModal({ isOpen, onClose, onSubmit, role }: RoleF
         </div>
         <form onSubmit={handleSubmit(onFormSubmit)} className="flex flex-col flex-1 overflow-hidden">
           <div className="flex-1 overflow-y-auto px-6 py-4 space-y-6">
+            {/* Tenant Context Information */}
+            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+              <div className="flex items-center space-x-2">
+                <Building className="h-5 w-5 text-blue-600" />
+                <span className="text-sm font-medium text-blue-800">
+                  Creating role for your institution
+                </span>
+              </div>
+              <p className="text-xs text-blue-600 mt-1">
+                This role will only be available to users in your institution and will inherit appropriate permissions automatically.
+              </p>
+            </div>
+
             {/* Predefined Role Selection */}
             <div>
               <h3 className="text-lg font-semibold text-gray-700 mb-3">Role Type</h3>
@@ -183,6 +196,20 @@ export function EnhancedRoleFormModal({ isOpen, onClose, onSubmit, role }: RoleF
                     Use Predefined Role Template
                   </Label>
                 </div>
+                {usePredefinedRole && (
+                  <div className="bg-green-50 border border-green-200 rounded-lg p-3">
+                    <div className="flex items-center space-x-2 mb-2">
+                      <ShieldCheck className="h-4 w-4 text-green-600" />
+                      <span className="text-sm font-medium text-green-800">
+                        Automatic Permission Assignment
+                      </span>
+                    </div>
+                    <p className="text-xs text-green-600">
+                      Predefined roles come with pre-configured permissions that will be automatically assigned when you create the role.
+                    </p>
+                  </div>
+                )}
+                
                 {usePredefinedRole && (
                   <div className="space-y-2">
                     <Label className="text-gray-700">Select Predefined Role</Label>
