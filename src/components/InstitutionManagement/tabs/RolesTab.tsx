@@ -114,11 +114,16 @@ export function RolesTab({ onAddRole, active, branding }: RolesTabProps) {
     },
   ];
 
+  // Deduplicate roles by name (case-insensitive)
+  const dedupedRoles = roles.filter((role, idx, arr) =>
+    arr.findIndex(r => r.name.trim().toUpperCase() === role.name.trim().toUpperCase()) === idx
+  );
+
   return (
     <div className="relative">
       <div className="bg-white/80 rounded-xl shadow-lg p-4">
         <DataTable
-          data={roles}
+          data={dedupedRoles}
           columns={columns}
           title="Roles"
           actions={actions}

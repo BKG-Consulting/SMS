@@ -64,11 +64,7 @@ export function TenantLandingPage() {
                   Sign In
                 </Button>
               </Link>
-              <Link href="/sign-up">
-                <Button size="sm" style={{ backgroundColor: branding.primaryColor }}>
-                  Get Started
-                </Button>
-              </Link>
+              {/* Signup button removed since /sign-up does not exist */}
             </div>
           </div>
         </div>
@@ -100,16 +96,7 @@ export function TenantLandingPage() {
           </div>
 
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Link href="/sign-up">
-              <Button 
-                size="lg" 
-                className="text-lg px-8 py-4"
-                style={{ backgroundColor: branding.primaryColor }}
-              >
-                Start Your Journey
-                <ArrowRight className="ml-2 h-5 w-5" />
-              </Button>
-            </Link>
+            {/* Signup button removed since /sign-up does not exist */}
             <Link href="/sign-in">
               <Button variant="outline" size="lg" className="text-lg px-8 py-4">
                 Access Your Account
@@ -217,16 +204,7 @@ export function TenantLandingPage() {
             Join {branding.name} and take the first step towards excellence in quality management and ISO certification.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Link href="/sign-up">
-              <Button 
-                size="lg" 
-                className="text-lg px-8 py-4"
-                style={{ backgroundColor: branding.primaryColor }}
-              >
-                Get Started Today
-                <ArrowRight className="ml-2 h-5 w-5" />
-              </Button>
-            </Link>
+            {/* Signup button removed since /sign-up does not exist */}
             <Link href="/sign-in">
               <Button variant="outline" size="lg" className="text-lg px-8 py-4 border-white text-white hover:bg-white hover:text-slate-900">
                 Sign In to Your Account
@@ -266,7 +244,7 @@ export function TenantLandingPage() {
               <h3 className="font-semibold mb-4">Quick Links</h3>
               <ul className="space-y-2 text-slate-400">
                 <li><Link href="/sign-in" className="hover:text-white transition-colors">Sign In</Link></li>
-                <li><Link href="/sign-up" className="hover:text-white transition-colors">Sign Up</Link></li>
+                {/* Signup link removed since /sign-up does not exist */}
                 <li><Link href="/about" className="hover:text-white transition-colors">About Us</Link></li>
                 <li><Link href="/contact" className="hover:text-white transition-colors">Contact</Link></li>
               </ul>
