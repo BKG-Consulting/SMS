@@ -14,8 +14,14 @@ export function Logo({ logoUrl, tenantName }: { logoUrl?: string | null; tenantN
   const [loading, setLoading] = useState(!!logoUrl);
   const [error, setError] = useState(false);
 
-  // Show initials if error or no logoUrl
-  if (!logoUrl || error || logoUrl === '/images/default-logo.png') {
+  // Determine the logo to use
+  let finalLogoUrl = logoUrl;
+  if (!finalLogoUrl || finalLogoUrl === '/images/default-logo.png' || finalLogoUrl === '' || error) {
+    finalLogoUrl = '/images/default-logo.png';
+  }
+
+  // Show initials if logo is missing or image fails to load
+  if (!finalLogoUrl || error) {
     return (
       <div className="h-8 w-8 flex items-center justify-center rounded bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200 font-bold text-lg border border-gray-200 dark:border-gray-700 select-none">
         {getInitials(tenantName || undefined)}
@@ -34,7 +40,7 @@ export function Logo({ logoUrl, tenantName }: { logoUrl?: string | null; tenantN
         </div>
       )}
       <Image
-        src={logoUrl}
+        src={finalLogoUrl}
         width={40}
         height={40}
         className="object-contain"

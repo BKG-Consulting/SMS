@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { AlertCircle, RefreshCw, Settings, Trash2, ShieldCheck, Building2, Shield, Users, Star, Crown } from 'lucide-react';
@@ -18,13 +18,14 @@ import { UsersTab } from './tabs/UsersTab';
 import { useInstitutionDashboard } from '@/hooks/useInstitutionDashboard';
 import { FeatureCard } from './FeatureCard';
 import { PermissionMatrix } from './tabs/PermissionMatrix';
-import { useState } from 'react';
 import { toast } from 'react-toastify';
 import { userService } from '@/api/userService';
 import { Switch } from '@/components/ui/switch';
 import { useInstitutionBaseStore } from '@/store/institutionBaseStore';
 import { LoadingSkeleton } from './LoadingSkeleton';
 import { useTenant } from '@/context/tenant-context';
+import { useAuthStore } from '@/store/authStore';
+import { fetchInstitutionAnalytics } from '@/api/tenantService';
 
 
 interface InstitutionDashboardProps {
@@ -35,6 +36,9 @@ interface InstitutionDashboardProps {
 export function InstitutionDashboard({ tenantId, className = '' }: InstitutionDashboardProps) {
   const [activeTab, setActiveTab] = useState('overview');
   const { branding } = useTenant();
+  const { accessToken } = useAuthStore();
+  const [analytics, setAnalytics] = useState<any>(null);
+  const [analyticsLoading, setAnalyticsLoading] = useState(false);
   const {
     // State
     modalState,
@@ -45,7 +49,6 @@ export function InstitutionDashboard({ tenantId, className = '' }: InstitutionDa
     roles,
     loading,
     error,
-    analytics,
     hodCandidates,
     
     // Actions
@@ -69,6 +72,32 @@ export function InstitutionDashboard({ tenantId, className = '' }: InstitutionDa
   } = useInstitutionDashboard({ tenantId });
 
   const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || '';
+
+  useEffect(() => {
+    async function loadAnalytics() {
+      if (!tenantId || !accessToken) return;
+      setAnalyticsLoading(true);
+      try {
+        const data = await fetchInstitutionAnalytics(tenantId, accessToken);
+        // Map backend fields to InstitutionAnalytics interface
+        setAnalytics({
+          totalUsers: data.userCount ?? 0,
+          activeUsers: data.activeUserCount ?? 0,
+          userGrowth: Array.isArray(data.userGrowth) && data.userGrowth.length > 0 ? data.userGrowth[data.userGrowth.length - 1]._count?.id ?? 0 : 0,
+          totalDepartments: data.departmentCount ?? 0,
+          activeDepartments: data.activeDepartmentCount ?? data.departmentCount ?? 0,
+          departmentUtilization: data.departmentUtilization ?? 0,
+          totalRoles: data.roleCount ?? 0,
+          activeRoles: data.activeRoleCount ?? data.roleCount ?? 0,
+        });
+      } catch (e) {
+        setAnalytics(null);
+      } finally {
+        setAnalyticsLoading(false);
+      }
+    }
+    loadAnalytics();
+  }, [tenantId, accessToken]);
 
   // Add handler for setting default role with optimistic updates
   const handleSetDefaultRole = async (user: any, roleId: string, type: 'userRole' | 'userDepartmentRole') => {
@@ -341,24 +370,21 @@ export function InstitutionDashboard({ tenantId, className = '' }: InstitutionDa
       style={{ background: branding?.primaryColor ? `${branding.primaryColor}11` : undefined }}
     >
       {/* Header */}
-      <div className="flex flex-col items-center mb-6">
-        {branding?.logoUrl && branding.logoUrl !== '/images/default-logo.png' ? (
-          <img src={branding.logoUrl} alt={branding.name} width={48} height={48} className="mb-2 object-contain" />
-        ) : (
-          <div className="mb-2 h-12 w-12 rounded-full bg-gray-200 flex items-center justify-center" />
-        )}
-        <h2 className="text-2xl font-bold mb-1" style={{ color: branding?.primaryColor }}>
-          {branding?.name || 'Institution Management'}
-        </h2>
-      </div>
-      <InstitutionHeader
+    
+      {/* <InstitutionHeader
         institution={institution}
         onRefresh={refreshData}
         loading={loading}
         branding={branding}
-      />
+      /> */}
       {/* Analytics Cards */}
-      <AnalyticsCards analytics={analytics} branding={branding} />
+      <div className="mb-8">
+        {analyticsLoading ? (
+          <LoadingSkeleton />
+        ) : analytics ? (
+          <AnalyticsCards analytics={analytics} branding={branding} />
+        ) : null}
+      </div>
       {/* Feature Highlights */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
         <FeatureCard

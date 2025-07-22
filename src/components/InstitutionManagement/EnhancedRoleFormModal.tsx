@@ -139,7 +139,10 @@ export function EnhancedRoleFormModal({ isOpen, onClose, onSubmit, role }: RoleF
       reset();
       onClose();
     } catch (error: any) {
-      toast.error(error.message || 'Failed to save role');
+      // Try to extract the backend error message
+      let msg = error?.message;
+      if (!msg && error?.error?.message) msg = error.error.message;
+      toast.error(msg || 'Failed to save role');
     }
   };
 

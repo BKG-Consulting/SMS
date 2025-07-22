@@ -17,9 +17,7 @@ export function InstitutionHeader({ institution, onRefresh, loading, branding }:
         <h1 className="text-3xl font-bold" style={{ color: branding?.primaryColor || undefined }}>
           {institution?.name || (branding?.name || 'Institution Dashboard')}
         </h1>
-        <p className="mt-1" style={{ color: branding?.secondaryColor || '#666' }}>
-          Manage your institution's departments, roles, and users
-        </p>
+        
       </div>
       
       <div className="flex items-center space-x-2">

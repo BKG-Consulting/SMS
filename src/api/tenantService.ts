@@ -235,3 +235,16 @@ export async function getTenantDistribution() {
   const response = await api.get("/tenants/distribution");
   return response.data;
 }
+
+export async function fetchInstitutionAnalytics(tenantId: string, token?: string) {
+  const res = await fetch(`${API_BASE_URL}/tenants/${tenantId}/analytics`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!res.ok) {
+    const error = await res.json();
+    throw new Error(error.error || 'Failed to fetch analytics');
+  }
+  const result = await res.json();
+  // If backend returns { success: true, data: analytics }, return result.data
+  return result.data || result.analytics || result;
+}

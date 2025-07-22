@@ -330,19 +330,24 @@ export function UserFormModal({ isOpen, onClose, onSubmit, user, departments, ro
               <Label className="text-gray-700">Institution Roles</Label>
             </div>
             <div className="flex flex-wrap gap-3">
-              {roles.filter(isTenantScopedRole).map(role => (
-                role && (
-                  <label key={role.id} className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={tenantRoleIds.includes(role.id)}
-                      onChange={() => handleTenantRoleToggle(role.id)}
-                      className="accent-cyan-500"
-                    />
-                    <span className="text-gray-800 font-medium">{role.name}</span>
-                  </label>
+              {roles
+                .filter(isTenantScopedRole)
+                .filter((role, idx, arr) =>
+                  arr.findIndex(r => r.name.trim().toUpperCase() === role.name.trim().toUpperCase()) === idx
                 )
-              ))}
+                .map(role => (
+                  role && (
+                    <label key={role.id} className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={tenantRoleIds.includes(role.id)}
+                        onChange={() => handleTenantRoleToggle(role.id)}
+                        className="accent-cyan-500"
+                      />
+                      <span className="text-gray-800 font-medium">{role.name}</span>
+                    </label>
+                  )
+                ))}
             </div>
           </div>
           <Separator className="my-2" />
