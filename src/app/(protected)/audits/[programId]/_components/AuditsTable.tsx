@@ -7,6 +7,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import React, { useMemo } from "react";
 import { convertRawAudit, RawAudit } from '@/api/auditProgramService';
 import { useRouter } from "next/navigation";
+import { useAuditStore } from "@/store/auditStore";
 
 interface AuditsTableProps {
   audits: any[];
@@ -107,6 +108,7 @@ export const AuditsTable: React.FC<AuditsTableProps> = ({
   }
 
   const router = useRouter();
+  const setCurrentAudit = useAuditStore(s => s.setCurrentAudit);
 
   return (
     <Card className="border border-slate-200/60 shadow-sm bg-white/80 dark:bg-slate-800/80 backdrop-blur-sm rounded-xl">
@@ -272,6 +274,23 @@ export const AuditsTable: React.FC<AuditsTableProps> = ({
                               </button>
                             </TooltipTrigger>
                             <TooltipContent>Manage Audit Plan</TooltipContent>
+                          </Tooltip>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <button
+                                type="button"
+                                className="ml-2 text-[#2563eb] hover:text-[#1d4ed8] focus:outline-none transition-colors"
+                                onClick={e => {
+                                  e.stopPropagation();
+                                  setCurrentAudit(audit); // Set audit context before navigation
+                                  router.push(`/audits/${program.id}/${audit.id}/findings`);
+                                }}
+                                aria-label="Manage Findings"
+                              >
+                                <AlertCircle className="h-5 w-5" />
+                              </button>
+                            </TooltipTrigger>
+                            <TooltipContent>Manage Findings</TooltipContent>
                           </Tooltip>
                         </TooltipProvider>
                       )}

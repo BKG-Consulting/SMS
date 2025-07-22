@@ -16,14 +16,19 @@ export function RolesTab({ onAddRole, active, branding }: RolesTabProps) {
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
-  // Fetch roles on mount or when tab becomes active
+  // Fetch roles on mount or when tab becomes active, but only once per activation
+  const hasFetchedRef = React.useRef(false);
   useEffect(() => {
-    if (active) {
+    if (active && !hasFetchedRef.current) {
       setLoading(true);
       setError(null);
       fetchAllRoles()
         .catch((err) => setError(err.message || 'Failed to fetch roles'))
         .finally(() => setLoading(false));
+      hasFetchedRef.current = true;
+    }
+    if (!active) {
+      hasFetchedRef.current = false; // Reset when tab is not active
     }
   }, [active]);
 

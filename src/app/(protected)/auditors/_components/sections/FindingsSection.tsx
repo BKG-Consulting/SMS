@@ -35,6 +35,7 @@ interface FindingsAssignedAudit {
 
 interface FindingsSectionProps {
   assignedAudits?: FindingsAssignedAudit[];
+  currentUser?: any;
 }
 
 interface Finding {
@@ -86,7 +87,7 @@ const computeAuditAnalysis = (findings: Finding[], department?: string) => {
   });
 };
 
-export default function FindingsSection({ assignedAudits = [] }: FindingsSectionProps) {
+export default function FindingsSection({ assignedAudits = [], currentUser }: FindingsSectionProps) {
   const { accessToken } = useAuthStore();
   const [selectedAuditId, setSelectedAuditId] = useState<string | null>(null);
   const [findings, setFindings] = useState<Finding[]>([]);
@@ -109,6 +110,12 @@ export default function FindingsSection({ assignedAudits = [] }: FindingsSection
   const [finishingCategorization, setFinishingCategorization] = useState(false);
   const [categorizationFinished, setCategorizationFinished] = useState(false);
   const [categorizeDept, setCategorizeDept] = useState<string | null>(null);
+
+  // Add state for HOD review modal
+  const [hodReviewingId, setHodReviewingId] = useState<string | null>(null);
+  const [hodRejectModal, setHodRejectModal] = useState<{ open: boolean, findingId: string | null }>({ open: false, findingId: null });
+  const [hodRejectReason, setHodRejectReason] = useState("");
+  const [hodReviewLoading, setHodReviewLoading] = useState(false);
 
   const router = useRouter();
 
@@ -317,6 +324,63 @@ export default function FindingsSection({ assignedAudits = [] }: FindingsSection
     router.push(url);
   }, [selectedAudit, router]);
 
+  // Helper: detect if user is HOD for a department
+  const isHODForDept = (dept: string) => {
+    if (!currentUser) return false;
+    const isHodRole = currentUser.roles?.some((r: any) => r.name === "HOD");
+    const userDeptName = currentUser.department?.name?.trim().toLowerCase();
+    const deptName = dept?.trim().toLowerCase();
+    const isHodId = currentUser.department?.hodId === currentUser.id;
+    return isHodRole && userDeptName === deptName && isHodId;
+  };
+
+  // Place HOD review handlers before the return statement so they are in scope for the table
+  const handleAcceptFinding = async (findingId: string) => {
+    if (!accessToken) return;
+    setHodReviewingId(findingId);
+    setHodReviewLoading(true);
+    try {
+      await updateFinding(findingId, { status: "ACCEPTED" }, accessToken);
+      toast.success("Finding accepted");
+      if (selectedAudit?.auditId && accessToken) {
+        setLoading(true);
+        getFindingsByAudit(selectedAudit.auditId, accessToken)
+          .then((data) => setFindings(data.findings || []))
+          .catch((err) => setError(err.message))
+          .finally(() => setLoading(false));
+      }
+    } catch (err: any) {
+      toast.error(err.message || "Failed to accept finding");
+    } finally {
+      setHodReviewingId(null);
+      setHodReviewLoading(false);
+    }
+  };
+
+  const handleRejectFinding = async () => {
+    if (!accessToken || !hodRejectModal.findingId) return;
+    setHodReviewingId(hodRejectModal.findingId);
+    setHodReviewLoading(true);
+    try {
+      await updateFinding(hodRejectModal.findingId, { status: "REFUSED", hodFeedback: hodRejectReason }, accessToken);
+      toast.success("Finding rejected");
+      setHodRejectModal({ open: false, findingId: null });
+      setHodRejectReason("");
+      if (selectedAudit?.auditId && accessToken) {
+        setLoading(true);
+        getFindingsByAudit(selectedAudit.auditId, accessToken)
+          .then((data) => setFindings(data.findings || []))
+          .catch((err) => setError(err.message))
+          .finally(() => setLoading(false));
+      }
+    } catch (err: any) {
+      toast.error(err.message || "Failed to reject finding");
+    } finally {
+      setHodReviewingId(null);
+      setHodReviewLoading(false);
+    }
+  };
+
   if (!assignedAudits || assignedAudits.length === 0) {
     return (
       <Card className="border border-slate-200/60 shadow-sm bg-white/80 dark:bg-slate-800/80 backdrop-blur-sm">
@@ -487,8 +551,8 @@ export default function FindingsSection({ assignedAudits = [] }: FindingsSection
                         <td className="px-4 py-3 font-medium text-slate-900 dark:text-white">{dept}</td>
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2">
-                            <span className="text-slate-900 dark:text-white">{count}</span>
-                            {count > 0 && (
+                            <span className="text-slate-900 dark:text-white">{findingsForDept.length}</span>
+                            {findingsForDept.length > 0 && (
                               <Badge variant="outline" className="text-xs">
                                 {findingsForDept.filter(f => f.category === 'NON_CONFORMITY').length} NC
                               </Badge>
@@ -496,65 +560,45 @@ export default function FindingsSection({ assignedAudits = [] }: FindingsSection
                           </div>
                         </td>
                         <td className="px-4 py-3">
-                          <Badge className={`text-xs border ${statusColor}`}>
-                            {status}
-                          </Badge>
+                          <Badge className={`text-xs border ${statusColor}`}>{status}</Badge>
                         </td>
                         <td className="px-4 py-3 text-slate-600 dark:text-slate-400">
                           {lastUpdated ? lastUpdated.toLocaleDateString() : '-'}
                         </td>
                         <td className="px-4 py-3">
-                          <div className="flex items-center gap-2">
-                            {!readOnly && canAdd && (
-                              <Button 
-                                size="sm" 
-                                onClick={() => handleAddFinding(dept)}
-                                className="bg-[#00A79D] hover:bg-[#00A79D]/90 text-white"
-                              >
-                                <Plus className="h-3 w-3 mr-1" />
-                                Add
-                              </Button>
-                            )}
-                            {!readOnly && canCommit && (
-                              <Button 
-                                size="sm" 
-                                variant="outline" 
-                                onClick={() => handleCommitFindings(dept)} 
-                                disabled={loading}
-                                className="border-[#EF8201] text-[#EF8201] hover:bg-[#EF8201] hover:text-white"
-                              >
-                                Commit
-                              </Button>
-                            )}
-                            {count > 0 && (
-                              <Button 
-                                size="sm" 
-                                variant="ghost" 
-                                onClick={() => openFindingsModal(dept, readOnly)}
-                                className="text-slate-600 hover:text-slate-900"
-                              >
-                                <Eye className="h-3 w-3 mr-1" />
-                                View
-                              </Button>
-                            )}
-                            {canCategorize && (
-                              <Button 
-                                size="sm" 
-                                variant="ghost" 
-                                onClick={() => handleOpenCategorize(dept)}
-                                className="text-purple-600 hover:text-purple-700"
-                              >
-                                Categorize
-                              </Button>
-                            )}
-                            <Button 
-                              size="sm" 
-                              variant="ghost" 
-                              onClick={() => handleAnalyze(dept)}
-                              className="text-slate-600 hover:text-slate-900"
-                            >
-                              Analyze
-                            </Button>
+                          <div className="flex flex-col gap-2">
+                            {findingsForDept.map((finding) => (
+                              <div key={finding.id} className="flex items-center gap-2">
+                                {/* Add Finding button for new findings */}
+                                {!readOnly && canAdd && (
+                                  <Button size="sm" onClick={() => handleAddFinding(dept)} className="bg-[#00A79D] hover:bg-[#00A79D]/90 text-white">
+                                    <Plus className="h-3 w-3 mr-1" /> Add
+                                  </Button>
+                                )}
+                                {/* Commit button for pending findings */}
+                                {!readOnly && canCommit && (
+                                  <Button size="sm" variant="outline" onClick={() => handleCommitFindings(dept)} disabled={loading} className="border-[#EF8201] text-[#EF8201] hover:bg-[#EF8201] hover:text-white">
+                                    Commit
+                                  </Button>
+                                )}
+                                {/* View button to open findings modal */}
+                                {findingsForDept.length > 0 && (
+                                  <Button size="sm" variant="ghost" onClick={() => openFindingsModal(dept, readOnly)} className="text-slate-600 hover:text-slate-900">
+                                    <Eye className="h-3 w-3 mr-1" /> View
+                                  </Button>
+                                )}
+                                {/* Categorize button for reviewed findings */}
+                                {canCategorize && (
+                                  <Button size="sm" variant="ghost" onClick={() => handleOpenCategorize(dept)} className="text-purple-600 hover:text-purple-700">
+                                    Categorize
+                                  </Button>
+                                )}
+                                {/* Analyze button for detailed analysis */}
+                                <Button size="sm" variant="ghost" onClick={() => handleAnalyze(dept)} className="text-slate-600 hover:text-slate-900">
+                                  Analyze
+                                </Button>
+                              </div>
+                            ))}
                           </div>
                         </td>
                       </tr>
@@ -795,7 +839,35 @@ export default function FindingsSection({ assignedAudits = [] }: FindingsSection
             </div>
           </div>
         )}
+
+        {/* Reject Finding Modal for HOD */}
+        {hodRejectModal.open && (
+          <Dialog open={true} onOpenChange={() => setHodRejectModal({ open: false, findingId: null })}>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Reject Finding</DialogTitle>
+              </DialogHeader>
+              <div className="py-4">Please provide a reason for rejection:</div>
+              <Textarea
+                value={hodRejectReason}
+                onChange={e => setHodRejectReason(e.target.value)}
+                className="mb-4"
+                rows={3}
+                placeholder="Reason for rejection..."
+                disabled={hodReviewLoading}
+              />
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setHodRejectModal({ open: false, findingId: null })} disabled={hodReviewLoading}>
+                  Cancel
+                </Button>
+                <Button variant="destructive" onClick={handleRejectFinding} disabled={hodReviewLoading || !hodRejectReason.trim()}>
+                  {hodReviewLoading ? "Rejecting..." : "Reject"}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        )}
       </CardContent>
     </Card>
   );
-} 
+}
