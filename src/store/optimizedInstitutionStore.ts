@@ -95,6 +95,7 @@ interface OptimizedInstitutionStore {
   cache: CacheState;
   optimisticUpdates: Map<string, OptimisticUpdate>;
   performance: PerformanceMetrics;
+  autoRefreshInterval: NodeJS.Timeout | null;
   
   // Actions
   actions: {
@@ -140,6 +141,11 @@ interface OptimizedInstitutionStore {
     // Performance tracking
     trackRender: (component: string, duration: number) => void;
     getPerformanceStats: () => PerformanceMetrics;
+    
+    // Auto-refresh functionality
+    startAutoRefresh: (intervalMs?: number) => void;
+    stopAutoRefresh: () => void;
+    forceRefreshAll: () => Promise<void>;
   };
   
   // Computed selectors (memoized)
@@ -276,6 +282,9 @@ export const useOptimizedInstitutionStore = create<OptimizedInstitutionStore>()(
             apiCallCount: 0,
           },
           
+          // Auto-refresh state
+          autoRefreshInterval: null,
+          
           actions: {
             // Initialize store
             initialize: async (tenantId?: string) => {
@@ -325,6 +334,9 @@ export const useOptimizedInstitutionStore = create<OptimizedInstitutionStore>()(
                 set(draft => {
                   draft.loading.global = false;
                 });
+                
+                // Start auto-refresh for multi-user scenarios
+                get().actions.startAutoRefresh();
                 
               } catch (error: any) {
                 set(draft => {
@@ -641,6 +653,16 @@ export const useOptimizedInstitutionStore = create<OptimizedInstitutionStore>()(
               const tempId = `temp_${Date.now()}`;
               const optimisticRole = { ...data, id: tempId } as Role;
               
+              // Check if role with same name already exists
+              const existingRoles = Object.values(get().normalizedData.roles);
+              const duplicateRole = existingRoles.find(role => 
+                role.name?.toLowerCase() === data.name?.toLowerCase()
+              );
+              
+              if (duplicateRole) {
+                throw new Error(`A role with the name "${data.name}" already exists.`);
+              }
+              
               // Optimistic update
               set(draft => {
                 draft.normalizedData.roles[tempId] = optimisticRole;
@@ -653,14 +675,28 @@ export const useOptimizedInstitutionStore = create<OptimizedInstitutionStore>()(
                 set(draft => {
                   delete draft.normalizedData.roles[tempId];
                   draft.normalizedData.roles[newRole.id] = newRole;
+                  
+                  // Invalidate cache to force refresh on next fetch
+                  draft.cache.roles.isStale = true;
                 });
                 
+                // Refresh roles data to ensure UI shows the new role
+                await get().actions.fetchRoles({ force: true });
+                
                 return newRole;
-              } catch (error) {
+              } catch (error: any) {
                 // Rollback optimistic update
                 set(draft => {
                   delete draft.normalizedData.roles[tempId];
                 });
+                
+                // Handle specific duplicate error
+                if (error.response?.status === 409 || error.message?.includes('already exists')) {
+                  // Refresh data to get the latest state
+                  await get().actions.fetchRoles({ force: true });
+                  throw new Error(`A role with the name "${data.name}" already exists. The data has been refreshed.`);
+                }
+                
                 throw error;
               }
             },
@@ -681,7 +717,13 @@ export const useOptimizedInstitutionStore = create<OptimizedInstitutionStore>()(
                 
                 set(draft => {
                   draft.normalizedData.roles[id] = updatedRole;
+                  
+                  // Invalidate cache to force refresh on next fetch
+                  draft.cache.roles.isStale = true;
                 });
+                
+                // Refresh roles data to ensure UI shows the updated role
+                await get().actions.fetchRoles({ force: true });
                 
                 return updatedRole;
               } catch (error) {
@@ -705,6 +747,15 @@ export const useOptimizedInstitutionStore = create<OptimizedInstitutionStore>()(
               
               try {
                 await api.delete(`/roles/roles/${id}`);
+                
+                set(draft => {
+                  // Invalidate cache to force refresh on next fetch
+                  draft.cache.roles.isStale = true;
+                });
+                
+                // Refresh roles data to ensure UI reflects the deletion
+                await get().actions.fetchRoles({ force: true });
+                
               } catch (error) {
                 // Rollback optimistic update
                 set(draft => {
@@ -1118,6 +1169,53 @@ export const useOptimizedInstitutionStore = create<OptimizedInstitutionStore>()(
               });
             },
             
+            // Auto-refresh functionality for multi-user scenarios
+            startAutoRefresh: (intervalMs = 30000) => { // Default 30 seconds
+              const state = get();
+              
+              // Clear existing interval
+              if (state.autoRefreshInterval) {
+                clearInterval(state.autoRefreshInterval);
+              }
+              
+              const interval = setInterval(async () => {
+                try {
+                  // Only refresh if user is active and no ongoing operations
+                  if (!document.hidden && !state.loading.global) {
+                    console.log('Auto-refreshing data...');
+                    await state.actions.refreshData('all');
+                  }
+                } catch (error) {
+                  console.error('Auto-refresh failed:', error);
+                }
+              }, intervalMs);
+              
+              set(draft => {
+                draft.autoRefreshInterval = interval;
+              });
+            },
+            
+            stopAutoRefresh: () => {
+              const state = get();
+              if (state.autoRefreshInterval) {
+                clearInterval(state.autoRefreshInterval);
+                set(draft => {
+                  draft.autoRefreshInterval = null;
+                });
+              }
+            },
+            
+            forceRefreshAll: async () => {
+              console.log('Force refreshing all data...');
+              const actions = get().actions;
+              
+              // Invalidate all caches first
+              actions.invalidateCache('all');
+              
+              // Then refresh all data
+              await actions.refreshData('all');
+            },
+            
             // ... other actions
           },
           
@@ -1356,7 +1454,15 @@ export const useOptimizedInstitutionStore = create<OptimizedInstitutionStore>()(
             searchQuery: state.searchQuery,
             filters: state.filters,
             sortConfig: state.sortConfig,
+            // Don't persist autoRefreshInterval
           }),
+          onRehydrateStorage: () => (state) => {
+            // Clean up any existing intervals on rehydration
+            if (state?.autoRefreshInterval) {
+              clearInterval(state.autoRefreshInterval);
+              state.autoRefreshInterval = null;
+            }
+          },
         }
       )
     ),
