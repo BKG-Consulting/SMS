@@ -116,7 +116,8 @@ export function OptimizedPermissionMatrixTab({
       fetchRoles, 
       fetchRolePermissions,
       fetchPermissions,
-      updateRolePermissions 
+      updateRolePermissions,
+      loadPermissionMatrix
     },
     error,
   } = useOptimizedInstitutionStore();
@@ -168,25 +169,16 @@ export function OptimizedPermissionMatrixTab({
   useEffect(() => {
     if (active) {
       try {
-        console.log('Permission Matrix Tab activated - fetching roles and permissions...');
-        fetchRoles({ force: false });
-        fetchPermissions({ force: true }); // Force refresh permissions from DB
-        // Note: fetchRolePermissions will be called after permissions are loaded
+        console.log('Permission Matrix Tab activated - loading permission matrix...');
+        // Use the new loadPermissionMatrix function instead of individual calls
+        loadPermissionMatrix().catch(error => {
+          console.error('Failed to load permission matrix:', error);
+        });
       } catch (error) {
         console.error('Failed to load permission matrix:', error);
       }
     }
-  }, [active, fetchRoles, fetchPermissions]);
-  
-  // Fetch role permissions when both roles and permissions are available
-  useEffect(() => {
-    if (active && roles.length > 0 && Object.keys(permissions).length > 0) {
-      console.log('Roles and permissions loaded, fetching role permissions...');
-      fetchRolePermissions().catch(error => {
-        console.error('Failed to load role permissions:', error);
-      });
-    }
-  }, [active, roles.length, Object.keys(permissions).length, fetchRolePermissions]);
+  }, [active, loadPermissionMatrix]);
   
   // Check loading and error states
   const rolesLoading = isLoading('roles');

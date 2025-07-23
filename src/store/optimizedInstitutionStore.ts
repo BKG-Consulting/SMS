@@ -146,6 +146,10 @@ interface OptimizedInstitutionStore {
     startAutoRefresh: (intervalMs?: number) => void;
     stopAutoRefresh: () => void;
     forceRefreshAll: () => Promise<void>;
+    
+    // Permission matrix specific functions
+    loadPermissionMatrix: () => Promise<void>;
+    refreshPermissionMatrix: () => Promise<void>;
   };
   
   // Computed selectors (memoized)
@@ -303,6 +307,12 @@ export const useOptimizedInstitutionStore = create<OptimizedInstitutionStore>()(
                 // If tenantId is available, fetch tenant data
                 if (currentTenantId) {
                   await state.actions.fetchTenantData(currentTenantId);
+                  
+                  // Also ensure permissions and rolePermissions are loaded for permission matrix
+                  await Promise.all([
+                    state.actions.fetchPermissions({ force: true }),
+                    state.actions.fetchRolePermissions()
+                  ]);
                 } else {
                   // Otherwise, check if we need to refresh any stale cache
                   const now = Date.now();
@@ -1000,22 +1010,22 @@ export const useOptimizedInstitutionStore = create<OptimizedInstitutionStore>()(
               }
             },
             
-            fetchRolePermissions: async (roleId?: string) => {
+            fetchRolePermissions: async (roleId?: string, force = false) => {
               const state = get();
               const now = Date.now();
               
-              console.log('fetchRolePermissions called with roleId:', roleId);
+              console.log('fetchRolePermissions called with roleId:', roleId, 'force:', force);
               
               // Check cache validity with null safety
               const rolePermissionsCache = state.cache?.rolePermissions;
-              if (rolePermissionsCache && 
+              if (!force && rolePermissionsCache && 
                   !rolePermissionsCache.isStale && 
                   (now - rolePermissionsCache.lastFetched) < CACHE_TTL) {
                 console.log('fetchRolePermissions: Using cached data');
                 return;
               }
               
-              console.log('fetchRolePermissions: Cache miss, fetching from API');
+              console.log('fetchRolePermissions: Cache miss or force refresh, fetching from API');
               set(draft => { draft.loading.rolePermissions = true; });
               
               try {
@@ -1062,6 +1072,13 @@ export const useOptimizedInstitutionStore = create<OptimizedInstitutionStore>()(
                       normalizedPermissions[permission.id] = permission;
                     });
                     draft.normalizedData.permissions = normalizedPermissions;
+                    
+                    // Update permissions cache too
+                    draft.cache.permissions = {
+                      lastFetched: now,
+                      isStale: false,
+                      version: (state.cache?.permissions?.version || 0) + 1,
+                    };
                   }
                   
                   draft.cache.rolePermissions = {
@@ -1183,7 +1200,38 @@ export const useOptimizedInstitutionStore = create<OptimizedInstitutionStore>()(
                   // Only refresh if user is active and no ongoing operations
                   if (!document.hidden && !state.loading.global) {
                     console.log('Auto-refreshing data...');
-                    await state.actions.refreshData('all');
+                    
+                    // Get current state to check what needs refreshing
+                    const currentState = get();
+                    const now = Date.now();
+                    
+                    // Check which caches are stale and refresh accordingly
+                    const refreshPromises = [];
+                    
+                    if (currentState.cache.roles.isStale || (now - currentState.cache.roles.lastFetched) > CACHE_TTL) {
+                      refreshPromises.push(currentState.actions.fetchRoles({ force: true }));
+                    }
+                    
+                    if (currentState.cache.permissions.isStale || (now - currentState.cache.permissions.lastFetched) > CACHE_TTL) {
+                      refreshPromises.push(currentState.actions.fetchPermissions({ force: true }));
+                    }
+                    
+                    if (currentState.cache.rolePermissions.isStale || (now - currentState.cache.rolePermissions.lastFetched) > CACHE_TTL) {
+                      refreshPromises.push(currentState.actions.fetchRolePermissions());
+                    }
+                    
+                    if (currentState.cache.users.isStale || (now - currentState.cache.users.lastFetched) > CACHE_TTL) {
+                      refreshPromises.push(currentState.actions.fetchUsers({ force: true }));
+                    }
+                    
+                    if (currentState.cache.departments.isStale || (now - currentState.cache.departments.lastFetched) > CACHE_TTL) {
+                      refreshPromises.push(currentState.actions.fetchDepartments({ force: true }));
+                    }
+                    
+                    if (refreshPromises.length > 0) {
+                      console.log(`Auto-refreshing ${refreshPromises.length} stale caches...`);
+                      await Promise.all(refreshPromises);
+                    }
                   }
                 } catch (error) {
                   console.error('Auto-refresh failed:', error);
@@ -1214,6 +1262,49 @@ export const useOptimizedInstitutionStore = create<OptimizedInstitutionStore>()(
               
               // Then refresh all data
               await actions.refreshData('all');
+            },
+            
+            // Permission matrix specific functions
+            loadPermissionMatrix: async () => {
+              console.log('Loading permission matrix data...');
+              const actions = get().actions;
+              
+              try {
+                // Load permissions and roles in parallel, then rolePermissions
+                await Promise.all([
+                  actions.fetchPermissions({ force: false }),
+                  actions.fetchRoles({ force: false })
+                ]);
+                
+                // Then load role permissions
+                await actions.fetchRolePermissions();
+                
+                console.log('Permission matrix data loaded successfully');
+              } catch (error) {
+                console.error('Failed to load permission matrix data:', error);
+                throw error;
+              }
+            },
+            
+            refreshPermissionMatrix: async () => {
+              console.log('Refreshing permission matrix data...');
+              const actions = get().actions;
+              
+              try {
+                // Force refresh all permission-related data
+                await Promise.all([
+                  actions.fetchPermissions({ force: true }),
+                  actions.fetchRoles({ force: true })
+                ]);
+                
+                // Then refresh role permissions
+                await actions.fetchRolePermissions();
+                
+                console.log('Permission matrix data refreshed successfully');
+              } catch (error) {
+                console.error('Failed to refresh permission matrix data:', error);
+                throw error;
+              }
             },
             
             // ... other actions
