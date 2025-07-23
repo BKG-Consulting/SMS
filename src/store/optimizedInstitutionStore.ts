@@ -123,6 +123,7 @@ interface OptimizedInstitutionStore {
     
     // Role permissions
     updateRolePermissions: (roleId: string, permissions: string[]) => Promise<void>;
+    toggleRolePermission: (roleId: string, permissionId: string, allowed: boolean) => Promise<void>;
     fetchPermissions: (options?: { force?: boolean }) => Promise<void>;
     fetchRolePermissions: (roleId?: string) => Promise<void>;
     
@@ -778,25 +779,22 @@ export const useOptimizedInstitutionStore = create<OptimizedInstitutionStore>()(
             },
             
             updateRolePermissions: async (roleId: string, permissions: string[]) => {
+              const state = get();
+              console.log('updateRolePermissions called:', { roleId, permissions });
+              
+              // Store original state for rollback
+              const originalRolePermissions = state.normalizedData.rolePermissions[roleId] || [];
+              const originalRole = state.normalizedData.roles[roleId];
+              
               try {
-                // Get all permissions to determine what to set
-                const allPermissionsResponse = await api.get('/roles/permissions');
-                const allPermissions = allPermissionsResponse.data.permissions || [];
-                
-                // Create changes array in the format the backend expects
-                const changes = allPermissions.map((permission: any) => ({
-                  roleId,
-                  permissionId: permission.id,
-                  allowed: permissions.includes(permission.id) || permissions.includes(permission.name)
-                }));
-                
-                // Update role permissions via batch endpoint with correct format
-                await api.post('/roles/role-permissions/batch', {
-                  changes
-                });
-                
-                // Update both the role and rolePermissions cache in the store
+                // Optimistic update - immediately reflect changes in UI
                 set(draft => {
+                  console.log('Applying optimistic update:', { roleId, permissions });
+                  
+                  // Update the rolePermissions mapping immediately
+                  draft.normalizedData.rolePermissions[roleId] = [...permissions];
+                  
+                  // Also update the role's permissions if the role exists
                   if (draft.normalizedData.roles[roleId]) {
                     draft.normalizedData.roles[roleId] = {
                       ...draft.normalizedData.roles[roleId],
@@ -806,17 +804,159 @@ export const useOptimizedInstitutionStore = create<OptimizedInstitutionStore>()(
                     };
                   }
                   
-                  // Update the rolePermissions mapping
-                  draft.normalizedData.rolePermissions[roleId] = permissions;
+                  console.log('Optimistic update applied. New rolePermissions:', 
+                    draft.normalizedData.rolePermissions[roleId]);
+                });
+                
+                // Get all permissions to determine what to set
+                const allPermissionsResponse = await api.get('/roles/permissions');
+                const allPermissions = allPermissionsResponse.data.permissions || [];
+                
+                console.log('Got all permissions for batch update:', allPermissions.length);
+                
+                // Create changes array in the format the backend expects
+                const changes = allPermissions.map((permission: any) => ({
+                  roleId,
+                  permissionId: permission.id,
+                  allowed: permissions.includes(permission.id) || permissions.includes(permission.name)
+                }));
+                
+                console.log('Sending batch update to API:', { roleId, changesCount: changes.length });
+                
+                // Update role permissions via batch endpoint with correct format
+                const response = await api.post('/roles/role-permissions/batch', {
+                  changes
+                });
+                
+                console.log('Batch update successful:', response.data);
+                
+                // Confirm the optimistic update was correct and update cache state
+                set(draft => {
+                  // Update cache timestamps to reflect successful save
+                  const now = Date.now();
+                  draft.cache.rolePermissions = {
+                    lastFetched: now,
+                    isStale: false,
+                    version: (draft.cache.rolePermissions?.version || 0) + 1,
+                  };
                   
-                  // Invalidate the rolePermissions cache to force refresh on next fetch
-                  if (draft.cache.rolePermissions) {
-                    draft.cache.rolePermissions.isStale = true;
+                  console.log('Cache updated after successful API call');
+                });
+                
+                console.log('Role permissions updated successfully for role:', roleId);
+                
+              } catch (error: any) {
+                console.error('Failed to update role permissions, rolling back:', error);
+                
+                // Rollback optimistic update on error
+                set(draft => {
+                  // Restore original rolePermissions mapping
+                  draft.normalizedData.rolePermissions[roleId] = originalRolePermissions;
+                  
+                  // Restore original role if it existed
+                  if (originalRole) {
+                    draft.normalizedData.roles[roleId] = originalRole;
                   }
+                  
+                  console.log('Rollback complete. Restored rolePermissions:', 
+                    draft.normalizedData.rolePermissions[roleId]);
+                });
+                
+                throw error;
+              }
+            },
+            
+            toggleRolePermission: async (roleId: string, permissionId: string, allowed: boolean) => {
+              const state = get();
+              console.log('toggleRolePermission called:', { roleId, permissionId, allowed });
+              
+              // Get current role permissions
+              const currentPermissions = state.normalizedData.rolePermissions[roleId] || [];
+              const originalPermissions = [...currentPermissions];
+              
+              // Calculate new permissions array
+              let newPermissions: string[];
+              if (allowed) {
+                // Add permission if not already present
+                newPermissions = currentPermissions.includes(permissionId) 
+                  ? currentPermissions 
+                  : [...currentPermissions, permissionId];
+              } else {
+                // Remove permission
+                newPermissions = currentPermissions.filter(id => id !== permissionId);
+              }
+              
+              console.log('Permission change:', {
+                original: originalPermissions,
+                new: newPermissions,
+                permissionId,
+                allowed
+              });
+              
+              try {
+                // Optimistic update - immediately reflect change in UI
+                set(draft => {
+                  draft.normalizedData.rolePermissions[roleId] = newPermissions;
+                  
+                  // Also update the role's permissions if the role exists
+                  if (draft.normalizedData.roles[roleId]) {
+                    draft.normalizedData.roles[roleId] = {
+                      ...draft.normalizedData.roles[roleId],
+                      permissions: newPermissions
+                        .map(pid => draft.normalizedData.permissions[pid])
+                        .filter(Boolean) || []
+                    };
+                  }
+                  
+                  console.log('Optimistic update applied for single permission toggle');
+                });
+                
+                // Create a single change for this permission
+                const change = {
+                  roleId,
+                  permissionId,
+                  allowed
+                };
+                
+                console.log('Sending single permission update to API:', change);
+                
+                // Update via batch endpoint with single change
+                const response = await api.post('/roles/role-permissions/batch', {
+                  changes: [change]
+                });
+                
+                console.log('Single permission update successful:', response.data);
+                
+                // Update cache timestamp
+                set(draft => {
+                  const now = Date.now();
+                  draft.cache.rolePermissions = {
+                    lastFetched: now,
+                    isStale: false,
+                    version: (draft.cache.rolePermissions?.version || 0) + 1,
+                  };
                 });
                 
               } catch (error: any) {
-                console.error('Failed to update role permissions:', error);
+                console.error('Failed to toggle role permission, rolling back:', error);
+                
+                // Rollback optimistic update
+                set(draft => {
+                  draft.normalizedData.rolePermissions[roleId] = originalPermissions;
+                  
+                  // Restore original role permissions
+                  if (draft.normalizedData.roles[roleId]) {
+                    draft.normalizedData.roles[roleId] = {
+                      ...draft.normalizedData.roles[roleId],
+                      permissions: originalPermissions
+                        .map(pid => draft.normalizedData.permissions[pid])
+                        .filter(Boolean) || []
+                    };
+                  }
+                  
+                  console.log('Rollback complete for permission toggle');
+                });
+                
                 throw error;
               }
             },

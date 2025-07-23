@@ -117,6 +117,7 @@ export function OptimizedPermissionMatrixTab({
       fetchRolePermissions,
       fetchPermissions,
       updateRolePermissions,
+      toggleRolePermission,
       loadPermissionMatrix
     },
     error,
@@ -196,12 +197,21 @@ export function OptimizedPermissionMatrixTab({
     console.log('Permission Matrix Debug:', {
       roles: roles.length,
       rolePermissions,
-      matrix
+      matrix,
+      timestamp: new Date().toISOString()
     });
     
-    setPermissionMatrix(matrix);
-    setOriginalMatrix(JSON.parse(JSON.stringify(matrix)));
-    setHasChanges(false);
+    // Only update if the matrix has actually changed to avoid unnecessary renders
+    setPermissionMatrix(prevMatrix => {
+      const hasChanged = JSON.stringify(prevMatrix) !== JSON.stringify(matrix);
+      if (hasChanged) {
+        console.log('Permission matrix updated from store changes');
+        setOriginalMatrix(JSON.parse(JSON.stringify(matrix)));
+        setHasChanges(false);
+        return matrix;
+      }
+      return prevMatrix;
+    });
   }, [roles, rolePermissions]);
   
   // Create permission groups from actual database permissions
@@ -277,49 +287,69 @@ export function OptimizedPermissionMatrixTab({
   }, [permissionMatrix]);
   
   // Toggle permission for role
-  const togglePermission = useCallback((roleId: string, permission: string) => {
-    setPermissionMatrix(prev => {
-      const newMatrix = { ...prev };
-      if (!newMatrix[roleId]) {
-        newMatrix[roleId] = [];
-      }
+  const togglePermission = useCallback(async (roleId: string, permission: string) => {
+    try {
+      // Get current permission state from store
+      const currentRolePermissions = getAllRolePermissions();
+      const hasPermissionNow = currentRolePermissions[roleId]?.includes(permission) || false;
+      const newState = !hasPermissionNow;
       
-      const hasPermissionNow = newMatrix[roleId].includes(permission);
-      if (hasPermissionNow) {
-        newMatrix[roleId] = newMatrix[roleId].filter(p => p !== permission);
-      } else {
-        newMatrix[roleId] = [...newMatrix[roleId], permission];
-      }
+      console.log('Toggling permission:', { roleId, permission, from: hasPermissionNow, to: newState });
       
-      return newMatrix;
-    });
-    setHasChanges(true);
-  }, []);
+      // Use the store's toggleRolePermission for real-time updates
+      await toggleRolePermission(roleId, permission, newState);
+      
+      console.log('Permission toggled successfully');
+      
+      // Update local matrix to reflect changes (this should already be done by the store but ensures consistency)
+      setPermissionMatrix(prev => {
+        const newMatrix = { ...prev };
+        if (!newMatrix[roleId]) {
+          newMatrix[roleId] = [];
+        }
+        
+        if (newState) {
+          if (!newMatrix[roleId].includes(permission)) {
+            newMatrix[roleId] = [...newMatrix[roleId], permission];
+          }
+        } else {
+          newMatrix[roleId] = newMatrix[roleId].filter(p => p !== permission);
+        }
+        
+        return newMatrix;
+      });
+      
+      // Mark as having changes for UI feedback (save button state)
+      setHasChanges(true);
+      
+    } catch (error) {
+      console.error('Failed to toggle permission:', error);
+      // The store should have already rolled back the change
+      // We could show a toast notification here if needed
+    }
+  }, [getAllRolePermissions, toggleRolePermission]);
   
-  // Save changes
+  // Save changes (now mostly just resets the UI state since changes are persisted in real-time)
   const handleSave = useCallback(async () => {
     setSaving(true);
     try {
-      const updatePromises = Object.entries(permissionMatrix).map(([roleId, permissions]) => {
-        const originalPermissions = originalMatrix[roleId] || [];
-        if (JSON.stringify(permissions.sort()) !== JSON.stringify(originalPermissions.sort())) {
-          return updateRolePermissions(roleId, permissions);
-        }
-        return Promise.resolve();
-      });
+      // Since individual changes are now persisted in real-time via toggleRolePermission,
+      // we mainly need to update the original matrix and reset the hasChanges flag
       
-      await Promise.all(updatePromises);
+      console.log('Finalizing permission matrix changes...');
       
-      // Force refresh role permissions from backend to ensure UI reflects saved state
-      await fetchRolePermissions();
-      
+      // Update the original matrix to match current state
+      setOriginalMatrix(JSON.parse(JSON.stringify(permissionMatrix)));
       setHasChanges(false);
+      
+      console.log('Permission matrix changes finalized');
+      
     } catch (error) {
-      console.error('Failed to save permission changes:', error);
+      console.error('Failed to finalize permission changes:', error);
     } finally {
       setSaving(false);
     }
-  }, [permissionMatrix, originalMatrix, updateRolePermissions, fetchRolePermissions]);
+  }, [permissionMatrix]);
   
   // Reset changes
   const handleReset = useCallback(() => {
