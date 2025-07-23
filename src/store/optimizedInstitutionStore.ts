@@ -237,6 +237,41 @@ const getTenantId = (): string | null => {
   return null;
 };
 
+// Utility function to safely clone user data and avoid React immutability issues
+const safeCloneUser = (user: User): User => {
+  if (!user) return user;
+  
+  return {
+    ...user,
+    roles: user.roles ? user.roles.map(role => ({ ...role })) : [],
+    userDepartmentRoles: user.userDepartmentRoles ? user.userDepartmentRoles.map(udr => ({ ...udr })) : [],
+    // Clone department if it exists
+    department: user.department ? { ...user.department } : undefined,
+    // Clone default role if it exists
+    defaultRole: user.defaultRole ? { ...user.defaultRole } : undefined,
+  };
+};
+
+// Utility function to validate user data structure
+const validateUserData = (user: any): boolean => {
+  if (!user || typeof user !== 'object') return false;
+  if (!user.id) return false;
+  
+  // Ensure roles is an array
+  if (user.roles && !Array.isArray(user.roles)) {
+    console.error('User roles must be an array:', user);
+    return false;
+  }
+  
+  // Ensure userDepartmentRoles is an array
+  if (user.userDepartmentRoles && !Array.isArray(user.userDepartmentRoles)) {
+    console.error('User department roles must be an array:', user);
+    return false;
+  }
+  
+  return true;
+};
+
 export const useOptimizedInstitutionStore = create<OptimizedInstitutionStore>()(
   devtools(
     subscribeWithSelector(
@@ -518,6 +553,8 @@ export const useOptimizedInstitutionStore = create<OptimizedInstitutionStore>()(
               const state = get();
               const originalUser = state.normalizedData.users[id];
               
+              console.log('updateUser called:', { id, data, originalUser });
+              
               // Get tenant ID from auth context or store
               const tenantId = state.institution?.id || getTenantId();
               
@@ -525,29 +562,146 @@ export const useOptimizedInstitutionStore = create<OptimizedInstitutionStore>()(
                 throw new Error('No tenant context available. Please ensure you are logged in.');
               }
               
-              // Optimistic update
-              set(draft => {
-                if (draft.normalizedData.users[id]) {
-                  draft.normalizedData.users[id] = { ...originalUser, ...data };
-                }
-              });
+              // Validate that user exists
+              if (!originalUser) {
+                throw new Error(`User with id ${id} not found`);
+              }
+              
+              // Validate incoming data
+              if (data && !validateUserData({ ...originalUser, ...data })) {
+                throw new Error('Invalid user data structure');
+              }
               
               try {
+                // Create properly merged user data with safe cloning
+                const optimisticUser = safeCloneUser({
+                  ...originalUser,
+                  ...data,
+                } as User);
+                
+                console.log('Applying optimistic update with:', optimisticUser);
+                
+                // Optimistic update with proper immutability
+                set(draft => {
+                  // Update the user
+                  draft.normalizedData.users[id] = optimisticUser;
+                  
+                  // Update indexes if roles changed
+                  if (data.roles) {
+                    // Remove user from old role indexes
+                    if (originalUser.roles) {
+                      originalUser.roles.forEach(role => {
+                        const roleUserIds = draft.normalizedData.usersByRole[role.id];
+                        if (roleUserIds) {
+                          const index = roleUserIds.indexOf(id);
+                          if (index > -1) {
+                            roleUserIds.splice(index, 1);
+                          }
+                        }
+                      });
+                    }
+                    
+                    // Add user to new role indexes
+                    optimisticUser.roles?.forEach(role => {
+                      if (!draft.normalizedData.usersByRole[role.id]) {
+                        draft.normalizedData.usersByRole[role.id] = [];
+                      }
+                      if (!draft.normalizedData.usersByRole[role.id].includes(id)) {
+                        draft.normalizedData.usersByRole[role.id].push(id);
+                      }
+                    });
+                  }
+                  
+                  // Update department indexes if departments changed
+                  if (data.userDepartmentRoles) {
+                    // Remove user from old department indexes
+                    if (originalUser.userDepartmentRoles) {
+                      originalUser.userDepartmentRoles.forEach(udr => {
+                        const deptUserIds = draft.normalizedData.usersByDepartment[udr.departmentId];
+                        if (deptUserIds) {
+                          const index = deptUserIds.indexOf(id);
+                          if (index > -1) {
+                            deptUserIds.splice(index, 1);
+                          }
+                        }
+                      });
+                    }
+                    
+                    // Add user to new department indexes
+                    optimisticUser.userDepartmentRoles?.forEach(udr => {
+                      if (!draft.normalizedData.usersByDepartment[udr.departmentId]) {
+                        draft.normalizedData.usersByDepartment[udr.departmentId] = [];
+                      }
+                      if (!draft.normalizedData.usersByDepartment[udr.departmentId].includes(id)) {
+                        draft.normalizedData.usersByDepartment[udr.departmentId].push(id);
+                      }
+                    });
+                  }
+                });
+                
+                console.log('Sending update to API...');
                 const response = await api.put(`/tenants/${tenantId}/users/${id}`, data);
                 const updatedUser = response.data.user;
                 
+                console.log('API update successful:', updatedUser);
+                
+                // Final update with server response
                 set(draft => {
-                  draft.normalizedData.users[id] = updatedUser;
+                  // Ensure the updated user has properly cloned arrays
+                  draft.normalizedData.users[id] = safeCloneUser(updatedUser);
+                  
+                  // Update cache to reflect the changes
+                  draft.cache.users.version = (draft.cache.users.version || 0) + 1;
+                  draft.cache.users.lastFetched = Date.now();
                 });
                 
                 return updatedUser;
-              } catch (error) {
-                // Rollback optimistic update
+                
+              } catch (error: any) {
+                console.error('updateUser failed, rolling back:', error);
+                
+                // Rollback optimistic update with proper state restoration
                 set(draft => {
-                  if (originalUser) {
-                    draft.normalizedData.users[id] = originalUser;
-                  }
+                  // Restore original user data with safe cloning
+                  draft.normalizedData.users[id] = safeCloneUser(originalUser);
+                  
+                  // Restore role indexes
+                  Object.keys(draft.normalizedData.usersByRole).forEach(roleId => {
+                    const userIds = draft.normalizedData.usersByRole[roleId];
+                    const hasUser = userIds.includes(id);
+                    const shouldHaveUser = originalUser.roles?.some(role => role.id === roleId) || false;
+                    
+                    if (hasUser && !shouldHaveUser) {
+                      // Remove user from role they shouldn't be in
+                      const index = userIds.indexOf(id);
+                      if (index > -1) {
+                        userIds.splice(index, 1);
+                      }
+                    } else if (!hasUser && shouldHaveUser) {
+                      // Add user back to role they should be in
+                      userIds.push(id);
+                    }
+                  });
+                  
+                  // Restore department indexes
+                  Object.keys(draft.normalizedData.usersByDepartment).forEach(deptId => {
+                    const userIds = draft.normalizedData.usersByDepartment[deptId];
+                    const hasUser = userIds.includes(id);
+                    const shouldHaveUser = originalUser.userDepartmentRoles?.some(udr => udr.departmentId === deptId) || false;
+                    
+                    if (hasUser && !shouldHaveUser) {
+                      // Remove user from department they shouldn't be in
+                      const index = userIds.indexOf(id);
+                      if (index > -1) {
+                        userIds.splice(index, 1);
+                      }
+                    } else if (!hasUser && shouldHaveUser) {
+                      // Add user back to department they should be in
+                      userIds.push(id);
+                    }
+                  });
                 });
+                
                 throw error;
               }
             },
@@ -870,6 +1024,28 @@ export const useOptimizedInstitutionStore = create<OptimizedInstitutionStore>()(
               const state = get();
               console.log('toggleRolePermission called:', { roleId, permissionId, allowed });
               
+              // Validate input parameters
+              if (!roleId || !permissionId) {
+                throw new Error('Missing roleId or permissionId');
+              }
+              
+              // Validate that the role exists in our store
+              const role = state.normalizedData.roles[roleId];
+              if (!role) {
+                throw new Error(`Role with ID ${roleId} not found in store`);
+              }
+              
+              // Validate that the permission exists in our store
+              const permission = state.normalizedData.permissions[permissionId];
+              if (!permission) {
+                throw new Error(`Permission with ID ${permissionId} not found in store`);
+              }
+              
+              console.log('Validation passed:', {
+                role: { id: role.id, name: role.name },
+                permission: { id: permission.id, module: permission.module, action: permission.action }
+              });
+              
               // Get current role permissions
               const currentPermissions = state.normalizedData.rolePermissions[roleId] || [];
               const originalPermissions = [...currentPermissions];
@@ -913,12 +1089,18 @@ export const useOptimizedInstitutionStore = create<OptimizedInstitutionStore>()(
                 
                 // Create a single change for this permission
                 const change = {
-                  roleId,
-                  permissionId,
-                  allowed
+                  roleId: String(roleId), // Ensure it's a string
+                  permissionId: String(permissionId), // Ensure it's a string  
+                  allowed: Boolean(allowed) // Ensure it's a boolean
                 };
                 
                 console.log('Sending single permission update to API:', change);
+                console.log('Request payload:', { changes: [change] });
+                
+                // Validate the change object before sending
+                if (!change.roleId || !change.permissionId || typeof change.allowed !== 'boolean') {
+                  throw new Error('Invalid change object structure');
+                }
                 
                 // Update via batch endpoint with single change
                 const response = await api.post('/roles/role-permissions/batch', {
@@ -988,11 +1170,39 @@ export const useOptimizedInstitutionStore = create<OptimizedInstitutionStore>()(
                 
                 set(draft => {
                   const normalizedUsers: Record<string, User> = {};
+                  const usersByRole: Record<string, string[]> = {};
+                  const usersByDepartment: Record<string, string[]> = {};
+                  
                   users.forEach((user: User) => {
-                    normalizedUsers[user.id] = user;
+                    // Validate and safely clone user data
+                    if (!validateUserData(user)) {
+                      console.error('Skipping invalid user data:', user);
+                      return;
+                    }
+                    
+                    const normalizedUser = safeCloneUser(user);
+                    normalizedUsers[user.id] = normalizedUser;
+                    
+                    // Index by role
+                    normalizedUser.roles?.forEach(role => {
+                      if (!usersByRole[role.id]) {
+                        usersByRole[role.id] = [];
+                      }
+                      usersByRole[role.id].push(user.id);
+                    });
+                    
+                    // Index by department
+                    normalizedUser.userDepartmentRoles?.forEach(udr => {
+                      if (!usersByDepartment[udr.departmentId]) {
+                        usersByDepartment[udr.departmentId] = [];
+                      }
+                      usersByDepartment[udr.departmentId].push(user.id);
+                    });
                   });
                   
                   draft.normalizedData.users = normalizedUsers;
+                  draft.normalizedData.usersByRole = usersByRole;
+                  draft.normalizedData.usersByDepartment = usersByDepartment;
                   draft.cache.users = {
                     lastFetched: now,
                     isStale: false,

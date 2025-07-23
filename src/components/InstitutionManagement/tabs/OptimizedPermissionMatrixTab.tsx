@@ -214,6 +214,29 @@ export function OptimizedPermissionMatrixTab({
     });
   }, [roles, rolePermissions]);
   
+  // Create permission string to ID mapping
+  const permissionStringToId = useMemo(() => {
+    const mapping: Record<string, string> = {};
+    let permissionArray: any[] = [];
+    
+    // Handle both object and array formats
+    if (Array.isArray(permissions)) {
+      permissionArray = permissions;
+    } else if (typeof permissions === 'object' && permissions !== null) {
+      permissionArray = Object.values(permissions);
+    }
+    
+    permissionArray.forEach((permission: any) => {
+      if (permission.id && permission.module && permission.action) {
+        const permissionString = `${permission.module}:${permission.action}`;
+        mapping[permissionString] = permission.id;
+      }
+    });
+    
+    console.log('Permission string to ID mapping:', mapping);
+    return mapping;
+  }, [permissions]);
+
   // Create permission groups from actual database permissions
   const permissionGroups = useMemo(() => {
     let permissionArray: any[] = [];
@@ -283,21 +306,46 @@ export function OptimizedPermissionMatrixTab({
   
   // Check if role has permission
   const hasPermission = useCallback((roleId: string, permission: string) => {
-    return permissionMatrix[roleId]?.includes(permission) || false;
-  }, [permissionMatrix]);
+    // Convert permission string to permission ID for comparison
+    const permissionId = permissionStringToId[permission];
+    if (!permissionId) {
+      console.warn('Permission ID not found for permission string:', permission);
+      return false;
+    }
+    return permissionMatrix[roleId]?.includes(permissionId) || false;
+  }, [permissionMatrix, permissionStringToId]);
   
   // Toggle permission for role
   const togglePermission = useCallback(async (roleId: string, permission: string) => {
     try {
-      // Get current permission state from store
+      // Convert permission string to permission ID
+      const permissionId = permissionStringToId[permission];
+      if (!permissionId) {
+        console.error('Permission ID not found for permission string:', permission);
+        throw new Error(`Permission ID not found for: ${permission}`);
+      }
+      
+      console.log('Permission mapping:', { 
+        permissionString: permission, 
+        permissionId, 
+        roleId 
+      });
+      
+      // Get current permission state from store using permission ID
       const currentRolePermissions = getAllRolePermissions();
-      const hasPermissionNow = currentRolePermissions[roleId]?.includes(permission) || false;
+      const hasPermissionNow = currentRolePermissions[roleId]?.includes(permissionId) || false;
       const newState = !hasPermissionNow;
       
-      console.log('Toggling permission:', { roleId, permission, from: hasPermissionNow, to: newState });
+      console.log('Toggling permission:', { 
+        roleId, 
+        permissionString: permission, 
+        permissionId,
+        from: hasPermissionNow, 
+        to: newState 
+      });
       
-      // Use the store's toggleRolePermission for real-time updates
-      await toggleRolePermission(roleId, permission, newState);
+      // Use the store's toggleRolePermission with permission ID for real-time updates
+      await toggleRolePermission(roleId, permissionId, newState);
       
       console.log('Permission toggled successfully');
       
