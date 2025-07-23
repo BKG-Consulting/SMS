@@ -69,6 +69,16 @@ class UserService {
         }
     }
 
+    async updateUser(userId: string, updateData: Partial<User & { isActive?: boolean }>): Promise<User> {
+        try {
+            const response = await api.put(`${this.baseUrl}/${userId}`, updateData);
+            return response.data.data || response.data;
+        } catch (error) {
+            console.error('Error updating user:', error);
+            throw error;
+        }
+    }
+
     async changePassword(changeData: ChangePasswordData): Promise<void> {
         try {
             const response = await api.put('/users/change-password',changeData);

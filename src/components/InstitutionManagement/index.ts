@@ -8,7 +8,8 @@ export { DeleteConfirmationModal } from './DeleteConfirmationModal';
 // Modern components
 export { DataTable } from './DataTable';
 export { ModernFormModal, formFieldConfigs } from './ModernFormModal';
-export { InstitutionDashboard } from './InstitutionDashboard';
+export { InstitutionDashboard } from './OptimizedInstitutionDashboard';
+export { OptimizationDemoPanel } from './OptimizationDemoPanel';
 
 // Legacy form modals (for backward compatibility)
 export { DepartmentFormModal } from './DepartmentFormModal';

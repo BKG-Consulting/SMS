@@ -191,11 +191,24 @@ export function DataTable<T extends { id: string }>({
                   .map((action, index) => (
                     <DropdownMenuItem
                       key={index}
-                      onClick={() => action.onClick}
+                      onClick={() => {
+                        // Since this is a header action without specific item, we'll skip it
+                        // Header actions should be handled differently
+                        console.log('Header action clicked:', action.label);
+                      }}
                       disabled={typeof action.disabled === "function" ? false : action.disabled}
                     >
-                      {action.icon && <action.icon className="h-4 w-4 mr-2" />}
-                      {action.label}
+                      {action.icon && (() => {
+                        if (typeof action.icon === 'function' && action.icon.length > 0) {
+                          // Skip dynamic icons in header since we don't have an item
+                          return null;
+                        } else {
+                          // It's a static React component
+                          const IconComponent = action.icon as React.ComponentType<{ className?: string }>;
+                          return <IconComponent className="h-4 w-4 mr-2" />;
+                        }
+                      })()}
+                      {typeof action.label === 'function' ? 'Action' : action.label}
                     </DropdownMenuItem>
                   ))}
               </DropdownMenuContent>
@@ -379,8 +392,18 @@ export function DataTable<T extends { id: string }>({
                                   disabled={typeof action.disabled === "function" ? action.disabled(item) : action.disabled}
                                   className={action.variant === 'destructive' ? 'text-red-600' : ''}
                                 >
-                                  {action.icon && <action.icon className="h-4 w-4 mr-2" />}
-                                  {action.label}
+                                  {action.icon && (() => {
+                                    if (typeof action.icon === 'function' && action.icon.length > 0) {
+                                      // It's a function that takes an item parameter
+                                      const IconComponent = (action.icon as (item: T) => React.ComponentType<{ className?: string }>)(item);
+                                      return <IconComponent className="h-4 w-4 mr-2" />;
+                                    } else {
+                                      // It's a static React component
+                                      const IconComponent = action.icon as React.ComponentType<{ className?: string }>;
+                                      return <IconComponent className="h-4 w-4 mr-2" />;
+                                    }
+                                  })()}
+                                  {typeof action.label === 'function' ? action.label(item) : action.label}
                                 </DropdownMenuItem>
                               ))}
                           </DropdownMenuContent>

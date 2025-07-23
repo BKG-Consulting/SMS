@@ -1,0 +1,1365 @@
+import { create } from 'zustand';
+import { devtools, subscribeWithSelector, persist } from 'zustand/middleware';
+import { immer } from 'zustand/middleware/immer';
+import { Institution, Department, Role, User } from '@/types/institution';
+import { api } from '@/api/authService';
+import { useAuthStore } from '@/store/authStore';
+
+// Normalized data structure for better performance
+interface NormalizedData {
+  users: Record<string, User>;
+  departments: Record<string, Department>;
+  roles: Record<string, Role>;
+  permissions: Record<string, any>;
+  rolePermissions: Record<string, string[]>; // roleId -> permissionIds
+  usersByDepartment: Record<string, string[]>;
+  usersByRole: Record<string, string[]>;
+  departmentsByRole: Record<string, string[]>;
+}
+
+// Cache management with granular invalidation
+interface CacheState {
+  users: {
+    lastFetched: number;
+    isStale: boolean;
+    version: number;
+  };
+  departments: {
+    lastFetched: number;
+    isStale: boolean;
+    version: number;
+  };
+  roles: {
+    lastFetched: number;
+    isStale: boolean;
+    version: number;
+  };
+  permissions: {
+    lastFetched: number;
+    isStale: boolean;
+    version: number;
+  };
+  rolePermissions: {
+    lastFetched: number;
+    isStale: boolean;
+    version: number;
+  };
+  global: {
+    lastFetched: number;
+    isStale: boolean;
+    version: number;
+  };
+}
+
+// Optimistic updates tracking
+interface OptimisticUpdate {
+  id: string;
+  type: 'create' | 'update' | 'delete';
+  data: any;
+  timestamp: number;
+  rollback?: () => void;
+}
+
+// Performance metrics
+interface PerformanceMetrics {
+  renderCount: number;
+  lastRenderTime: number;
+  averageRenderTime: number;
+  cacheHitRate: number;
+  apiCallCount: number;
+  memoryUsage?: number;
+}
+
+interface OptimizedInstitutionStore {
+  // Core data
+  institution: Institution | null;
+  normalizedData: NormalizedData;
+  
+  // UI state
+  activeTab: string;
+  selectedItems: Set<string>;
+  searchQuery: string;
+  filters: Record<string, any>;
+  sortConfig: { key: string; direction: 'asc' | 'desc' };
+  
+  // Performance state
+  loading: {
+    global: boolean;
+    users: boolean;
+    departments: boolean;
+    roles: boolean;
+    permissions: boolean;
+    rolePermissions: boolean;
+  };
+  error: string | null;
+  cache: CacheState;
+  optimisticUpdates: Map<string, OptimisticUpdate>;
+  performance: PerformanceMetrics;
+  
+  // Actions
+  actions: {
+    // Initialize store
+    initialize: (tenantId?: string) => Promise<void>;
+    
+    // Data fetching
+    fetchTenantData: (tenantId: string, options?: { force?: boolean; silent?: boolean }) => Promise<void>;
+    fetchUsers: (options?: { force?: boolean }) => Promise<void>;
+    fetchDepartments: (options?: { force?: boolean }) => Promise<void>;
+    fetchRoles: (options?: { force?: boolean }) => Promise<void>;
+    
+    // CRUD operations with optimistic updates
+    createUser: (data: Partial<User>) => Promise<User>;
+    updateUser: (id: string, data: Partial<User>) => Promise<User>;
+    deleteUser: (id: string) => Promise<void>;
+    
+    createDepartment: (data: Partial<Department>) => Promise<Department>;
+    updateDepartment: (id: string, data: Partial<Department>) => Promise<Department>;
+    deleteDepartment: (id: string) => Promise<void>;
+    
+    createRole: (data: Partial<Role>) => Promise<Role>;
+    updateRole: (id: string, data: Partial<Role>) => Promise<Role>;
+    deleteRole: (id: string) => Promise<void>;
+    
+    // Role permissions
+    updateRolePermissions: (roleId: string, permissions: string[]) => Promise<void>;
+    fetchPermissions: (options?: { force?: boolean }) => Promise<void>;
+    fetchRolePermissions: (roleId?: string) => Promise<void>;
+    
+    // Cache management
+    invalidateCache: (entity?: 'users' | 'departments' | 'roles' | 'permissions' | 'rolePermissions' | 'all') => void;
+    refreshData: (entity?: 'users' | 'departments' | 'roles' | 'permissions' | 'rolePermissions' | 'all') => Promise<void>;
+    
+    // UI actions
+    setActiveTab: (tab: string) => void;
+    setSearchQuery: (query: string) => void;
+    setFilters: (filters: Record<string, any>) => void;
+    setSortConfig: (config: { key: string; direction: 'asc' | 'desc' }) => void;
+    toggleSelection: (id: string) => void;
+    clearSelection: () => void;
+    
+    // Performance tracking
+    trackRender: (component: string, duration: number) => void;
+    getPerformanceStats: () => PerformanceMetrics;
+  };
+  
+  // Computed selectors (memoized)
+  selectors: {
+    // Entity selectors
+    getAllUsers: () => User[];
+    getActiveUsers: () => User[];
+    getUsersByDepartment: (departmentId: string) => User[];
+    getUsersByRole: (roleId: string) => User[];
+    
+    getAllDepartments: () => Department[];
+    getActiveDepartments: () => Department[];
+    getDepartmentsByRole: (roleId: string) => Department[];
+    
+    getAllRoles: () => Role[];
+    getActiveRoles: () => Role[];
+    getSystemRoles: () => Role[];
+    getCustomRoles: () => Role[];
+    
+    // Filtered and sorted data
+    getFilteredUsers: () => User[];
+    getFilteredDepartments: () => Department[];
+    getFilteredRoles: () => Role[];
+    
+    // Analytics
+    getAnalytics: () => {
+      totalUsers: number;
+      activeUsers: number;
+      totalDepartments: number;
+      activeDepartments: number;
+      totalRoles: number;
+      activeRoles: number;
+      userGrowth: number;
+      departmentUtilization: number;
+    };
+    
+    // UI state
+    isLoading: (entity?: string) => boolean;
+    hasError: () => boolean;
+    isCacheStale: (entity?: string) => boolean;
+    
+    // Role permissions
+    getRolePermissions: (roleId: string) => string[];
+    getAllRolePermissions: () => Record<string, string[]>;
+    hasRolePermission: (roleId: string, permissionId: string) => boolean;
+    
+    // Permission selectors
+    getPermissions: () => any[];
+    getAllPermissions: () => any[];
+    getPermissionById: (id: string) => any;
+    
+    // Entity by ID selectors
+    getUserById: (id: string) => User | undefined;
+    getDepartmentById: (id: string) => Department | undefined;
+    getRoleById: (id: string) => Role | undefined;
+    
+    // Performance metrics
+    getPerformanceMetrics: () => PerformanceMetrics;
+  };
+}
+
+const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
+
+// Helper function to get tenant ID from auth context
+const getTenantId = (): string | null => {
+  const { user, accessToken } = useAuthStore.getState();
+  
+  console.log('getTenantId Debug:', {
+    hasAccessToken: !!accessToken,
+    tokenLength: accessToken?.length,
+    user: user,
+    userTenantId: user?.tenantId,
+    userTenant: user?.tenant,
+    userRoles: user?.roles
+  });
+  
+  // Try different ways to get tenant ID based on user object structure
+  if (user?.tenantId) return user.tenantId;
+  if (user?.tenant?.id) return user.tenant.id;
+  if (user?.roles?.[0]?.tenantId) return user.roles[0].tenantId;
+  if (user?.userRoles?.[0]?.tenantId) return user.userRoles[0].tenantId;
+  
+  console.warn('No tenant ID found in user object:', user);
+  return null;
+};
+
+export const useOptimizedInstitutionStore = create<OptimizedInstitutionStore>()(
+  devtools(
+    subscribeWithSelector(
+      persist(
+        immer((set, get) => ({
+          // Initial state
+          institution: null,
+          normalizedData: {
+            users: {},
+            departments: {},
+            roles: {},
+            permissions: {},
+            rolePermissions: {},
+            usersByDepartment: {},
+            usersByRole: {},
+            departmentsByRole: {},
+          },
+          
+          activeTab: 'overview',
+          selectedItems: new Set(),
+          searchQuery: '',
+          filters: {},
+          sortConfig: { key: 'name', direction: 'asc' },
+          
+          loading: {
+            global: false,
+            users: false,
+            departments: false,
+            roles: false,
+            permissions: false,
+            rolePermissions: false,
+          },
+          error: null,
+          cache: {
+            users: { lastFetched: 0, isStale: true, version: 0 },
+            departments: { lastFetched: 0, isStale: true, version: 0 },
+            roles: { lastFetched: 0, isStale: true, version: 0 },
+            permissions: { lastFetched: 0, isStale: true, version: 0 },
+            rolePermissions: { lastFetched: 0, isStale: true, version: 0 },
+            global: { lastFetched: 0, isStale: true, version: 0 },
+          },
+          optimisticUpdates: new Map(),
+          performance: {
+            renderCount: 0,
+            lastRenderTime: 0,
+            averageRenderTime: 0,
+            cacheHitRate: 0,
+            apiCallCount: 0,
+          },
+          
+          actions: {
+            // Initialize store
+            initialize: async (tenantId?: string) => {
+              const state = get();
+              
+              // Set initial loading state
+              set(draft => {
+                draft.loading.global = true;
+                draft.error = null;
+              });
+              
+              try {
+                // Get tenant ID from parameter, auth context, or existing store
+                const currentTenantId = tenantId || state.institution?.id || getTenantId();
+                
+                // If tenantId is available, fetch tenant data
+                if (currentTenantId) {
+                  await state.actions.fetchTenantData(currentTenantId);
+                } else {
+                  // Otherwise, check if we need to refresh any stale cache
+                  const now = Date.now();
+                  const promises = [];
+                  
+                  if (state.cache?.users?.isStale || (now - (state.cache?.users?.lastFetched || 0)) > CACHE_TTL) {
+                    promises.push(state.actions.fetchUsers());
+                  }
+                  
+                  if (state.cache?.departments?.isStale || (now - (state.cache?.departments?.lastFetched || 0)) > CACHE_TTL) {
+                    promises.push(state.actions.fetchDepartments());
+                  }
+                  
+                  if (state.cache?.roles?.isStale || (now - (state.cache?.roles?.lastFetched || 0)) > CACHE_TTL) {
+                    promises.push(state.actions.fetchRoles());
+                  }
+                  
+                  if (state.cache?.permissions?.isStale || (now - (state.cache?.permissions?.lastFetched || 0)) > CACHE_TTL) {
+                    promises.push(state.actions.fetchPermissions());
+                  }
+                  
+                  if (state.cache?.rolePermissions?.isStale || (now - (state.cache?.rolePermissions?.lastFetched || 0)) > CACHE_TTL) {
+                    promises.push(state.actions.fetchRolePermissions());
+                  }
+                  
+                  await Promise.all(promises);
+                }
+                
+                set(draft => {
+                  draft.loading.global = false;
+                });
+                
+              } catch (error: any) {
+                set(draft => {
+                  draft.loading.global = false;
+                  draft.error = error.message || 'Failed to initialize store';
+                });
+                console.error('Store initialization error:', error);
+              }
+            },
+            
+            // Data fetching with intelligent caching
+            fetchTenantData: async (tenantId: string, options = {}) => {
+              const { force = false, silent = false } = options;
+              const state = get();
+              const now = Date.now();
+              
+              // Check cache validity
+              const globalCache = state.cache?.global;
+              if (!force && globalCache && !globalCache.isStale && 
+                  (now - globalCache.lastFetched) < CACHE_TTL) {
+                console.log('Using cached tenant data');
+                return;
+              }
+              
+              if (!silent) {
+                set(draft => { draft.loading.global = true; });
+              }
+              
+              try {
+                // Performance tracking
+                const startTime = performance.now();
+                
+                const response = await api.get(`/tenants/${tenantId}/details`);
+                const data = response.data.details;
+                
+                set(draft => {
+                  // Store institution data
+                  draft.institution = { id: tenantId, ...data.tenant } as Institution;
+                  
+                  // Normalize data for better performance
+                  const users: Record<string, User> = {};
+                  const departments: Record<string, Department> = {};
+                  const roles: Record<string, Role> = {};
+                  const usersByDepartment: Record<string, string[]> = {};
+                  const usersByRole: Record<string, string[]> = {};
+                  
+                  // Process users
+                  (data.users || []).forEach((user: User) => {
+                    users[user.id] = user;
+                    
+                    // Index by department
+                    user.userDepartmentRoles?.forEach(udr => {
+                      if (!usersByDepartment[udr.departmentId]) {
+                        usersByDepartment[udr.departmentId] = [];
+                      }
+                      usersByDepartment[udr.departmentId].push(user.id);
+                    });
+                    
+                    // Index by role
+                    user.roles?.forEach(role => {
+                      if (!usersByRole[role.id]) {
+                        usersByRole[role.id] = [];
+                      }
+                      usersByRole[role.id].push(user.id);
+                    });
+                  });
+                  
+                  // Process departments
+                  (data.departments || []).forEach((dept: Department) => {
+                    departments[dept.id] = dept;
+                  });
+                  
+                  // Process roles
+                  (data.roles || []).forEach((role: Role) => {
+                    roles[role.id] = role;
+                  });
+                  
+                  // Update normalized data
+                  draft.normalizedData = {
+                    users,
+                    departments,
+                    roles,
+                    permissions: {},
+                    usersByDepartment,
+                    usersByRole,
+                    departmentsByRole: {},
+                    rolePermissions: {},
+                  };
+                  
+                  // Update cache
+                  const cacheState = {
+                    lastFetched: now,
+                    isStale: false,
+                    version: (state.cache?.global?.version || 0) + 1,
+                  };
+                  
+                  draft.cache.global = cacheState;
+                  draft.cache.users = cacheState;
+                  draft.cache.departments = cacheState;
+                  draft.cache.roles = cacheState;
+                  
+                  draft.loading.global = false;
+                  draft.error = null;
+                  
+                  // Update performance metrics
+                  const endTime = performance.now();
+                  const duration = endTime - startTime;
+                  
+                  draft.performance.apiCallCount++;
+                  draft.performance.lastRenderTime = duration;
+                  draft.performance.averageRenderTime = 
+                    (draft.performance.averageRenderTime + duration) / 2;
+                });
+                
+              } catch (error: any) {
+                set(draft => {
+                  draft.loading.global = false;
+                  draft.error = error.message || 'Failed to fetch tenant data';
+                });
+                throw error;
+              }
+            },
+            
+            // Optimistic CRUD operations
+            createUser: async (data: Partial<User>) => {
+              const tempId = `temp_${Date.now()}`;
+              const optimisticUser = { ...data, id: tempId } as User;
+              
+              // Optimistic update
+              set(draft => {
+                draft.normalizedData.users[tempId] = optimisticUser;
+                draft.optimisticUpdates.set(tempId, {
+                  id: tempId,
+                  type: 'create',
+                  data: optimisticUser,
+                  timestamp: Date.now(),
+                  rollback: () => {
+                    set(draft => {
+                      delete draft.normalizedData.users[tempId];
+                      draft.optimisticUpdates.delete(tempId);
+                    });
+                  }
+                });
+              });
+              
+              try {
+                const response = await api.post('/tenants/users', data);
+                const newUser = response.data.user;
+                
+                set(draft => {
+                  delete draft.normalizedData.users[tempId];
+                  draft.normalizedData.users[newUser.id] = newUser;
+                  draft.optimisticUpdates.delete(tempId);
+                });
+                
+                return newUser;
+              } catch (error) {
+                // Rollback optimistic update
+                const update = get().optimisticUpdates.get(tempId);
+                update?.rollback?.();
+                throw error;
+              }
+            },
+            
+            // Additional CRUD methods would follow similar pattern...
+            
+            updateUser: async (id: string, data: Partial<User>) => {
+              const state = get();
+              const originalUser = state.normalizedData.users[id];
+              
+              // Get tenant ID from auth context or store
+              const tenantId = state.institution?.id || getTenantId();
+              
+              if (!tenantId) {
+                throw new Error('No tenant context available. Please ensure you are logged in.');
+              }
+              
+              // Optimistic update
+              set(draft => {
+                if (draft.normalizedData.users[id]) {
+                  draft.normalizedData.users[id] = { ...originalUser, ...data };
+                }
+              });
+              
+              try {
+                const response = await api.put(`/tenants/${tenantId}/users/${id}`, data);
+                const updatedUser = response.data.user;
+                
+                set(draft => {
+                  draft.normalizedData.users[id] = updatedUser;
+                });
+                
+                return updatedUser;
+              } catch (error) {
+                // Rollback optimistic update
+                set(draft => {
+                  if (originalUser) {
+                    draft.normalizedData.users[id] = originalUser;
+                  }
+                });
+                throw error;
+              }
+            },
+            
+            deleteUser: async (id: string) => {
+              const state = get();
+              const originalUser = state.normalizedData.users[id];
+              
+              // Get tenant ID from auth context or store
+              const tenantId = state.institution?.id || getTenantId();
+              
+              if (!tenantId) {
+                throw new Error('No tenant context available. Please ensure you are logged in.');
+              }
+              
+              // Optimistic update
+              set(draft => {
+                delete draft.normalizedData.users[id];
+              });
+              
+              try {
+                await api.delete(`/tenants/${tenantId}/users/${id}`);
+              } catch (error) {
+                // Rollback optimistic update
+                set(draft => {
+                  if (originalUser) {
+                    draft.normalizedData.users[id] = originalUser;
+                  }
+                });
+                throw error;
+              }
+            },
+            
+            createDepartment: async (data: Partial<Department>) => {
+              const tempId = `temp_${Date.now()}`;
+              const optimisticDepartment = { ...data, id: tempId } as Department;
+              
+              // Optimistic update
+              set(draft => {
+                draft.normalizedData.departments[tempId] = optimisticDepartment;
+              });
+              
+              try {
+                const response = await api.post('/departments', data);
+                const newDepartment = response.data.department;
+                
+                set(draft => {
+                  delete draft.normalizedData.departments[tempId];
+                  draft.normalizedData.departments[newDepartment.id] = newDepartment;
+                });
+                
+                return newDepartment;
+              } catch (error) {
+                // Rollback optimistic update
+                set(draft => {
+                  delete draft.normalizedData.departments[tempId];
+                });
+                throw error;
+              }
+            },
+            
+            updateDepartment: async (id: string, data: Partial<Department>) => {
+              const originalDepartment = get().normalizedData.departments[id];
+              
+              // Optimistic update
+              set(draft => {
+                if (draft.normalizedData.departments[id]) {
+                  draft.normalizedData.departments[id] = { ...originalDepartment, ...data };
+                }
+              });
+              
+              try {
+                const response = await api.put(`/departments/${id}`, data);
+                const updatedDepartment = response.data.department;
+                
+                set(draft => {
+                  draft.normalizedData.departments[id] = updatedDepartment;
+                });
+                
+                return updatedDepartment;
+              } catch (error) {
+                // Rollback optimistic update
+                set(draft => {
+                  if (originalDepartment) {
+                    draft.normalizedData.departments[id] = originalDepartment;
+                  }
+                });
+                throw error;
+              }
+            },
+            
+            deleteDepartment: async (id: string) => {
+              const originalDepartment = get().normalizedData.departments[id];
+              
+              // Optimistic update
+              set(draft => {
+                delete draft.normalizedData.departments[id];
+              });
+              
+              try {
+                await api.delete(`/departments/${id}`);
+              } catch (error) {
+                // Rollback optimistic update
+                set(draft => {
+                  if (originalDepartment) {
+                    draft.normalizedData.departments[id] = originalDepartment;
+                  }
+                });
+                throw error;
+              }
+            },
+            
+            createRole: async (data: Partial<Role>) => {
+              const tempId = `temp_${Date.now()}`;
+              const optimisticRole = { ...data, id: tempId } as Role;
+              
+              // Optimistic update
+              set(draft => {
+                draft.normalizedData.roles[tempId] = optimisticRole;
+              });
+              
+              try {
+                const response = await api.post('/roles/roles', data);
+                const newRole = response.data.role;
+                
+                set(draft => {
+                  delete draft.normalizedData.roles[tempId];
+                  draft.normalizedData.roles[newRole.id] = newRole;
+                });
+                
+                return newRole;
+              } catch (error) {
+                // Rollback optimistic update
+                set(draft => {
+                  delete draft.normalizedData.roles[tempId];
+                });
+                throw error;
+              }
+            },
+            
+            updateRole: async (id: string, data: Partial<Role>) => {
+              const originalRole = get().normalizedData.roles[id];
+              
+              // Optimistic update
+              set(draft => {
+                if (draft.normalizedData.roles[id]) {
+                  draft.normalizedData.roles[id] = { ...originalRole, ...data };
+                }
+              });
+              
+              try {
+                const response = await api.put(`/roles/roles/${id}`, data);
+                const updatedRole = response.data.role;
+                
+                set(draft => {
+                  draft.normalizedData.roles[id] = updatedRole;
+                });
+                
+                return updatedRole;
+              } catch (error) {
+                // Rollback optimistic update
+                set(draft => {
+                  if (originalRole) {
+                    draft.normalizedData.roles[id] = originalRole;
+                  }
+                });
+                throw error;
+              }
+            },
+            
+            deleteRole: async (id: string) => {
+              const originalRole = get().normalizedData.roles[id];
+              
+              // Optimistic update
+              set(draft => {
+                delete draft.normalizedData.roles[id];
+              });
+              
+              try {
+                await api.delete(`/roles/roles/${id}`);
+              } catch (error) {
+                // Rollback optimistic update
+                set(draft => {
+                  if (originalRole) {
+                    draft.normalizedData.roles[id] = originalRole;
+                  }
+                });
+                throw error;
+              }
+            },
+            
+            updateRolePermissions: async (roleId: string, permissions: string[]) => {
+              try {
+                // Get all permissions to determine what to set
+                const allPermissionsResponse = await api.get('/roles/permissions');
+                const allPermissions = allPermissionsResponse.data.permissions || [];
+                
+                // Create changes array in the format the backend expects
+                const changes = allPermissions.map((permission: any) => ({
+                  roleId,
+                  permissionId: permission.id,
+                  allowed: permissions.includes(permission.id) || permissions.includes(permission.name)
+                }));
+                
+                // Update role permissions via batch endpoint with correct format
+                await api.post('/roles/role-permissions/batch', {
+                  changes
+                });
+                
+                // Update both the role and rolePermissions cache in the store
+                set(draft => {
+                  if (draft.normalizedData.roles[roleId]) {
+                    draft.normalizedData.roles[roleId] = {
+                      ...draft.normalizedData.roles[roleId],
+                      permissions: permissions
+                        .map(pid => draft.normalizedData.permissions[pid])
+                        .filter(Boolean) || []
+                    };
+                  }
+                  
+                  // Update the rolePermissions mapping
+                  draft.normalizedData.rolePermissions[roleId] = permissions;
+                  
+                  // Invalidate the rolePermissions cache to force refresh on next fetch
+                  if (draft.cache.rolePermissions) {
+                    draft.cache.rolePermissions.isStale = true;
+                  }
+                });
+                
+              } catch (error: any) {
+                console.error('Failed to update role permissions:', error);
+                throw error;
+              }
+            },
+            
+            fetchUsers: async (options = {}) => {
+              const { force = false } = options;
+              const state = get();
+              const now = Date.now();
+              
+              // Check cache validity
+              const usersCache = state.cache?.users;
+              if (!force && usersCache && !usersCache.isStale && 
+                  (now - usersCache.lastFetched) < CACHE_TTL) {
+                return;
+              }
+              
+              set(draft => { draft.loading.users = true; });
+              
+              try {
+                // Get tenant ID from auth context
+                const tenantId = state.institution?.id || getTenantId();
+                
+                if (!tenantId) {
+                  throw new Error('No tenant context available. Please ensure you are logged in.');
+                }
+                
+                const response = await api.get(`/tenants/${tenantId}/users`);
+                const users = response.data.users || [];
+                
+                set(draft => {
+                  const normalizedUsers: Record<string, User> = {};
+                  users.forEach((user: User) => {
+                    normalizedUsers[user.id] = user;
+                  });
+                  
+                  draft.normalizedData.users = normalizedUsers;
+                  draft.cache.users = {
+                    lastFetched: now,
+                    isStale: false,
+                    version: (state.cache?.users?.version || 0) + 1,
+                  };
+                  draft.loading.users = false;
+                });
+              } catch (error: any) {
+                set(draft => {
+                  draft.loading.users = false;
+                  draft.error = error.message || 'Failed to fetch users';
+                });
+                throw error;
+              }
+            },
+            
+            fetchDepartments: async (options = {}) => {
+              const { force = false } = options;
+              const state = get();
+              const now = Date.now();
+              
+              // Check cache validity
+              const departmentsCache = state.cache?.departments;
+              if (!force && departmentsCache && !departmentsCache.isStale && 
+                  (now - departmentsCache.lastFetched) < CACHE_TTL) {
+                return;
+              }
+              
+              set(draft => { draft.loading.departments = true; });
+              
+              try {
+                // Use the correct endpoint for departments
+                const response = await api.get('/departments');
+                const departments = response.data.departments || [];
+                
+                set(draft => {
+                  const normalizedDepartments: Record<string, Department> = {};
+                  departments.forEach((dept: Department) => {
+                    normalizedDepartments[dept.id] = dept;
+                  });
+                  
+                  draft.normalizedData.departments = normalizedDepartments;
+                  draft.cache.departments = {
+                    lastFetched: now,
+                    isStale: false,
+                    version: (state.cache?.departments?.version || 0) + 1,
+                  };
+                  draft.loading.departments = false;
+                });
+              } catch (error: any) {
+                set(draft => {
+                  draft.loading.departments = false;
+                  draft.error = error.message || 'Failed to fetch departments';
+                });
+                throw error;
+              }
+            },
+            
+            fetchRoles: async (options = {}) => {
+              const { force = false } = options;
+              const state = get();
+              const now = Date.now();
+              
+              console.log('fetchRoles called with options:', options);
+              console.log('Current auth state:', useAuthStore.getState());
+              
+              // Check cache validity
+              const rolesCache = state.cache?.roles;
+              if (!force && rolesCache && !rolesCache.isStale && 
+                  (now - rolesCache.lastFetched) < CACHE_TTL) {
+                console.log('fetchRoles: Using cached data');
+                return;
+              }
+              
+              set(draft => { draft.loading.roles = true; });
+              
+              try {
+                console.log('fetchRoles: Making API call to /roles/tenant/roles');
+                const response = await api.get('/roles/tenant/roles');
+                console.log('fetchRoles: API response:', response.data);
+                const roles = response.data.roles || [];
+                
+                set(draft => {
+                  const normalizedRoles: Record<string, Role> = {};
+                  roles.forEach((role: Role) => {
+                    normalizedRoles[role.id] = role;
+                  });
+                  
+                  draft.normalizedData.roles = normalizedRoles;
+                  draft.cache.roles = {
+                    lastFetched: now,
+                    isStale: false,
+                    version: (state.cache?.roles?.version || 0) + 1,
+                  };
+                  draft.loading.roles = false;
+                });
+              } catch (error: any) {
+                set(draft => {
+                  draft.loading.roles = false;
+                  draft.error = error.message || 'Failed to fetch roles';
+                });
+                throw error;
+              }
+            },
+            
+            fetchPermissions: async (options: { force?: boolean } = {}) => {
+              const { force = false } = options;
+              const state = get();
+              const now = Date.now();
+              
+              console.log('fetchPermissions called with options:', options);
+              console.log('Current permissions cache:', state.cache?.permissions);
+              
+              // Check cache validity
+              const permissionsCache = state.cache?.permissions;
+              if (!force && permissionsCache && !permissionsCache.isStale && 
+                  (now - permissionsCache.lastFetched) < CACHE_TTL) {
+                console.log('fetchPermissions: Using cached data');
+                return;
+              }
+              
+              console.log('fetchPermissions: Cache miss, fetching from API');
+              set(draft => { draft.loading.permissions = true; });
+              
+              try {
+                console.log('Fetching permissions from /roles/permissions...');
+                const response = await api.get('/roles/permissions');
+                console.log('Permissions API response:', response.data);
+                
+                const permissions = response.data.permissions || response.data || [];
+                console.log('Extracted permissions:', permissions);
+                
+                set(draft => {
+                  const normalizedPermissions: Record<string, any> = {};
+                  permissions.forEach((permission: any) => {
+                    normalizedPermissions[permission.id] = permission;
+                  });
+                  
+                  console.log('Normalized permissions:', normalizedPermissions);
+                  
+                  draft.normalizedData.permissions = normalizedPermissions;
+                  draft.cache.permissions = {
+                    lastFetched: now,
+                    isStale: false,
+                    version: (state.cache?.permissions?.version || 0) + 1,
+                  };
+                  draft.loading.permissions = false;
+                });
+              } catch (error: any) {
+                set(draft => {
+                  draft.loading.permissions = false;
+                  draft.error = error.message || 'Failed to fetch permissions';
+                });
+                throw error;
+              }
+            },
+            
+            fetchRolePermissions: async (roleId?: string) => {
+              const state = get();
+              const now = Date.now();
+              
+              console.log('fetchRolePermissions called with roleId:', roleId);
+              
+              // Check cache validity with null safety
+              const rolePermissionsCache = state.cache?.rolePermissions;
+              if (rolePermissionsCache && 
+                  !rolePermissionsCache.isStale && 
+                  (now - rolePermissionsCache.lastFetched) < CACHE_TTL) {
+                console.log('fetchRolePermissions: Using cached data');
+                return;
+              }
+              
+              console.log('fetchRolePermissions: Cache miss, fetching from API');
+              set(draft => { draft.loading.rolePermissions = true; });
+              
+              try {
+                // Get tenant ID
+                const tenantId = state.institution?.id || getTenantId();
+                
+                if (!tenantId) {
+                  throw new Error('No tenant context available. Please ensure you are logged in.');
+                }
+                
+                const response = await api.get(`/roles/role-permissions?tenantId=${tenantId}`);
+                const { roles, permissions, rolePermissions } = response.data;
+                
+                console.log('fetchRolePermissions API response:', {
+                  rolesCount: roles?.length || 0,
+                  permissionsCount: permissions?.length || 0,
+                  rolePermissionsCount: rolePermissions?.length || 0
+                });
+                
+                set(draft => {
+                  // Build role permissions mapping
+                  const rolePermissionsMap: Record<string, string[]> = {};
+                  
+                  roles.forEach((role: any) => {
+                    rolePermissionsMap[role.id] = [];
+                  });
+                  
+                  rolePermissions.forEach((rp: any) => {
+                    if (rp.allowed && rolePermissionsMap[rp.roleId]) {
+                      rolePermissionsMap[rp.roleId].push(rp.permissionId);
+                    }
+                  });
+                  
+                  console.log('Built rolePermissionsMap:', rolePermissionsMap);
+                  console.log('Sample role permissions count:', 
+                    Object.values(rolePermissionsMap)[0]?.length || 0);
+                  
+                  draft.normalizedData.rolePermissions = rolePermissionsMap;
+                  
+                  // Also update permissions if we got them
+                  if (permissions) {
+                    const normalizedPermissions: Record<string, any> = {};
+                    permissions.forEach((permission: any) => {
+                      normalizedPermissions[permission.id] = permission;
+                    });
+                    draft.normalizedData.permissions = normalizedPermissions;
+                  }
+                  
+                  draft.cache.rolePermissions = {
+                    lastFetched: now,
+                    isStale: false,
+                    version: (state.cache?.rolePermissions?.version || 0) + 1,
+                  };
+                  draft.loading.rolePermissions = false;
+                });
+              } catch (error: any) {
+                set(draft => {
+                  draft.loading.rolePermissions = false;
+                  draft.error = error.message || 'Failed to fetch role permissions';
+                });
+                throw error;
+              }
+            },
+            
+            refreshData: async (entity: 'users' | 'departments' | 'roles' | 'permissions' | 'rolePermissions' | 'all' = 'all') => {
+              const actions = get().actions;
+              
+              if (entity === 'all' || entity === 'users') {
+                await actions.fetchUsers({ force: true });
+              }
+              if (entity === 'all' || entity === 'departments') {
+                await actions.fetchDepartments({ force: true });
+              }
+              if (entity === 'all' || entity === 'roles') {
+                await actions.fetchRoles({ force: true });
+              }
+              if (entity === 'all' || entity === 'permissions') {
+                await actions.fetchPermissions({ force: true });
+              }
+              if (entity === 'all' || entity === 'rolePermissions') {
+                await actions.fetchRolePermissions();
+              }
+            },
+            
+            setFilters: (filters: Record<string, any>) => {
+              set(draft => { draft.filters = filters; });
+            },
+            
+            setSortConfig: (config: { key: string; direction: 'asc' | 'desc' }) => {
+              set(draft => { draft.sortConfig = config; });
+            },
+            
+            toggleSelection: (id: string) => {
+              set(draft => {
+                if (draft.selectedItems.has(id)) {
+                  draft.selectedItems.delete(id);
+                } else {
+                  draft.selectedItems.add(id);
+                }
+              });
+            },
+            
+            clearSelection: () => {
+              set(draft => { draft.selectedItems.clear(); });
+            },
+            
+            getPerformanceStats: () => {
+              return get().performance;
+            },
+            
+            // Cache management
+            invalidateCache: (entity = 'all') => {
+              set(draft => {
+                if (entity === 'all' || entity === 'users') {
+                  draft.cache.users.isStale = true;
+                }
+                if (entity === 'all' || entity === 'departments') {
+                  draft.cache.departments.isStale = true;
+                }
+                if (entity === 'all' || entity === 'roles') {
+                  draft.cache.roles.isStale = true;
+                }
+                if (entity === 'all' || entity === 'permissions') {
+                  draft.cache.permissions.isStale = true;
+                }
+                if (entity === 'all' || entity === 'rolePermissions') {
+                  draft.cache.rolePermissions.isStale = true;
+                }
+                if (entity === 'all') {
+                  draft.cache.global.isStale = true;
+                }
+              });
+            },
+            
+            // UI actions
+            setActiveTab: (tab: string) => {
+              set(draft => { draft.activeTab = tab; });
+            },
+            
+            setSearchQuery: (query: string) => {
+              set(draft => { draft.searchQuery = query; });
+            },
+            
+            // Performance tracking
+            trackRender: (component: string, duration: number) => {
+              set(draft => {
+                draft.performance.renderCount++;
+                draft.performance.lastRenderTime = duration;
+                draft.performance.averageRenderTime = 
+                  (draft.performance.averageRenderTime + duration) / 2;
+              });
+            },
+            
+            // ... other actions
+          },
+          
+          selectors: {
+            // Basic data selectors
+            getUsers: () => Object.values(get().normalizedData.users),
+            getDepartments: () => Object.values(get().normalizedData.departments),
+            getRoles: () => Object.values(get().normalizedData.roles),
+            getPermissions: () => Object.values(get().normalizedData.permissions),
+            getAllPermissions: () => Object.values(get().normalizedData.permissions),
+            
+            getUserById: (id: string) => get().normalizedData.users[id],
+            getDepartmentById: (id: string) => get().normalizedData.departments[id],
+            getRoleById: (id: string) => get().normalizedData.roles[id],
+            getPermissionById: (id: string) => get().normalizedData.permissions[id],
+            
+            // Role permissions selectors
+            getRolePermissions: (roleId: string) => get().normalizedData.rolePermissions[roleId] || [],
+            getAllRolePermissions: () => get().normalizedData.rolePermissions,
+            hasRolePermission: (roleId: string, permissionId: string) => {
+              const rolePermissions = get().normalizedData.rolePermissions[roleId] || [];
+              return rolePermissions.includes(permissionId);
+            },
+            
+            // Memoized selectors for better performance
+            getAllUsers: () => {
+              const state = get();
+              return Object.values(state.normalizedData.users);
+            },
+            
+            getActiveUsers: () => {
+              const state = get();
+              return Object.values(state.normalizedData.users)
+                .filter(user => user.isActive);
+            },
+            
+            getUsersByDepartment: (departmentId: string) => {
+              const state = get();
+              const userIds = state.normalizedData.usersByDepartment[departmentId] || [];
+              return userIds.map(id => state.normalizedData.users[id]).filter(Boolean);
+            },
+            
+            getUsersByRole: (roleId: string) => {
+              const state = get();
+              const userIds = state.normalizedData.usersByRole[roleId] || [];
+              return userIds.map(id => state.normalizedData.users[id]).filter(Boolean);
+            },
+            
+            getFilteredUsers: () => {
+              const state = get();
+              const { searchQuery, filters, sortConfig } = state;
+              let users = Object.values(state.normalizedData.users);
+              
+              // Apply search
+              if (searchQuery) {
+                const query = searchQuery.toLowerCase();
+                users = users.filter(user => 
+                  user.firstName?.toLowerCase().includes(query) ||
+                  user.lastName?.toLowerCase().includes(query) ||
+                  user.email?.toLowerCase().includes(query)
+                );
+              }
+              
+              // Apply filters
+              Object.entries(filters).forEach(([key, value]) => {
+                if (value !== null && value !== undefined && value !== '') {
+                  users = users.filter(user => user[key as keyof User] === value);
+                }
+              });
+              
+              // Apply sorting
+              users.sort((a, b) => {
+                const aVal = a[sortConfig.key as keyof User] as string;
+                const bVal = b[sortConfig.key as keyof User] as string;
+                const comparison = aVal?.localeCompare(bVal) || 0;
+                return sortConfig.direction === 'asc' ? comparison : -comparison;
+              });
+              
+              return users;
+            },
+            
+            getFilteredDepartments: () => {
+              const state = get();
+              const { searchQuery, filters, sortConfig } = state;
+              let departments = Object.values(state.normalizedData.departments);
+              
+              // Apply search
+              if (searchQuery) {
+                const query = searchQuery.toLowerCase();
+                departments = departments.filter(dept => 
+                  dept.name?.toLowerCase().includes(query) ||
+                  dept.description?.toLowerCase().includes(query)
+                );
+              }
+              
+              // Apply filters
+              Object.entries(filters).forEach(([key, value]) => {
+                if (value !== null && value !== undefined && value !== '') {
+                  departments = departments.filter(dept => dept[key as keyof Department] === value);
+                }
+              });
+              
+              // Apply sorting
+              departments.sort((a, b) => {
+                const aVal = a[sortConfig.key as keyof Department] as string;
+                const bVal = b[sortConfig.key as keyof Department] as string;
+                const comparison = aVal?.localeCompare(bVal) || 0;
+                return sortConfig.direction === 'asc' ? comparison : -comparison;
+              });
+              
+              return departments;
+            },
+            
+            getFilteredRoles: () => {
+              const state = get();
+              const { searchQuery, filters, sortConfig } = state;
+              let roles = Object.values(state.normalizedData.roles);
+              
+              // Apply search
+              if (searchQuery) {
+                const query = searchQuery.toLowerCase();
+                roles = roles.filter(role => 
+                  role.name?.toLowerCase().includes(query) ||
+                  role.description?.toLowerCase().includes(query)
+                );
+              }
+              
+              // Apply filters
+              Object.entries(filters).forEach(([key, value]) => {
+                if (value !== null && value !== undefined && value !== '') {
+                  roles = roles.filter(role => role[key as keyof Role] === value);
+                }
+              });
+              
+              // Apply sorting
+              roles.sort((a, b) => {
+                const aVal = a[sortConfig.key as keyof Role] as string;
+                const bVal = b[sortConfig.key as keyof Role] as string;
+                const comparison = aVal?.localeCompare(bVal) || 0;
+                return sortConfig.direction === 'asc' ? comparison : -comparison;
+              });
+              
+              return roles;
+            },
+            
+            getAllDepartments: () => {
+              const state = get();
+              return Object.values(state.normalizedData.departments);
+            },
+            
+            getActiveDepartments: () => {
+              const state = get();
+              return Object.values(state.normalizedData.departments)
+                .filter(dept => dept.isActive);
+            },
+            
+            getDepartmentsByRole: (roleId: string) => {
+              const state = get();
+              const departmentIds = state.normalizedData.departmentsByRole[roleId] || [];
+              return departmentIds.map(id => state.normalizedData.departments[id]).filter(Boolean);
+            },
+            
+            getAllRoles: () => {
+              const state = get();
+              return Object.values(state.normalizedData.roles);
+            },
+            
+            getActiveRoles: () => {
+              const state = get();
+              return Object.values(state.normalizedData.roles)
+                .filter(role => role.isActive);
+            },
+            
+            getSystemRoles: () => {
+              const state = get();
+              return Object.values(state.normalizedData.roles)
+                .filter(role => !role.isRemovable);
+            },
+            
+            getCustomRoles: () => {
+              const state = get();
+              return Object.values(state.normalizedData.roles)
+                .filter(role => role.isRemovable);
+            },
+            
+            // Analytics
+            getAnalytics: () => {
+              const state = get();
+              const users = Object.values(state.normalizedData.users);
+              const departments = Object.values(state.normalizedData.departments);
+              const roles = Object.values(state.normalizedData.roles);
+              
+              return {
+                totalUsers: users.length,
+                activeUsers: users.filter(u => u.isActive).length,
+                totalDepartments: departments.length,
+                activeDepartments: departments.filter(d => d.isActive).length,
+                totalRoles: roles.length,
+                activeRoles: roles.filter(r => r.isActive).length,
+                userGrowth: 0, // Calculate based on historical data
+                departmentUtilization: departments.length > 0 ? 
+                  (departments.filter(d => d.isActive).length / departments.length) * 100 : 0,
+              };
+            },
+            
+            // UI selectors
+            isLoading: (entity?: string) => {
+              const state = get();
+              if (!entity) return state.loading.global;
+              return state.loading[entity as keyof typeof state.loading] || false;
+            },
+            
+            hasError: () => {
+              const state = get();
+              return !!state.error;
+            },
+            
+            isCacheStale: (entity = 'global') => {
+              const state = get();
+              return state.cache[entity as keyof typeof state.cache]?.isStale || true;
+            },
+            
+            // Performance metrics selector
+            getPerformanceMetrics: () => {
+              const state = get();
+              return state.performance;
+            },
+          },
+        })),
+        {
+          name: 'optimized-institution-store',
+          partialize: (state) => ({
+            normalizedData: state.normalizedData,
+            cache: state.cache,
+            activeTab: state.activeTab,
+            searchQuery: state.searchQuery,
+            filters: state.filters,
+            sortConfig: state.sortConfig,
+          }),
+        }
+      )
+    ),
+    { name: 'OptimizedInstitutionStore' }
+  )
+);

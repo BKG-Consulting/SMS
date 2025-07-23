@@ -91,9 +91,10 @@ export default function ManageInstitutionPage() {
             transition={{ duration: 0.5 }}
             className="space-y-6"
           >
-            {/* Main Dashboard */}
+            {/* Main Dashboard - Using Optimized Components */}
             <InstitutionDashboard 
               tenantId={user.tenantId}
+              useOptimizedComponents={true}
               className="bg-white rounded-xl shadow-lg border border-gray-200 p-6"
             />
           </motion.div>

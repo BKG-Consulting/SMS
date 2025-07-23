@@ -7,13 +7,13 @@ import { toast } from 'react-hot-toast';
 // Role CRUD actions
 export const useRoleActions = () => {
   const set = useInstitutionBaseStore.setState;
-  const get = useInstitutionBaseStore.getState;
+  
 
   // Fetch all roles from the backend and update the store
   const fetchAllRoles = async () => {
     set({ loading: true, error: null });
     try {
-      // Use tenant-scoped endpoint instead of global roles endpoint
+      // Use tenant-scoped endpoint - this is the correct RESTful route
       const response = await api.get('/roles/tenant/roles');
       
       // Handle the new response structure: { roles, tenantId, count, message }

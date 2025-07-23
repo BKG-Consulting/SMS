@@ -222,13 +222,14 @@ export interface TableColumn<T> {
   sortable?: boolean;
   filterable?: boolean;
   width?: string;
+  className?: string;
   render?: (item: T) => React.ReactNode;
   align?: 'left' | 'center' | 'right';
 }
 
 export interface TableAction<T> {
-  label: string;
-  icon?: React.ComponentType<{ className?: string }>;
+  label: string | ((item: T) => string);
+  icon?: React.ComponentType<{ className?: string }> | ((item: T) => React.ComponentType<{ className?: string }>);
   onClick: (item: T) => void;
   variant?: 'default' | 'destructive' | 'outline' | 'secondary' | 'ghost' | 'link';
   disabled?: boolean | ((item: T) => boolean);
