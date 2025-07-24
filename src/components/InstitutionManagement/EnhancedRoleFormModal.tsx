@@ -158,7 +158,13 @@ export function EnhancedRoleFormModal({ isOpen, onClose, onSubmit, role }: RoleF
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[800px] max-h-[90vh] bg-white/80 backdrop-blur-xl rounded-2xl shadow-2xl p-0 overflow-hidden animate-fade-in flex flex-col">
+      <DialogContent 
+        className="fixed top-[50%] left-[50%] translate-x-[-50%] translate-y-[-50%] w-[95vw] max-w-[800px] max-h-[90vh] bg-white/95 backdrop-blur-xl rounded-2xl shadow-2xl p-0 overflow-hidden animate-fade-in flex flex-col z-[51]"
+        style={{
+          minHeight: 'min(600px, 90vh)',
+          maxHeight: '90vh'
+        }}
+      >
         <div className="flex justify-between items-center px-6 pt-6 pb-2 border-b flex-shrink-0">
           <DialogTitle className="text-2xl font-bold text-gray-800">
             {role ? 'Edit Role' : 'Add Role'}
@@ -167,8 +173,8 @@ export function EnhancedRoleFormModal({ isOpen, onClose, onSubmit, role }: RoleF
             <X className="h-6 w-6" />
           </button>
         </div>
-        <form onSubmit={handleSubmit(onFormSubmit)} className="flex flex-col flex-1 overflow-hidden">
-          <div className="flex-1 overflow-y-auto px-6 py-4 space-y-6">
+        <form onSubmit={handleSubmit(onFormSubmit)} className="flex flex-col flex-1 min-h-0">
+          <div className="flex-1 overflow-y-auto modal-scroll-content px-6 py-4 space-y-6">
             {/* Tenant Context Information */}
             <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
               <div className="flex items-center space-x-2">
@@ -221,12 +227,19 @@ export function EnhancedRoleFormModal({ isOpen, onClose, onSubmit, role }: RoleF
                       <SelectTrigger className="border-gray-300 focus:ring-cyan-500">
                         <SelectValue placeholder={isLoadingRoles ? "Loading roles..." : "Choose a predefined role"} />
                       </SelectTrigger>
-                      <SelectContent>
+                      <SelectContent 
+                        className="z-[100] max-h-[200px] overflow-y-auto bg-white border border-gray-200 rounded-md shadow-lg"
+                        style={{ zIndex: 100 }}
+                        position="popper"
+                        side="bottom"
+                        align="start"
+                        sideOffset={4}
+                      >
                         {predefinedRolesWithStatus.map((role) => (
                           <SelectItem key={role.name} value={role.name} disabled={role.exists}>
-                            <div className="flex flex-col">
+                            <div className="flex flex-col w-full">
                               <span className="font-medium">{role.name}</span>
-                              <span className="text-sm text-gray-500">{role.description}</span>
+                              <span className="text-sm text-gray-500 truncate">{role.description}</span>
                               {role.exists && (
                                 <span className="text-xs text-red-500">Already created</span>
                               )}
@@ -246,7 +259,7 @@ export function EnhancedRoleFormModal({ isOpen, onClose, onSubmit, role }: RoleF
             {/* Basic Info */}
             <div>
               <h3 className="text-lg font-semibold text-gray-700 mb-2">Basic Info</h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="name" className="text-gray-700">Name *</Label>
                   <Input
@@ -287,7 +300,7 @@ export function EnhancedRoleFormModal({ isOpen, onClose, onSubmit, role }: RoleF
             {/* Advanced Settings */}
             <div>
               <h3 className="text-lg font-semibold text-gray-700 mb-2">Advanced Settings</h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="loginDestination" className="text-gray-700">Login Destination</Label>
                   <Input
@@ -308,24 +321,27 @@ export function EnhancedRoleFormModal({ isOpen, onClose, onSubmit, role }: RoleF
                   />
                   <p className="text-xs text-gray-500">Default context or module loaded for this role.</p>
                 </div>
-                <div className="flex items-center space-x-3 mt-2">
-                  <Switch
-                    id="isDefault"
-                    checked={isDefault || false}
-                    onCheckedChange={v => setValue('isDefault', v)}
-                  />
-                  <Label htmlFor="isDefault" className="text-gray-700">Default Role</Label>
-                  <p className="text-xs text-gray-500 ml-2">Assign to new users by default</p>
-                </div>
-                <div className="flex items-center space-x-3 mt-2">
-                  <Switch
-                    id="isRemovable"
-                    checked={isRemovable || false}
-                    disabled
-                  />
-                  <Label htmlFor="isRemovable" className="text-gray-700">Removable</Label>
-                  <p className="text-xs text-gray-500 ml-2">System roles cannot be removed</p>
-                  <input type="hidden" {...register('isRemovable')} />
+                <div className="space-y-3">
+                  <div className="flex items-center space-x-3">
+                    <Switch
+                      id="isDefault"
+                      checked={isDefault || false}
+                      onCheckedChange={v => setValue('isDefault', v)}
+                    />
+                    <Label htmlFor="isDefault" className="text-gray-700">Default Role</Label>
+                  </div>
+                  <p className="text-xs text-gray-500 ml-6">Assign to new users by default</p>
+                  
+                  <div className="flex items-center space-x-3">
+                    <Switch
+                      id="isRemovable"
+                      checked={isRemovable || false}
+                      disabled
+                    />
+                    <Label htmlFor="isRemovable" className="text-gray-700">Removable</Label>
+                    <input type="hidden" {...register('isRemovable')} />
+                  </div>
+                  <p className="text-xs text-gray-500 ml-6">System roles cannot be removed</p>
                 </div>
               </div>
             </div>
@@ -361,13 +377,23 @@ export function EnhancedRoleFormModal({ isOpen, onClose, onSubmit, role }: RoleF
             )}
           </div>
           <DialogFooter className="px-6 py-4 border-t bg-gray-50 flex-shrink-0">
-            <Button
-              type="submit"
-              className="w-full bg-cyan-600 hover:bg-cyan-700 text-white text-lg font-semibold rounded-xl py-3 shadow-md transition-all duration-200"
-              disabled={!!duplicateError}
-            >
-              {role ? 'Update' : 'Add'} Role
-            </Button>
+            <div className="flex gap-3 w-full">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={onClose}
+                className="flex-1 border-gray-300 text-gray-700 hover:bg-gray-50"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                className="flex-1 bg-cyan-600 hover:bg-cyan-700 text-white font-semibold rounded-xl py-3 shadow-md transition-all duration-200"
+                disabled={!!duplicateError}
+              >
+                {role ? 'Update' : 'Add'} Role
+              </Button>
+            </div>
           </DialogFooter>
         </form>
       </DialogContent>

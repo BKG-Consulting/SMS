@@ -1,0 +1,75 @@
+/* Modal and Dropdown UI Fixes */
+
+/* Ensure dialog overlays and content have proper z-index stacking */
+[data-radix-dialog-overlay] {
+  z-index: 50 !important;
+}
+
+[data-radix-dialog-content] {
+  z-index: 51 !important;
+}
+
+/* Ensure select dropdowns appear above modal content */
+[data-radix-select-content] {
+  z-index: 100 !important;
+  position: relative;
+}
+
+[data-radix-popper-content-wrapper] {
+  z-index: 100 !important;
+}
+
+/* Ensure dropdowns have proper positioning within modals */
+.dialog-modal [data-radix-select-content] {
+  z-index: 100 !important;
+  position: fixed !important;
+}
+
+/* Improved modal responsiveness */
+@media (max-height: 700px) {
+  [data-radix-dialog-content] {
+    max-height: 85vh !important;
+  }
+}
+
+@media (max-height: 600px) {
+  [data-radix-dialog-content] {
+    max-height: 80vh !important;
+  }
+}
+
+/* Enhanced dropdown positioning for smaller screens */
+@media (max-width: 640px) {
+  [data-radix-select-content] {
+    max-height: 150px !important;
+  }
+}
+
+/* Fix for backdrop blur and overlay issues */
+.dialog-overlay {
+  backdrop-filter: blur(8px);
+  background-color: rgba(0, 0, 0, 0.5);
+}
+
+/* Ensure proper scrolling within modal content */
+.modal-scroll-content {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(156, 163, 175, 0.5) transparent;
+}
+
+.modal-scroll-content::-webkit-scrollbar {
+  width: 6px;
+}
+
+.modal-scroll-content::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.modal-scroll-content::-webkit-scrollbar-thumb {
+  background-color: rgba(156, 163, 175, 0.5);
+  border-radius: 3px;
+}
+
+.modal-scroll-content::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(156, 163, 175, 0.7);
+}
