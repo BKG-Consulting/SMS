@@ -97,7 +97,7 @@ export async function getChatsData() {
 }
 
 export async function fetchDocuments(token: string) {
-  const res = await fetch("https://auth-mfby.onrender.com/api/documents", {
+  const res = await fetch("https://dualdauth.onrender.com/api/documents", {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!res.ok) throw new Error("Failed to fetch documents");
