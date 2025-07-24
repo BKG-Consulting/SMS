@@ -130,6 +130,8 @@ interface OptimizedInstitutionStore {
     // Cache management
     invalidateCache: (entity?: 'users' | 'departments' | 'roles' | 'permissions' | 'rolePermissions' | 'all') => void;
     refreshData: (entity?: 'users' | 'departments' | 'roles' | 'permissions' | 'rolePermissions' | 'all') => Promise<void>;
+    clearTenantData: () => void;
+    setTenant: (tenantId: string) => void;
     
     // UI actions
     setActiveTab: (tab: string) => void;
@@ -1530,6 +1532,81 @@ export const useOptimizedInstitutionStore = create<OptimizedInstitutionStore>()(
                 if (entity === 'all') {
                   draft.cache.global.isStale = true;
                 }
+              });
+            },
+
+            // Tenant switching - clears all cached data when switching institutions
+            clearTenantData: () => {
+              set(draft => {
+                // Clear institution data
+                draft.institution = null;
+                
+                // Clear all normalized data
+                draft.normalizedData = {
+                  users: {},
+                  departments: {},
+                  roles: {},
+                  permissions: {},
+                  rolePermissions: {},
+                  usersByDepartment: {},
+                  usersByRole: {},
+                  departmentsByRole: {},
+                };
+                
+                // Reset all cache states
+                const now = Date.now();
+                const resetCacheState = {
+                  lastFetched: 0,
+                  isStale: true,
+                  version: 0,
+                };
+                
+                draft.cache.global = resetCacheState;
+                draft.cache.users = resetCacheState;
+                draft.cache.departments = resetCacheState;
+                draft.cache.roles = resetCacheState;
+                draft.cache.permissions = resetCacheState;
+                draft.cache.rolePermissions = resetCacheState;
+                
+                // Clear UI state
+                draft.selectedItems.clear();
+                draft.searchQuery = '';
+                draft.filters = {};
+                draft.activeTab = 'overview';
+                
+                // Clear optimistic updates
+                draft.optimisticUpdates.clear();
+                
+                // Reset loading states
+                draft.loading = {
+                  global: false,
+                  users: false,
+                  departments: false,
+                  roles: false,
+                  permissions: false,
+                  rolePermissions: false,
+                };
+                
+                draft.error = null;
+                
+                console.log('🧹 Cleared all tenant data from optimized institution store');
+              });
+            },
+
+            // Set new tenant and clear previous data
+            setTenant: (tenantId: string) => {
+              const state = get();
+              const currentTenantId = state.institution?.id;
+              
+              // Only clear if switching to a different tenant
+              if (currentTenantId && currentTenantId !== tenantId) {
+                console.log(`🔄 Switching from tenant ${currentTenantId} to ${tenantId}`);
+                get().actions.clearTenantData();
+              }
+              
+              // Set new institution placeholder
+              set(draft => {
+                draft.institution = { id: tenantId } as Institution;
               });
             },
             

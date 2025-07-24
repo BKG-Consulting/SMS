@@ -34,6 +34,7 @@ import { OptimizedDepartmentsTab } from './tabs/OptimizedDepartmentsTab';
 import { OptimizedPermissionMatrixTab } from './tabs/OptimizedPermissionMatrixTab';
 import { OptimizationDemoPanel } from './OptimizationDemoPanel';
 import { useOptimizedInstitutionStore } from '@/store/optimizedInstitutionStore';
+import { useTenantCacheManager } from '@/hooks/useTenantCacheManager';
 
 interface InstitutionDashboardProps {
   tenantId: string;
@@ -51,6 +52,9 @@ export function InstitutionDashboard({
   const { accessToken } = useAuthStore();
   const [analytics, setAnalytics] = useState<any>(null);
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
+  
+  // Manage tenant cache clearing
+  const { clearCache } = useTenantCacheManager();
   
   // Original dashboard hook (for backward compatibility)
   const {

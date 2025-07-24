@@ -14,6 +14,7 @@ import { useDepartments, useActiveDepartments } from '@/store/departmentStore';
 import { useRoles, useActiveRoles, useSystemRoles, useCustomRoles } from '@/store/roleStore';
 import { useInstitutionManagement } from './useInstitutionManagement';
 import { useAuthStore } from '@/store/authStore';
+import { useOptimizedInstitutionStore } from '@/store/optimizedInstitutionStore';
 
 interface UseInstitutionDashboardProps {
   tenantId: string;
@@ -47,6 +48,9 @@ export function useInstitutionDashboard({ tenantId }: UseInstitutionDashboardPro
   const hodCandidates = useInstitutionBaseStore(state => state.computedData.hodCandidates);
   const analytics = useInstitutionBaseStore(state => state.computedData.analytics);
 
+  // Optimized store for cache management
+  const optimizedStore = useOptimizedInstitutionStore();
+
   // Store actions
   const { fetchInstitutionDetails, refreshData, invalidateCache } = useInstitutionDataActions();
   const { createUser, updateUser, deleteUser } = useUserActions();
@@ -60,6 +64,11 @@ export function useInstitutionDashboard({ tenantId }: UseInstitutionDashboardPro
     tenantId, 
     token: accessToken || undefined 
   });
+
+  // Effect to clear optimized store cache when tenant changes
+  useEffect(() => {
+    optimizedStore.actions.setTenant(tenantId);
+  }, [tenantId, optimizedStore.actions]);
 
   // Normalized users with proper roles
   const normalizedUsers = useMemo(() => {

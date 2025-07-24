@@ -15,6 +15,7 @@ import {
 } from '@/api/tenantService';
 import { useTenantsStore } from '@/store/tenantsStore';
 import { departmentService } from '@/api/departmentService';
+import { useOptimizedInstitutionStore } from '@/store/optimizedInstitutionStore';
 
 interface UseInstitutionManagementProps {
   tenantId?: string;
@@ -27,6 +28,9 @@ export function useInstitutionManagement({ tenantId, token }: UseInstitutionMana
     setCurrentInstitution,
     updateTenantInStore,
   } = useTenantsStore();
+
+  // Access optimized store for cache clearing
+  const optimizedStore = useOptimizedInstitutionStore();
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -43,6 +47,10 @@ export function useInstitutionManagement({ tenantId, token }: UseInstitutionMana
         setLoading(false);
         return;
       }
+
+      // Clear optimized store cache when tenant changes
+      optimizedStore.actions.setTenant(tenantId);
+      
       setLoading(true);
       try {
         const instData = await fetchInstitutionDetails(tenantId, token);
@@ -65,7 +73,7 @@ export function useInstitutionManagement({ tenantId, token }: UseInstitutionMana
       }
     };
     loadData();
-  }, [tenantId, token, setCurrentInstitution]);
+  }, [tenantId, token, setCurrentInstitution, optimizedStore.actions]);
 
   const handleAddDepartment = async (data: any) => {
     if (!tenantId || !token) throw new Error('Missing tenant ID or token');

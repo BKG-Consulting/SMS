@@ -26,6 +26,7 @@ import { LoadingSkeleton } from './LoadingSkeleton';
 import { useTenant } from '@/context/tenant-context';
 import { useAuthStore } from '@/store/authStore';
 import { fetchInstitutionAnalytics } from '@/api/tenantService';
+import { useTenantCacheManager } from '@/hooks/useTenantCacheManager';
 
 
 interface InstitutionDashboardProps {
@@ -39,10 +40,15 @@ export function InstitutionDashboard({ tenantId, className = '' }: InstitutionDa
   const { accessToken } = useAuthStore();
   const [analytics, setAnalytics] = useState<any>(null);
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
+  
+  // Manage tenant cache clearing
+  const { clearCache } = useTenantCacheManager();
+  
   // Add cache invalidation for modal opening
   const openModalWithCacheInvalidation = (type: 'department' | 'role' | 'user', mode: 'create' | 'edit', data?: any) => {
     // Always invalidate cache before opening modals to ensure fresh data
     invalidateCache();
+    clearCache(); // Also clear optimized store cache
     // Small delay to ensure cache invalidation completes
     setTimeout(() => {
       openModal(type, mode, data);

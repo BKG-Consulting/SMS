@@ -61,13 +61,43 @@ const initialState: InstitutionState = {
   rolesHasFetched: false, // <-- Add this line to initial state
 };
 
-export const useInstitutionBaseStore = create<InstitutionState>()(
+export const useInstitutionBaseStore = create<InstitutionState & {
+  setUsers: (users: User[]) => void;
+  clearTenantData: () => void;
+}>()(
   devtools(
     subscribeWithSelector(
       persist(
         (set, get) => ({
           ...initialState,
           setUsers: (users: User[]) => set({ users }),
+          
+          // Clear method for tenant switching
+          clearTenantData: () => {
+            console.log('🧹 Clearing institutionBaseStore tenant data...');
+            set({
+              institution: null,
+              users: [],
+              departments: [],
+              roles: [],
+              loading: false,
+              error: null,
+              cache: {
+                ...initialState.cache,
+                lastFetched: 0,
+                isStale: true,
+              },
+              optimisticUpdates: {
+                users: new Map(),
+                departments: new Map(),
+                roles: new Map(),
+              },
+              computedData: {
+                ...initialState.computedData,
+              },
+              rolesHasFetched: false,
+            });
+          },
         }),
         {
           name: 'institution-base-store',

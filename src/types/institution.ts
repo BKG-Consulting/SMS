@@ -369,6 +369,10 @@ export interface InstitutionActions {
   invalidateCache: () => void;
   clearOptimisticUpdates: () => void;
   
+  // Utility methods
+  setUsers: (users: User[]) => void;
+  clearTenantData: () => void;
+  
   // Reset
   reset: () => void;
 }
