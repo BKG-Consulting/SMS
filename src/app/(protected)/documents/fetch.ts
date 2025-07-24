@@ -1,5 +1,5 @@
 export async function getOverviewData(token: string) {
-  const res = await fetch("https://auth-mfby.onrender.com/api/documents", {
+  const res = await fetch("https://dualdauth.onrender.com/api/documents", {
     headers: { Authorization: `Bearer ${token}` },
     cache: "no-store",
   });

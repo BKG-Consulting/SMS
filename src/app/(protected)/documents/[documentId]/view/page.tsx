@@ -86,7 +86,7 @@ export default function SecurePdfViewerPage() {
 
   const fetchDocument = async () => {
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "https://dualdauth.onrender.com"}/api/documents/${documentId}`, {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "https://dualdauth.onrender.com"}/documents/${documentId}`, {
         headers: {
           Authorization: `Bearer ${token}`,
         },

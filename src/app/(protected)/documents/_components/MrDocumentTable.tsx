@@ -246,16 +246,16 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
                         <TooltipTrigger asChild>
                           <Button
                             variant="ghost"
-                            size="icon"
+                            size="sm"
                             onClick={() => router.push(`/documents/${doc.id}`)}
-                            className="text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300"
+                            className="text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300 px-3"
                             aria-label="View Details"
                           >
-                            <ExternalLink className="h-4 w-4" />
+                            View Details
                           </Button>
                         </TooltipTrigger>
                         <TooltipContent className="bg-gray-800 text-white dark:bg-gray-200 dark:text-gray-900">
-                          View Details
+                          View full document details
                         </TooltipContent>
                       </Tooltip>
 
@@ -263,37 +263,33 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
                       {isMR && (
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" className="h-8 w-8">
-                              <MoreHorizontal className="h-4 w-4" />
+                            <Button variant="outline" size="sm" className="h-8 w-auto px-3">
+                              More Actions
                             </Button>
                           </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="w-48">
+                          <DropdownMenuContent align="end" className="w-56">
                             {/* Publish only for DRAFT */}
                             {doc.status === "DRAFT" && (
                               <DropdownMenuItem onClick={() => handlePublish(doc.id)}>
-                                <CheckCircle className="mr-2 h-4 w-4 text-green-600" />
                                 Publish Document
                               </DropdownMenuItem>
                             )}
                             <DropdownMenuItem onClick={() => handleEdit(doc.id)}>
-                              <Edit className="mr-2 h-4 w-4" />
                               Edit Document
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
                             {doc.status !== "OBSOLETE" && (
                               <DropdownMenuItem 
                                 onClick={() => setConfirmArchive(doc.id)}
-                                className="text-yellow-600 focus:text-yellow-600"
+                                className="text-yellow-700 focus:text-yellow-700"
                               >
-                                <Archive className="mr-2 h-4 w-4" />
                                 Archive Document
                               </DropdownMenuItem>
                             )}
                             <DropdownMenuItem 
                               onClick={() => setConfirmDeleteId(doc.id)}
-                              className="text-red-600 focus:text-red-600"
+                              className="text-red-700 focus:text-red-700"
                             >
-                              <Archive className="mr-2 h-4 w-4" />
                               Delete Permanently
                             </DropdownMenuItem>
                           </DropdownMenuContent>
