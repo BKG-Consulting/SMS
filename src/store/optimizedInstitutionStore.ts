@@ -1224,9 +1224,10 @@ export const useOptimizedInstitutionStore = create<OptimizedInstitutionStore>()(
               const state = get();
               const now = Date.now();
               
-              // Check cache validity
+              // Check cache validity - TEMPORARILY FORCE REFRESH
               const departmentsCache = state.cache?.departments;
-              if (!force && departmentsCache && !departmentsCache.isStale && 
+              const forceRefresh = true; // TEMP: Always refresh to fix HOD display
+              if (!force && !forceRefresh && departmentsCache && !departmentsCache.isStale && 
                   (now - departmentsCache.lastFetched) < CACHE_TTL) {
                 return;
               }
@@ -1237,6 +1238,21 @@ export const useOptimizedInstitutionStore = create<OptimizedInstitutionStore>()(
                 // Use the correct endpoint for departments
                 const response = await api.get('/departments');
                 const departments = response.data.departments || [];
+                
+                // Debug logging to see what we're receiving
+                console.log('FRONTEND DEBUG: Departments API response:', {
+                  totalDepartments: departments.length,
+                  departments: departments.map((d: Department) => ({
+                    id: d.id,
+                    name: d.name,
+                    code: d.code,
+                    hod: d.hod ? {
+                      id: d.hod.id,
+                      firstName: d.hod.firstName,
+                      lastName: d.hod.lastName
+                    } : null
+                  }))
+                });
                 
                 set(draft => {
                   const normalizedDepartments: Record<string, Department> = {};

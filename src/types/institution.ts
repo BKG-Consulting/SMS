@@ -156,14 +156,6 @@ export interface TenantFormData {
   country: string;
   postalCode: string;
   
-  // Social Media
-  socialMedia: {
-    facebook: string;
-    twitter: string;
-    linkedin: string;
-    instagram: string;
-  };
-  
   // SEO & Marketing
   metaTitle: string;
   metaDescription: string;

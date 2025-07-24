@@ -164,55 +164,6 @@ const BrandingDetails = memo(({ data, errors, handleChange, loading }: BrandingD
       </div>
     </div>
 
-    {/* Social Media Section */}
-    <div className="bg-gray-50 dark:bg-gray-800/50 rounded-xl p-6">
-      <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center">
-        <div className="w-2 h-2 bg-orange-500 rounded-full mr-3"></div>
-        Social Media Links
-      </h3>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <InputGroup
-          label="Facebook"
-          name="socialMedia.facebook"
-          value={data.socialMedia.facebook}
-          onChange={handleChange}
-          type="url"
-          placeholder="https://facebook.com/your-institution"
-          disabled={loading}
-        />
-        
-        <InputGroup
-          label="Twitter/X"
-          name="socialMedia.twitter"
-          value={data.socialMedia.twitter}
-          onChange={handleChange}
-          type="url"
-          placeholder="https://twitter.com/your-institution"
-          disabled={loading}
-        />
-        
-        <InputGroup
-          label="LinkedIn"
-          name="socialMedia.linkedin"
-          value={data.socialMedia.linkedin}
-          onChange={handleChange}
-          type="url"
-          placeholder="https://linkedin.com/company/your-institution"
-          disabled={loading}
-        />
-        
-        <InputGroup
-          label="Instagram"
-          name="socialMedia.instagram"
-          value={data.socialMedia.instagram}
-          onChange={handleChange}
-          type="url"
-          placeholder="https://instagram.com/your-institution"
-          disabled={loading}
-        />
-      </div>
-    </div>
-
     {/* SEO & Marketing Section */}
     <div className="bg-gray-50 dark:bg-gray-800/50 rounded-xl p-6">
       <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center">

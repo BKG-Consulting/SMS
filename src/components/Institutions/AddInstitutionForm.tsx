@@ -46,14 +46,6 @@ const initialState: TenantFormData = {
   country: "Kenya",
   postalCode: "",
   
-  // Social Media
-  socialMedia: {
-    facebook: "",
-    twitter: "",
-    linkedin: "",
-    instagram: "",
-  },
-  
   // SEO & Marketing
   metaTitle: "",
   metaDescription: "",
@@ -149,12 +141,6 @@ const AddInstitutionForm: React.FC = () => {
       setErrors((prev) => ({
         ...prev,
         adminUser: { ...((prev.adminUser as object) || {}), [name.replace("adminUser.", "")]: undefined },
-      }));
-    } else if (name.startsWith("socialMedia.")) {
-      const socialPlatform = name.replace("socialMedia.", "");
-      setData((prev) => ({
-        ...prev,
-        socialMedia: { ...prev.socialMedia, [socialPlatform]: value },
       }));
     } else {
       setData((prev) => ({ ...prev, [name]: value }));

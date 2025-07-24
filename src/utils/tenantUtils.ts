@@ -13,7 +13,6 @@ export interface TenantInfo {
   county?: string;
   country?: string;
   postalCode?: string;
-  socialMedia?: Record<string, string>;
   metaTitle?: string;
   metaDescription?: string;
   metaKeywords?: string;
@@ -83,7 +82,6 @@ export function getTenantBranding(tenant: TenantInfo | null) {
       county: '',
       country: 'Kenya',
       postalCode: '',
-      socialMedia: {},
       metaTitle: 'Dual Dimension Consulting - Quality Management Systems',
       metaDescription: 'Leading Quality Management Systems & ISMS Implementation',
       metaKeywords: 'quality management, ISO certification, audit',
@@ -112,7 +110,6 @@ export function getTenantBranding(tenant: TenantInfo | null) {
     county: tenant.county || '',
     country: tenant.country || 'Kenya',
     postalCode: tenant.postalCode || '',
-    socialMedia: tenant.socialMedia || {},
     metaTitle: tenant.metaTitle || `${tenant.name} - Quality Management System`,
     metaDescription: tenant.metaDescription || tenant.description || getTenantDescription(tenant.type),
     metaKeywords: tenant.metaKeywords || 'quality management, ISO certification, audit',
