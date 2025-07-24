@@ -407,8 +407,6 @@ export function InstitutionDashboard({
           onClose={closeModal}
           onSubmit={handleOptimizedSubmit}
           user={modalState.mode === 'edit' ? modalState.data : undefined}
-          roles={roles}
-          departments={departments}
         />
       )}
       

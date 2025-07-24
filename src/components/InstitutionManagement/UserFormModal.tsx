@@ -11,6 +11,7 @@ import { Separator } from '@/components/ui/separator';
 import { X } from 'lucide-react';
 import axios from 'axios';
 import { Switch } from '@/components/ui/switch';
+import { useOptimizedInstitutionStore } from '@/store/optimizedInstitutionStore';
 
 // If '@/components/ui/radio-group' does not exist, define fallback here:
 // Remove this block if you have a real radio-group component
@@ -49,8 +50,8 @@ interface UserFormModalProps {
   onClose: () => void;
   onSubmit: (data: any) => Promise<void>;
   user?: User;
-  roles: Role[];
-  departments: Department[];
+  roles?: Role[]; // Made optional - will use optimized store
+  departments?: Department[]; // Made optional - will use optimized store
 }
 
 // Helper to determine if a role is tenant-scoped (not STAFF or HOD)
@@ -60,8 +61,14 @@ const isTenantScopedRole = (role: Role) => {
   return name !== 'STAFF' && name !== 'HOD';
 };
 
-export function UserFormModal({ isOpen, onClose, onSubmit, user, departments, roles }: UserFormModalProps) {
+export function UserFormModal({ isOpen, onClose, onSubmit, user, departments: propDepartments, roles: propRoles }: UserFormModalProps) {
   const [loading, setLoading] = useState(false);
+  
+  // Get data from optimized store instead of props
+  const optimizedStore = useOptimizedInstitutionStore();
+  const departments = useMemo(() => propDepartments || optimizedStore.selectors.getAllDepartments(), [propDepartments, optimizedStore.selectors]);
+  const roles = useMemo(() => propRoles || optimizedStore.selectors.getAllRoles(), [propRoles, optimizedStore.selectors]);
+  
   // New: selectedDepartments is an array of department IDs
   const [selectedDepartments, setSelectedDepartments] = useState<string[]>([]);
   // New: departmentRolesMap maps departmentId to roleId
@@ -106,21 +113,37 @@ export function UserFormModal({ isOpen, onClose, onSubmit, user, departments, ro
       setSelectedDepartments([]);
       setDepartmentRolesMap({});
     }
-    setTenantRoleIds(user?.roles?.filter(isTenantScopedRole).filter(Boolean).map(r => r?.id).filter(Boolean) || []);
+    setTenantRoleIds(user?.roles?.filter((role: Role) => isTenantScopedRole(role)).filter(Boolean).map((r: Role) => r?.id).filter(Boolean) || []);
     // Set defaultRole from user.defaultRole if present
     const anyUser = user as any;
     if (anyUser && anyUser.defaultRole) {
-      const isTenant = roles.some(r => r.id === anyUser.defaultRole.id);
+      const isTenant = roles.some((r: Role) => r.id === anyUser.defaultRole.id);
       setDefaultRole({ id: anyUser.defaultRole.id, type: isTenant ? 'userRole' : 'userDepartmentRole' });
     } else {
       setDefaultRole(null);
     }
   }, [user, reset, departments, roles]);
 
+  // Fetch data when modal opens
+  useEffect(() => {
+    if (isOpen) {
+      console.log('🔄 UserFormModal opened - ensuring fresh data...');
+      // Fetch departments and roles if not already available
+      if (departments.length === 0) {
+        console.log('📁 Fetching departments for modal...');
+        optimizedStore.actions.fetchDepartments({ force: false });
+      }
+      if (roles.length === 0) {
+        console.log('🛡️ Fetching roles for modal...');
+        optimizedStore.actions.fetchRoles({ force: false });
+      }
+    }
+  }, [isOpen, departments.length, roles.length, optimizedStore.actions]);
+
   // Department options for select
-  const departmentOptions = departments.map(dept => ({ value: dept.id, label: dept.name }));
+  const departmentOptions = departments.map((dept: Department) => ({ value: dept.id, label: dept.name }));
   // Role options for department assignment (STAFF, HOD, etc. but not tenant-scoped roles)
-  const departmentRoleOptions = roles.filter(r => !isTenantScopedRole(r));
+  const departmentRoleOptions = roles.filter((r: Role) => !isTenantScopedRole(r));
 
   // Memoized assignedRoles for use in render and validation
   const assignedRoles = useMemo(() => [
@@ -177,7 +200,7 @@ export function UserFormModal({ isOpen, onClose, onSubmit, user, departments, ro
     setDepartmentRolesMap(prev => {
       const newMap: Record<string, string> = {};
       deptIds.forEach(id => {
-        newMap[id] = prev[id] || departmentRoleOptions.find(r => r.name.trim().toUpperCase() === 'STAFF')?.id || '';
+        newMap[id] = prev[id] || departmentRoleOptions.find((r: Role) => r.name.trim().toUpperCase() === 'STAFF')?.id || '';
       });
       return newMap;
     });
@@ -275,7 +298,7 @@ export function UserFormModal({ isOpen, onClose, onSubmit, user, departments, ro
             </div>
             {/* Custom multi-select for departments */}
             <div className="flex flex-wrap gap-3 mb-2">
-              {departmentOptions.map(opt => (
+              {departmentOptions.map((opt: any) => (
                 <label key={opt.value} className="flex items-center gap-2 cursor-pointer">
                   <input
                     type="checkbox"
@@ -283,7 +306,7 @@ export function UserFormModal({ isOpen, onClose, onSubmit, user, departments, ro
                     onChange={e => {
                       if (e.target.checked) {
                         setSelectedDepartments(prev => [...prev, opt.value]);
-                        setDepartmentRolesMap(prev => ({ ...prev, [opt.value]: departmentRoleOptions.find(r => r.name.trim().toUpperCase() === 'STAFF')?.id || '' }));
+                        setDepartmentRolesMap(prev => ({ ...prev, [opt.value]: departmentRoleOptions.find((r: Role) => r.name.trim().toUpperCase() === 'STAFF')?.id || '' }));
                       } else {
                         setSelectedDepartments(prev => prev.filter(id => id !== opt.value));
                         setDepartmentRolesMap(prev => {
@@ -302,19 +325,19 @@ export function UserFormModal({ isOpen, onClose, onSubmit, user, departments, ro
             {/* For each selected department, show a role select */}
             <div className="mt-4 space-y-2">
               {selectedDepartments.map(deptId => {
-                const dept = departments.find(d => d.id === deptId);
+                const dept = departments.find((d: Department) => d.id === deptId);
                 return dept ? (
                   <div key={dept.id} className="flex items-center gap-4">
                     <span className="font-medium text-gray-800 w-40">{dept.name}</span>
                     <Select
-                      value={departmentRolesMap[dept.id] || departmentRoleOptions.find(r => r.name.trim().toUpperCase() === 'STAFF')?.id || ''}
+                      value={departmentRolesMap[dept.id] || departmentRoleOptions.find((r: Role) => r.name.trim().toUpperCase() === 'STAFF')?.id || ''}
                       onValueChange={roleId => handleDepartmentRoleChange(dept.id, roleId)}
                     >
                       <SelectTrigger className="w-40 border-gray-300 focus:ring-cyan-500">
                         <SelectValue placeholder="Select role..." />
                       </SelectTrigger>
                       <SelectContent>
-                        {departmentRoleOptions.filter(Boolean).map(role => (
+                        {departmentRoleOptions.filter(Boolean).map((role: Role) => (
                           <SelectItem key={role?.id} value={role?.id}>{role?.name}</SelectItem>
                         ))}
                       </SelectContent>
@@ -331,11 +354,11 @@ export function UserFormModal({ isOpen, onClose, onSubmit, user, departments, ro
             </div>
             <div className="flex flex-wrap gap-3">
               {roles
-                .filter(isTenantScopedRole)
-                .filter((role, idx, arr) =>
-                  arr.findIndex(r => r.name.trim().toUpperCase() === role.name.trim().toUpperCase()) === idx
+                .filter((role: Role) => isTenantScopedRole(role))
+                .filter((role: Role, idx: number, arr: Role[]) =>
+                  arr.findIndex((r: Role) => r.name.trim().toUpperCase() === role.name.trim().toUpperCase()) === idx
                 )
-                .map(role => (
+                .map((role: Role) => (
                   role && (
                     <label key={role.id} className="flex items-center gap-2 cursor-pointer">
                       <input
@@ -372,7 +395,7 @@ export function UserFormModal({ isOpen, onClose, onSubmit, user, departments, ro
               className="flex flex-col gap-2"
             >
               {/* Institution roles */}
-              {roles.filter(r => tenantRoleIds.includes(r.id)).map(role => (
+              {roles.filter((r: Role) => tenantRoleIds.includes(r.id)).map((role: Role) => (
                 <RadioGroupItem
                   key={`userRole:${role.id}`}
                   value={`userRole:${role.id}`}
@@ -384,8 +407,8 @@ export function UserFormModal({ isOpen, onClose, onSubmit, user, departments, ro
               ))}
               {/* Department roles */}
               {selectedDepartments.map(deptId => {
-                const dept = departments.find(d => d.id === deptId);
-                const role = roles.find(r => r.id === departmentRolesMap[deptId]);
+                const dept = departments.find((d: Department) => d.id === deptId);
+                const role = roles.find((r: Role) => r.id === departmentRolesMap[deptId]);
                 if (!dept || !role) return null;
                 return (
                   <RadioGroupItem
@@ -410,12 +433,12 @@ export function UserFormModal({ isOpen, onClose, onSubmit, user, departments, ro
             <div className="font-semibold text-gray-700 mb-2">Summary</div>
             <div className="text-sm text-gray-700">
               <div><b>Departments:</b> {selectedDepartments.map(deptId => {
-                const dept = departments.find(d => d.id === deptId);
-                const role = roles.find(r => r.id === departmentRolesMap[deptId]) || departmentRoleOptions.find(r => r.name.trim().toUpperCase() === 'STAFF');
+                const dept = departments.find((d: Department) => d.id === deptId);
+                const role = roles.find((r: Role) => r.id === departmentRolesMap[deptId]) || departmentRoleOptions.find((r: Role) => r.name.trim().toUpperCase() === 'STAFF');
                 return dept && role && role.name ? `${dept.name} (${role.name})` : null;
               }).filter(Boolean).join(', ') || 'None'}</div>
-              <div><b>Tenant Roles:</b> {tenantRoleIds.map(id => roles.find(r => r.id === id)?.name).filter(Boolean).join(', ') || 'None'}</div>
-              <div><b>Default Role:</b> {defaultRole ? (defaultRole.type === 'userRole' ? (roles.find(r => r.id === defaultRole.id)?.name || ((user as any)?.userRoles?.find((ur: any) => ur.id === defaultRole.id)?.name) || 'Unknown') : (() => {
+              <div><b>Tenant Roles:</b> {tenantRoleIds.map(id => roles.find((r: Role) => r.id === id)?.name).filter(Boolean).join(', ') || 'None'}</div>
+              <div><b>Default Role:</b> {defaultRole ? (defaultRole.type === 'userRole' ? (roles.find((r: Role) => r.id === defaultRole.id)?.name || ((user as any)?.userRoles?.find((ur: any) => ur.id === defaultRole.id)?.name) || 'Unknown') : (() => {
                 const udr = (user as any)?.userDepartmentRoles?.find((udr: any) => udr.role?.id === defaultRole.id);
                 return udr ? `${udr.role?.name ?? ''}${udr.department ? ` (${udr.department.name})` : ''}` : 'Unknown';
               })()) : 'None'}</div>

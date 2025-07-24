@@ -480,8 +480,6 @@ export function InstitutionDashboard({ tenantId, className = '' }: InstitutionDa
           onClose={closeModal}
           onSubmit={handleSubmit}
           user={modalState.mode === 'edit' ? modalState.data : undefined}
-          roles={roles}
-          departments={departments}
         />
       )}
       
