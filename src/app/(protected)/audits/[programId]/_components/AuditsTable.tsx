@@ -179,15 +179,7 @@ export const AuditsTable: React.FC<AuditsTableProps> = ({
               const isTeamLeader = audit.teamMembers?.some(
                 (tm: any) => tm.userId === user?.id && tm.role === 'TEAM_LEADER'
               );
-              const meetingExists = meetingMap[audit.id] || false;
-              // Debug logs
-              console.log('[Audit Row]', {
-                auditId: audit.id,
-                auditNo: audit.auditNo,
-                teamMembers: audit.teamMembers,
-                currentUser: user,
-                isTeamLeader
-              });
+              // Remove meetingExists logic
               return (
                 <div
                   key={audit.id}
@@ -279,8 +271,6 @@ export const AuditsTable: React.FC<AuditsTableProps> = ({
                             auditTitle={audit.type ? `${audit.type.replace('_', ' ')}` : 'Audit'}
                             teamMembers={audit.teamMembers || []}
                             onMeetingUpdated={() => {
-                              // Refresh meeting status
-                              setMeetingMap(prev => ({ ...prev, [audit.id]: true }));
                               toast.success('Planning meeting updated successfully!');
                             }}
                           />
