@@ -262,7 +262,7 @@ export const AuditsTable: React.FC<AuditsTableProps> = ({
                       {isTeamLeader && (
                         <div
                           onClick={e => e.stopPropagation()}
-                          className="flex items-center"
+                          className="flex items-center gap-2"
                         >
                           <SimplePlanningMeetingAction
                             auditId={audit.id}
@@ -274,6 +274,20 @@ export const AuditsTable: React.FC<AuditsTableProps> = ({
                               toast.success('Planning meeting updated successfully!');
                             }}
                           />
+                          {/* Audit Plan Icon/Button for Team Leader */}
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="flex items-center gap-1"
+                            onClick={e => {
+                              e.stopPropagation();
+                              router.push(`/audits/${program.id}/${audit.id}/create-plan`);
+                            }}
+                            aria-label="Create/View Audit Plan"
+                          >
+                            <FileText className="h-4 w-4 text-blue-600" />
+                            <span className="sr-only">Audit Plan</span>
+                          </Button>
                         </div>
                       )}
                     </div>
