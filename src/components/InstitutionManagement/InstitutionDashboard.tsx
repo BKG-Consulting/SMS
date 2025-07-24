@@ -39,9 +39,27 @@ export function InstitutionDashboard({ tenantId, className = '' }: InstitutionDa
   const { accessToken } = useAuthStore();
   const [analytics, setAnalytics] = useState<any>(null);
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
+  // Add cache invalidation for modal opening
+  const openModalWithCacheInvalidation = (type: 'department' | 'role' | 'user', mode: 'create' | 'edit', data?: any) => {
+    // Always invalidate cache before opening modals to ensure fresh data
+    invalidateCache();
+    // Small delay to ensure cache invalidation completes
+    setTimeout(() => {
+      openModal(type, mode, data);
+    }, 100);
+  };
+
+  // Modal state
+  const modalState = {
+    isOpen: false,
+    type: null as 'department' | 'role' | 'user' | null,
+    mode: 'create' as 'create' | 'edit',
+    data: undefined as any
+  };
+
   const {
     // State
-    modalState,
+    modalState: hookModalState,
     hodModal,
     institution,
     users,
@@ -294,7 +312,7 @@ export function InstitutionDashboard({ tenantId, className = '' }: InstitutionDa
     {
       label: 'Edit',
       icon: Settings,
-      onClick: (dept: any) => openModal('department', 'edit', dept),
+      onClick: (dept: any) => openModalWithCacheInvalidation('department', 'edit', dept),
       variant: 'outline' as const,
     },
     {
@@ -318,7 +336,7 @@ export function InstitutionDashboard({ tenantId, className = '' }: InstitutionDa
     {
       label: 'Edit',
       icon: Settings,
-      onClick: (role: any) => openModal('role', 'edit', role),
+      onClick: (role: any) => openModalWithCacheInvalidation('role', 'edit', role),
       variant: 'outline' as const,
       disabled: (role: any) => role.isRemovable === false,
     },
@@ -335,7 +353,7 @@ export function InstitutionDashboard({ tenantId, className = '' }: InstitutionDa
     {
       label: 'Edit',
       icon: Settings,
-      onClick: (user: any) => openModal('user', 'edit', user),
+      onClick: (user: any) => openModalWithCacheInvalidation('user', 'edit', user),
       variant: 'outline' as const,
     },
     {
@@ -393,7 +411,7 @@ export function InstitutionDashboard({ tenantId, className = '' }: InstitutionDa
           title="Department Management"
           description="Create and manage departments, assign heads, and track structure."
           primaryActionLabel="Add Department"
-          onPrimaryAction={() => openModal('department', 'create')}
+          onPrimaryAction={() => openModalWithCacheInvalidation('department', 'create')}
           secondaryActions={[{ label: 'View All', onClick: () => setActiveTab('departments') }]}
         />
         <FeatureCard
@@ -402,7 +420,7 @@ export function InstitutionDashboard({ tenantId, className = '' }: InstitutionDa
           title="Role & Permissions"
           description="Define custom roles, assign permissions, and manage access."
           primaryActionLabel="Add Role"
-          onPrimaryAction={() => openModal('role', 'create')}
+          onPrimaryAction={() => openModalWithCacheInvalidation('role', 'create')}
           secondaryActions={[{ label: 'View All', onClick: () => setActiveTab('roles') }]}
         />
         <FeatureCard
@@ -411,7 +429,7 @@ export function InstitutionDashboard({ tenantId, className = '' }: InstitutionDa
           title="User Management"
           description="Add, edit, and manage users with role assignments."
           primaryActionLabel="Add User"
-          onPrimaryAction={() => openModal('user', 'create')}
+          onPrimaryAction={() => openModalWithCacheInvalidation('user', 'create')}
           secondaryActions={[{ label: 'View All', onClick: () => setActiveTab('users') }]}
         />
       </div>
@@ -428,13 +446,13 @@ export function InstitutionDashboard({ tenantId, className = '' }: InstitutionDa
           <OverviewTab users={users} institution={institution} branding={branding} />
         </TabsContent>
         <TabsContent value="departments">
-          <DepartmentsTab onAddDepartment={() => openModal('department', 'create')} active={activeTab === 'departments'} branding={branding} />
+          <DepartmentsTab onAddDepartment={() => openModalWithCacheInvalidation('department', 'create')} active={activeTab === 'departments'} branding={branding} />
         </TabsContent>
         <TabsContent value="roles">
-          <RolesTab onAddRole={() => openModal('role', 'create')} active={activeTab === 'roles'} branding={branding} />
+          <RolesTab onAddRole={() => openModalWithCacheInvalidation('role', 'create')} active={activeTab === 'roles'} branding={branding} />
         </TabsContent>
         <TabsContent value="users">
-          <UsersTab onAddUser={() => openModal('user', 'create')} onEditUser={(user) => openModal('user', 'edit', user)} active={activeTab === 'users'} branding={branding} />
+          <UsersTab onAddUser={() => openModalWithCacheInvalidation('user', 'create')} onEditUser={(user) => openModalWithCacheInvalidation('user', 'edit', user)} active={activeTab === 'users'} branding={branding} />
         </TabsContent>
         <TabsContent value="permissions">
           <PermissionMatrix active={activeTab === 'permissions'} branding={branding} />

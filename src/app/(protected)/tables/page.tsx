@@ -2,8 +2,7 @@
 "use client";
 
 import Breadcrumb from "@/components/Breadcrumbs/Breadcrumb";
-import { TopChannels } from "@/components/Tables/top-channels";
-import { TopChannelsSkeleton } from "@/components/Tables/top-channels/skeleton";
+
 import { RequireSuperAdmin } from '@/components/RequireSuperAdmin';
 import { PageTransition } from "@/components/PageTransition";
 import { InstitutionCreatedNotification } from "@/components/InstitutionCreatedNotification";
@@ -11,6 +10,7 @@ import { InstitutionCreatedNotification } from "@/components/InstitutionCreatedN
 import { Metadata } from "next";
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { ModernInstitutionsTable } from "@/components/Tables/top-channels/ModernInstitutionsTable";
 
 const TablesPage = () => {
   const [showCreatedNotification, setShowCreatedNotification] = useState(false);
@@ -36,9 +36,7 @@ const TablesPage = () => {
       <PageTransition>
         <Breadcrumb pageName="Institutions" />
         <div className="space-y-10">
-          <Suspense fallback={<TopChannelsSkeleton />}>
-            <TopChannels />
-          </Suspense>
+          <ModernInstitutionsTable />
         </div>
         
         {/* Success notification */}

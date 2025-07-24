@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { DataTable } from '../DataTable';
 import { Plus } from 'lucide-react';
 import { departmentService } from '@/api/departmentService';
+import { useDepartments } from '@/store/departmentStore';
 
 interface DepartmentsTabProps {
   onAddDepartment?: () => void;
@@ -13,24 +14,36 @@ export function DepartmentsTab({ onAddDepartment, active, branding }: Department
   const [departments, setDepartments] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [hasFetched, setHasFetched] = useState(false);
+  
+  // Get departments from store to detect changes
+  const storeDepartments = useDepartments();
 
+  const fetchDepartments = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await departmentService.getDepartments();
+      setDepartments(res.departments || []);
+    } catch (err: any) {
+      setError(err.message || 'Failed to fetch departments');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Fetch departments when tab becomes active
   useEffect(() => {
-    if (active && !hasFetched) {
-      setLoading(true);
-      setError(null);
-      departmentService.getDepartments()
-        .then(res => setDepartments(res.departments || []))
-        .catch(err => setError(err.message || 'Failed to fetch departments'))
-        .finally(() => {
-          setLoading(false);
-          setHasFetched(true);
-        });
+    if (active) {
+      fetchDepartments();
     }
-    if (!active && hasFetched) {
-      setHasFetched(false);
+  }, [active]);
+
+  // Also refetch when store departments change (e.g., after creation)
+  useEffect(() => {
+    if (active && storeDepartments.length > 0) {
+      fetchDepartments();
     }
-  }, [active, hasFetched]);
+  }, [storeDepartments.length, active]);
 
   // Columns definition
   const columns = [
