@@ -449,7 +449,7 @@ export function InstitutionDashboard({ tenantId, className = '' }: InstitutionDa
           <TabsTrigger value="permissions">Permissions</TabsTrigger>
         </TabsList>
         <TabsContent value="overview">
-          <OverviewTab users={users} institution={institution} branding={branding} />
+          <OverviewTab branding={branding} />
         </TabsContent>
         <TabsContent value="departments">
           <DepartmentsTab onAddDepartment={() => openModalWithCacheInvalidation('department', 'create')} active={activeTab === 'departments'} branding={branding} />

@@ -321,7 +321,7 @@ export function InstitutionDashboard({
         </TabsList>
 
         <TabsContent value="overview">
-          <OverviewTab users={users} institution={institution} branding={branding} />
+          <OverviewTab branding={branding} />
         </TabsContent>
 
         <TabsContent value="departments">

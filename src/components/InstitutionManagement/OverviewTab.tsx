@@ -1,16 +1,33 @@
-import React from 'react';
+import React, { useMemo, useEffect } from 'react';
 import { Activity } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { User, Institution } from '@/types/institution';
+import { useOptimizedInstitutionStore } from '@/store/optimizedInstitutionStore';
 
 interface OverviewTabProps {
-  users: User[];
-  institution: Institution | null;
+  users?: User[]; // Made optional - will use optimized store
+  institution?: Institution | null; // Made optional - will use optimized store
   branding?: any;
 }
 
-export function OverviewTab({ users, institution, branding }: OverviewTabProps) {
+export function OverviewTab({ users: propUsers, institution: propInstitution, branding }: OverviewTabProps) {
+  // Get data from optimized store instead of props
+  const optimizedStore = useOptimizedInstitutionStore();
+  const users = useMemo(() => propUsers || optimizedStore.selectors.getAllUsers(), [propUsers, optimizedStore.selectors]);
+  const institution = useMemo(() => propInstitution || optimizedStore.institution, [propInstitution, optimizedStore.institution]);
+
+  // Fetch data if not available
+  useEffect(() => {
+    if (users.length === 0) {
+      console.log('👥 Fetching users for overview tab...');
+      optimizedStore.actions.fetchUsers({ force: false });
+    }
+    if (!institution) {
+      console.log('🏢 Institution data missing for overview tab...');
+      // Institution data is typically loaded when the store is set up
+    }
+  }, [users.length, institution, optimizedStore.actions]);
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
       {/* Recent Activity */}
