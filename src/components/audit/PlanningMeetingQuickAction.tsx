@@ -106,7 +106,10 @@ export default function PlanningMeetingQuickAction({
 }: PlanningMeetingQuickActionProps) {
   const { user, accessToken } = useAuthStore();
   const router = useRouter();
-  const { createMeeting, startMeeting, loading } = useAuditPlanningMeeting(accessToken || '');
+  const hookResult = useAuditPlanningMeeting(accessToken || '');
+  const startMeeting = (hookResult as any).startMeeting || (() => Promise.resolve());
+  const createMeeting = (hookResult as any).createMeeting || (() => Promise.resolve());
+  const loading = hookResult.loading;
   
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);

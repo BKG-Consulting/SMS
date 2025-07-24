@@ -138,7 +138,7 @@ export function useEnhancedPlanningMeeting() {
         notes: data.notes || '',
         venue: data.venue || '',
         duration: data.duration || template?.duration || 120,
-        type: 'PLANNING',
+        type: "PLANNING" as "PLANNING",
         agendas: data.agendas || template?.agendaItems.map((item, index) => ({
           agendaText: item,
           order: index + 1

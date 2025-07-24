@@ -27,7 +27,8 @@ import {
   AlertTriangle,
   TrendingUp,
   BarChart3,
-  MessageSquare
+  MessageSquare,
+  Loader2
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuthStore } from "@/store/authStore";
