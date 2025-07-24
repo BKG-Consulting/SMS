@@ -21,6 +21,7 @@ import {
 import { toast } from "sonner";
 import { planningMeetingService } from "@/api/planningMeetingService";
 import { useAuthStore } from "@/store/authStore";
+import { MeetingAttendance, MeetingAgenda } from "@/types/planningMeeting";
 
 interface TeamMember {
   user: { id: string; firstName: string; lastName: string; email: string };
@@ -44,6 +45,7 @@ interface MeetingData {
     userId: string;
     present: boolean;
     role: string;
+    remarks?: string;
   }>;
   notes?: string;
   createdAt?: string;
@@ -89,8 +91,20 @@ export default function SimplePlanningMeetingAction({
           setExistingMeeting({
             id: response.meeting.id,
             status: response.meeting.status as any,
-            agendaItems: response.meeting.agendaItems || [],
-            attendance: response.meeting.attendance || [],
+            agendaItems: Array.isArray(response.meeting.agendas)
+              ? response.meeting.agendas.map((a: MeetingAgenda) => a.agendaText)
+              : [],
+            attendance: Array.isArray(response.meeting.attendances)
+              ? response.meeting.attendances.map((a: MeetingAttendance) => {
+                  const member = teamMembers.find(tm => tm.user.id === a.userId);
+                  return {
+                    userId: a.userId,
+                    present: a.present,
+                    role: member?.role || 'TEAM_MEMBER', // <-- infer from teamMembers
+                    remarks: a.remarks
+                  };
+                })
+              : [],
             notes: response.meeting.notes || '',
             createdAt: response.meeting.createdAt,
             updatedAt: response.meeting.updatedAt
@@ -148,11 +162,11 @@ export default function SimplePlanningMeetingAction({
     setLoading(true);
     try {
       const meetingData = {
-        title: `Planning Meeting - Audit #${auditNo}`,
-        type: 'PLANNING',
-        status: 'IN_PROGRESS',
-        agendaItems: agendaItems.filter(item => item.trim()),
+        auditId,
+        scheduledAtLocal: new Date().toISOString(), // You may want to use a real scheduled date/time
+        type: "PLANNING" as "PLANNING", // <-- fix type here
         notes,
+        agendaItems: agendaItems.filter(item => item.trim()),
         attendance: Object.entries(attendance).map(([userId, present]) => {
           const member = teamMembers.find(tm => tm.user.id === userId);
           return {
@@ -167,16 +181,30 @@ export default function SimplePlanningMeetingAction({
       toast.success('Planning meeting created successfully!');
       setIsOpen(false);
       onMeetingUpdated?.();
-      
+
       // Refresh meeting data
       const response = await planningMeetingService.getPlanningMeetingForAudit(auditId);
       if (response.meeting) {
         setExistingMeeting({
           id: response.meeting.id,
           status: response.meeting.status as any,
-          agendaItems: response.meeting.agendaItems || [],
-          attendance: response.meeting.attendance || [],
-          notes: response.meeting.notes || ''
+          agendaItems: Array.isArray(response.meeting.agendas)
+            ? response.meeting.agendas.map((a: MeetingAgenda) => a.agendaText)
+            : [],
+          attendance: Array.isArray(response.meeting.attendances)
+            ? response.meeting.attendances.map((a: MeetingAttendance) => {
+                const member = teamMembers.find(tm => tm.user.id === a.userId);
+                return {
+                  userId: a.userId,
+                  present: a.present,
+                  role: member?.role || 'TEAM_MEMBER', // <-- infer from teamMembers
+                  remarks: a.remarks
+                };
+              })
+            : [],
+          notes: response.meeting.notes || '',
+          createdAt: response.meeting.createdAt,
+          updatedAt: response.meeting.updatedAt
         });
       }
     } catch (error) {

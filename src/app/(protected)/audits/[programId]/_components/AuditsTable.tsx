@@ -9,7 +9,6 @@ import { convertRawAudit, RawAudit } from '@/api/auditProgramService';
 import { useRouter } from "next/navigation";
 import { useAuditStore } from "@/store/auditStore";
 import { planningMeetingService } from '@/api/planningMeetingService';
-import PlanningMeetingQuickAction from '@/components/audit/PlanningMeetingQuickAction';
 import SimplePlanningMeetingAction from '@/components/audit/SimplePlanningMeetingAction';
 import { toast } from "sonner";
 
@@ -267,19 +266,26 @@ export const AuditsTable: React.FC<AuditsTableProps> = ({
                           </Tooltip>
                         </TooltipProvider>
                       )}
-                      {/* Simple Planning Meeting Action */}
-                      <SimplePlanningMeetingAction
-                        auditId={audit.id}
-                        programId={program.id}
-                        auditNo={String(audit.auditNo || '')}
-                        auditTitle={audit.type ? `${audit.type.replace('_', ' ')}` : 'Audit'}
-                        teamMembers={audit.teamMembers || []}
-                        onMeetingUpdated={() => {
-                          // Refresh meeting status
-                          setMeetingMap(prev => ({ ...prev, [audit.id]: true }));
-                          toast.success('Planning meeting updated successfully!');
-                        }}
-                      />
+                      {/* Planning Meeting Actions - Modern Professional Workflow */}
+                      {isTeamLeader && (
+                        <div
+                          onClick={e => e.stopPropagation()}
+                          className="flex items-center"
+                        >
+                          <SimplePlanningMeetingAction
+                            auditId={audit.id}
+                            programId={program.id}
+                            auditNo={String(audit.auditNo || '')}
+                            auditTitle={audit.type ? `${audit.type.replace('_', ' ')}` : 'Audit'}
+                            teamMembers={audit.teamMembers || []}
+                            onMeetingUpdated={() => {
+                              // Refresh meeting status
+                              setMeetingMap(prev => ({ ...prev, [audit.id]: true }));
+                              toast.success('Planning meeting updated successfully!');
+                            }}
+                          />
+                        </div>
+                      )}
                     </div>
                   </div>
                   <p className="text-sm text-slate-600 dark:text-slate-400 mb-2">
