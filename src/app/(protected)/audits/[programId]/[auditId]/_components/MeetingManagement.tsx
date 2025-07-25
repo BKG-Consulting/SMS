@@ -22,6 +22,15 @@ import {
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { getUsersForTenant } from "@/api/tenantService";
+import { 
+  createMeeting, 
+  updateMeeting, 
+  getMeetingsByType, 
+  startMeeting, 
+  completeMeeting,
+  type Meeting,
+  type MeetingData 
+} from "@/api/meetingService";
 import { useAuth } from "@/context/auth-context";
 
 // Define the predefined agenda items for opening meeting
@@ -103,14 +112,17 @@ export default function MeetingManagement({
   const [discussedAgendas, setDiscussedAgendas] = useState<Set<number>>(new Set());
   const [loading, setLoading] = useState(false);
   const [meetingStarted, setMeetingStarted] = useState(false);
+  const [existingMeeting, setExistingMeeting] = useState<Meeting | null>(null);
+  const [meetingSaved, setMeetingSaved] = useState(false);
 
   // Get the appropriate agenda based on meeting type
   const currentAgenda = meetingType === 'opening' ? OPENING_MEETING_AGENDA : CLOSING_MEETING_AGENDA;
 
-  // Load attendees on component mount
+  // Load attendees and check for existing meetings on component mount
   useEffect(() => {
     loadAttendees();
-  }, []);
+    checkExistingMeeting();
+  }, [meetingType]); // Re-check when meeting type changes
 
   const loadAttendees = async () => {
     if (!token || !user?.tenantId) {
@@ -206,8 +218,61 @@ export default function MeetingManagement({
     }
   };
 
+  const checkExistingMeeting = async () => {
+    if (!token || !audit?.id) return;
+    
+    try {
+      const meetingTypeUpper = meetingType.toUpperCase() as 'OPENING' | 'CLOSING';
+      const meetings = await getMeetingsByType(audit.id, meetingTypeUpper, token);
+      
+      if (meetings.length > 0) {
+        const meeting = meetings[0]; // Get the first (and should be only) meeting
+        setExistingMeeting(meeting);
+        
+        // Set meeting state based on existing meeting
+        setMeetingStarted(meeting.status === 'ACTIVE' || meeting.status === 'COMPLETED');
+        setMeetingSaved(meeting.status === 'COMPLETED');
+        
+        // Load existing attendance data
+        if (meeting.attendances && meeting.attendances.length > 0) {
+          setAttendees(prev => prev.map(attendee => {
+            const existingAttendance = meeting.attendances.find(a => a.userId === attendee.id);
+            return existingAttendance 
+              ? { ...attendee, isPresent: existingAttendance.present }
+              : attendee;
+          }));
+        }
+        
+        // Load existing agenda progress
+        if (meeting.agendas && meeting.agendas.length > 0) {
+          const discussedIndices = new Set<number>();
+          meeting.agendas.forEach((agenda, index) => {
+            if (agenda.discussed) {
+              discussedIndices.add(index);
+            }
+          });
+          setDiscussedAgendas(discussedIndices);
+        }
+        
+        console.log(`✅ Found existing ${meetingTypeUpper} meeting:`, meeting);
+      } else {
+        setExistingMeeting(null);
+        setMeetingStarted(false);
+        setMeetingSaved(false);
+        setDiscussedAgendas(new Set());
+        
+        // Reset attendance to not present
+        setAttendees(prev => prev.map(attendee => ({ ...attendee, isPresent: false })));
+        
+        console.log(`📝 No existing ${meetingTypeUpper} meeting found`);
+      }
+    } catch (error) {
+      console.error('❌ Failed to check existing meeting:', error);
+    }
+  };
+
   const toggleAttendance = (attendeeId: string) => {
-    if (!canManageMeeting) return;
+    if (!canManageMeeting || meetingSaved) return;
     
     setAttendees(prev => prev.map(attendee => 
       attendee.id === attendeeId 
@@ -217,7 +282,7 @@ export default function MeetingManagement({
   };
 
   const toggleAgenda = (agendaIndex: number) => {
-    if (!canManageMeeting) return;
+    if (!canManageMeeting || meetingSaved) return;
     
     setDiscussedAgendas(prev => {
       const newSet = new Set(prev);
@@ -230,32 +295,97 @@ export default function MeetingManagement({
     });
   };
 
-  const handleStartMeeting = () => {
-    setMeetingStarted(true);
-    toast.success(`${meetingType === 'opening' ? 'Opening' : 'Closing'} meeting started`);
-  };
-
-  const handleSaveMeeting = async () => {
-    if (!canManageMeeting) return;
+  const handleStartMeeting = async () => {
+    if (!token || !audit?.id || !canManageMeeting) return;
     
     setLoading(true);
     try {
-      // TODO: Implement API call to save meeting data
-      const meetingData = {
-        auditId: audit.id,
-        type: meetingType,
-        attendees: attendees.filter(a => a.isPresent),
-        discussedAgendas: Array.from(discussedAgendas),
-        startedAt: new Date(),
-        completedAt: new Date()
+      let meeting = existingMeeting;
+      
+      // If no existing meeting, create one first
+      if (!meeting) {
+        const meetingTypeUpper = meetingType.toUpperCase() as 'OPENING' | 'CLOSING';
+        const meetingData: MeetingData = {
+          type: meetingTypeUpper,
+          scheduledAt: new Date().toISOString(),
+          venue: 'Conference Room', // Default venue
+          agendas: currentAgenda,
+          attendance: attendees.map(attendee => ({
+            userId: attendee.id,
+            present: false
+          }))
+        };
+        
+        console.log('🚀 Creating new meeting:', meetingData);
+        meeting = await createMeeting(audit.id, meetingData, token);
+        setExistingMeeting(meeting);
+        console.log('✅ Meeting created successfully:', meeting);
+      }
+      
+      // Start the meeting (set status to ACTIVE)
+      if (meeting && meeting.status !== 'ACTIVE') {
+        console.log('🎯 Starting meeting...');
+        await startMeeting(meeting.id, token);
+        console.log('✅ Meeting started successfully');
+      }
+      
+      setMeetingStarted(true);
+      toast.success(`${meetingType === 'opening' ? 'Opening' : 'Closing'} meeting started successfully`);
+      
+    } catch (error) {
+      console.error('❌ Failed to start meeting:', error);
+      toast.error('Failed to start meeting. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSaveMeeting = async () => {
+    if (!canManageMeeting || !existingMeeting || !token) return;
+    
+    setLoading(true);
+    try {
+      // Prepare attendance updates
+      const attendanceUpdates = {
+        update: attendees.map(attendee => ({
+          userId: attendee.id,
+          present: attendee.isPresent,
+          remarks: attendee.isPresent ? 'Present' : 'Absent'
+        }))
       };
       
-      // await saveMeetingData(meetingData);
-      console.log('Meeting data to save:', meetingData);
+      // Prepare agenda updates (if the meeting has stored agendas)
+      let agendaUpdates = undefined;
+      if (existingMeeting.agendas && existingMeeting.agendas.length > 0) {
+        agendaUpdates = {
+          update: existingMeeting.agendas.map((agenda, index) => ({
+            agendaId: agenda.id,
+            discussed: discussedAgendas.has(index)
+          }))
+        };
+      }
       
-      toast.success('Meeting saved successfully');
+      // Prepare meeting completion data
+      const updateData = {
+        attendanceUpdates,
+        agendaUpdates,
+        statusUpdate: 'COMPLETED' as const,
+        notesUpdate: `${meetingType === 'opening' ? 'Opening' : 'Closing'} meeting completed successfully. ${attendees.filter(a => a.isPresent).length} out of ${attendees.length} attendees were present. ${discussedAgendas.size} out of ${currentAgenda.length} agenda items were discussed.`
+      };
+      
+      console.log('💾 Saving meeting data:', updateData);
+      
+      // Update the meeting
+      const updatedMeeting = await updateMeeting(existingMeeting.id, updateData, token);
+      setExistingMeeting(updatedMeeting);
+      setMeetingSaved(true);
+      
+      console.log('✅ Meeting saved successfully:', updatedMeeting);
+      toast.success('Meeting completed and saved successfully');
+      
     } catch (error) {
-      toast.error('Failed to save meeting');
+      console.error('❌ Failed to save meeting:', error);
+      toast.error('Failed to save meeting. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -334,33 +464,64 @@ export default function MeetingManagement({
             <div className="flex items-center gap-4">
               <button
                 onClick={() => setMeetingType('opening')}
+                disabled={meetingStarted && meetingType === 'closing'} // Prevent switching if closing meeting is active
                 className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
                   meetingType === 'opening'
                     ? 'bg-[#00A79D] text-white shadow-sm'
                     : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-                }`}
+                } ${(meetingStarted && meetingType === 'closing') ? 'opacity-50 cursor-not-allowed' : ''}`}
               >
                 Opening Meeting
+                {meetingType === 'opening' && existingMeeting && (
+                  <Badge className="ml-2 text-xs bg-blue-100 text-blue-800 border-blue-200">
+                    {existingMeeting.status === 'COMPLETED' ? 'Completed' : 
+                     existingMeeting.status === 'ACTIVE' ? 'Active' : 'Scheduled'}
+                  </Badge>
+                )}
               </button>
               <button
                 onClick={() => setMeetingType('closing')}
+                disabled={meetingStarted && meetingType === 'opening'} // Prevent switching if opening meeting is active
                 className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
                   meetingType === 'closing'
                     ? 'bg-[#00A79D] text-white shadow-sm'
                     : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-                }`}
+                } ${(meetingStarted && meetingType === 'opening') ? 'opacity-50 cursor-not-allowed' : ''}`}
               >
                 Closing Meeting
+                {meetingType === 'closing' && existingMeeting && (
+                  <Badge className="ml-2 text-xs bg-blue-100 text-blue-800 border-blue-200">
+                    {existingMeeting.status === 'COMPLETED' ? 'Completed' : 
+                     existingMeeting.status === 'ACTIVE' ? 'Active' : 'Scheduled'}
+                  </Badge>
+                )}
               </button>
             </div>
-            {!meetingStarted && (
+            {!meetingSaved && (
               <Button 
                 onClick={handleStartMeeting}
-                className="ml-auto bg-green-600 hover:bg-green-700 text-white"
+                disabled={loading}
+                className={`ml-auto ${
+                  meetingStarted 
+                    ? 'bg-blue-600 hover:bg-blue-700' 
+                    : 'bg-green-600 hover:bg-green-700'
+                } text-white`}
               >
-                <Play className="h-4 w-4 mr-2" />
-                Start Meeting
+                {loading ? (
+                  <Clock className="h-4 w-4 mr-2 animate-spin" />
+                ) : meetingStarted ? (
+                  <CheckCircle2 className="h-4 w-4 mr-2" />
+                ) : (
+                  <Play className="h-4 w-4 mr-2" />
+                )}
+                {meetingStarted ? 'Meeting Active' : 'Start Meeting'}
               </Button>
+            )}
+            {meetingSaved && (
+              <Badge className="ml-auto bg-green-100 text-green-800 border-green-200 px-3 py-1">
+                <CheckCircle2 className="h-4 w-4 mr-1" />
+                Meeting Completed
+              </Badge>
             )}
           </div>
           
@@ -424,7 +585,9 @@ export default function MeetingManagement({
               attendees.map((attendee) => (
                 <div 
                   key={attendee.id}
-                  className={`flex items-center justify-between p-3 rounded-lg border transition-all cursor-pointer ${
+                  className={`flex items-center justify-between p-3 rounded-lg border transition-all ${
+                    meetingSaved ? 'cursor-not-allowed opacity-75' : 'cursor-pointer'
+                  } ${
                     attendee.isPresent
                       ? 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800'
                       : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -494,7 +657,9 @@ export default function MeetingManagement({
             {currentAgenda.map((agendaItem, index) => (
               <div 
                 key={index}
-                className={`flex items-start gap-3 p-3 rounded-lg border transition-all cursor-pointer ${
+                className={`flex items-start gap-3 p-3 rounded-lg border transition-all ${
+                  meetingSaved ? 'cursor-not-allowed opacity-75' : 'cursor-pointer'
+                } ${
                   discussedAgendas.has(index)
                     ? 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800'
                     : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -535,7 +700,7 @@ export default function MeetingManagement({
       </div>
 
       {/* Save Meeting Button */}
-      {meetingStarted && (
+      {meetingStarted && !meetingSaved && (
         <div className="flex justify-end">
           <Button 
             onClick={handleSaveMeeting}
@@ -550,10 +715,24 @@ export default function MeetingManagement({
             ) : (
               <>
                 <CheckCircle2 className="h-4 w-4 mr-2" />
-                Save Meeting
+                Complete & Save Meeting
               </>
             )}
           </Button>
+        </div>
+      )}
+      
+      {/* Meeting Completed Message */}
+      {meetingSaved && (
+        <div className="flex justify-center">
+          <div className="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg p-4">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="h-5 w-5 text-green-600" />
+              <span className="text-green-800 dark:text-green-200 font-medium">
+                {meetingType === 'opening' ? 'Opening' : 'Closing'} meeting has been completed and saved successfully.
+              </span>
+            </div>
+          </div>
         </div>
       )}
     </div>
