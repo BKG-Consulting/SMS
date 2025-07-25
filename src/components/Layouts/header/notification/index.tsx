@@ -115,6 +115,26 @@ export function Notification() {
         );
       }
       
+      // Show toast for findings review notifications
+      if (notification.type === 'FINDINGS_HOD_REVIEW' || 
+          notification.type === 'HOD_FINDINGS_REVIEW_REQUIRED' ||
+          notification.type === 'FINDINGS_COMMITTED_FOR_REVIEW') {
+        toast.warning(
+          <div>
+            <div className="font-medium">{notification.title}</div>
+            <div className="text-sm">{notification.message}</div>
+          </div>,
+          {
+            position: "top-right",
+            autoClose: 8000,
+            hideProgressBar: false,
+            closeOnClick: true,
+            pauseOnHover: true,
+            draggable: true,
+          }
+        );
+      }
+      
       // Only add notification if it's for this user or tenant-wide
       if (!notification.userId || notification.userId === user.id) {
         setNotifications((prev) => {

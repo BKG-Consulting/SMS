@@ -156,6 +156,11 @@ class NotificationService {
       CHANGE_REQUEST_VERIFIED: { label: 'Verified', color: 'bg-blue-100 text-blue-800', icon: '🔍' },
       VERIFICATION_DECLINED: { label: 'Verification Declined', color: 'bg-red-100 text-red-800', icon: '❌' },
       GENERAL_AUDIT_NOTIFICATION: { label: 'Audit Notification', color: 'bg-purple-100 text-purple-800', icon: '📊' },
+      FINDINGS_HOD_REVIEW: { label: 'Findings Review', color: 'bg-orange-100 text-orange-800', icon: '🔍' },
+      HOD_FINDINGS_REVIEW_REQUIRED: { label: 'Review Required', color: 'bg-red-100 text-red-800', icon: '⚠️' },
+      FINDINGS_COMMITTED_FOR_REVIEW: { label: 'Review Pending', color: 'bg-amber-100 text-amber-800', icon: '📋' },
+      FINDING_ACCEPTED: { label: 'Finding Accepted', color: 'bg-green-100 text-green-800', icon: '✅' },
+      FINDING_REJECTED: { label: 'Finding Rejected', color: 'bg-red-100 text-red-800', icon: '❌' },
     };
 
     return typeInfo[type as keyof typeof typeInfo] || { 

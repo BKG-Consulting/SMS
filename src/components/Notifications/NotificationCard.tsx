@@ -34,6 +34,32 @@ export const NotificationCard: React.FC<NotificationCardProps> = ({
     }
   };
 
+  // Generate dynamic link based on notification type and metadata
+  const getNotificationLink = () => {
+    if (notification.link) {
+      return notification.link;
+    }
+
+    // Handle findings review notifications for HODs
+    if (notification.type === 'FINDINGS_HOD_REVIEW' || 
+        notification.type === 'HOD_FINDINGS_REVIEW_REQUIRED' ||
+        notification.type === 'FINDINGS_COMMITTED_FOR_REVIEW') {
+      const { auditId, department } = notification.metadata || {};
+      if (auditId) {
+        const params = new URLSearchParams();
+        params.set('auditId', auditId);
+        if (department) {
+          params.set('department', department);
+        }
+        return `/hod/findings-review?${params.toString()}`;
+      }
+    }
+
+    return null;
+  };
+
+  const dynamicLink = getNotificationLink();
+
   const CardContent = () => (
     <div className={cn(
       'flex items-start gap-3 p-4 rounded-lg border transition-all duration-200',
@@ -119,10 +145,10 @@ export const NotificationCard: React.FC<NotificationCardProps> = ({
         </div>
 
         {/* Link indicator */}
-        {notification.link && (
+        {dynamicLink && (
           <div className="flex items-center gap-1 mt-2 text-xs text-blue-600 dark:text-blue-400">
             <ExternalLink className="w-3 h-3" />
-            <span>Click to view details</span>
+            <span>Click to review findings</span>
           </div>
         )}
       </div>
@@ -130,10 +156,10 @@ export const NotificationCard: React.FC<NotificationCardProps> = ({
   );
 
   // If notification has a link, wrap in Link component
-  if (notification.link) {
+  if (dynamicLink) {
     return (
       <Link 
-        href={notification.link}
+        href={dynamicLink}
         className="block outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 rounded-lg"
         onClick={handleMarkRead}
       >
