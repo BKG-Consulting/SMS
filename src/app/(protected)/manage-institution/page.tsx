@@ -73,32 +73,29 @@ export default function ManageInstitutionPage() {
 
   return (
     <RequireSystemAdmin>
-      <div className="min-h-screen p-6 md:p-8" style={{ background: branding?.primaryColor ? `linear-gradient(to bottom, ${branding.primaryColor}11, #fff)` : undefined }}>
-        <div className="max-w-7xl mx-auto">
-          <div className="flex flex-col items-center mb-6">
-            {branding?.logoUrl && branding.logoUrl !== '/images/default-logo.png' ? (
-              <img src={branding.logoUrl} alt={branding.name} width={48} height={48} className="mb-2 object-contain" />
-            ) : (
-              <div className="mb-2 h-12 w-12 rounded-full bg-gray-200 flex items-center justify-center" />
-            )}
-            <h2 className="text-2xl font-bold mb-1" style={{ color: branding?.primaryColor }}>
-              {branding?.name || 'Institution Management'}
-            </h2>
-          </div>
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5 }}
-            className="space-y-6"
-          >
-            {/* Main Dashboard - Using Optimized Components */}
-            <InstitutionDashboard 
-              tenantId={user.tenantId}
-              useOptimizedComponents={true}
-              className="bg-white rounded-xl shadow-lg border border-gray-200 p-6"
-            />
-          </motion.div>
+      <div className="h-full flex flex-col" style={{ background: branding?.primaryColor ? `linear-gradient(to bottom, ${branding.primaryColor}11, #fff)` : undefined }}>
+        <div className="flex-shrink-0 flex flex-col items-center mb-2">
+          {branding?.logoUrl && branding.logoUrl !== '/images/default-logo.png' ? (
+            <img src={branding.logoUrl} alt={branding.name} width={28} height={28} className="mb-1 object-contain" />
+          ) : (
+            <div className="mb-1 h-7 w-7 rounded-full bg-gray-200 flex items-center justify-center" />
+          )}
+          <h2 className="text-lg font-bold" style={{ color: branding?.primaryColor }}>
+            {branding?.name || 'Institution Management'}
+          </h2>
         </div>
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5 }}
+          className="flex-1 min-h-0"
+        >
+          {/* Main Dashboard - Using Optimized Components */}
+          <InstitutionDashboard 
+            tenantId={user.tenantId}
+            className="h-full bg-white rounded-lg shadow border border-gray-200 p-3"
+          />
+        </motion.div>
       </div>
     </RequireSystemAdmin>
   );

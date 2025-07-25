@@ -390,19 +390,11 @@ export function InstitutionDashboard({ tenantId, className = '' }: InstitutionDa
 
   return (
     <div
-      className={`space-y-6 ${className}`}
+      className={`flex flex-col space-y-3 h-full ${className}`}
       style={{ background: branding?.primaryColor ? `${branding.primaryColor}11` : undefined }}
     >
-      {/* Header */}
-    
-      {/* <InstitutionHeader
-        institution={institution}
-        onRefresh={refreshData}
-        loading={loading}
-        branding={branding}
-      /> */}
       {/* Analytics Cards */}
-      <div className="mb-8">
+      <div className="flex-shrink-0">
         {analyticsLoading ? (
           <LoadingSkeleton />
         ) : analytics ? (
@@ -410,7 +402,7 @@ export function InstitutionDashboard({ tenantId, className = '' }: InstitutionDa
         ) : null}
       </div>
       {/* Feature Highlights */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+      <div className="flex-shrink-0 grid grid-cols-1 md:grid-cols-3 gap-3">
         <FeatureCard
           icon={<Building2 className="h-5 w-5 text-white" />}
           iconBg={branding?.primaryColor || "#00A79D"}
@@ -440,29 +432,36 @@ export function InstitutionDashboard({ tenantId, className = '' }: InstitutionDa
         />
       </div>
       {/* Main Content Tabs */}
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <TabsList className="grid w-full grid-cols-5" style={{ background: branding?.primaryColor ? `${branding.primaryColor}22` : undefined }}>
-          <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="departments">Departments</TabsTrigger>
-          <TabsTrigger value="roles">Roles</TabsTrigger>
-          <TabsTrigger value="users">Users</TabsTrigger>
-          <TabsTrigger value="permissions">Permissions</TabsTrigger>
-        </TabsList>
-        <TabsContent value="overview">
-          <OverviewTab branding={branding} />
-        </TabsContent>
-        <TabsContent value="departments">
-          <DepartmentsTab onAddDepartment={() => openModalWithCacheInvalidation('department', 'create')} active={activeTab === 'departments'} branding={branding} />
-        </TabsContent>
-        <TabsContent value="roles">
-          <RolesTab onAddRole={() => openModalWithCacheInvalidation('role', 'create')} active={activeTab === 'roles'} branding={branding} />
-        </TabsContent>
-        <TabsContent value="users">
-          <UsersTab onAddUser={() => openModalWithCacheInvalidation('user', 'create')} onEditUser={(user) => openModalWithCacheInvalidation('user', 'edit', user)} active={activeTab === 'users'} branding={branding} />
-        </TabsContent>
-        <TabsContent value="permissions">
-          <PermissionMatrix active={activeTab === 'permissions'} branding={branding} />
-        </TabsContent>
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="flex flex-col flex-1 min-h-0 space-y-3">
+        <div className="flex-shrink-0 w-full overflow-x-auto">
+          <TabsList 
+            className="flex w-full min-w-max md:grid md:grid-cols-5 gap-1 p-1" 
+            style={{ background: branding?.primaryColor ? `${branding.primaryColor}22` : undefined }}
+          >
+            <TabsTrigger value="overview" className="flex-shrink-0 whitespace-nowrap">Overview</TabsTrigger>
+            <TabsTrigger value="departments" className="flex-shrink-0 whitespace-nowrap">Departments</TabsTrigger>
+            <TabsTrigger value="roles" className="flex-shrink-0 whitespace-nowrap">Roles</TabsTrigger>
+            <TabsTrigger value="users" className="flex-shrink-0 whitespace-nowrap">Users</TabsTrigger>
+            <TabsTrigger value="permissions" className="flex-shrink-0 whitespace-nowrap">Permissions</TabsTrigger>
+          </TabsList>
+        </div>
+        <div className="flex-1 min-h-0 overflow-hidden">
+          <TabsContent value="overview" className="h-full overflow-y-auto data-[state=inactive]:hidden">
+            <OverviewTab branding={branding} />
+          </TabsContent>
+          <TabsContent value="departments" className="h-full overflow-y-auto data-[state=inactive]:hidden">
+            <DepartmentsTab onAddDepartment={() => openModalWithCacheInvalidation('department', 'create')} active={activeTab === 'departments'} branding={branding} />
+          </TabsContent>
+          <TabsContent value="roles" className="h-full overflow-y-auto data-[state=inactive]:hidden">
+            <RolesTab onAddRole={() => openModalWithCacheInvalidation('role', 'create')} active={activeTab === 'roles'} branding={branding} />
+          </TabsContent>
+          <TabsContent value="users" className="h-full overflow-y-auto data-[state=inactive]:hidden">
+            <UsersTab onAddUser={() => openModalWithCacheInvalidation('user', 'create')} onEditUser={(user) => openModalWithCacheInvalidation('user', 'edit', user)} active={activeTab === 'users'} branding={branding} />
+          </TabsContent>
+          <TabsContent value="permissions" className="h-full overflow-y-auto data-[state=inactive]:hidden">
+            <PermissionMatrix active={activeTab === 'permissions'} branding={branding} />
+          </TabsContent>
+        </div>
       </Tabs>
       {/* Form Modals */}
       {modalState.isOpen && modalState.type === 'department' && (

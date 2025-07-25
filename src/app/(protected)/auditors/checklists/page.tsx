@@ -153,157 +153,185 @@ export default function AuditorChecklistsPage() {
   // Table UI
   if (showForm) {
     return (
-      <div className="min-h-screen bg-gray-50 py-10 px-4 sm:px-8">
-        <div className="max-w-3xl mx-auto flex flex-col gap-8">
-          {/* Header: Audit Program Title & Type */}
-          <div className="flex flex-col gap-2 items-center text-center">
-            <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 flex items-center gap-2">
-              <ClipboardList className="h-7 w-7 text-indigo-600" />
-              {program.title || 'Audit Program'}
-            </h1>
-            {auditType && (
-              <span className="text-lg text-gray-600 font-medium">{auditType}</span>
-            )}
-          </div>
-
-          {/* Checklist Creation UI */}
-          <div className="mt-6">
-            <div className="font-semibold text-gray-700 mb-2 flex items-center gap-2">
-              <Target className="h-5 w-5 text-indigo-500" /> Create Checklist
-            </div>
-            {/* Scope selection */}
-            <div className="mb-4">
-              <div className="text-sm font-medium text-gray-600 mb-1">Select Departments/Scopes</div>
-              <div className="flex flex-wrap gap-2">
-                {departmentOptions.map((scope: string, i: number) => (
-                  <button
-                    key={i}
-                    type="button"
-                    className={`px-3 py-1 rounded-full border text-sm font-medium transition-colors ${formData.department.split(',').includes(scope)
-                      ? "bg-indigo-600 text-white border-indigo-600"
-                      : "bg-white text-gray-700 border-gray-300 hover:bg-indigo-50"}`}
-                    onClick={(e) => setFormData((f: any) => ({ ...f, department: f.department.includes(scope) ? f.department.replace(scope, '').replace(/,\s*$/, '') : f.department + (f.department.endsWith(',') ? '' : ',') + scope }))}
-                  >
-                    {scope}
-                  </button>
-                ))}
-              </div>
-            </div>
-            {/* Member selection */}
-            <div className="mb-4">
-              <div className="text-sm font-medium text-gray-600 mb-1">Select Auditors</div>
-              <div className="flex flex-wrap gap-2">
-                {auditorOptions.map((m: any) => (
-                  <button
-                    key={m.userId || m.user?.id}
-                    type="button"
-                    className={`px-3 py-1 rounded-full border text-sm font-medium transition-colors ${formData.assigneeIds.includes(m.userId || m.user?.id)
-                      ? m.userId === user?.id || m.user?.id === user?.id
-                        ? "bg-green-100 text-green-700 border-green-400 cursor-not-allowed"
-                        : "bg-indigo-600 text-white border-indigo-600"
-                      : "bg-white text-gray-700 border-gray-300 hover:bg-indigo-50"}`}
-                    onClick={(e) => setFormData((f: any) => ({ ...f, assigneeIds: f.assigneeIds.includes(m.userId || m.user?.id) ? f.assigneeIds.filter((id: any) => id !== (m.userId || m.user?.id)) : [...f.assigneeIds, m.userId || m.user?.id] }))}
-                    disabled={m.userId === user?.id || m.user?.id === user?.id}
-                    title={m.userId === user?.id || m.user?.id === user?.id ? "You are always included" : undefined}
-                  >
-                    {m.user?.firstName || m.firstName || ""} {m.user?.lastName || m.lastName || ""}
-                    {(m.userId === user?.id || m.user?.id === user?.id) && <span className="ml-1 text-xs">(You)</span>}
-                  </button>
-                ))}
-              </div>
-            </div>
-            {/* Checklist Table */}
-            <div className="bg-white border border-gray-100 rounded-xl shadow-sm p-6">
-              <div className="mb-4 flex items-center justify-between">
-                <div className="font-semibold text-gray-700 flex items-center gap-2">
-                  <ClipboardList className="h-5 w-5 text-indigo-500" /> Checklist Items
+      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-50 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950">
+        <div className="max-w-4xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
+          {/* Header Section */}
+          <div className="mb-8">
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/60 dark:border-slate-800/60 shadow-sm overflow-hidden">
+              <div className="bg-gradient-to-r from-[#00A79D] to-[#00B5A3] p-6 text-white">
+                <div className="flex items-center gap-3">
+                  <div className="bg-white/20 p-2 rounded-lg">
+                    <ClipboardList className="h-6 w-6" />
+                  </div>
+                  <div>
+                    <h1 className="text-2xl font-bold">{program.title || 'Audit Program'}</h1>
+                    <p className="text-white/80">{auditType || 'Audit Type'}</p>
+                  </div>
                 </div>
               </div>
-              <table className="min-w-full text-sm">
-                <thead>
-                  <tr className="bg-gray-50">
-                    <th className="px-3 py-2 text-left font-semibold text-gray-700">SN</th>
-                    <th className="px-3 py-2 text-left font-semibold text-gray-700">Question/Checkpoint</th>
-                    <th className="px-3 py-2 text-left font-semibold text-gray-700">Clause of Criteria Document</th>
-                    <th className="px-3 py-2"></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {formData.items.length === 0 ? (
-                    <tr>
-                      <td colSpan={4} className="text-center text-gray-400 py-6">No checklist items yet.</td>
-                    </tr>
-                  ) : (
-                    formData.items.map((item: any, idx: number) => (
-                      <tr key={item.id || idx} className="border-b">
-                        <td className="px-3 py-2">{idx + 1}</td>
-                        <td className="px-3 py-2">{item.title}</td>
-                        <td className="px-3 py-2">{item.clauseNumber}</td>
-                        <td className="px-3 py-2 text-right">
+            </div>
+          </div>
+
+          {/* Checklist Creation Form */}
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/60 dark:border-slate-800/60 shadow-sm overflow-hidden">
+            <div className="p-6 border-b border-slate-200/60 dark:border-slate-800/60">
+              <div className="flex items-center gap-2">
+                <Target className="h-5 w-5 text-[#00A79D]" />
+                <h2 className="text-xl font-semibold text-slate-900 dark:text-slate-100">
+                  {editingChecklist ? 'Edit Checklist' : 'Create New Checklist'}
+                </h2>
+              </div>
+            </div>
+            
+            <div className="p-6 space-y-6">
+              {/* Scope selection */}
+              <div>
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-3">
+                  Select Departments/Scopes
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {departmentOptions.map((scope: string, i: number) => (
+                    <button
+                      key={i}
+                      type="button"
+                      className={`px-4 py-2 rounded-lg border text-sm font-medium transition-all ${formData.department.split(',').includes(scope)
+                        ? "bg-[#00A79D] text-white border-[#00A79D] shadow-sm"
+                        : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700"}`}
+                      onClick={(e) => setFormData((f: any) => ({ ...f, department: f.department.includes(scope) ? f.department.replace(scope, '').replace(/,\s*$/, '') : f.department + (f.department.endsWith(',') ? '' : ',') + scope }))}
+                    >
+                      {scope}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              
+              {/* Member selection */}
+              <div>
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-3">
+                  Select Team Members
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {auditorOptions.map((m: any) => (
+                    <button
+                      key={m.userId || m.user?.id}
+                      type="button"
+                      className={`px-4 py-2 rounded-lg border text-sm font-medium transition-all ${formData.assigneeIds.includes(m.userId || m.user?.id)
+                        ? m.userId === user?.id || m.user?.id === user?.id
+                          ? "bg-green-100 dark:bg-green-900/20 text-green-700 dark:text-green-400 border-green-300 dark:border-green-700 cursor-not-allowed"
+                          : "bg-[#00A79D] text-white border-[#00A79D] shadow-sm"
+                        : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700"}`}
+                      onClick={(e) => setFormData((f: any) => ({ ...f, assigneeIds: f.assigneeIds.includes(m.userId || m.user?.id) ? f.assigneeIds.filter((id: any) => id !== (m.userId || m.user?.id)) : [...f.assigneeIds, m.userId || m.user?.id] }))}
+                      disabled={m.userId === user?.id || m.user?.id === user?.id}
+                      title={m.userId === user?.id || m.user?.id === user?.id ? "You are always included" : undefined}
+                    >
+                      {m.user?.firstName || m.firstName || ""} {m.user?.lastName || m.lastName || ""}
+                      {(m.userId === user?.id || m.user?.id === user?.id) && <span className="ml-1 text-xs">(You)</span>}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              
+              {/* Checklist Items Table */}
+              <div>
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-3">
+                  Checklist Items
+                </label>
+                <div className="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden">
+                  <table className="min-w-full">
+                    <thead className="bg-slate-50 dark:bg-slate-800/50">
+                      <tr>
+                        <th className="px-4 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">SN</th>
+                        <th className="px-4 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Question/Checkpoint</th>
+                        <th className="px-4 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Clause of Criteria Document</th>
+                        <th className="px-4 py-3 text-right text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="bg-white dark:bg-slate-900 divide-y divide-slate-200 dark:divide-slate-700">
+                      {formData.items.length === 0 ? (
+                        <tr>
+                          <td colSpan={4} className="text-center text-slate-400 dark:text-slate-500 py-8">No checklist items yet.</td>
+                        </tr>
+                      ) : (
+                        formData.items.map((item: any, idx: number) => (
+                          <tr key={item.id || idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                            <td className="px-4 py-3 text-sm text-slate-900 dark:text-slate-100">{idx + 1}</td>
+                            <td className="px-4 py-3 text-sm text-slate-900 dark:text-slate-100">{item.title}</td>
+                            <td className="px-4 py-3 text-sm text-slate-900 dark:text-slate-100">{item.clauseNumber}</td>
+                            <td className="px-4 py-3 text-right">
+                              <button
+                                className="text-red-500 hover:text-red-700 text-sm font-medium"
+                                onClick={(e) => setFormData((f: any) => ({ ...f, items: f.items.filter((i: any, iidx: number) => iidx !== idx) }))}
+                              >
+                                Delete
+                              </button>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                      {/* Add new row */}
+                      <tr className="bg-slate-50 dark:bg-slate-800/50">
+                        <td className="px-4 py-3 text-sm text-slate-400 dark:text-slate-500">{formData.items.length + 1}</td>
+                        <td className="px-4 py-3">
+                          <input
+                            type="text"
+                            className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+                            placeholder="Enter question/checkpoint"
+                            value={newItem.title}
+                            onChange={(e) => setNewItem((ni: any) => ({ ...ni, title: e.target.value }))}
+                          />
+                        </td>
+                        <td className="px-4 py-3">
+                          <input
+                            type="text"
+                            className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+                            placeholder="Enter clause of criteria document"
+                            value={newItem.clauseNumber}
+                            onChange={(e) => setNewItem((ni: any) => ({ ...ni, clauseNumber: e.target.value }))}
+                          />
+                        </td>
+                        <td className="px-4 py-3 text-right">
                           <button
-                            className="text-red-500 hover:underline text-xs"
-                            onClick={(e) => setFormData((f: any) => ({ ...f, items: f.items.filter((i: any, iidx: number) => iidx !== idx) }))}
+                            className="text-[#00A79D] hover:text-[#00A79D]/80 text-sm font-medium disabled:opacity-50"
+                            onClick={(e) => {
+                              if (!newItem.title.trim()) return;
+                              setFormData((f: any) => ({ ...f, items: [...f.items, { ...newItem, id: Date.now() }] }));
+                              setNewItem({ title: '', clauseNumber: '' });
+                            }}
+                            disabled={!newItem.title.trim()}
                           >
-                            Delete
+                            Add
                           </button>
                         </td>
                       </tr>
-                    ))
-                  )}
-                  {/* Add new row */}
-                  <tr>
-                    <td className="px-3 py-2 text-gray-400">{formData.items.length + 1}</td>
-                    <td className="px-3 py-2">
-                      <input
-                        type="text"
-                        className="w-full border rounded px-2 py-1 text-sm"
-                        placeholder="Enter question/checkpoint"
-                        value={newItem.title}
-                        onChange={(e) => setNewItem((ni: any) => ({ ...ni, title: e.target.value }))}
-                      />
-                    </td>
-                    <td className="px-3 py-2">
-                      <input
-                        type="text"
-                        className="w-full border rounded px-2 py-1 text-sm"
-                        placeholder="Enter clause of criteria document"
-                        value={newItem.clauseNumber}
-                        onChange={(e) => setNewItem((ni: any) => ({ ...ni, clauseNumber: e.target.value }))}
-                      />
-                    </td>
-                    <td className="px-3 py-2 text-right">
-                      <button
-                        className="text-indigo-600 hover:underline text-xs font-semibold"
-                        onClick={(e) => {
-                          if (!newItem.title.trim()) return;
-                          setFormData((f: any) => ({ ...f, items: [...f.items, { ...newItem, id: Date.now() }] }));
-                          setNewItem({ title: '', clauseNumber: '' });
-                        }}
-                        disabled={!newItem.title.trim()}
-                      >
-                        Add
-                      </button>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </div>
-          </div>
-          {/* Save Checklist Button */}
-          <div className="mt-6 flex justify-end">
-            <Button
-              onClick={handleSaveChecklist}
-              disabled={
-                loading ||
-                !auditId ||
-                !formData.department ||
-                formData.assigneeIds.length === 0 ||
-                formData.items.length === 0
-              }
-              className="bg-indigo-600 text-white px-6 py-2 font-semibold rounded shadow hover:bg-indigo-700 transition-colors"
-            >
-              {loading ? "Saving..." : "Save Checklist"}
-            </Button>
+            
+            {/* Footer Actions */}
+            <div className="px-6 py-4 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200/60 dark:border-slate-800/60 flex justify-between">
+              <Button
+                variant="outline"
+                onClick={() => setShowForm(false)}
+                className="border-slate-300 text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700"
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={handleSaveChecklist}
+                disabled={
+                  loading ||
+                  !auditId ||
+                  !formData.department ||
+                  formData.assigneeIds.length === 0 ||
+                  formData.items.length === 0
+                }
+                className="bg-[#00A79D] hover:bg-[#00A79D]/90 text-white"
+              >
+                {loading ? "Saving..." : editingChecklist ? "Update Checklist" : "Save Checklist"}
+              </Button>
+            </div>
           </div>
         </div>
       </div>
@@ -341,63 +369,108 @@ export default function AuditorChecklistsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 py-10 px-4 sm:px-8">
-      <div className="max-w-4xl mx-auto">
-        <div className="mb-6">
-          <div className="font-bold text-2xl mb-1">My Checklists</div>
-          <div className="text-gray-700 text-base mb-2">
-            <span className="font-semibold">Audit Programme:</span> {program.title}<br />
-            <span className="font-semibold">Audit Type:</span> {auditType}
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-50 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950">
+      <div className="max-w-5xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
+        <div className="mb-8">
+          {/* Header Section */}
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/60 dark:border-slate-800/60 shadow-sm overflow-hidden">
+            <div className="bg-gradient-to-r from-[#00A79D] to-[#00B5A3] p-6 text-white">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="bg-white/20 p-2 rounded-lg">
+                  <ClipboardList className="h-6 w-6" />
+                </div>
+                <div>
+                  <h1 className="text-2xl font-bold">Checklist Management</h1>
+                  <p className="text-white/80">Create and manage checklists for this audit</p>
+                </div>
+              </div>
+              
+              <div className="flex items-center gap-6 text-sm">
+                <div className="flex items-center gap-2">
+                  <Target className="h-4 w-4 text-white/70" />
+                  <span className="text-white/90">Program:</span>
+                  <span className="font-medium">{program.title || 'Audit Program'}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Search className="h-4 w-4 text-white/70" />
+                  <span className="text-white/90">Type:</span>
+                  <span className="font-medium">{auditType || 'Audit Type'}</span>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
-        <table className="w-full border text-sm bg-white rounded-lg shadow">
-          <thead>
-            <tr className="bg-gray-100">
-              <th className="p-4 border text-center">#</th>
-              <th className="p-4 border text-left">Departments</th>
-              <th className="p-4 border text-left">Assignees</th>
-              <th className="p-4 border text-center">Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            {checklists.map((checklist: any, idx: number) => {
-              const departments = checklist.department
-                ? checklist.department.split(',').map((d: string) => d.trim())
-                : [];
-              const assignees = checklist.assignees
-                ? checklist.assignees.map((a: any) => a.user)
-                : [];
-              return (
-                <tr key={checklist.id}>
-                  <td className="p-4 border text-center font-semibold">{idx + 1}</td>
-                  <td className="p-4 border">
-                    <div className="flex flex-wrap gap-2">
-                      {departments.map((dep: string) => (
-                        <span key={dep} className="bg-indigo-50 text-indigo-700 px-2 py-1 rounded-full text-xs font-medium border border-indigo-100">
-                          {dep}
-                        </span>
-                      ))}
-                    </div>
-                  </td>
-                  <td className="p-4 border">
-                    <div className="flex flex-wrap gap-2">
-                      {assignees.map((u: any) => (
-                        <span key={u?.id || u?.email} className="bg-gray-100 text-gray-800 px-2 py-1 rounded-full text-xs font-medium border border-gray-200">
-                          {u?.firstName} {u?.lastName}
-                        </span>
-                      ))}
-                    </div>
-                  </td>
-                  <td className="p-4 border text-center">
-                    <Button size="sm" variant="outline" onClick={() => handleEditChecklist(checklist)}>Edit</Button>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        <div className="mt-6 flex justify-end">
-          <Button size="sm" variant="outline" onClick={handleCreateChecklist}>Create New Checklist</Button>
+        {/* Checklists Table */}
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/60 dark:border-slate-800/60 shadow-sm overflow-hidden">
+          <div className="p-6">
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-xl font-semibold text-slate-900 dark:text-slate-100">My Checklists</h2>
+              <Button 
+                size="sm" 
+                onClick={handleCreateChecklist}
+                className="bg-[#00A79D] hover:bg-[#00A79D]/90 text-white"
+              >
+                <ClipboardList className="h-4 w-4 mr-2" />
+                Create New Checklist
+              </Button>
+            </div>
+            
+            <div className="overflow-hidden border border-slate-200/60 dark:border-slate-800/60 rounded-xl">
+              <table className="w-full text-sm bg-white dark:bg-slate-900">
+                <thead>
+                  <tr className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200/60 dark:border-slate-700/60">
+                    <th className="px-4 py-3 text-left font-medium text-slate-700 dark:text-slate-300">#</th>
+                    <th className="px-4 py-3 text-left font-medium text-slate-700 dark:text-slate-300">Departments</th>
+                    <th className="px-4 py-3 text-left font-medium text-slate-700 dark:text-slate-300">Assignees</th>
+                    <th className="px-4 py-3 text-center font-medium text-slate-700 dark:text-slate-300">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {checklists.map((checklist: any, idx: number) => {
+                    const departments = checklist.department
+                      ? checklist.department.split(',').map((d: string) => d.trim())
+                      : [];
+                    const assignees = checklist.assignees
+                      ? checklist.assignees.map((a: any) => a.user)
+                      : [];
+                    return (
+                      <tr key={checklist.id} className="border-b border-slate-200/60 dark:border-slate-700/60 hover:bg-slate-50/50 dark:hover:bg-slate-800/50 transition-colors">
+                        <td className="px-4 py-4 font-medium text-slate-900 dark:text-slate-100">{idx + 1}</td>
+                        <td className="px-4 py-4">
+                          <div className="flex flex-wrap gap-2">
+                            {departments.map((dep: string) => (
+                              <span key={dep} className="bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-400 px-2 py-1 rounded-full text-xs font-medium border border-blue-200 dark:border-blue-800">
+                                {dep}
+                              </span>
+                            ))}
+                          </div>
+                        </td>
+                        <td className="px-4 py-4">
+                          <div className="flex flex-wrap gap-2">
+                            {assignees.map((u: any) => (
+                              <span key={u?.id || u?.email} className="bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 px-2 py-1 rounded-full text-xs font-medium border border-slate-200 dark:border-slate-700">
+                                {u?.firstName} {u?.lastName}
+                              </span>
+                            ))}
+                          </div>
+                        </td>
+                        <td className="px-4 py-4 text-center">
+                          <Button 
+                            size="sm" 
+                            variant="outline" 
+                            onClick={() => handleEditChecklist(checklist)}
+                            className="border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                          >
+                            Edit
+                          </Button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
       </div>
     </div>

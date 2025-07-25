@@ -33,13 +33,27 @@ export function SidebarProvider({
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const isMobile = useIsMobile();
 
+  // Handle mobile vs desktop behavior
   useEffect(() => {
     if (isMobile) {
-      setIsOpen(false);
+      setIsOpen(false); // Always closed on mobile by default
     } else {
-      setIsOpen(true);
+      // On desktop, restore the previous state or default to open
+      const savedState = localStorage.getItem('sidebar-open');
+      if (savedState !== null) {
+        setIsOpen(JSON.parse(savedState));
+      } else {
+        setIsOpen(true);
+      }
     }
   }, [isMobile]);
+
+  // Save desktop state to localStorage
+  useEffect(() => {
+    if (!isMobile) {
+      localStorage.setItem('sidebar-open', JSON.stringify(isOpen));
+    }
+  }, [isOpen, isMobile]);
 
   function toggleSidebar() {
     setIsOpen((prev) => !prev);

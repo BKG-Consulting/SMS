@@ -1,0 +1,409 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import { 
+  Users, 
+  Calendar,
+  Clock,
+  CheckSquare,
+  UserCheck,
+  FileText,
+  Play,
+  Square,
+  CheckCircle2,
+  Building,
+  Target,
+  CalendarDays
+} from "lucide-react";
+import { toast } from "sonner";
+import { format } from "date-fns";
+
+// Define the predefined agenda items for opening meeting
+const OPENING_MEETING_AGENDA = [
+  "Introduction and registration",
+  "Confirmation of Audit Objectives, Scope & Criteria", 
+  "Confirmation of the Audit plan",
+  "Methods and procedures to be used to conduct the audit",
+  "Confirmation of the formal Communication channels",
+  "Confirmation of language to be used during the audit",
+  "Confirmation that during the audit, the auditee shall be kept informed of Progress",
+  "Confirmation of Resources required",
+  "Confirmation of matters relating to Confidentiality",
+  "Confirmation of the relevant work safety, emergency and Safety of the Auditors",
+  "Confirmation of the Availability of guides, including stating their roles and responsibilities",
+  "Method of Reporting of the findings including grading of non conformities",
+  "Conditions under which an audit may be terminated"
+];
+
+// Define closing meeting agenda (you can provide this)
+const CLOSING_MEETING_AGENDA = [
+  "Presentation of audit findings",
+  "Review of non-conformities identified",
+  "Discussion of corrective actions required",
+  "Confirmation of audit conclusions",
+  "Explanation of follow-up activities",
+  "Discussion of next steps and timelines",
+  "Final questions and clarifications"
+];
+
+interface MeetingManagementProps {
+  audit: any;
+  program: any;
+  tenant: any;
+  currentUser: any;
+  isTeamLeader: boolean;
+}
+
+interface AttendeeData {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  role: string;
+  isPresent: boolean;
+}
+
+export default function MeetingManagement({ 
+  audit, 
+  program, 
+  tenant, 
+  currentUser,
+  isTeamLeader 
+}: MeetingManagementProps) {
+  const [meetingType, setMeetingType] = useState<'opening' | 'closing'>('opening');
+  const [attendees, setAttendees] = useState<AttendeeData[]>([]);
+  const [discussedAgendas, setDiscussedAgendas] = useState<Set<number>>(new Set());
+  const [loading, setLoading] = useState(false);
+  const [meetingStarted, setMeetingStarted] = useState(false);
+
+  // Get the appropriate agenda based on meeting type
+  const currentAgenda = meetingType === 'opening' ? OPENING_MEETING_AGENDA : CLOSING_MEETING_AGENDA;
+
+  // Load attendees on component mount
+  useEffect(() => {
+    loadAttendees();
+  }, []);
+
+  const loadAttendees = async () => {
+    // TODO: Fetch all eligible attendees (AUDITOR, HOD AUDITOR, PRINCIPAL, MR, HOD AUDITORS)
+    // For now, we'll use mock data structure
+    const mockAttendees: AttendeeData[] = [
+      // This should be replaced with actual API call
+      ...audit.teamMembers?.map((member: any) => ({
+        id: member.userId || member.user?.id,
+        firstName: member.user?.firstName || member.firstName,
+        lastName: member.user?.lastName || member.lastName,
+        email: member.user?.email || member.email,
+        role: member.role || 'AUDITOR',
+        isPresent: false
+      })) || []
+    ];
+    
+    setAttendees(mockAttendees);
+  };
+
+  const toggleAttendance = (attendeeId: string) => {
+    if (!isTeamLeader) return;
+    
+    setAttendees(prev => prev.map(attendee => 
+      attendee.id === attendeeId 
+        ? { ...attendee, isPresent: !attendee.isPresent }
+        : attendee
+    ));
+  };
+
+  const toggleAgenda = (agendaIndex: number) => {
+    if (!isTeamLeader) return;
+    
+    setDiscussedAgendas(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(agendaIndex)) {
+        newSet.delete(agendaIndex);
+      } else {
+        newSet.add(agendaIndex);
+      }
+      return newSet;
+    });
+  };
+
+  const handleStartMeeting = () => {
+    setMeetingStarted(true);
+    toast.success(`${meetingType === 'opening' ? 'Opening' : 'Closing'} meeting started`);
+  };
+
+  const handleSaveMeeting = async () => {
+    if (!isTeamLeader) return;
+    
+    setLoading(true);
+    try {
+      // TODO: Implement API call to save meeting data
+      const meetingData = {
+        auditId: audit.id,
+        type: meetingType,
+        attendees: attendees.filter(a => a.isPresent),
+        discussedAgendas: Array.from(discussedAgendas),
+        startedAt: new Date(),
+        completedAt: new Date()
+      };
+      
+      // await saveMeetingData(meetingData);
+      console.log('Meeting data to save:', meetingData);
+      
+      toast.success('Meeting saved successfully');
+    } catch (error) {
+      toast.error('Failed to save meeting');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const formatAuditType = (type: string) => {
+    return type.replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase());
+  };
+
+  if (!isTeamLeader) {
+    return (
+      <Card className="border-slate-200/60 dark:border-slate-800/60">
+        <CardContent className="flex flex-col items-center justify-center py-12">
+          <Users className="h-12 w-12 text-slate-400 mb-4" />
+          <h3 className="text-lg font-medium text-slate-900 dark:text-slate-100 mb-2">
+            Meeting Management
+          </h3>
+          <p className="text-sm text-slate-600 dark:text-slate-400 text-center">
+            Only team leaders can manage opening and closing meetings.
+          </p>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Meeting Header with Context */}
+      <Card className="border-slate-200/60 dark:border-slate-800/60 shadow-sm overflow-hidden">
+        <div className="bg-gradient-to-r from-[#00A79D] to-[#00B5A3] p-6 text-white">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="bg-white/20 p-2 rounded-lg">
+              <Calendar className="h-6 w-6" />
+            </div>
+            <div>
+              <h2 className="text-2xl font-bold">Meeting Management</h2>
+              <p className="text-white/80">Manage opening and closing meetings</p>
+            </div>
+          </div>
+          
+          {/* Context Information */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
+            <div className="flex items-center gap-2">
+              <Building className="h-4 w-4 text-white/70" />
+              <span className="text-white/90">Tenant:</span>
+              <span className="font-medium">{tenant?.name || 'N/A'}</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <FileText className="h-4 w-4 text-white/70" />
+              <span className="text-white/90">Program:</span>
+              <span className="font-medium">{program?.title}</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Target className="h-4 w-4 text-white/70" />
+              <span className="text-white/90">Type:</span>
+              <span className="font-medium">{formatAuditType(audit?.type || '')}</span>
+            </div>
+            {audit.auditDateFrom && audit.auditDateTo && (
+              <div className="flex items-center gap-2">
+                <CalendarDays className="h-4 w-4 text-white/70" />
+                <span className="text-white/90">Dates:</span>
+                <span className="font-medium">
+                  {format(new Date(audit.auditDateFrom), 'MMM dd')} - {format(new Date(audit.auditDateTo), 'MMM dd')}
+                </span>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Meeting Type Selection */}
+        <div className="p-6 border-b border-slate-200/60 dark:border-slate-800/60">
+          <div className="flex items-center gap-4">
+            <label className="text-sm font-medium text-slate-700 dark:text-slate-300">
+              Meeting Type:
+            </label>
+            <div className="flex items-center gap-4">
+              <button
+                onClick={() => setMeetingType('opening')}
+                className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+                  meetingType === 'opening'
+                    ? 'bg-[#00A79D] text-white shadow-sm'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                }`}
+              >
+                Opening Meeting
+              </button>
+              <button
+                onClick={() => setMeetingType('closing')}
+                className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+                  meetingType === 'closing'
+                    ? 'bg-[#00A79D] text-white shadow-sm'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                }`}
+              >
+                Closing Meeting
+              </button>
+            </div>
+            {!meetingStarted && (
+              <Button 
+                onClick={handleStartMeeting}
+                className="ml-auto bg-green-600 hover:bg-green-700 text-white"
+              >
+                <Play className="h-4 w-4 mr-2" />
+                Start Meeting
+              </Button>
+            )}
+          </div>
+        </div>
+      </Card>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Attendance Section */}
+        <Card className="border-slate-200/60 dark:border-slate-800/60 shadow-sm">
+          <CardHeader className="pb-4">
+            <CardTitle className="flex items-center gap-2">
+              <div className="bg-blue-100 dark:bg-blue-900/30 p-2 rounded-lg">
+                <Users className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+              </div>
+              Attendance
+              <Badge variant="secondary" className="ml-auto">
+                {attendees.filter(a => a.isPresent).length} / {attendees.length}
+              </Badge>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {attendees.length === 0 ? (
+              <p className="text-sm text-slate-600 dark:text-slate-400 text-center py-4">
+                No attendees loaded
+              </p>
+            ) : (
+              attendees.map((attendee) => (
+                <div 
+                  key={attendee.id}
+                  className={`flex items-center justify-between p-3 rounded-lg border transition-all cursor-pointer ${
+                    attendee.isPresent
+                      ? 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800'
+                      : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  }`}
+                  onClick={() => toggleAttendance(attendee.id)}
+                >
+                  <div className="flex items-center gap-3">
+                    <div className={`p-1 rounded ${attendee.isPresent ? 'bg-green-600' : 'bg-slate-400'}`}>
+                      {attendee.isPresent ? (
+                        <CheckCircle2 className="h-4 w-4 text-white" />
+                      ) : (
+                        <Square className="h-4 w-4 text-white" />
+                      )}
+                    </div>
+                    <div>
+                      <p className="font-medium text-slate-900 dark:text-slate-100">
+                        {attendee.firstName} {attendee.lastName}
+                      </p>
+                      <p className="text-xs text-slate-600 dark:text-slate-400">
+                        {attendee.role} • {attendee.email}
+                      </p>
+                    </div>
+                  </div>
+                  <Badge 
+                    variant={attendee.isPresent ? "default" : "secondary"}
+                    className={attendee.isPresent ? "bg-green-600 text-white" : ""}
+                  >
+                    {attendee.isPresent ? "Present" : "Absent"}
+                  </Badge>
+                </div>
+              ))
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Agenda Section */}
+        <Card className="border-slate-200/60 dark:border-slate-800/60 shadow-sm">
+          <CardHeader className="pb-4">
+            <CardTitle className="flex items-center gap-2">
+              <div className="bg-amber-100 dark:bg-amber-900/30 p-2 rounded-lg">
+                <CheckSquare className="h-5 w-5 text-amber-600 dark:text-amber-400" />
+              </div>
+              Meeting Agenda
+              <Badge variant="secondary" className="ml-auto">
+                {discussedAgendas.size} / {currentAgenda.length}
+              </Badge>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {currentAgenda.map((agendaItem, index) => (
+              <div 
+                key={index}
+                className={`flex items-start gap-3 p-3 rounded-lg border transition-all cursor-pointer ${
+                  discussedAgendas.has(index)
+                    ? 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800'
+                    : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
+                }`}
+                onClick={() => toggleAgenda(index)}
+              >
+                <div className="flex items-center mt-0.5">
+                  <Checkbox 
+                    checked={discussedAgendas.has(index)}
+                    onChange={() => toggleAgenda(index)}
+                    className="mr-1"
+                  />
+                </div>
+                <div className="flex-1">
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                      {index + 1}.
+                    </span>
+                    <Badge 
+                      variant={discussedAgendas.has(index) ? "default" : "secondary"}
+                      className={`text-xs ${discussedAgendas.has(index) ? "bg-green-600 text-white" : ""}`}
+                    >
+                      {discussedAgendas.has(index) ? "Discussed" : "Pending"}
+                    </Badge>
+                  </div>
+                  <p className={`text-sm ${
+                    discussedAgendas.has(index) 
+                      ? 'text-slate-900 dark:text-slate-100 font-medium' 
+                      : 'text-slate-700 dark:text-slate-300'
+                  }`}>
+                    {agendaItem}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Save Meeting Button */}
+      {meetingStarted && (
+        <div className="flex justify-end">
+          <Button 
+            onClick={handleSaveMeeting}
+            disabled={loading}
+            className="bg-[#00A79D] hover:bg-[#00A79D]/90 text-white px-8"
+          >
+            {loading ? (
+              <>
+                <Clock className="h-4 w-4 mr-2 animate-spin" />
+                Saving...
+              </>
+            ) : (
+              <>
+                <CheckCircle2 className="h-4 w-4 mr-2" />
+                Save Meeting
+              </>
+            )}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}

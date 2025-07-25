@@ -77,14 +77,19 @@ export function Sidebar() {
       <aside
         className={cn(
           // Responsive sidebar width and position
-          "transition-all duration-200 ease-linear z-[100]",
+          "transition-all duration-300 ease-in-out z-[100] border-r bg-white dark:bg-gray-dark",
           isMobile
-            ? "fixed inset-0 w-full max-w-xs bg-white dark:bg-gray-dark"
-            : "sticky top-0 h-screen w-64 border-r bg-white dark:bg-gray-dark"
+            ? cn(
+                "fixed inset-y-0 left-0 w-full max-w-xs transform",
+                isOpen ? "translate-x-0" : "-translate-x-full"
+              )
+            : cn(
+                "sticky top-0 h-screen",
+                isOpen ? "w-64" : "w-0 overflow-hidden"
+              )
         )}
         aria-label="Main navigation"
         aria-hidden={!isOpen}
-        inert={!isOpen}
       >
         <div className="flex h-full flex-col py-10 pl-[25px] pr-[7px]">
           <div className="relative pr-4.5 mb-8 flex items-center">

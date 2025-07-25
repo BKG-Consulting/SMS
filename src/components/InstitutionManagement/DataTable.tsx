@@ -303,8 +303,8 @@ export function DataTable<T extends { id: string }>({
         )}
 
         {/* Table */}
-        <div className="rounded-md border">
-          <Table>
+        <div className="rounded-md border overflow-x-auto">
+          <Table className="min-w-full">
             <TableHeader>
               <TableRow className="bg-gray-50 hover:bg-gray-100 transition-colors">
                 {/* Checkbox for bulk selection */}

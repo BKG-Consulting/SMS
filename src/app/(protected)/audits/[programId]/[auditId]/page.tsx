@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { useAuditStore } from "@/store/auditStore";
 import AuditManagementClient from "./AuditManagementClient";
+import ModernAuditManagementClient from "./ModernAuditManagementClient";
 import { ErrorState } from "./_components/ErrorState";
 import { LoadingState } from "./_components/LoadingState";
 import { auditProgramService } from "@/api/auditProgramService";
@@ -94,7 +95,7 @@ export default function AuditManagementPage() {
   }
   
   return (
-    <AuditManagementClient
+    <ModernAuditManagementClient
       params={{ programId, auditId }}
       initialAudit={audit}
       initialProgram={program as any}
