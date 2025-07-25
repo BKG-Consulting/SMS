@@ -18,6 +18,7 @@ interface AddFindingModalProps {
   audit: any;
   departments: string[];
   onSuccess: () => void;
+  existingFindings?: any[]; // Add this to get existing findings count
 }
 
 export default function AddFindingModal({
@@ -25,21 +26,28 @@ export default function AddFindingModal({
   onOpenChange,
   audit,
   departments,
-  onSuccess
+  onSuccess,
+  existingFindings = []
 }: AddFindingModalProps) {
   const { accessToken } = useAuthStore();
   const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState({
-    title: "",
     description: "",
     criteria: "",
     department: ""
   });
 
+  // Auto-generate finding title based on count
+  const generateFindingTitle = (department: string) => {
+    const departmentFindings = existingFindings.filter(f => f.department === department);
+    const findingNumber = departmentFindings.length + 1;
+    return `${department} Finding ${findingNumber.toString().padStart(2, '0')}`;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (!formData.title.trim() || !formData.description.trim() || !formData.criteria.trim() || !formData.department) {
+    if (!formData.description.trim() || !formData.criteria.trim() || !formData.department) {
       toast.error("Please fill in all required fields");
       return;
     }
@@ -51,16 +59,18 @@ export default function AddFindingModal({
 
     setLoading(true);
     try {
+      const autoTitle = generateFindingTitle(formData.department);
+      
       await createFinding(audit.id, {
-        title: formData.title.trim(),
+        title: autoTitle,
         description: formData.description.trim(),
         criteria: formData.criteria.trim(),
         department: formData.department,
         attachments: []
       }, accessToken);
       
-      toast.success("Finding created successfully");
-      setFormData({ title: "", description: "", criteria: "", department: "" });
+      toast.success(`Finding created: ${autoTitle}`);
+      setFormData({ description: "", criteria: "", department: "" });
       onOpenChange(false);
       onSuccess();
     } catch (error: any) {
@@ -72,7 +82,7 @@ export default function AddFindingModal({
   };
 
   const handleCancel = () => {
-    setFormData({ title: "", description: "", criteria: "", department: "" });
+    setFormData({ description: "", criteria: "", department: "" });
     onOpenChange(false);
   };
 
@@ -111,18 +121,22 @@ export default function AddFindingModal({
               </Select>
             </div>
 
-            {/* Finding Title */}
+            {/* Auto-Generated Title Preview */}
             <div className="space-y-2">
-              <Label htmlFor="title" className="text-sm font-medium">
-                Finding Title *
+              <Label className="text-sm font-medium">
+                Finding Title (Auto-Generated)
               </Label>
-              <Input
-                id="title"
-                placeholder="Brief title for the finding"
-                value={formData.title}
-                onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                required
-              />
+              <div className="flex items-center h-10 px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md">
+                {formData.department ? (
+                  <span className="text-slate-700 dark:text-slate-300">
+                    {generateFindingTitle(formData.department)}
+                  </span>
+                ) : (
+                  <span className="text-slate-400 dark:text-slate-500">
+                    Select department first
+                  </span>
+                )}
+              </div>
             </div>
           </div>
 

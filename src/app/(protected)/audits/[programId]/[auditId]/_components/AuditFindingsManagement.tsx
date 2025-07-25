@@ -790,6 +790,7 @@ export default function AuditFindingsManagement({
         onSuccess={onRefresh}
         audit={audit}
         departments={departments}
+        existingFindings={findings}
       />
     </div>
   );
