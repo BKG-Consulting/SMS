@@ -176,13 +176,6 @@ export const NotificationCard: React.FC<NotificationCardProps> = ({
     notificationMetadata: notification.metadata
   });
 
-  // Helper function to extract audit ID from URL
-  const extractAuditId = (url: string): string | null => {
-    const regex = /\/audits\/[^/]+\/([^/]+)/;
-    const match = regex.exec(url);
-    return match ? match[1] : null;
-  };
-
   // Helper function to create HOD review URL
   const createHODReviewUrl = (auditId: string, department?: string): string => {
     const params = new URLSearchParams();
@@ -210,54 +203,29 @@ export const NotificationCard: React.FC<NotificationCardProps> = ({
       notificationType: notification.type
     });
 
-    // If backend provided a link, check if we need to override it for HODs
+    // If backend provided a link, use it directly
     if (notification.link) {
-      const isFindingsRelated = isFindingsNotification(notification.type, notification.link);
-      console.log('🔍 Link Override Check:', {
-        isHOD,
-        isFindingsRelated,
-        shouldOverride: isHOD && isFindingsRelated
-      });
-
-      // Check if this is a findings-related notification and user is HOD
-      if (isHOD && isFindingsRelated) {
-        const auditId = extractAuditId(notification.link);
-        console.log('🎯 HOD Link Override:', {
-          originalLink: notification.link,
-          extractedAuditId: auditId
-        });
-        
-        if (auditId) {
-          // Extract department from URL parameters
-          const urlParams = new URL(notification.link, window.location.origin).searchParams;
-          const department = urlParams.get('department');
-          const newLink = createHODReviewUrl(auditId, department || undefined);
-          console.log('✅ HOD Link Generated:', {
-            originalLink: notification.link,
-            newLink,
-            department
-          });
-          return newLink;
-        }
-      }
-      
-      console.log('📋 Using Original Link:', notification.link);
+      console.log('📋 Using Backend Link:', notification.link);
       return notification.link;
     }
 
-    // Handle findings review notifications for HODs (when no backend link)
-    if (isHOD && isFindingsNotification(notification.type)) {
-      const { auditId, department } = notification.metadata || {};
-      console.log('🔄 HOD Metadata Link Generation:', {
+    // Fallback for notifications without links - use metadata if available
+    if (notification.metadata?.auditId) {
+      const { auditId, department } = notification.metadata;
+      console.log('🔄 Metadata Fallback Link Generation:', {
         auditId,
         department,
         metadata: notification.metadata
       });
-      if (auditId) {
+      
+      // For HODs, create HOD review URL
+      if (isHOD && isFindingsNotification(notification.type)) {
         const metadataLink = createHODReviewUrl(auditId, department);
         console.log('✅ HOD Metadata Link Generated:', metadataLink);
         return metadataLink;
       }
+      
+      // For other users, you could add other link generation logic here
     }
 
     console.log('❌ No Link Generated - Returning null');
