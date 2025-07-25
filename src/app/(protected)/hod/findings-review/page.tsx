@@ -36,6 +36,8 @@ interface Finding {
   status: string;
   createdAt: string;
   updatedAt: string;
+  categorizationFinished?: boolean;
+  categorizationFinishedAt?: string;
   createdBy: {
     firstName: string;
     lastName: string;
@@ -79,13 +81,22 @@ export default function HODFindingsReviewPage() {
     try {
       const response = await getFindingsByAudit(auditId, accessToken);
       
-      // Filter findings for HOD review (pending status from their department)
-      const pendingFindings = response.findings.filter((finding: Finding) => 
-        finding.status === 'UNDER_REVIEW' && 
-        (!department || finding.department === department)
-      );
+      // Filter findings for HOD - include both pending review and categorized findings
+      const hodFindings = response.findings.filter((finding: Finding) => {
+        // Match department filter
+        const matchesDept = !department || finding.department === department;
+        
+        // Include findings that are either:
+        // 1. Under review (pending HOD action)
+        // 2. Already reviewed by HOD (ACCEPTED/REFUSED) - for viewing categorized results
+        const isRelevantStatus = finding.status === 'UNDER_REVIEW' || 
+                                finding.status === 'ACCEPTED' || 
+                                finding.status === 'REFUSED';
+        
+        return matchesDept && isRelevantStatus;
+      });
       
-      setFindings(pendingFindings);
+      setFindings(hodFindings);
     } catch (error) {
       console.error("Failed to load findings:", error);
       toast.error("Failed to load findings for review");
@@ -208,18 +219,62 @@ export default function HODFindingsReviewPage() {
                     HOD Findings Review
                   </CardTitle>
                   <p className="text-slate-600 dark:text-slate-400 mt-1">
-                    Review and approve/reject audit findings for your department
+                    {(() => {
+                      const pendingCount = findings.filter(f => f.status === 'UNDER_REVIEW').length;
+                      const categorizedCount = findings.filter(f => f.categorizationFinished).length;
+                      
+                      if (pendingCount > 0) {
+                        return "Review and approve/reject audit findings for your department";
+                      } else if (categorizedCount > 0) {
+                        return "View categorized findings that have been processed for your department";
+                      } else {
+                        return "No findings available for review or viewing";
+                      }
+                    })()}
                   </p>
                 </div>
               </div>
               
               <div className="text-right">
-                <div className="text-sm text-slate-600 dark:text-slate-400">
-                  Pending Reviews
-                </div>
-                <div className="text-2xl font-bold text-[#00A79D]">
-                  {findings.length}
-                </div>
+                {(() => {
+                  const pendingCount = findings.filter(f => f.status === 'UNDER_REVIEW').length;
+                  const categorizedCount = findings.filter(f => f.categorizationFinished).length;
+                  
+                  if (pendingCount > 0) {
+                    return (
+                      <>
+                        <div className="text-sm text-slate-600 dark:text-slate-400">
+                          Pending Reviews
+                        </div>
+                        <div className="text-2xl font-bold text-[#00A79D]">
+                          {pendingCount}
+                        </div>
+                      </>
+                    );
+                  } else if (categorizedCount > 0) {
+                    return (
+                      <>
+                        <div className="text-sm text-slate-600 dark:text-slate-400">
+                          Categorized Findings
+                        </div>
+                        <div className="text-2xl font-bold text-green-600">
+                          {categorizedCount}
+                        </div>
+                      </>
+                    );
+                  } else {
+                    return (
+                      <>
+                        <div className="text-sm text-slate-600 dark:text-slate-400">
+                          Total Findings
+                        </div>
+                        <div className="text-2xl font-bold text-slate-400">
+                          {findings.length}
+                        </div>
+                      </>
+                    );
+                  }
+                })()}
               </div>
             </div>
           </CardHeader>
@@ -257,7 +312,8 @@ export default function HODFindingsReviewPage() {
                 All Caught Up!
               </h3>
               <p className="text-slate-600 dark:text-slate-400 text-center">
-                No findings are pending your review at this time.
+                No findings are pending your review or available for viewing at this time.
+                {department && ` Check other departments or contact the audit team for more information.`}
               </p>
             </CardContent>
           </Card>
@@ -278,6 +334,29 @@ export default function HODFindingsReviewPage() {
                         <Badge variant="outline" className="border-[#00A79D] text-[#00A79D]">
                           {finding.department}
                         </Badge>
+                        {/* Status Badge */}
+                        {finding.status === 'UNDER_REVIEW' ? (
+                          <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400">
+                            <Clock className="h-3 w-3 mr-1" />
+                            Pending Review
+                          </Badge>
+                        ) : finding.status === 'ACCEPTED' ? (
+                          <Badge className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400">
+                            <CheckCircle className="h-3 w-3 mr-1" />
+                            Accepted
+                          </Badge>
+                        ) : finding.status === 'REFUSED' ? (
+                          <Badge className="bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400">
+                            <XCircle className="h-3 w-3 mr-1" />
+                            Rejected
+                          </Badge>
+                        ) : null}
+                        {finding.categorizationFinished && (
+                          <Badge className="bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400">
+                            <Shield className="h-3 w-3 mr-1" />
+                            Categorized
+                          </Badge>
+                        )}
                       </div>
                       
                       <CardTitle className="text-xl font-bold text-slate-900 dark:text-slate-100 mb-2">
@@ -351,52 +430,111 @@ export default function HODFindingsReviewPage() {
 
                   <Separator />
 
-                  {/* Action Buttons */}
-                  <div className="flex items-center justify-between pt-4">
-                    <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
-                      <Clock className="h-4 w-4" />
-                      <span>Review required</span>
-                    </div>
-                    
-                    <div className="flex items-center gap-3">
-                      <Button
-                        variant="outline"
-                        onClick={() => handleReview(finding.id, 'REFUSED')}
-                        disabled={submitting === finding.id}
-                        className="border-red-200 text-red-700 hover:bg-red-50 hover:border-red-300 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-900/20"
-                      >
-                        {submitting === finding.id ? (
-                          <div className="flex items-center gap-2">
-                            <div className="w-4 h-4 border-2 border-red-400 border-t-transparent rounded-full animate-spin" />
-                            Processing...
-                          </div>
-                        ) : (
-                          <>
-                            <XCircle className="h-4 w-4 mr-2" />
-                            Reject
-                          </>
-                        )}
-                      </Button>
+                  {/* Action Buttons or Status Display */}
+                  {finding.status === 'UNDER_REVIEW' ? (
+                    /* Pending Review - Show Action Buttons */
+                    <div className="flex items-center justify-between pt-4">
+                      <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
+                        <Clock className="h-4 w-4" />
+                        <span>Review required</span>
+                      </div>
                       
-                      <Button
-                        onClick={() => handleReview(finding.id, 'ACCEPTED')}
-                        disabled={submitting === finding.id}
-                        className="bg-[#00A79D] hover:bg-[#00A79D]/90 text-white"
-                      >
-                        {submitting === finding.id ? (
-                          <div className="flex items-center gap-2">
-                            <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                            Processing...
-                          </div>
-                        ) : (
-                          <>
-                            <CheckCircle className="h-4 w-4 mr-2" />
-                            Accept
-                          </>
-                        )}
-                      </Button>
+                      <div className="flex items-center gap-3">
+                        <Button
+                          variant="outline"
+                          onClick={() => handleReview(finding.id, 'REFUSED')}
+                          disabled={submitting === finding.id}
+                          className="border-red-200 text-red-700 hover:bg-red-50 hover:border-red-300 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-900/20"
+                        >
+                          {submitting === finding.id ? (
+                            <div className="flex items-center gap-2">
+                              <div className="w-4 h-4 border-2 border-red-400 border-t-transparent rounded-full animate-spin" />
+                              Processing...
+                            </div>
+                          ) : (
+                            <>
+                              <XCircle className="h-4 w-4 mr-2" />
+                              Reject
+                            </>
+                          )}
+                        </Button>
+                        
+                        <Button
+                          onClick={() => handleReview(finding.id, 'ACCEPTED')}
+                          disabled={submitting === finding.id}
+                          className="bg-[#00A79D] hover:bg-[#00A79D]/90 text-white"
+                        >
+                          {submitting === finding.id ? (
+                            <div className="flex items-center gap-2">
+                              <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                              Processing...
+                            </div>
+                          ) : (
+                            <>
+                              <CheckCircle className="h-4 w-4 mr-2" />
+                              Accept
+                            </>
+                          )}
+                        </Button>
+                      </div>
                     </div>
-                  </div>
+                  ) : (
+                    /* Already Reviewed - Show Status */
+                    <div className="pt-4 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
+                          {finding.status === 'ACCEPTED' ? (
+                            <>
+                              <CheckCircle className="h-4 w-4 text-green-600" />
+                              <span>Accepted by you</span>
+                            </>
+                          ) : (
+                            <>
+                              <XCircle className="h-4 w-4 text-red-600" />
+                              <span>Rejected by you</span>
+                            </>
+                          )}
+                        </div>
+                        
+                        {finding.hodReviewedAt && (
+                          <div className="text-sm text-slate-500 dark:text-slate-400">
+                            {format(new Date(finding.hodReviewedAt), 'MMM dd, yyyy HH:mm')}
+                          </div>
+                        )}
+                      </div>
+                      
+                      {finding.categorizationFinished && (
+                        <div className="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg p-3">
+                          <div className="flex items-center gap-2 text-sm">
+                            <CheckCircle className="h-4 w-4 text-green-600" />
+                            <span className="font-medium text-green-800 dark:text-green-200">
+                              Categorization Complete
+                            </span>
+                          </div>
+                          <p className="text-xs text-green-700 dark:text-green-300 mt-1">
+                            This finding has been categorized by the audit team and is ready for final processing.
+                            {finding.categorizationFinishedAt && (
+                              <span className="block mt-1">
+                                Completed: {format(new Date(finding.categorizationFinishedAt), 'MMM dd, yyyy HH:mm')}
+                              </span>
+                            )}
+                          </p>
+                        </div>
+                      )}
+                      
+                      {finding.hodFeedback && (
+                        <div className="bg-slate-50 dark:bg-slate-800 rounded-lg p-3">
+                          <div className="flex items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                            <MessageSquare className="h-4 w-4" />
+                            Your Feedback
+                          </div>
+                          <p className="text-sm text-slate-600 dark:text-slate-400">
+                            {finding.hodFeedback}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             ))}

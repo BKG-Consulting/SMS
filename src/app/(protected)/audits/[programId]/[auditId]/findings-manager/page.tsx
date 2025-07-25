@@ -5,6 +5,7 @@ import { useRouter, useParams } from "next/navigation";
 import { useAuditStore } from "@/store/auditStore";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import FindingsPageComponent from "@/components/FindingsPageComponent";
+import HODRedirectWrapper from "@/components/HODRedirectWrapper";
 
 export default function AuditFindingsManagerPage() {
   const router = useRouter();
@@ -48,16 +49,18 @@ export default function AuditFindingsManagerPage() {
   const departments = currentAudit.scope || [];
 
   return (
-    <div className="container mx-auto py-8">
-      <Card>
-        <CardHeader>
-          <CardTitle>Findings Manager for Audit #{currentAudit.auditNo}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p>Welcome! This is the new findings management page for audit <b>{currentAudit.auditNo}</b>.</p>
-        </CardContent>
-      </Card>
-      <FindingsPageComponent departments={departments} />
-    </div>
+    <HODRedirectWrapper>
+      <div className="container mx-auto py-8">
+        <Card>
+          <CardHeader>
+            <CardTitle>Findings Manager for Audit #{currentAudit.auditNo}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p>Welcome! This is the new findings management page for audit <b>{currentAudit.auditNo}</b>.</p>
+          </CardContent>
+        </Card>
+        <FindingsPageComponent departments={departments} />
+      </div>
+    </HODRedirectWrapper>
   );
 }

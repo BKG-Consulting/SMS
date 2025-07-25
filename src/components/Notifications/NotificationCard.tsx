@@ -3,6 +3,7 @@ import { Notification, notificationService } from '@/api/notificationService';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import { CheckCircle, Clock, Trash2, ExternalLink } from 'lucide-react';
+import { useAuthStore } from '@/store/authStore';
 
 interface NotificationCardProps {
   notification: Notification;
@@ -12,16 +13,31 @@ interface NotificationCardProps {
   compact?: boolean;
 }
 
-export const NotificationCard: React.FC<NotificationCardProps> = ({
+interface CardContentProps {
+  notification: Notification;
+  typeInfo: any;
+  timeAgo: string;
+  showActions: boolean;
+  compact: boolean;
+  onMarkRead?: (id: string) => void;
+  onDelete?: (id: string) => void;
+  dynamicLink: string | null;
+  isHOD: boolean;
+  isFindingsNotification: (type: string, link?: string) => boolean;
+}
+
+const CardContent: React.FC<CardContentProps> = ({
   notification,
+  typeInfo,
+  timeAgo,
+  showActions,
+  compact,
   onMarkRead,
   onDelete,
-  showActions = true,
-  compact = false,
+  dynamicLink,
+  isHOD,
+  isFindingsNotification
 }) => {
-  const typeInfo = notificationService.getNotificationTypeInfo(notification.type);
-  const timeAgo = notificationService.formatNotificationTime(notification.createdAt);
-
   const handleMarkRead = () => {
     if (onMarkRead && !notification.isRead) {
       onMarkRead(notification.id);
@@ -34,33 +50,7 @@ export const NotificationCard: React.FC<NotificationCardProps> = ({
     }
   };
 
-  // Generate dynamic link based on notification type and metadata
-  const getNotificationLink = () => {
-    if (notification.link) {
-      return notification.link;
-    }
-
-    // Handle findings review notifications for HODs
-    if (notification.type === 'FINDINGS_HOD_REVIEW' || 
-        notification.type === 'HOD_FINDINGS_REVIEW_REQUIRED' ||
-        notification.type === 'FINDINGS_COMMITTED_FOR_REVIEW') {
-      const { auditId, department } = notification.metadata || {};
-      if (auditId) {
-        const params = new URLSearchParams();
-        params.set('auditId', auditId);
-        if (department) {
-          params.set('department', department);
-        }
-        return `/hod/findings-review?${params.toString()}`;
-      }
-    }
-
-    return null;
-  };
-
-  const dynamicLink = getNotificationLink();
-
-  const CardContent = () => (
+  return (
     <div className={cn(
       'flex items-start gap-3 p-4 rounded-lg border transition-all duration-200',
       'hover:shadow-md hover:border-gray-300 dark:hover:border-gray-600',
@@ -148,12 +138,151 @@ export const NotificationCard: React.FC<NotificationCardProps> = ({
         {dynamicLink && (
           <div className="flex items-center gap-1 mt-2 text-xs text-blue-600 dark:text-blue-400">
             <ExternalLink className="w-3 h-3" />
-            <span>Click to review findings</span>
+            <span>
+              {isHOD && isFindingsNotification(notification.type, notification.link)
+                ? 'Click to review findings' 
+                : 'Click to view details'
+              }
+            </span>
           </div>
         )}
       </div>
     </div>
   );
+};
+
+export const NotificationCard: React.FC<NotificationCardProps> = ({
+  notification,
+  onMarkRead,
+  onDelete,
+  showActions = true,
+  compact = false,
+}) => {
+  const typeInfo = notificationService.getNotificationTypeInfo(notification.type);
+  const timeAgo = notificationService.formatNotificationTime(notification.createdAt);
+  const { user } = useAuthStore();
+
+  // Check if user is HOD using the defaultRole (much more reliable)
+  const isHOD = user?.defaultRole?.name === 'HOD';
+  
+  console.log('🔍 NotificationCard Debug - Role Detection:', {
+    userId: user?.id,
+    userEmail: user?.email,
+    defaultRole: user?.defaultRole,
+    isHOD,
+    notificationType: notification.type,
+    notificationLink: notification.link,
+    notificationTitle: notification.title,
+    notificationMetadata: notification.metadata
+  });
+
+  // Helper function to extract audit ID from URL
+  const extractAuditId = (url: string): string | null => {
+    const regex = /\/audits\/[^/]+\/([^/]+)/;
+    const match = regex.exec(url);
+    return match ? match[1] : null;
+  };
+
+  // Helper function to create HOD review URL
+  const createHODReviewUrl = (auditId: string, department?: string): string => {
+    const params = new URLSearchParams();
+    params.set('auditId', auditId);
+    if (department) {
+      params.set('department', department);
+    }
+    return `/hod/findings-review?${params.toString()}`;
+  };
+
+  // Check if notification is findings-related
+  const isFindingsNotification = (type: string, link?: string): boolean => {
+    return type === 'FINDINGS_HOD_REVIEW' || 
+           type === 'HOD_FINDINGS_REVIEW_REQUIRED' ||
+           type === 'FINDINGS_COMMITTED_FOR_REVIEW' ||
+           (link?.includes('/findings-manager') ?? false);
+  };
+
+  // Generate dynamic link based on notification type and user role
+  const getNotificationLink = (): string | null => {
+    console.log('🔗 NotificationCard Debug - Link Generation:', {
+      hasBackendLink: !!notification.link,
+      backendLink: notification.link,
+      isHOD,
+      notificationType: notification.type
+    });
+
+    // If backend provided a link, check if we need to override it for HODs
+    if (notification.link) {
+      const isFindingsRelated = isFindingsNotification(notification.type, notification.link);
+      console.log('🔍 Link Override Check:', {
+        isHOD,
+        isFindingsRelated,
+        shouldOverride: isHOD && isFindingsRelated
+      });
+
+      // Check if this is a findings-related notification and user is HOD
+      if (isHOD && isFindingsRelated) {
+        const auditId = extractAuditId(notification.link);
+        console.log('🎯 HOD Link Override:', {
+          originalLink: notification.link,
+          extractedAuditId: auditId
+        });
+        
+        if (auditId) {
+          // Extract department from URL parameters
+          const urlParams = new URL(notification.link, window.location.origin).searchParams;
+          const department = urlParams.get('department');
+          const newLink = createHODReviewUrl(auditId, department || undefined);
+          console.log('✅ HOD Link Generated:', {
+            originalLink: notification.link,
+            newLink,
+            department
+          });
+          return newLink;
+        }
+      }
+      
+      console.log('📋 Using Original Link:', notification.link);
+      return notification.link;
+    }
+
+    // Handle findings review notifications for HODs (when no backend link)
+    if (isHOD && isFindingsNotification(notification.type)) {
+      const { auditId, department } = notification.metadata || {};
+      console.log('🔄 HOD Metadata Link Generation:', {
+        auditId,
+        department,
+        metadata: notification.metadata
+      });
+      if (auditId) {
+        const metadataLink = createHODReviewUrl(auditId, department);
+        console.log('✅ HOD Metadata Link Generated:', metadataLink);
+        return metadataLink;
+      }
+    }
+
+    console.log('❌ No Link Generated - Returning null');
+    return null;
+  };
+
+  const dynamicLink = getNotificationLink();
+  
+  console.log('🔚 Final Link Result:', {
+    dynamicLink,
+    willWrapInLink: !!dynamicLink
+  });
+
+  const cardContentProps: CardContentProps = {
+    notification,
+    typeInfo,
+    timeAgo,
+    showActions,
+    compact,
+    onMarkRead,
+    onDelete,
+    dynamicLink,
+    isHOD,
+    isFindingsNotification
+  };
 
   // If notification has a link, wrap in Link component
   if (dynamicLink) {
@@ -161,12 +290,22 @@ export const NotificationCard: React.FC<NotificationCardProps> = ({
       <Link 
         href={dynamicLink}
         className="block outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 rounded-lg"
-        onClick={handleMarkRead}
+        onClick={() => {
+          console.log('🖱️ Notification Clicked:', {
+            notificationId: notification.id,
+            navigatingTo: dynamicLink,
+            userRole: user?.defaultRole?.name,
+            notificationType: notification.type
+          });
+          if (onMarkRead && !notification.isRead) {
+            onMarkRead(notification.id);
+          }
+        }}
       >
-        <CardContent />
+        <CardContent {...cardContentProps} />
       </Link>
     );
   }
 
-  return <CardContent />;
+  return <CardContent {...cardContentProps} />;
 }; 
