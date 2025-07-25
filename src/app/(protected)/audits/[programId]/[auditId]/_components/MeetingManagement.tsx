@@ -116,9 +116,10 @@ export default function MeetingManagement({
     }
     
     try {
-      console.log('Calling getUsersForTenant with tenantId:', user.tenantId);
+      console.log('🔄 Calling getUsersForTenant with tenantId:', user.tenantId);
       // Fetch all users in the tenant
       const users = await getUsersForTenant(user.tenantId, token);
+      console.log('✅ API call successful! Retrieved users:', users.length, users);
       
       // Filter users who should attend opening/closing meetings:
       // 1. AUDITOR roles
@@ -180,10 +181,11 @@ export default function MeetingManagement({
       });
       
       setAttendees(allAttendees);
-      console.log('Loaded attendees for opening/closing meeting:', allAttendees);
+      console.log('✅ Final attendees loaded for opening/closing meeting:', allAttendees.length, allAttendees);
       
     } catch (error) {
-      console.error('Failed to load attendees:', error);
+      console.error('❌ Failed to load attendees:', error);
+      console.log('🔄 Using fallback to team members only');
       toast.error('Failed to load attendees');
       
       // Fallback to team members only
@@ -197,6 +199,7 @@ export default function MeetingManagement({
       })) || [];
       
       setAttendees(fallbackAttendees);
+      console.log('📋 Fallback attendees (team members only):', fallbackAttendees.length, fallbackAttendees);
     }
   };
 
