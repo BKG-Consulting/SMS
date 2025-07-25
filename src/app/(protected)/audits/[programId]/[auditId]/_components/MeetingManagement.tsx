@@ -72,8 +72,28 @@ export default function MeetingManagement({
 }: MeetingManagementProps) {
   const { user, token } = useAuth();
   
-  // Check if current user is the team leader
+  // Check if current user is the team leader with debugging
+  console.log('Meeting Management - user?.id:', user?.id);
+  console.log('Meeting Management - audit?.teamLeader:', audit?.teamLeader);
+  console.log('Meeting Management - audit?.teamLeader?.id:', audit?.teamLeader?.id);
+  
   const isTeamLeader = user?.id === audit?.teamLeader?.id;
+  console.log('Meeting Management - isTeamLeader:', isTeamLeader);
+  
+  // Also check if user is in the audit team or has AUDITOR role as fallback
+  const isAuditorInTeam = audit?.teamMembers?.some((member: any) => 
+    (member.userId === user?.id || member.user?.id === user?.id) && 
+    (member.role === 'AUDITOR' || member.role === 'TEAM_LEADER')
+  );
+  
+  const hasAuditorRole = user?.userRoles?.some((role: any) => role.name === 'AUDITOR');
+  
+  // Allow access if team leader, auditor in team, or has auditor role
+  const canManageMeeting = isTeamLeader || isAuditorInTeam || hasAuditorRole;
+  
+  console.log('Meeting Management - isAuditorInTeam:', isAuditorInTeam);
+  console.log('Meeting Management - hasAuditorRole:', hasAuditorRole);
+  console.log('Meeting Management - canManageMeeting:', canManageMeeting);
   
   const [meetingType, setMeetingType] = useState<'opening' | 'closing'>('opening');
   const [attendees, setAttendees] = useState<AttendeeData[]>([]);
@@ -181,7 +201,7 @@ export default function MeetingManagement({
   };
 
   const toggleAttendance = (attendeeId: string) => {
-    if (!isTeamLeader) return;
+    if (!canManageMeeting) return;
     
     setAttendees(prev => prev.map(attendee => 
       attendee.id === attendeeId 
@@ -191,7 +211,7 @@ export default function MeetingManagement({
   };
 
   const toggleAgenda = (agendaIndex: number) => {
-    if (!isTeamLeader) return;
+    if (!canManageMeeting) return;
     
     setDiscussedAgendas(prev => {
       const newSet = new Set(prev);
@@ -210,7 +230,7 @@ export default function MeetingManagement({
   };
 
   const handleSaveMeeting = async () => {
-    if (!isTeamLeader) return;
+    if (!canManageMeeting) return;
     
     setLoading(true);
     try {
@@ -239,7 +259,7 @@ export default function MeetingManagement({
     return type.replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase());
   };
 
-  if (!isTeamLeader) {
+  if (!canManageMeeting) {
     return (
       <Card className="border-slate-200/60 dark:border-slate-800/60">
         <CardContent className="flex flex-col items-center justify-center py-12">
@@ -248,7 +268,7 @@ export default function MeetingManagement({
             Meeting Management
           </h3>
           <p className="text-sm text-slate-600 dark:text-slate-400 text-center">
-            Only team leaders can manage opening and closing meetings.
+            Only team leaders and auditors can manage opening and closing meetings.
           </p>
         </CardContent>
       </Card>
