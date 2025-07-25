@@ -78,6 +78,7 @@ export default function AuditFindingsManagement({
   // Categorization state
   const [categorizationMode, setCategorizationMode] = useState(false);
   const [categorizationLoading, setCategorizationLoading] = useState(false);
+  const [showDebug, setShowDebug] = useState(false);
 
   // Get unique departments from audit scope
   const departments = useMemo(() => {
@@ -490,8 +491,77 @@ export default function AuditFindingsManagement({
             </div>
           )}
 
+          {/* Debug Section */}
+          {isTeamLeader && (
+            <div className="pt-4 border-t border-slate-200/60 dark:border-slate-800/60">
+              <Button
+                onClick={() => setShowDebug(!showDebug)}
+                variant="outline"
+                size="sm"
+                className="text-purple-600 border-purple-200 hover:bg-purple-50"
+              >
+                {showDebug ? "Hide Debug" : "Show Debug Info"}
+              </Button>
+              
+              {showDebug && (
+                <div className="mt-3 p-4 bg-purple-50/50 dark:bg-purple-950/20 rounded-lg border border-purple-200 dark:border-purple-800">
+                  <h4 className="font-medium text-purple-700 dark:text-purple-300 mb-2">Debug Information</h4>
+                  <div className="space-y-2 text-xs text-purple-600 dark:text-purple-400">
+                    <div>
+                      <strong>Is Team Leader:</strong> {isTeamLeader ? "✅ Yes" : "❌ No"}
+                    </div>
+                    <div>
+                      <strong>Total Findings:</strong> {findings.length}
+                    </div>
+                    <div>
+                      <strong>Findings by Status:</strong>
+                      <ul className="ml-4 mt-1">
+                        <li>PENDING: {findings.filter(f => f.status === "PENDING").length}</li>
+                        <li>UNDER_REVIEW: {findings.filter(f => f.status === "UNDER_REVIEW").length}</li>
+                        <li>ACCEPTED: {findings.filter(f => f.status === "ACCEPTED").length}</li>
+                        <li>REFUSED: {findings.filter(f => f.status === "REFUSED").length}</li>
+                      </ul>
+                    </div>
+                    <div>
+                      <strong>HOD Reviewed Findings:</strong>
+                      <ul className="ml-4 mt-1">
+                        <li>With hodReviewed=true: {findings.filter(f => f.hodReviewed === true).length}</li>
+                        <li>With hodReviewed=false: {findings.filter(f => f.hodReviewed === false).length}</li>
+                        <li>With hodReviewed=undefined: {findings.filter(f => f.hodReviewed === undefined).length}</li>
+                      </ul>
+                    </div>
+                    <div>
+                      <strong>Ready for Categorization:</strong> {findings.filter(f => (f.status === "ACCEPTED" || f.status === "REFUSED") && (f.hodReviewed === true || f.hodReviewed === undefined)).length}
+                    </div>
+                    <div>
+                      <strong>Categorization Condition Met:</strong> {
+                        isTeamLeader && findings.filter(f => (f.status === "ACCEPTED" || f.status === "REFUSED") && (f.hodReviewed === true || f.hodReviewed === undefined)).length > 0 
+                          ? "✅ Yes - Should show categorization" 
+                          : "❌ No - Categorization hidden"
+                      }
+                    </div>
+                    <div className="mt-2">
+                      <strong>Sample Finding Details:</strong>
+                      {findings.length > 0 && (
+                        <pre className="text-xs bg-white dark:bg-gray-900 p-2 rounded mt-1 overflow-auto">
+                          {JSON.stringify({
+                            id: findings[0].id,
+                            status: findings[0].status,
+                            hodReviewed: findings[0].hodReviewed,
+                            category: findings[0].category,
+                            department: findings[0].department
+                          }, null, 2)}
+                        </pre>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Categorization Section */}
-          {isTeamLeader && findings.filter(f => (f.status === "ACCEPTED" || f.status === "REFUSED") && f.hodReviewed).length > 0 && (
+          {isTeamLeader && findings.filter(f => (f.status === "ACCEPTED" || f.status === "REFUSED")).length > 0 && (
             <div className="pt-4 border-t border-slate-200/60 dark:border-slate-800/60">
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-2">
@@ -529,8 +599,7 @@ export default function AuditFindingsManagement({
                     {departments.map((dept: string) => {
                       const deptReadyCount = findings.filter(f => 
                         f.department === dept && 
-                        (f.status === "ACCEPTED" || f.status === "REFUSED") && 
-                        f.hodReviewed
+                        (f.status === "ACCEPTED" || f.status === "REFUSED")
                       ).length;
                       if (deptReadyCount === 0) return null;
                       
@@ -655,7 +724,7 @@ export default function AuditFindingsManagement({
                           
                           <div className="flex items-center gap-2 ml-4">
                             {/* Categorization dropdown when in categorization mode */}
-                            {categorizationMode && isTeamLeader && (finding.status === "ACCEPTED" || finding.status === "REFUSED") && finding.hodReviewed && (
+                            {categorizationMode && isTeamLeader && (finding.status === "ACCEPTED" || finding.status === "REFUSED") && (
                               <Select 
                                 value={finding.category || ""} 
                                 onValueChange={(value) => handleUpdateFindingCategory(finding.id, value)}
