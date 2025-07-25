@@ -175,8 +175,10 @@ export default function EnhancedTeamManagement({
             <TabsContent value="meetings" className="mt-0">
               <MeetingManagement 
                 audit={audit}
+                program={program}
+                tenant={currentUser?.tenant}
+                currentUser={currentUser}
                 isTeamLeader={isTeamLeader}
-                onUpdate={onUpdate}
               />
             </TabsContent>
 
