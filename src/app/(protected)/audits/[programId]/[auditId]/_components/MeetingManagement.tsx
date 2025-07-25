@@ -21,6 +21,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { format } from "date-fns";
+import { getUsersForTenant } from "@/api/tenantService";
+import { useAuth } from "@/context/auth-context";
 
 // Define the predefined agenda items for opening meeting
 const OPENING_MEETING_AGENDA = [
@@ -53,9 +55,6 @@ const CLOSING_MEETING_AGENDA = [
 interface MeetingManagementProps {
   audit: any;
   program: any;
-  tenant: any;
-  currentUser: any;
-  isTeamLeader: boolean;
 }
 
 interface AttendeeData {
@@ -69,11 +68,13 @@ interface AttendeeData {
 
 export default function MeetingManagement({ 
   audit, 
-  program, 
-  tenant, 
-  currentUser,
-  isTeamLeader 
+  program
 }: MeetingManagementProps) {
+  const { user, token } = useAuth();
+  
+  // Check if current user is the team leader
+  const isTeamLeader = user?.id === audit?.teamLeader?.id;
+  
   const [meetingType, setMeetingType] = useState<'opening' | 'closing'>('opening');
   const [attendees, setAttendees] = useState<AttendeeData[]>([]);
   const [discussedAgendas, setDiscussedAgendas] = useState<Set<number>>(new Set());
@@ -89,21 +90,94 @@ export default function MeetingManagement({
   }, []);
 
   const loadAttendees = async () => {
-    // TODO: Fetch all eligible attendees (AUDITOR, HOD AUDITOR, PRINCIPAL, MR, HOD AUDITORS)
-    // For now, we'll use mock data structure
-    const mockAttendees: AttendeeData[] = [
-      // This should be replaced with actual API call
-      ...audit.teamMembers?.map((member: any) => ({
+    if (!token || !user?.tenantId) {
+      console.log('Missing token or user.tenantId - returning early');
+      return;
+    }
+    
+    try {
+      console.log('Calling getUsersForTenant with tenantId:', user.tenantId);
+      // Fetch all users in the tenant
+      const users = await getUsersForTenant(user.tenantId, token);
+      
+      // Filter users who should attend opening/closing meetings:
+      // 1. AUDITOR roles
+      // 2. HOD roles  
+      // 3. MR roles
+      const eligibleAttendees: AttendeeData[] = [];
+      
+      users.forEach((user: any) => {
+        let shouldInclude = false;
+        let userRole = 'STAFF';
+        
+        // Check userRoles for AUDITOR, MR
+        if (user.userRoles?.some((ur: any) => 
+          ['AUDITOR', 'MR', 'PRINCIPAL'].includes(ur.name)
+        )) {
+          shouldInclude = true;
+          const role = user.userRoles.find((ur: any) => 
+            ['AUDITOR', 'MR', 'PRINCIPAL'].includes(ur.name)
+          );
+          userRole = role?.name || 'AUDITOR';
+        }
+        
+        // Check userDepartmentRoles for HOD
+        if (user.userDepartmentRoles?.some((udr: any) => 
+          udr.role?.name === 'HOD'
+        )) {
+          shouldInclude = true;
+          userRole = 'HOD';
+        }
+        
+        if (shouldInclude) {
+          eligibleAttendees.push({
+            id: user.id,
+            firstName: user.firstName,
+            lastName: user.lastName,
+            email: user.email,
+            role: userRole,
+            isPresent: false
+          });
+        }
+      });
+      
+      // Also include audit team members as they should be present
+      const teamMemberAttendees: AttendeeData[] = audit.teamMembers?.map((member: any) => ({
         id: member.userId || member.user?.id,
         firstName: member.user?.firstName || member.firstName,
         lastName: member.user?.lastName || member.lastName,
         email: member.user?.email || member.email,
         role: member.role || 'AUDITOR',
         isPresent: false
-      })) || []
-    ];
-    
-    setAttendees(mockAttendees);
+      })) || [];
+      
+      // Combine and deduplicate attendees
+      const allAttendees = [...eligibleAttendees];
+      teamMemberAttendees.forEach(teamMember => {
+        if (!allAttendees.some(a => a.id === teamMember.id)) {
+          allAttendees.push(teamMember);
+        }
+      });
+      
+      setAttendees(allAttendees);
+      console.log('Loaded attendees for opening/closing meeting:', allAttendees);
+      
+    } catch (error) {
+      console.error('Failed to load attendees:', error);
+      toast.error('Failed to load attendees');
+      
+      // Fallback to team members only
+      const fallbackAttendees: AttendeeData[] = audit.teamMembers?.map((member: any) => ({
+        id: member.userId || member.user?.id,
+        firstName: member.user?.firstName || member.firstName,
+        lastName: member.user?.lastName || member.lastName,
+        email: member.user?.email || member.email,
+        role: member.role || 'AUDITOR',
+        isPresent: false
+      })) || [];
+      
+      setAttendees(fallbackAttendees);
+    }
   };
 
   const toggleAttendance = (attendeeId: string) => {
@@ -201,7 +275,7 @@ export default function MeetingManagement({
             <div className="flex items-center gap-2">
               <Building className="h-4 w-4 text-white/70" />
               <span className="text-white/90">Tenant:</span>
-              <span className="font-medium">{tenant?.name || 'N/A'}</span>
+              <span className="font-medium">{user?.tenantName || 'N/A'}</span>
             </div>
             <div className="flex items-center gap-2">
               <FileText className="h-4 w-4 text-white/70" />
@@ -263,6 +337,41 @@ export default function MeetingManagement({
               </Button>
             )}
           </div>
+          
+          {/* Attendee Summary */}
+          {attendees.length > 0 && (
+            <div className="mt-4 p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg">
+              <p className="text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                Expected Attendees Summary:
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {['MR', 'PRINCIPAL', 'HOD', 'AUDITOR'].map(role => {
+                  const count = attendees.filter(a => a.role === role).length;
+                  if (count === 0) return null;
+                  return (
+                    <Badge 
+                      key={role}
+                      variant="outline"
+                      className={
+                        role === 'MR' || role === 'PRINCIPAL' 
+                          ? "border-purple-200 text-purple-700 bg-purple-50" 
+                          : role === 'HOD'
+                          ? "border-blue-200 text-blue-700 bg-blue-50"
+                          : role === 'AUDITOR'
+                          ? "border-[#00A79D] text-[#00A79D] bg-[#00A79D]/10"
+                          : "border-slate-200 text-slate-700 bg-slate-50"
+                      }
+                    >
+                      {count} {role}{count > 1 ? 'S' : ''}
+                    </Badge>
+                  );
+                })}
+                <Badge variant="outline" className="border-slate-300 text-slate-600">
+                  Total: {attendees.length}
+                </Badge>
+              </div>
+            </div>
+          )}
         </div>
       </Card>
 
@@ -304,12 +413,29 @@ export default function MeetingManagement({
                         <Square className="h-4 w-4 text-white" />
                       )}
                     </div>
-                    <div>
-                      <p className="font-medium text-slate-900 dark:text-slate-100">
-                        {attendee.firstName} {attendee.lastName}
-                      </p>
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2">
+                        <p className="font-medium text-slate-900 dark:text-slate-100">
+                          {attendee.firstName} {attendee.lastName}
+                        </p>
+                        {/* Role Badge */}
+                        <Badge 
+                          variant="outline"
+                          className={
+                            attendee.role === 'MR' || attendee.role === 'PRINCIPAL' 
+                              ? "border-purple-200 text-purple-700 bg-purple-50" 
+                              : attendee.role === 'HOD'
+                              ? "border-blue-200 text-blue-700 bg-blue-50"
+                              : attendee.role === 'AUDITOR'
+                              ? "border-[#00A79D] text-[#00A79D] bg-[#00A79D]/10"
+                              : "border-slate-200 text-slate-700 bg-slate-50"
+                          }
+                        >
+                          {attendee.role}
+                        </Badge>
+                      </div>
                       <p className="text-xs text-slate-600 dark:text-slate-400">
-                        {attendee.role} • {attendee.email}
+                        {attendee.email}
                       </p>
                     </div>
                   </div>

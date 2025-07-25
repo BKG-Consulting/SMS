@@ -248,3 +248,17 @@ export async function fetchInstitutionAnalytics(tenantId: string, token?: string
   // If backend returns { success: true, data: analytics }, return result.data
   return result.data || result.analytics || result;
 }
+
+export async function getUsersForTenant(tenantId: string, token: string) {
+  const res = await fetch(`${API_BASE_URL}/tenants/${tenantId}/users`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+  if (!res.ok) {
+    const error = await res.json();
+    throw new Error(error.error || 'Failed to fetch users');
+  }
+  const result = await res.json();
+  return result.users || result;
+}

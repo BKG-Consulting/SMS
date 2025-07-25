@@ -2,14 +2,14 @@ import { useEffect, useState } from "react";
 import { useParams, useSearchParams, useRouter } from "next/navigation";
 import { auditProgramService } from "@/api/auditProgramService";
 import { getAuditPlansByAudit, fetchGeneralAuditNotificationDate, approveAuditPlan, rejectAuditPlan } from "@/api/auditService";
-import { useAuthStore } from "@/store/authStore";
+import { useAuth } from "@/context/auth-context";
 import { toast } from "sonner";
 
 export default function useAuditTimetableData() {
   const params = useParams();
   const searchParams = useSearchParams();
   const router = useRouter();
-  const { accessToken, user } = useAuthStore();
+  const { token: accessToken, user } = useAuth();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [audit, setAudit] = useState<any>(null);
@@ -59,8 +59,33 @@ export default function useAuditTimetableData() {
         // 3. Fetch program and tenant
         if (auditRes.audit?.auditProgramId) {
           const programRes = await auditProgramService.getAuditProgramById(auditRes.audit.auditProgramId);
+          console.log('Program response:', programRes);
           setProgram(programRes.auditProgram);
-          setTenant(programRes.auditProgram.tenant);
+          
+          // Debug tenant fetching
+          console.log('programRes.auditProgram.tenant:', programRes.auditProgram.tenant);
+          console.log('user from auth context:', user);
+          
+          // Set tenant with fallback to user's tenant if program tenant is missing
+          const programTenant = programRes.auditProgram.tenant;
+          
+          // Create fallback tenant object from user's tenant info if program tenant is missing
+          const userTenantFallback = user?.tenantName ? {
+            id: user.tenantId,
+            name: user.tenantName
+          } : null;
+          
+          const fallbackTenant = programTenant || userTenantFallback;
+          console.log('Setting tenant to:', fallbackTenant);
+          setTenant(fallbackTenant);
+        } else {
+          // If no audit program ID, create tenant object from user's tenant info
+          const userTenant = user?.tenantName ? {
+            id: user.tenantId,
+            name: user.tenantName
+          } : null;
+          console.log('No auditProgramId, using user tenant:', userTenant);
+          setTenant(userTenant);
         }
         // 4. Fetch notification date
         const notifRes = await fetchGeneralAuditNotificationDate(auditId, accessToken || "");

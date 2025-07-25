@@ -59,6 +59,17 @@ class UserService {
         }
     }
 
+    // Get all users that should attend planning meetings (AUDITOR, HOD, MR)
+    async getMeetingAttendees(tenantId: string): Promise<User[]> {
+        try {
+            const response = await api.get(`${this.baseUrl}/meeting-attendees?tenantId=${tenantId}`);
+            return response.data.users || response.data;
+        } catch (error) {
+            console.error('Error fetching meeting attendees:', error);
+            throw error;
+        }
+    }
+
     async updateProfile(userId: string, updateData: UpdateProfileData): Promise<User> {
         try {
             const response = await api.put('/profile', updateData);

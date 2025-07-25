@@ -5,15 +5,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Users, Plus, Trash2, Save, X, Info, Check, Clock, Loader2, Calendar, Activity } from "lucide-react";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Plus, Trash2, Save, X, Info, Clock, Loader2, Calendar, Activity } from "lucide-react";
+import { Select, SelectContent, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
 import NotesSection from "./NotesSection";
 import RequirementsSection from "./RequirementsSection";
 import { useAuthStore } from "@/store/authStore";
 import { submitAuditPlanForApproval, createAuditPlan, updateAuditPlan, approveAuditPlan, rejectAuditPlan } from "@/api/auditService";
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 
 interface TeamMember {
   user: { id: string; firstName: string; lastName: string; email: string };
@@ -44,6 +44,24 @@ function getStaticLabel(value: string) {
 
 function isStaticParticipant(value: string) {
   return STATIC_PARTICIPANT_OPTIONS.some((opt) => opt.value === value);
+}
+
+// Helper function to get participant display name
+function getParticipantDisplayName(participantId: string, team: TeamMember[]) {
+  // Check if it's a static participant first
+  const staticOption = STATIC_PARTICIPANT_OPTIONS.find((opt) => opt.value === participantId);
+  if (staticOption) {
+    return staticOption.label;
+  }
+  
+  // Otherwise, find the team member
+  const teamMember = team.find((tm) => tm.user.id === participantId);
+  if (teamMember) {
+    return `${teamMember.user.firstName} ${teamMember.user.lastName}`;
+  }
+  
+  // Fallback to the original value if not found
+  return participantId;
 }
 
 interface TimetableEditorProps {
@@ -84,7 +102,13 @@ function TimetableEditor({ team, auditPlan, planId: initialPlanId, auditDates, n
   }, [auditPlan, isReview]);
 
   // --- In review mode, always use auditPlan data directly ---
-  const displaySlots = isReview ? (Array.isArray(auditPlan?.timetable) ? auditPlan.timetable : []) : slots;
+  // Determine slots to display
+  let displaySlots;
+  if (isReview) {
+    displaySlots = Array.isArray(auditPlan?.timetable) ? auditPlan.timetable : [];
+  } else {
+    displaySlots = slots;
+  }
   const displayNotes = isReview ? (auditPlan?.notes || "") : notes;
   const displayRequirements = isReview ? (auditPlan?.requirements || "") : requirements;
 
@@ -258,9 +282,9 @@ function TimetableEditor({ team, auditPlan, planId: initialPlanId, auditDates, n
                 <div className="text-lg font-medium text-gray-800 mb-3">{slot.activity}</div>
                 <div className="flex flex-wrap gap-2">
                   <span className="text-sm text-gray-500 font-medium">Participants:</span>
-                  {slot.participants.map((participant, idx) => (
-                    <Badge key={idx} variant="outline" className="bg-white border-gray-200 text-gray-700">
-                      {getStaticLabel(participant)}
+                  {slot.participants.map((participant) => (
+                    <Badge key={participant} variant="outline" className="bg-white border-gray-200 text-gray-700">
+                      {getParticipantDisplayName(participant, team)}
                     </Badge>
                   ))}
                 </div>
@@ -401,45 +425,51 @@ function TimetableEditor({ team, auditPlan, planId: initialPlanId, auditDates, n
                   </SelectTrigger>
                   <SelectContent className="max-h-64 overflow-y-auto">
                     <div className="border-b border-gray-200 pb-2 mb-2">
-                      <h4 className="text-sm font-medium text-gray-600 px-3 py-1">Roles & Groups</h4>
+                      <div className="text-sm font-medium text-gray-600 px-3 py-1">Roles & Groups</div>
                       {STATIC_PARTICIPANT_OPTIONS.map((opt) => (
-                        <div key={opt.value} className="flex items-center px-3 py-2 hover:bg-gray-100 rounded-md">
+                        <button 
+                          key={opt.value} 
+                          type="button"
+                          className="flex items-center w-full px-3 py-2 hover:bg-gray-100 focus:bg-gray-100 rounded-md cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 text-left"
+                          onClick={() => {
+                            const isSelected = newSlot.participants.includes(opt.value);
+                            handleParticipantChange(opt.value, !isSelected);
+                          }}
+                          aria-pressed={newSlot.participants.includes(opt.value)}
+                          aria-label={`Toggle ${opt.label} participation`}
+                        >
                           <Checkbox
-                            id={`role-${opt.value}`}
                             checked={newSlot.participants.includes(opt.value)}
-                            onCheckedChange={(checked) =>
-                              handleParticipantChange(opt.value, checked as boolean)
-                            }
-                            className="mr-2"
+                            onChange={() => {}} // Handled by onClick
+                            className="mr-2 pointer-events-none"
                           />
-                          <label
-                            htmlFor={`role-${opt.value}`}
-                            className="text-sm text-gray-700 cursor-pointer"
-                          >
-                            {opt.label}
-                          </label>
-                        </div>
+                          <span className="text-sm text-gray-700">{opt.label}</span>
+                        </button>
                       ))}
                     </div>
                     <div>
-                      <h4 className="text-sm font-medium text-gray-600 px-3 py-1">Team Members</h4>
+                      <div className="text-sm font-medium text-gray-600 px-3 py-1">Team Members</div>
                       {team.map((tm) => (
-                        <div key={tm.user.id} className="flex items-center px-3 py-2 hover:bg-gray-100 rounded-md">
+                        <button 
+                          key={tm.user.id} 
+                          type="button"
+                          className="flex items-center w-full px-3 py-2 hover:bg-gray-100 focus:bg-gray-100 rounded-md cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 text-left"
+                          onClick={() => {
+                            const isSelected = newSlot.participants.includes(tm.user.id);
+                            handleParticipantChange(tm.user.id, !isSelected);
+                          }}
+                          aria-pressed={newSlot.participants.includes(tm.user.id)}
+                          aria-label={`Toggle ${tm.user.firstName} ${tm.user.lastName} participation`}
+                        >
                           <Checkbox
-                            id={`member-${tm.user.id}`}
                             checked={newSlot.participants.includes(tm.user.id)}
-                            onCheckedChange={(checked) =>
-                              handleParticipantChange(tm.user.id, checked as boolean)
-                            }
-                            className="mr-2"
+                            onChange={() => {}} // Handled by onClick
+                            className="mr-2 pointer-events-none"
                           />
-                          <label
-                            htmlFor={`member-${tm.user.id}`}
-                            className="text-sm text-gray-700 cursor-pointer"
-                          >
+                          <span className="text-sm text-gray-700">
                             {tm.user.firstName} {tm.user.lastName}
-                          </label>
-                        </div>
+                          </span>
+                        </button>
                       ))}
                     </div>
                   </SelectContent>
