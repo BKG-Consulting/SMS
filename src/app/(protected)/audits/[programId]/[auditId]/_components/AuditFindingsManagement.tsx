@@ -525,17 +525,17 @@ export default function AuditFindingsManagement({
                     <div>
                       <strong>HOD Reviewed Findings:</strong>
                       <ul className="ml-4 mt-1">
-                        <li>With hodReviewed=true: {findings.filter(f => f.hodReviewed === true).length}</li>
-                        <li>With hodReviewed=false: {findings.filter(f => f.hodReviewed === false).length}</li>
-                        <li>With hodReviewed=undefined: {findings.filter(f => f.hodReviewed === undefined).length}</li>
+                        <li>With reviewed=true: {findings.filter(f => f.reviewed === true).length}</li>
+                        <li>With reviewed=false: {findings.filter(f => f.reviewed === false).length}</li>
+                        <li>With reviewed=undefined: {findings.filter(f => f.reviewed === undefined).length}</li>
                       </ul>
                     </div>
                     <div>
-                      <strong>Ready for Categorization:</strong> {findings.filter(f => (f.status === "ACCEPTED" || f.status === "REFUSED") && (f.hodReviewed === true || f.hodReviewed === undefined)).length}
+                      <strong>Ready for Categorization:</strong> {findings.filter(f => (f.status === "ACCEPTED" || f.status === "REFUSED")).length}
                     </div>
                     <div>
                       <strong>Categorization Condition Met:</strong> {
-                        isTeamLeader && findings.filter(f => (f.status === "ACCEPTED" || f.status === "REFUSED") && (f.hodReviewed === true || f.hodReviewed === undefined)).length > 0 
+                        isTeamLeader && findings.filter(f => (f.status === "ACCEPTED" || f.status === "REFUSED")).length > 0 
                           ? "✅ Yes - Should show categorization" 
                           : "❌ No - Categorization hidden"
                       }
@@ -547,7 +547,7 @@ export default function AuditFindingsManagement({
                           {JSON.stringify({
                             id: findings[0].id,
                             status: findings[0].status,
-                            hodReviewed: findings[0].hodReviewed,
+                            reviewed: findings[0].reviewed,
                             category: findings[0].category,
                             department: findings[0].department
                           }, null, 2)}
