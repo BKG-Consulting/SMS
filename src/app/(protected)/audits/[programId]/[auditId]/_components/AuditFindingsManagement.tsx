@@ -23,14 +23,15 @@ import {
   Users,
   Eye,
   Edit,
-  Trash2
+  Trash2,
+  Tag
 } from "lucide-react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { format } from "date-fns";
 
 // Import finding service
-import { commitFindings } from "@/api/findingService";
+import { commitFindings, finishCategorization, updateFindingCategory } from "@/api/findingService";
 import { useAuthStore } from "@/store/authStore";
 import AddFindingModal from "./AddFindingModal";
 
@@ -73,6 +74,10 @@ export default function AuditFindingsManagement({
   const [selectedStatus, setSelectedStatus] = useState<string>("all");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [isAddFindingModalOpen, setIsAddFindingModalOpen] = useState(false);
+  
+  // Categorization state
+  const [categorizationMode, setCategorizationMode] = useState(false);
+  const [categorizationLoading, setCategorizationLoading] = useState(false);
 
   // Get unique departments from audit scope
   const departments = useMemo(() => {
@@ -167,6 +172,47 @@ export default function AuditFindingsManagement({
     } catch (error) {
       console.error("Failed to commit findings:", error);
       toast.error("Failed to commit findings");
+    }
+  };
+
+  // Handle categorization
+  const handleUpdateFindingCategory = async (findingId: string, category: string) => {
+    if (!accessToken) return;
+    
+    try {
+      await updateFindingCategory(findingId, category, accessToken);
+      toast.success("Finding category updated");
+      onRefresh();
+    } catch (error) {
+      console.error("Failed to update finding category:", error);
+      toast.error("Failed to update finding category");
+    }
+  };
+
+  const handleFinishCategorization = async (department?: string) => {
+    if (!accessToken) return;
+    
+    setCategorizationLoading(true);
+    try {
+      if (department) {
+        await finishCategorization(audit.id, department, accessToken);
+        toast.success(`Categorization completed for ${department}`);
+      } else {
+        // Finish for all departments
+        const deptList = departments;
+        for (const dept of deptList) {
+          await finishCategorization(audit.id, dept, accessToken);
+        }
+        toast.success("Categorization completed for all departments");
+      }
+      
+      setCategorizationMode(false);
+      onRefresh();
+    } catch (error) {
+      console.error("Failed to finish categorization:", error);
+      toast.error("Failed to finish categorization");
+    } finally {
+      setCategorizationLoading(false);
     }
   };
 
@@ -443,6 +489,69 @@ export default function AuditFindingsManagement({
               })}
             </div>
           )}
+
+          {/* Categorization Section */}
+          {isTeamLeader && findings.filter(f => (f.status === "ACCEPTED" || f.status === "REFUSED") && f.hodReviewed).length > 0 && (
+            <div className="pt-4 border-t border-slate-200/60 dark:border-slate-800/60">
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center gap-2">
+                  <Tag className="h-4 w-4 text-orange-600" />
+                  <span className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                    Categorization Phase
+                  </span>
+                </div>
+                <Button
+                  onClick={() => setCategorizationMode(!categorizationMode)}
+                  variant="outline"
+                  size="sm"
+                  className="text-orange-600 border-orange-200 hover:bg-orange-50"
+                >
+                  {categorizationMode ? "Exit Categorization" : "Start Categorization"}
+                </Button>
+              </div>
+              
+              {categorizationMode && (
+                <div className="space-y-3 p-4 bg-orange-50/50 dark:bg-orange-950/20 rounded-lg border border-orange-200 dark:border-orange-800">
+                  <p className="text-sm text-orange-700 dark:text-orange-300">
+                    Review findings and assign appropriate categories. All findings must be categorized before finishing.
+                  </p>
+                  
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      onClick={() => handleFinishCategorization()}
+                      disabled={categorizationLoading}
+                      size="sm"
+                      className="bg-orange-600 hover:bg-orange-700 text-white"
+                    >
+                      {categorizationLoading ? "Processing..." : "Finish All Categorization"}
+                    </Button>
+                    
+                    {departments.map((dept: string) => {
+                      const deptReadyCount = findings.filter(f => 
+                        f.department === dept && 
+                        (f.status === "ACCEPTED" || f.status === "REFUSED") && 
+                        f.hodReviewed
+                      ).length;
+                      if (deptReadyCount === 0) return null;
+                      
+                      return (
+                        <Button
+                          key={dept}
+                          onClick={() => handleFinishCategorization(dept)}
+                          disabled={categorizationLoading}
+                          variant="outline"
+                          size="sm"
+                          className="text-orange-600 border-orange-200 hover:bg-orange-50"
+                        >
+                          Finish {dept} ({deptReadyCount})
+                        </Button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -545,6 +654,23 @@ export default function AuditFindingsManagement({
                           </div>
                           
                           <div className="flex items-center gap-2 ml-4">
+                            {/* Categorization dropdown when in categorization mode */}
+                            {categorizationMode && isTeamLeader && (finding.status === "ACCEPTED" || finding.status === "REFUSED") && finding.hodReviewed && (
+                              <Select 
+                                value={finding.category || ""} 
+                                onValueChange={(value) => handleUpdateFindingCategory(finding.id, value)}
+                              >
+                                <SelectTrigger className="w-32 h-8">
+                                  <SelectValue placeholder="Category" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="COMPLIANCE">Positive</SelectItem>
+                                  <SelectItem value="IMPROVEMENT">Observation</SelectItem>
+                                  <SelectItem value="NON_CONFORMITY">Non-Conformity</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            )}
+                            
                             <Button
                               size="sm"
                               variant="outline"

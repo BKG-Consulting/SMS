@@ -32,23 +32,23 @@ interface Finding {
   description: string;
   criteria: string;
   department: string;
-  category: string;
+  category: string | null;
   status: string;
   createdAt: string;
   updatedAt: string;
   categorizationFinished?: boolean;
   categorizationFinishedAt?: string;
-  createdBy: {
-    firstName: string;
-    lastName: string;
-    email: string;
+  createdBy?: {
+    firstName?: string;
+    lastName?: string;
+    email?: string;
   };
-  audit: {
+  audit?: {
     id: string;
     auditNo: string;
     title: string;
-    program: {
-      title: string;
+    program?: {
+      title?: string;
     };
   };
   hodFeedback?: string;
@@ -137,7 +137,7 @@ export default function HODFindingsReviewPage() {
     }
   };
 
-  const getCategoryColor = (category: string) => {
+  const getCategoryColor = (category: string | null | undefined) => {
     switch (category) {
       case 'NON_CONFORMITY':
         return 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400';
@@ -150,7 +150,7 @@ export default function HODFindingsReviewPage() {
     }
   };
 
-  const getCategoryIcon = (category: string) => {
+  const getCategoryIcon = (category: string | null | undefined) => {
     switch (category) {
       case 'NON_CONFORMITY':
         return <XCircle className="h-4 w-4" />;
@@ -328,7 +328,7 @@ export default function HODFindingsReviewPage() {
                         <Badge className={getCategoryColor(finding.category)}>
                           {getCategoryIcon(finding.category)}
                           <span className="ml-1">
-                            {finding.category.replace('_', ' ')}
+                            {finding.category?.replace('_', ' ') || 'Uncategorized'}
                           </span>
                         </Badge>
                         <Badge variant="outline" className="border-[#00A79D] text-[#00A79D]">
@@ -367,7 +367,7 @@ export default function HODFindingsReviewPage() {
                         <div className="flex items-center gap-2">
                           <User className="h-4 w-4" />
                           <span>
-                            {finding.createdBy.firstName} {finding.createdBy.lastName}
+                            {finding.createdBy?.firstName || 'Unknown'} {finding.createdBy?.lastName || 'User'}
                           </span>
                         </div>
                         <div className="flex items-center gap-2">
@@ -376,7 +376,7 @@ export default function HODFindingsReviewPage() {
                         </div>
                         <div className="flex items-center gap-2">
                           <FileText className="h-4 w-4" />
-                          <span>{finding.audit.program.title}</span>
+                          <span>{finding.audit?.program?.title || 'Unknown Program'}</span>
                         </div>
                       </div>
                     </div>
