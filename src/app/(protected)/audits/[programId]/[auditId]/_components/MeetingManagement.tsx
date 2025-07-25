@@ -41,15 +41,18 @@ const OPENING_MEETING_AGENDA = [
   "Conditions under which an audit may be terminated"
 ];
 
-// Define closing meeting agenda (you can provide this)
+// Define closing meeting agenda
 const CLOSING_MEETING_AGENDA = [
-  "Presentation of audit findings",
-  "Review of non-conformities identified",
-  "Discussion of corrective actions required",
-  "Confirmation of audit conclusions",
-  "Explanation of follow-up activities",
-  "Discussion of next steps and timelines",
-  "Final questions and clarifications"
+  "Introduction and Registration",
+  "Thanking the Auditee",
+  "Reconfirmation audit Objectives and scope and criteria",
+  "Mention of principles of sampling followed in auditing",
+  "Presentation of the findings - summary Positives, Observation and nonconformities in detail",
+  "Presentation of conclusion and opinion",
+  "Discussion on the findings",
+  "Corrective action dates",
+  "Follow up dates",
+  "Reconfirmation of confidentiality"
 ];
 
 interface MeetingManagementProps {
