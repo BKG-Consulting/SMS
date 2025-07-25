@@ -31,6 +31,7 @@ import {
   type Meeting,
   type MeetingData 
 } from "@/api/meetingService";
+import { API_CONFIG } from "@/config/api";
 import { useAuth } from "@/context/auth-context";
 
 // Define the predefined agenda items for opening meeting
@@ -233,17 +234,20 @@ export default function MeetingManagement({
         setMeetingStarted(meeting.status === 'ACTIVE' || meeting.status === 'COMPLETED');
         setMeetingSaved(meeting.status === 'COMPLETED');
         
-        // Load existing attendance data
+        // Load existing attendance data - only update attendees with existing attendance
         if (meeting.attendances && meeting.attendances.length > 0) {
           setAttendees(prev => prev.map(attendee => {
             const existingAttendance = meeting.attendances.find(a => a.userId === attendee.id);
             return existingAttendance 
               ? { ...attendee, isPresent: existingAttendance.present }
-              : attendee;
+              : { ...attendee, isPresent: false }; // Reset to false for this meeting type
           }));
+        } else {
+          // Reset all attendance to false for this meeting type
+          setAttendees(prev => prev.map(attendee => ({ ...attendee, isPresent: false })));
         }
         
-        // Load existing agenda progress
+        // Load existing agenda progress - reset and load for this meeting type
         if (meeting.agendas && meeting.agendas.length > 0) {
           const discussedIndices = new Set<number>();
           meeting.agendas.forEach((agenda, index) => {
@@ -252,22 +256,32 @@ export default function MeetingManagement({
             }
           });
           setDiscussedAgendas(discussedIndices);
+        } else {
+          // Reset agenda progress for this meeting type
+          setDiscussedAgendas(new Set());
         }
         
         console.log(`✅ Found existing ${meetingTypeUpper} meeting:`, meeting);
       } else {
+        // No existing meeting - reset all state for this meeting type
         setExistingMeeting(null);
         setMeetingStarted(false);
         setMeetingSaved(false);
-        setDiscussedAgendas(new Set());
+        setDiscussedAgendas(new Set()); // Reset agenda progress
         
-        // Reset attendance to not present
+        // Reset attendance to false for this meeting type
         setAttendees(prev => prev.map(attendee => ({ ...attendee, isPresent: false })));
         
-        console.log(`📝 No existing ${meetingTypeUpper} meeting found`);
+        console.log(`📝 No existing ${meetingTypeUpper} meeting found - state reset`);
       }
     } catch (error) {
       console.error('❌ Failed to check existing meeting:', error);
+      // Reset state on error
+      setExistingMeeting(null);
+      setMeetingStarted(false);
+      setMeetingSaved(false);
+      setDiscussedAgendas(new Set());
+      setAttendees(prev => prev.map(attendee => ({ ...attendee, isPresent: false })));
     }
   };
 
@@ -341,7 +355,31 @@ export default function MeetingManagement({
   };
 
   const handleSaveMeeting = async () => {
-    if (!canManageMeeting || !existingMeeting || !token) return;
+    console.log('🔍 handleSaveMeeting called with:', {
+      canManageMeeting,
+      existingMeeting: existingMeeting?.id,
+      token: !!token,
+      meetingStarted,
+      meetingSaved
+    });
+    
+    if (!canManageMeeting) {
+      console.log('❌ Cannot manage meeting');
+      toast.error('You do not have permission to manage this meeting');
+      return;
+    }
+    
+    if (!existingMeeting) {
+      console.log('❌ No existing meeting found');
+      toast.error('No meeting found to save. Please start the meeting first.');
+      return;
+    }
+    
+    if (!token) {
+      console.log('❌ No authentication token');
+      toast.error('Authentication required');
+      return;
+    }
     
     setLoading(true);
     try {
@@ -374,6 +412,7 @@ export default function MeetingManagement({
       };
       
       console.log('💾 Saving meeting data:', updateData);
+      console.log('🌐 API URL will be:', `${API_CONFIG.BASE_URL}/audits/planning-meetings/${existingMeeting.id}/batch`);
       
       // Update the meeting
       const updatedMeeting = await updateMeeting(existingMeeting.id, updateData, token);
@@ -385,7 +424,7 @@ export default function MeetingManagement({
       
     } catch (error) {
       console.error('❌ Failed to save meeting:', error);
-      toast.error('Failed to save meeting. Please try again.');
+      toast.error(`Failed to save meeting: ${error instanceof Error ? error.message : 'Unknown error'}`);
     } finally {
       setLoading(false);
     }
