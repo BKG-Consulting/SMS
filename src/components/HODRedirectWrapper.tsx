@@ -15,7 +15,7 @@ export default function HODRedirectWrapper({ children }: HODRedirectWrapperProps
 
   useEffect(() => {
     // Check if user is HOD and is accessing findings-manager
-    const isHOD = user?.roles?.some(role => role.name === 'HOD');
+    const isHOD = user?.defaultRole?.name === 'HOD';
     const currentPath = window.location.pathname;
     const isFindingsManager = currentPath.includes('/findings-manager');
     
