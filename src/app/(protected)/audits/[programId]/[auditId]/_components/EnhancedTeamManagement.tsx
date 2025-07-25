@@ -9,14 +9,14 @@ import {
   Users, 
   ClipboardList, 
   Calendar,
+  Search,
   Plus,
   UserCheck,
   CheckSquare,
   Clock,
   AlertCircle,
   Edit,
-  Trash2,
-  Eye
+  Trash2
 } from "lucide-react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
@@ -27,9 +27,11 @@ import OptimizedTeamManagement from "./OptimizedTeamManagement";
 import TeamAppointmentScheduler from "./TeamAppointmentScheduler";
 import AppointmentResponseSection from "./AppointmentResponseSection";
 import MeetingManagement from "./MeetingManagement";
+import AuditFindingsManagement from "./AuditFindingsManagement";
 
 // Import checklist APIs
-import { getChecklistsByAudit, createChecklist, updateChecklist, deleteChecklist } from "@/api/auditService";
+import { getChecklistsByAudit, deleteChecklist } from "@/api/auditService";
+import { getFindingsByAudit } from "@/api/findingService";
 import { useAuthStore } from "@/store/authStore";
 
 interface EnhancedTeamManagementProps {
@@ -54,6 +56,11 @@ export default function EnhancedTeamManagement({
   // Checklist state
   const [checklists, setChecklists] = useState<any[]>([]);
   const [checklistsLoading, setChecklistsLoading] = useState(false);
+  
+  // Findings state
+  const [findings, setFindings] = useState<any[]>([]);
+  const [findingsLoading, setFindingsLoading] = useState(false);
+  
   const [activeTab, setActiveTab] = useState("team");
 
   // Check if current user is team leader
@@ -63,6 +70,13 @@ export default function EnhancedTeamManagement({
   useEffect(() => {
     if (audit?.id && accessToken && activeTab === "checklists") {
       loadChecklists();
+    }
+  }, [audit?.id, accessToken, activeTab]);
+
+  // Load findings when component mounts or audit changes
+  useEffect(() => {
+    if (audit?.id && accessToken && activeTab === "findings") {
+      loadFindings();
     }
   }, [audit?.id, accessToken, activeTab]);
 
@@ -78,6 +92,21 @@ export default function EnhancedTeamManagement({
       toast.error("Failed to load checklists");
     } finally {
       setChecklistsLoading(false);
+    }
+  };
+
+  const loadFindings = async () => {
+    if (!audit?.id || !accessToken) return;
+    
+    setFindingsLoading(true);
+    try {
+      const response = await getFindingsByAudit(audit.id, accessToken);
+      setFindings(response.findings || []);
+    } catch (error) {
+      console.error("Failed to load findings:", error);
+      toast.error("Failed to load findings");
+    } finally {
+      setFindingsLoading(false);
     }
   };
 
@@ -99,6 +128,7 @@ export default function EnhancedTeamManagement({
       toast.success("Checklist deleted successfully");
       loadChecklists(); // Refresh the list
     } catch (error) {
+      console.error("Failed to delete checklist:", error);
       toast.error("Failed to delete checklist");
     }
   };
@@ -125,13 +155,25 @@ export default function EnhancedTeamManagement({
       {/* Enhanced Tabs for Team Management and Checklists */}
       <Card className="border-slate-200/60 dark:border-slate-800/60 shadow-sm">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="grid w-full grid-cols-3 bg-slate-50/50 dark:bg-slate-900/50 border-b border-slate-200/60 dark:border-slate-800/60 h-12 rounded-none">
+          <TabsList className="grid w-full grid-cols-4 bg-slate-50/50 dark:bg-slate-900/50 border-b border-slate-200/60 dark:border-slate-800/60 h-12 rounded-none">
             <TabsTrigger 
               value="team"
               className="flex items-center gap-2 h-10 data-[state=active]:bg-[#00A79D] data-[state=active]:text-white transition-all"
             >
               <Users className="h-4 w-4" />
               Team Management
+            </TabsTrigger>
+            <TabsTrigger 
+              value="findings"
+              className="flex items-center gap-2 h-10 data-[state=active]:bg-[#00A79D] data-[state=active]:text-white transition-all"
+            >
+              <Search className="h-4 w-4" />
+              Findings
+              {findings.length > 0 && (
+                <Badge variant="secondary" className="ml-1 h-5 px-1.5 text-xs">
+                  {findings.length}
+                </Badge>
+              )}
             </TabsTrigger>
             <TabsTrigger 
               value="checklists"
@@ -172,6 +214,18 @@ export default function EnhancedTeamManagement({
               )}
             </TabsContent>
 
+            <TabsContent value="findings" className="mt-0">
+              <AuditFindingsManagement 
+                audit={audit}
+                program={program}
+                currentUser={currentUser}
+                findings={findings}
+                loading={findingsLoading}
+                isTeamLeader={isTeamLeader}
+                onRefresh={loadFindings}
+              />
+            </TabsContent>
+
             <TabsContent value="meetings" className="mt-0">
               <MeetingManagement 
                 audit={audit}
@@ -204,138 +258,148 @@ export default function EnhancedTeamManagement({
                 </div>
 
                 {/* Checklists Grid */}
-                {checklistsLoading ? (
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {[1, 2, 3].map((i) => (
-                      <Card key={i} className="animate-pulse">
-                        <CardHeader className="pb-3">
-                          <div className="h-4 bg-slate-200 dark:bg-slate-700 rounded w-3/4"></div>
-                          <div className="h-3 bg-slate-200 dark:bg-slate-700 rounded w-1/2"></div>
-                        </CardHeader>
-                        <CardContent>
-                          <div className="space-y-2">
-                            <div className="h-3 bg-slate-200 dark:bg-slate-700 rounded"></div>
-                            <div className="h-3 bg-slate-200 dark:bg-slate-700 rounded w-2/3"></div>
-                          </div>
+                {(() => {
+                  if (checklistsLoading) {
+                    return (
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {[1, 2, 3].map((i) => (
+                          <Card key={i} className="animate-pulse">
+                            <CardHeader className="pb-3">
+                              <div className="h-4 bg-slate-200 dark:bg-slate-700 rounded w-3/4"></div>
+                              <div className="h-3 bg-slate-200 dark:bg-slate-700 rounded w-1/2"></div>
+                            </CardHeader>
+                            <CardContent>
+                              <div className="space-y-2">
+                                <div className="h-3 bg-slate-200 dark:bg-slate-700 rounded"></div>
+                                <div className="h-3 bg-slate-200 dark:bg-slate-700 rounded w-2/3"></div>
+                              </div>
+                            </CardContent>
+                          </Card>
+                        ))}
+                      </div>
+                    );
+                  }
+                  
+                  if (checklists.length === 0) {
+                    return (
+                      <Card className="border-dashed border-slate-300 dark:border-slate-700">
+                        <CardContent className="flex flex-col items-center justify-center py-12">
+                          <ClipboardList className="h-12 w-12 text-slate-400 mb-4" />
+                          <h3 className="text-lg font-medium text-slate-900 dark:text-slate-100 mb-2">
+                            No checklists yet
+                          </h3>
+                          <p className="text-sm text-slate-600 dark:text-slate-400 text-center mb-4">
+                            Create your first checklist to start organizing audit tasks and requirements.
+                          </p>
+                          <Button 
+                            onClick={handleCreateChecklist}
+                            className="bg-[#00A79D] hover:bg-[#00A79D]/90 text-white"
+                          >
+                            <Plus className="h-4 w-4 mr-2" />
+                            Create First Checklist
+                          </Button>
                         </CardContent>
                       </Card>
-                    ))}
-                  </div>
-                ) : checklists.length === 0 ? (
-                  <Card className="border-dashed border-slate-300 dark:border-slate-700">
-                    <CardContent className="flex flex-col items-center justify-center py-12">
-                      <ClipboardList className="h-12 w-12 text-slate-400 mb-4" />
-                      <h3 className="text-lg font-medium text-slate-900 dark:text-slate-100 mb-2">
-                        No checklists yet
-                      </h3>
-                      <p className="text-sm text-slate-600 dark:text-slate-400 text-center mb-4">
-                        Create your first checklist to start organizing audit tasks and requirements.
-                      </p>
-                      <Button 
-                        onClick={handleCreateChecklist}
-                        className="bg-[#00A79D] hover:bg-[#00A79D]/90 text-white"
-                      >
-                        <Plus className="h-4 w-4 mr-2" />
-                        Create First Checklist
-                      </Button>
-                    </CardContent>
-                  </Card>
-                ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {checklists.map((checklist) => (
-                      <Card key={checklist.id} className="border-slate-200/60 dark:border-slate-800/60 hover:shadow-md transition-shadow">
-                        <CardHeader className="pb-3">
-                          <div className="flex items-start justify-between">
-                            <div className="flex-1 min-w-0">
-                              <CardTitle className="text-base font-medium text-slate-900 dark:text-slate-100 truncate">
-                                {checklist.title || "Untitled Checklist"}
-                              </CardTitle>
-                              <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
-                                {checklist.type || "GENERAL"}
-                              </p>
-                            </div>
-                            <Badge className={getChecklistStatusColor(checklist.status || 'PENDING')}>
-                              {checklist.status || 'PENDING'}
-                            </Badge>
-                          </div>
-                        </CardHeader>
-                        <CardContent className="space-y-4">
-                          {/* Department/Scope */}
-                          {checklist.department && (
-                            <div>
-                              <p className="text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                                Departments
-                              </p>
-                              <div className="flex flex-wrap gap-1">
-                                {checklist.department.split(',').map((dept: string, idx: number) => (
-                                  <Badge key={idx} variant="outline" className="text-xs">
-                                    {dept.trim()}
-                                  </Badge>
-                                ))}
+                    );
+                  }
+                  
+                  return (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                      {checklists.map((checklist) => (
+                        <Card key={checklist.id} className="border-slate-200/60 dark:border-slate-800/60 hover:shadow-md transition-shadow">
+                          <CardHeader className="pb-3">
+                            <div className="flex items-start justify-between">
+                              <div className="flex-1 min-w-0">
+                                <CardTitle className="text-base font-medium text-slate-900 dark:text-slate-100 truncate">
+                                  {checklist.title || "Untitled Checklist"}
+                                </CardTitle>
+                                <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
+                                  {checklist.type || "GENERAL"}
+                                </p>
                               </div>
+                              <Badge className={getChecklistStatusColor(checklist.status || 'PENDING')}>
+                                {checklist.status || 'PENDING'}
+                              </Badge>
                             </div>
-                          )}
-
-                          {/* Assignees */}
-                          {checklist.assignees && checklist.assignees.length > 0 && (
-                            <div>
-                              <p className="text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                                Assigned to
-                              </p>
-                              <div className="flex flex-wrap gap-1">
-                                {checklist.assignees.slice(0, 3).map((assignee: any, idx: number) => (
-                                  <Badge key={idx} variant="secondary" className="text-xs">
-                                    {assignee.user?.firstName} {assignee.user?.lastName}
-                                  </Badge>
-                                ))}
-                                {checklist.assignees.length > 3 && (
-                                  <Badge variant="secondary" className="text-xs">
-                                    +{checklist.assignees.length - 3} more
-                                  </Badge>
-                                )}
-                              </div>
-                            </div>
-                          )}
-
-                          {/* Stats */}
-                          <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
-                            <div className="flex items-center gap-1">
-                              <CheckSquare className="h-3 w-3" />
-                              <span>{checklist.items?.length || 0} items</span>
-                            </div>
-                            {checklist.createdAt && (
-                              <div className="flex items-center gap-1">
-                                <Clock className="h-3 w-3" />
-                                <span>{new Date(checklist.createdAt).toLocaleDateString()}</span>
+                          </CardHeader>
+                          <CardContent className="space-y-4">
+                            {/* Department/Scope */}
+                            {checklist.department && (
+                              <div>
+                                <p className="text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                                  Departments
+                                </p>
+                                <div className="flex flex-wrap gap-1">
+                                  {checklist.department.split(',').map((dept: string, index: number) => (
+                                    <Badge key={`dept-${checklist.id}-${index}`} variant="outline" className="text-xs">
+                                      {dept.trim()}
+                                    </Badge>
+                                  ))}
+                                </div>
                               </div>
                             )}
-                          </div>
 
-                          {/* Actions */}
-                          <div className="flex items-center gap-2 pt-2 border-t border-slate-200/60 dark:border-slate-800/60">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => handleEditChecklist(checklist)}
-                              className="flex-1"
-                            >
-                              <Edit className="h-3 w-3 mr-1" />
-                              Edit
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => handleDeleteChecklist(checklist.id)}
-                              className="text-red-600 hover:text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20"
-                            >
-                              <Trash2 className="h-3 w-3" />
-                            </Button>
-                          </div>
-                        </CardContent>
-                      </Card>
-                    ))}
-                  </div>
-                )}
+                            {/* Assignees */}
+                            {checklist.assignees && checklist.assignees.length > 0 && (
+                              <div>
+                                <p className="text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                                  Assigned to
+                                </p>
+                                <div className="flex flex-wrap gap-1">
+                                  {checklist.assignees.slice(0, 3).map((assignee: any, index: number) => (
+                                    <Badge key={`assignee-${checklist.id}-${index}`} variant="secondary" className="text-xs">
+                                      {assignee.user?.firstName} {assignee.user?.lastName}
+                                    </Badge>
+                                  ))}
+                                  {checklist.assignees.length > 3 && (
+                                    <Badge variant="secondary" className="text-xs">
+                                      +{checklist.assignees.length - 3} more
+                                    </Badge>
+                                  )}
+                                </div>
+                              </div>
+                            )}
+
+                            {/* Stats */}
+                            <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
+                              <div className="flex items-center gap-1">
+                                <CheckSquare className="h-3 w-3" />
+                                <span>{checklist.items?.length || 0} items</span>
+                              </div>
+                              {checklist.createdAt && (
+                                <div className="flex items-center gap-1">
+                                  <Clock className="h-3 w-3" />
+                                  <span>{new Date(checklist.createdAt).toLocaleDateString()}</span>
+                                </div>
+                              )}
+                            </div>
+
+                            {/* Actions */}
+                            <div className="flex items-center gap-2 pt-2 border-t border-slate-200/60 dark:border-slate-800/60">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => handleEditChecklist(checklist)}
+                                className="flex-1"
+                              >
+                                <Edit className="h-3 w-3 mr-1" />
+                                Edit
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => handleDeleteChecklist(checklist.id)}
+                                className="text-red-600 hover:text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20"
+                              >
+                                <Trash2 className="h-3 w-3" />
+                              </Button>
+                            </div>
+                          </CardContent>
+                        </Card>
+                      ))}
+                    </div>
+                  );
+                })()}
 
                 {/* Team Access Info */}
                 <Card className="bg-blue-50/50 dark:bg-blue-900/10 border-blue-200/60 dark:border-blue-800/60">
