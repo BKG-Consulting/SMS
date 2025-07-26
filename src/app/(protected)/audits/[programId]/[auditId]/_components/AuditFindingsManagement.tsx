@@ -204,6 +204,16 @@ export default function AuditFindingsManagement({
     router.push(`/audits/${program.id}/${audit.id}/findings/${finding.id}/preventive-actions`);
   };
 
+  // Handle start audit analysis workflow
+  const handleStartAuditAnalysis = async (department?: string) => {
+    // Navigate to context-aware audit analysis
+    const analysisRoute = department 
+      ? `/audits/${program.id}/${audit.id}/findings/analysis/${encodeURIComponent(department)}`
+      : `/audits/${program.id}/${audit.id}/findings/analysis`;
+    
+    router.push(analysisRoute);
+  };
+
   // Handle commit findings for department
   const handleCommitFindings = async (department?: string) => {
     if (!accessToken) return;
@@ -858,6 +868,19 @@ export default function AuditFindingsManagement({
                                   >
                                     <Lightbulb className="h-3 w-3 mr-1" />
                                     Preventive Action
+                                  </Button>
+                                )}
+                                
+                                {/* Audit Analysis for all categorized findings - Show for all categories */}
+                                {(finding.category === "COMPLIANCE" || finding.category === "IMPROVEMENT" || finding.category === "NON_CONFORMITY") && (
+                                  <Button
+                                    size="sm"
+                                    onClick={() => handleStartAuditAnalysis(finding)}
+                                    className="bg-green-600 hover:bg-green-700 text-white h-8 px-3 text-xs"
+                                    title="Start audit analysis workflow"
+                                  >
+                                    <BarChart3 className="h-3 w-3 mr-1" />
+                                    Audit Analysis
                                   </Button>
                                 )}
                               </div>
