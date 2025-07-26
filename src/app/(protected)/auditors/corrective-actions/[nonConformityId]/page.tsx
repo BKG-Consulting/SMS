@@ -61,8 +61,7 @@ export default function CorrectiveActionPage() {
   const { user, accessToken } = useAuthStore();
   const [submitting, setSubmitting] = useState(false);
   const params = useParams();
-  const correctiveActionIdRaw = params?.correctiveActionId || params?.id || params?.nonConformityId;
-  const correctiveActionId = correctiveActionIdRaw ? String(correctiveActionIdRaw) : "";
+  const nonConformityId = params?.nonConformityId ? String(params.nonConformityId) : "";
   const [openProposedActionModal, setOpenProposedActionModal] = useState(false);
   const [proposedAction, setProposedAction] = useState<any>(null);
   const [proposedActionDraft, setProposedActionDraft] = useState({
@@ -72,6 +71,7 @@ export default function CorrectiveActionPage() {
     completionDate: "",
   });
   const [correctiveAction, setCorrectiveAction] = useState<CorrectiveAction | null>(null);
+  const [loading, setLoading] = useState(true);
   // Add state for appropriateness review
   const [appropriatenessResponse, setAppropriatenessResponse] = useState<string>('');
   const [appropriatenessComment, setAppropriatenessComment] = useState('');
@@ -90,40 +90,43 @@ export default function CorrectiveActionPage() {
   const [notifyMRSubmitting, setNotifyMRSubmitting] = useState(false);
   const notifyMRButtonRef = useRef<HTMLButtonElement>(null);
 
-  // Fetch corrective action on mount and after commit
+  // Fetch data on mount
   useEffect(() => {
-    async function fetchAction() {
-      if (!correctiveActionId || !accessToken) return;
+    async function fetchData() {
+      if (!nonConformityId || !accessToken) return;
+      
+      setLoading(true);
       try {
-        // Use GET by ID instead of POST
-        const res = await getCorrectiveActionById(correctiveActionId, accessToken || "");
+        // Fetch non-conformity first
+        const nonConformityData = await getNonConformityById(nonConformityId, accessToken);
+        setSelectedNonConformity(nonConformityData);
+        
+        // Get or create corrective action for this non-conformity
+        const res = await getOrCreateCorrectiveActionForNonConformity(nonConformityId, accessToken);
         setCorrectiveAction(res.correctiveAction);
       } catch (err) {
-        // Optionally handle error
+        console.error('Failed to fetch data:', err);
+        toast.error('Failed to load corrective action data');
+      } finally {
+        setLoading(false);
       }
     }
-    fetchAction();
-  }, [correctiveActionId, accessToken]);
+    
+    fetchData();
+  }, [nonConformityId, accessToken, setSelectedNonConformity]);
 
-  // Fetch non-conformity context if not present in store
-  useEffect(() => {
-    async function fetchNonConformity() {
-      if (!selectedNonConformity && correctiveAction?.nonConformityId && accessToken) {
-        try {
-          const data = await getNonConformityById(correctiveAction.nonConformityId, accessToken || "");
-          setSelectedNonConformity(data);
-        } catch (err) {
-          // Optionally handle error
-        }
-      }
-    }
-    fetchNonConformity();
-  }, [selectedNonConformity, correctiveAction?.nonConformityId, accessToken, setSelectedNonConformity]);
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64 text-gray-500">
+        Loading corrective action data...
+      </div>
+    );
+  }
 
   if (!selectedNonConformity) {
     return (
       <div className="flex items-center justify-center h-64 text-gray-500">
-        Loading non-conformity context...
+        Non-conformity not found.
       </div>
     );
   }
@@ -156,10 +159,10 @@ export default function CorrectiveActionPage() {
 
   // Add the Notify MR modal and logic
   async function handleNotifyMR() {
-    if (!correctiveActionId) return;
+    if (!correctiveAction?.id) return;
     setNotifyMRSubmitting(true);
     try {
-      await notifyMR(correctiveActionId, notifyMRComment, accessToken || "");
+      await notifyMR(correctiveAction.id, notifyMRComment, accessToken || "");
       toast.success("Message sent to Management Representative.");
       // setNotifyMRSent(true); // This state is no longer needed
       setOpenNotifyMR(false);
@@ -245,14 +248,14 @@ export default function CorrectiveActionPage() {
                           className="bg-blue-600 hover:bg-blue-700 text-white"
                           disabled={submitting}
                           onClick={async () => {
-                            if (!correctionRequirement || !correctiveActionId) return;
+                            if (!correctionRequirement || !correctiveAction?.id) return;
                             setSubmitting(true);
                             try {
-                              await commitCorrectionRequirement(correctiveActionId, correctionRequirement, accessToken || "");
+                              await commitCorrectionRequirement(correctiveAction.id, correctionRequirement, accessToken || "");
                               toast.success("Correction requirement committed and HOD notified.");
                               // Refetch corrective action to update status
-                              if (correctiveActionId && accessToken) {
-                                const res = await getCorrectiveActionById(correctiveActionId, accessToken);
+                              if (correctiveAction.id && accessToken) {
+                                const res = await getCorrectiveActionById(correctiveAction.id, accessToken);
                                 setCorrectiveAction(res.correctiveAction);
                               }
                             } catch (err: any) {
@@ -385,7 +388,7 @@ export default function CorrectiveActionPage() {
                           onSubmit={async e => {
                             e.preventDefault();
                             try {
-                              await updateCorrectiveAction(correctiveActionId, {
+                              await updateCorrectiveAction(correctiveAction?.id || '', {
                                 proposedAction: {
                                   ...proposedActionDraft,
                                   completionDate: proposedActionDraft.completionDate ? String(proposedActionDraft.completionDate) : "",
@@ -395,8 +398,8 @@ export default function CorrectiveActionPage() {
                               toast.success('Root cause analysis submitted and auditor notified.');
                               setOpenProposedActionModal(false);
                               // Refetch corrective action to show the new data
-                              if (correctiveActionId && accessToken) {
-                                const res = await getCorrectiveActionById(correctiveActionId, accessToken);
+                              if (correctiveAction?.id && accessToken) {
+                                const res = await getCorrectiveActionById(correctiveAction.id, accessToken);
                                 setCorrectiveAction(res.correctiveAction);
                               }
                             } catch (err: any) {
@@ -484,15 +487,15 @@ export default function CorrectiveActionPage() {
                             e.preventDefault();
                             setAppropriatenessSubmitting(true);
                             try {
-                              await submitAppropriatenessReview(correctiveActionId, {
+                              await submitAppropriatenessReview(correctiveAction?.id || '', {
                                 response: appropriatenessResponse as 'YES' | 'NO',
                                 comment: appropriatenessResponse === 'NO' ? appropriatenessComment : undefined,
                                 commit: true,
                               }, accessToken || '');
                               toast.success('Appropriateness review submitted and HOD notified.');
                               // Refetch corrective action
-                              if (correctiveActionId && accessToken) {
-                                const res = await getCorrectiveActionById(correctiveActionId, accessToken);
+                              if (correctiveAction?.id && accessToken) {
+                                const res = await getCorrectiveActionById(correctiveAction.id, accessToken);
                                 setCorrectiveAction(res.correctiveAction);
                               }
                             } catch (err: any) {
@@ -657,11 +660,11 @@ export default function CorrectiveActionPage() {
                             e.preventDefault();
                             setFollowUpSubmitting(true);
                             try {
-                              await submitFollowUpAction(correctiveActionId, { status: followUpStatus as any }, accessToken || '');
+                              await submitFollowUpAction(correctiveAction?.id || '', { status: followUpStatus as any }, accessToken || '');
                               toast.success('Follow up action submitted.');
                               // Refetch corrective action
-                              if (correctiveActionId && accessToken) {
-                                const res = await getCorrectiveActionById(correctiveActionId, accessToken);
+                              if (correctiveAction?.id && accessToken) {
+                                const res = await getCorrectiveActionById(correctiveAction.id, accessToken);
                                 setCorrectiveAction(res.correctiveAction);
                               }
                             } catch (err: any) {
@@ -723,15 +726,15 @@ export default function CorrectiveActionPage() {
                             e.preventDefault();
                             setEffectivenessSubmitting(true);
                             try {
-                              await submitActionEffectiveness(correctiveActionId, {
+                              await submitActionEffectiveness(correctiveAction?.id || '', {
                                 response: effectivenessResponse as any,
                                 details: effectivenessDetails,
                                 status: '', // status is set by backend
                               }, accessToken || '');
                               toast.success('Action effectiveness review submitted.');
                               // Refetch corrective action
-                              if (correctiveActionId && accessToken) {
-                                const res = await getCorrectiveActionById(correctiveActionId, accessToken);
+                              if (correctiveAction?.id && accessToken) {
+                                const res = await getCorrectiveActionById(correctiveAction.id, accessToken);
                                 setCorrectiveAction(res.correctiveAction);
                               }
                             } catch (err: any) {
