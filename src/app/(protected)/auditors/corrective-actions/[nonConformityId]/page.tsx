@@ -8,7 +8,8 @@ import { useNonConformityStore } from "@/store/nonConformityStore";
 import CorrectionRequirementForm from "../CorrectionRequirementForm";
 import type { CorrectionRequirement } from "../CorrectionRequirementForm";
 import { commitCorrectionRequirement } from "@/api/correctiveActionService";
-import { useAuthStore, checkUserRole } from "@/store/authStore";
+import { useAuthStore } from "@/store/authStore";
+import { hasDefaultRole } from "@/utils/roleUtils";
 import { useParams } from "next/navigation";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -316,7 +317,7 @@ export default function CorrectiveActionPage() {
                 <div className="mt-4 ml-2 pl-4 border-l-2 border-dashed border-gray-200 dark:border-gray-700">
                   {correctiveAction?.proposedAction ? (
                     // If appropriatenessReview is NO and user is HOD, allow editing
-                    correctiveAction?.appropriatenessReview?.response === 'NO' && checkUserRole(user, 'HOD') ? (
+                    correctiveAction?.appropriatenessReview?.response === 'NO' && hasDefaultRole(user, 'HOD') ? (
                       <div className="space-y-4">
                         <div className="bg-yellow-50 border-l-4 border-yellow-400 p-3 text-yellow-800 rounded">
                           <div className="font-semibold mb-1">Auditor Feedback:</div>
@@ -353,7 +354,7 @@ export default function CorrectiveActionPage() {
                       </div>
                     )
                   ) : (
-                    checkUserRole(user, 'HOD') && (
+                    hasDefaultRole(user, 'HOD') && (
                       <div className="flex flex-col gap-2">
                         <div className="text-gray-400 italic mb-2">No proposed action/root cause analysis provided. Click below to add.</div>
                         <Button variant="outline" onClick={() => setOpenProposedActionModal(true)}>
@@ -363,7 +364,7 @@ export default function CorrectiveActionPage() {
                     )
                   )}
                   {/* Modal for Proposed Action / Root Cause Analysis (HOD only) */}
-                  {checkUserRole(user, 'HOD') && (
+                  {hasDefaultRole(user, 'HOD') && (
                     <Dialog open={openProposedActionModal} onOpenChange={setOpenProposedActionModal}>
                       <DialogContent className="max-w-lg rounded-2xl shadow-2xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 animate-fade-in p-0">
                         <div className="flex items-center justify-between px-6 pt-6 pb-2">
@@ -480,7 +481,7 @@ export default function CorrectiveActionPage() {
                         </div>
                       </div>
                     ) : (
-                      checkUserRole(user, 'AUDITOR') && (
+                      hasDefaultRole(user, 'AUDITOR') && (
                         <form
                           className="space-y-4"
                           onSubmit={async e => {
@@ -653,7 +654,7 @@ export default function CorrectiveActionPage() {
                         </NotifyDialog>
                       </>
                     ) : (
-                      checkUserRole(user, 'AUDITOR') && (
+                      hasDefaultRole(user, 'AUDITOR') && (
                         <form
                           className="space-y-4"
                           onSubmit={async e => {
@@ -719,7 +720,7 @@ export default function CorrectiveActionPage() {
                         </div>
                       </div>
                     ) : (
-                      checkUserRole(user, 'AUDITOR') && (
+                      hasDefaultRole(user, 'AUDITOR') && (
                         <form
                           className="space-y-4"
                           onSubmit={async e => {
