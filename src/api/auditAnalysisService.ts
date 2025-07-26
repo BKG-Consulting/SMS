@@ -80,24 +80,27 @@ export interface ComprehensiveAnalysisData {
 /**
  * Fetch detailed findings with their actual workflow completion status
  */
-export async function getDetailedFindingsAnalysis(auditId: string, token: string, departmentId?: string) {
+// Get detailed findings for a specific audit and department
+export const getDetailedFindings = async (auditId: string, departmentId?: string): Promise<FindingWithWorkflows[]> => {
   const url = departmentId 
     ? `/api/audit-analysis/${auditId}/detailed-findings?departmentId=${encodeURIComponent(departmentId)}`
     : `/api/audit-analysis/${auditId}/detailed-findings`;
-    
+  
   const res = await fetch(buildApiUrl(url), {
+    method: 'GET',
     headers: {
       'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
+      'Authorization': `Bearer ${localStorage.getItem('token')}`
+    }
   });
-  
+
   if (!res.ok) {
-    throw new Error((await res.json()).message || 'Failed to fetch detailed findings analysis');
+    throw new Error(`Failed to fetch detailed findings: ${res.statusText}`);
   }
-  
-  return res.json() as Promise<{ findings: FindingWithWorkflows[] }>;
-}
+
+  const data = await res.json();
+  return data.findings || [];
+};
 
 /**
  * Generate comprehensive audit analysis with actual workflow completion tracking
@@ -105,7 +108,7 @@ export async function getDetailedFindingsAnalysis(auditId: string, token: string
 export async function generateComprehensiveAuditAnalysis(auditId: string, token: string, departmentId?: string): Promise<ComprehensiveAnalysisData> {
   try {
     // Fetch detailed findings with workflow status
-    const { findings } = await getDetailedFindingsAnalysis(auditId, token, departmentId);
+    const findings = await getDetailedFindings(auditId, departmentId);
     
     // Process findings by category
     const categories = ['COMPLIANCE', 'IMPROVEMENT', 'NON_CONFORMITY'] as const;
@@ -115,17 +118,17 @@ export async function generateComprehensiveAuditAnalysis(auditId: string, token:
     let totalWorkflows = 0;
     
     categories.forEach(category => {
-      const categoryFindings = findings.filter(f => f.category === category);
+      const categoryFindings: FindingWithWorkflows[] = findings.filter((f: any) => f.category === category);
       let closed = 0;
       let pending = 0;
       
-      categoryFindings.forEach(finding => {
+      categoryFindings.forEach((finding: any) => {
         if (category === 'COMPLIANCE') {
           // Compliance findings don't have workflows - they are inherently "closed"
           closed++;
         } else if (category === 'NON_CONFORMITY') {
           // Check corrective action completion
-          const hasCompletedCA = finding.correctiveActions?.some(ca => ca.isCompleted) || false;
+          const hasCompletedCA = finding.correctiveActions?.some((ca: any) => ca.isCompleted) || false;
           if (hasCompletedCA) {
             closed++;
             totalCompleted++;
@@ -135,7 +138,7 @@ export async function generateComprehensiveAuditAnalysis(auditId: string, token:
           totalWorkflows++;
         } else if (category === 'IMPROVEMENT') {
           // Check preventive action completion
-          const hasCompletedPA = finding.preventiveActions?.some(pa => pa.isCompleted) || false;
+          const hasCompletedPA = finding.preventiveActions?.some((pa: any) => pa.isCompleted) || false;
           if (hasCompletedPA) {
             closed++;
             totalCompleted++;
@@ -204,11 +207,12 @@ export async function saveComprehensiveAnalysis(analysis: ComprehensiveAnalysisD
  * Get saved comprehensive audit analysis
  */
 export async function getComprehensiveAnalysis(auditId: string, token: string, departmentId?: string): Promise<ComprehensiveAnalysisData> {
-  const url = departmentId 
-    ? `/api/audit-analysis/comprehensive/${auditId}?departmentId=${encodeURIComponent(departmentId)}`
-    : `/api/audit-analysis/comprehensive/${auditId}`;
-    
-  const res = await fetch(buildApiUrl(url), {
+  const params = new URLSearchParams({ auditId });
+  if (departmentId) {
+    params.append('departmentId', departmentId);
+  }
+  
+  const res = await fetch(buildApiUrl(`/api/audit-analysis/comprehensive?${params.toString()}`), {
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
@@ -263,10 +267,11 @@ export async function saveComprehensiveAuditAnalysis(analysisData: {
   status: 'DRAFT' | 'UNDER_REVIEW' | 'APPROVED' | 'IMPLEMENTED';
 }) {
   try {
-    const res = await fetch(buildApiUrl("/api/comprehensive-audit-analysis"), {
+    const res = await fetch(buildApiUrl("/api/audit-analysis/comprehensive"), {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        "Authorization": `Bearer ${localStorage.getItem('token')}`
       },
       body: JSON.stringify(analysisData),
     });
@@ -317,9 +322,10 @@ export async function getComprehensiveAuditAnalysis(
     params.set("findingId", findingId);
     if (departmentId) params.set("departmentId", departmentId);
     
-    const res = await fetch(buildApiUrl(`/api/comprehensive-audit-analysis?${params.toString()}`), {
+    const res = await fetch(buildApiUrl(`/api/audit-analysis/comprehensive?${params.toString()}`), {
       headers: {
         "Content-Type": "application/json",
+        "Authorization": `Bearer ${localStorage.getItem('token')}`
       },
     });
     

@@ -32,7 +32,7 @@ import { useAuthStore } from "@/store/authStore";
 import { Textarea } from "@/components/ui/textarea";
 
 // Import services
-import { getComprehensiveAnalysis, saveComprehensiveAnalysis, ComprehensiveAnalysisData, DetailedFindingAnalysis } from "@/api/auditAnalysisService";
+import { getComprehensiveAnalysis, saveComprehensiveAnalysis, ComprehensiveAnalysisData, DetailedFindingAnalysis, generateComprehensiveAuditAnalysis } from "@/api/auditAnalysisService";
 
 // Type definitions for analysis data
 interface FindingAnalysis {
@@ -75,34 +75,77 @@ export default function AuditAnalysisPage() {
   const loadAnalysisData = async () => {
     setLoading(true);
     try {
-      // Mock data for now - replace with actual API call
+      // Try to get existing analysis first
+      const params = new URLSearchParams();
+      params.set('auditId', auditId);
+      if (selectedDepartment !== 'all') {
+        params.set('departmentId', selectedDepartment);
+      }
+      
+      // Get token from auth store
+      const token = localStorage.getItem('token');
+      if (!token) {
+        throw new Error('Authentication token not found');
+      }
+
+      // Generate comprehensive analysis using our service
+      const comprehensiveAnalysis = await generateComprehensiveAuditAnalysis(
+        auditId, 
+        token, 
+        selectedDepartment !== 'all' ? selectedDepartment : undefined
+      );
+
+      // Transform the comprehensive analysis data to our component format
+      const transformedData: DepartmentAnalysis[] = comprehensiveAnalysis.analysisData.map(analysis => ({
+        departmentId: comprehensiveAnalysis.departmentId || 'all',
+        departmentName: comprehensiveAnalysis.departmentName || 'All Departments',
+        findings: [{
+          category: analysis.category,
+          count: analysis.count,
+          percentage: analysis.percentage,
+          closed: analysis.closed,
+          pending: analysis.pending
+        }],
+        totalFindings: analysis.count
+      }));
+
+      // Group by department if showing all departments
+      if (selectedDepartment === 'all') {
+        // For now, use the single analysis as a department
+        setAnalysisData([{
+          departmentId: 'all',
+          departmentName: 'All Departments',
+          findings: comprehensiveAnalysis.analysisData.map(analysis => ({
+            category: analysis.category,
+            count: analysis.count,
+            percentage: analysis.percentage,
+            closed: analysis.closed,
+            pending: analysis.pending
+          })),
+          totalFindings: comprehensiveAnalysis.totalFindings
+        }]);
+      } else {
+        setAnalysisData(transformedData);
+      }
+      
+    } catch (error) {
+      console.error('Error loading analysis data:', error);
+      toast.error("Failed to load audit analysis data");
+      
+      // Fallback to mock data if API fails
       const mockData: DepartmentAnalysis[] = [
         {
           departmentId: 'dept-1',
           departmentName: 'Information Technology',
           findings: [
-            { category: 'COMPLIANCE', count: 8, percentage: 50, closed: 0, pending: 0 }, // Positives don't have closed/pending
+            { category: 'COMPLIANCE', count: 8, percentage: 50, closed: 0, pending: 0 },
             { category: 'IMPROVEMENT', count: 5, percentage: 31.25, closed: 2, pending: 3 },
             { category: 'NON_CONFORMITY', count: 3, percentage: 18.75, closed: 1, pending: 2 }
           ],
           totalFindings: 16
-        },
-        {
-          departmentId: 'dept-2',
-          departmentName: 'Finance',
-          findings: [
-            { category: 'COMPLIANCE', count: 12, percentage: 60, closed: 0, pending: 0 },
-            { category: 'IMPROVEMENT', count: 6, percentage: 30, closed: 4, pending: 2 },
-            { category: 'NON_CONFORMITY', count: 2, percentage: 10, closed: 0, pending: 2 }
-          ],
-          totalFindings: 20
         }
       ];
-      
       setAnalysisData(mockData);
-    } catch (error) {
-      console.error('Error loading analysis data:', error);
-      toast.error("Failed to load audit analysis data");
     } finally {
       setLoading(false);
     }
