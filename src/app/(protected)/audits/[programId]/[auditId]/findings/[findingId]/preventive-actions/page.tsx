@@ -1,0 +1,267 @@
+"use client";
+
+import React, { useState, useEffect } from "react";
+import { useParams, useRouter } from "next/navigation";
+import { ArrowLeft, FileText, Calendar, User, Building, Target } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useAuditStore } from "@/store/auditStore";
+import { useAuthStore } from "@/store/authStore";
+import { toast } from "sonner";
+import { format } from "date-fns";
+
+// Import the finding service
+import { getFindingById } from "@/api/findingService";
+
+export default function ContextAwarePreventiveActionPage() {
+  const router = useRouter();
+  const params = useParams();
+  const { currentAudit, currentProgram } = useAuditStore();
+  const { user, accessToken } = useAuthStore();
+  
+  const [finding, setFinding] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  // Extract params
+  const programId = Array.isArray(params.programId) ? params.programId[0] : params.programId;
+  const auditId = Array.isArray(params.auditId) ? params.auditId[0] : params.auditId;
+  const findingId = Array.isArray(params.findingId) ? params.findingId[0] : params.findingId;
+
+  // Load finding data
+  useEffect(() => {
+    async function loadData() {
+      if (!findingId || !accessToken) return;
+      
+      setLoading(true);
+      setError(null);
+      
+      try {
+        // Get finding details
+        const findingResponse = await getFindingById(findingId, accessToken);
+        const findingData = findingResponse.finding;
+        setFinding(findingData);
+
+        // Check if finding has improvement opportunity
+        if (!findingData.improvements) {
+          setError("No improvement opportunity record found for this finding.");
+          return;
+        }
+
+      } catch (err: any) {
+        console.error("Failed to load preventive action data:", err);
+        setError(err.message || "Failed to load preventive action data");
+        toast.error("Failed to load preventive action data");
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadData();
+  }, [findingId, accessToken]);
+
+  // Handle navigation back to findings
+  const handleBack = () => {
+    router.push(`/audits/${programId}/${auditId}/findings`);
+  };
+
+  // Handle navigation to legacy route (for compatibility)
+  const handleViewFullWorkflow = () => {
+    if (finding?.improvements?.id) {
+      router.push(`/auditors/preventive-actions/${finding.improvements.id}`);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gray-50 dark:bg-slate-950">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <div className="flex items-center justify-center h-64">
+            <div className="text-center">
+              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#00A79D] mx-auto mb-4"></div>
+              <p className="text-gray-500 dark:text-gray-400">Loading preventive action workflow...</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="min-h-screen bg-gray-50 dark:bg-slate-950">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <Card className="max-w-2xl mx-auto">
+            <CardHeader>
+              <CardTitle className="text-red-600">Error</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-gray-600 dark:text-gray-400 mb-4">{error}</p>
+              <div className="flex gap-3">
+                <Button onClick={handleBack} variant="outline">
+                  <ArrowLeft className="h-4 w-4 mr-2" />
+                  Back to Findings
+                </Button>
+                <Button onClick={() => window.location.reload()}>
+                  Retry
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gray-50 dark:bg-slate-950">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Breadcrumb Navigation */}
+        <div className="flex items-center gap-2 mb-6 text-sm text-gray-500 dark:text-gray-400">
+          <span 
+            className="cursor-pointer hover:text-[#00A79D] transition-colors"
+            onClick={() => router.push(`/audits/${programId}/${auditId}`)}
+          >
+            {currentProgram?.title || 'Audit Program'}
+          </span>
+          <span>›</span>
+          <span 
+            className="cursor-pointer hover:text-[#00A79D] transition-colors"
+            onClick={() => router.push(`/audits/${programId}/${auditId}/findings`)}
+          >
+            Findings
+          </span>
+          <span>›</span>
+          <span 
+            className="cursor-pointer hover:text-[#00A79D] transition-colors"
+            onClick={() => router.push(`/audits/${programId}/${auditId}/findings/${findingId}`)}
+          >
+            Finding #{finding?.findingNumber || findingId}
+          </span>
+          <span>›</span>
+          <span className="text-[#00A79D] font-medium">Preventive Action</span>
+        </div>
+
+        {/* Header Card */}
+        <Card className="mb-6 border-l-4 border-l-blue-500">
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-4">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleBack}
+                  className="hover:bg-gray-100 dark:hover:bg-gray-800"
+                >
+                  <ArrowLeft className="h-4 w-4 mr-2" />
+                  Back to Findings
+                </Button>
+                <div>
+                  <CardTitle className="text-xl font-semibold text-gray-900 dark:text-gray-100">
+                    Preventive Action Workflow
+                  </CardTitle>
+                  <p className="text-gray-600 dark:text-gray-400 mt-1">
+                    Finding #{finding?.findingNumber} - {finding?.category || 'OBSERVATION'}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-3">
+                <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">
+                  Improvement Opportunity
+                </Badge>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleViewFullWorkflow}
+                  className="text-[#00A79D] border-[#00A79D] hover:bg-[#00A79D]/10"
+                >
+                  View Full Workflow
+                </Button>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="flex items-center gap-3">
+                <Building className="h-5 w-5 text-gray-400" />
+                <div>
+                  <p className="text-sm text-gray-500">Department</p>
+                  <p className="font-medium">{finding?.department || 'N/A'}</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-3">
+                <User className="h-5 w-5 text-gray-400" />
+                <div>
+                  <p className="text-sm text-gray-500">Auditee</p>
+                  <p className="font-medium">{finding?.auditee || 'N/A'}</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-3">
+                <Calendar className="h-5 w-5 text-gray-400" />
+                <div>
+                  <p className="text-sm text-gray-500">Created</p>
+                  <p className="font-medium">
+                    {finding?.createdAt ? format(new Date(finding.createdAt), 'MMM dd, yyyy') : 'N/A'}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Finding Details Card */}
+        <Card className="mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <FileText className="h-5 w-5" />
+              Finding Details
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4">
+              <div>
+                <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">Description</p>
+                <p className="text-gray-900 dark:text-gray-100">{finding?.description || 'No description available'}</p>
+              </div>
+              {finding?.evidence && (
+                <div>
+                  <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">Evidence</p>
+                  <p className="text-gray-900 dark:text-gray-100">{finding.evidence}</p>
+                </div>
+              )}
+              <div className="flex gap-4">
+                <Badge variant={finding?.status === 'ACCEPTED' ? 'default' : 'secondary'}>
+                  {finding?.status || 'PENDING'}
+                </Badge>
+                <Badge variant="outline">
+                  {finding?.category || 'OBSERVATION'}
+                </Badge>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Workflow Status Card */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Target className="h-5 w-5" />
+              Preventive Action Progress
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-center py-8">
+              <p className="text-gray-600 dark:text-gray-400 mb-4">
+                The preventive action workflow will be embedded here.
+              </p>
+              <Button onClick={handleViewFullWorkflow} className="bg-[#00A79D] hover:bg-[#008A82]">
+                Start Preventive Action Workflow
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}

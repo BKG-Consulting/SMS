@@ -187,8 +187,8 @@ export default function AuditFindingsManagement({
       toast.info("Initiating corrective action for refused non-conformity. Corrective action is required regardless of HOD decision.");
     }
     
-    // Navigate directly to the corrective action workflow using the non-conformity ID
-    router.push(`/auditors/corrective-actions/${nonConformityId}`);
+    // Navigate to context-aware corrective action workflow
+    router.push(`/audits/${program.id}/${audit.id}/findings/${finding.id}/corrective-actions`);
   };
 
   // Handle start preventive action workflow
@@ -200,8 +200,8 @@ export default function AuditFindingsManagement({
 
     const improvementOpportunityId = finding.improvements.id;
     
-    // Navigate directly to the preventive action workflow using the improvement opportunity ID
-    router.push(`/auditors/preventive-actions/${improvementOpportunityId}`);
+    // Navigate to context-aware preventive action workflow
+    router.push(`/audits/${program.id}/${audit.id}/findings/${finding.id}/preventive-actions`);
   };
 
   // Handle commit findings for department
