@@ -128,6 +128,52 @@ export default function AuditFindingsManagement({
     };
   }, [findings, selectedDepartment]);
 
+  // Check if audit analysis is available for a department
+  const isAnalysisAvailable = (department?: string) => {
+    const departmentFindings = department 
+      ? findings.filter(f => f.department === department)
+      : findings;
+    
+    // Check if all findings are categorized
+    const allCategorized = departmentFindings.every(f => 
+      f.category && (f.category === "COMPLIANCE" || f.category === "IMPROVEMENT" || f.category === "NON_CONFORMITY")
+    );
+    
+    if (!allCategorized) return false;
+    
+    // Check if all non-conformities and observations have completed corrective/preventive actions
+    const needsActions = departmentFindings.filter(f => 
+      f.category === "NON_CONFORMITY" || (f.category === "IMPROVEMENT" && f.status === "ACCEPTED")
+    );
+    
+    // For now, assume actions are complete if findings are categorized and accepted/refused
+    // This would need to be enhanced with actual corrective/preventive action tracking
+    const allActionsComplete = needsActions.every(f => 
+      f.status === "ACCEPTED" || f.status === "REFUSED"
+    );
+    
+    return allActionsComplete;
+  };
+
+  // Handle audit analysis navigation
+  const handleStartAuditAnalysis = async (department?: string) => {
+    if (!isAnalysisAvailable(department)) {
+      toast.error(
+        department 
+          ? `Cannot start analysis for ${department}. Complete all workflows first.`
+          : 'Cannot start analysis. Complete all workflows first.'
+      );
+      return;
+    }
+    
+    // Navigate to context-aware audit analysis
+    const analysisRoute = department 
+      ? `/audits/${program.id}/${audit.id}/findings/analysis/${encodeURIComponent(department)}`
+      : `/audits/${program.id}/${audit.id}/findings/analysis`;
+    
+    router.push(analysisRoute);
+  };
+
   // Status color mapping
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -202,16 +248,6 @@ export default function AuditFindingsManagement({
     
     // Navigate to context-aware preventive action workflow
     router.push(`/audits/${program.id}/${audit.id}/findings/${finding.id}/preventive-actions`);
-  };
-
-  // Handle start audit analysis workflow
-  const handleStartAuditAnalysis = async (department?: string) => {
-    // Navigate to context-aware audit analysis
-    const analysisRoute = department 
-      ? `/audits/${program.id}/${audit.id}/findings/analysis/${encodeURIComponent(department)}`
-      : `/audits/${program.id}/${audit.id}/findings/analysis`;
-    
-    router.push(analysisRoute);
   };
 
   // Handle commit findings for department
@@ -738,6 +774,87 @@ export default function AuditFindingsManagement({
               )}
             </div>
           )}
+
+          {/* Audit Analysis Section */}
+          {isTeamLeader && findings.filter(f => f.category && (f.category === "COMPLIANCE" || f.category === "IMPROVEMENT" || f.category === "NON_CONFORMITY")).length > 0 && (
+            <div className="pt-4 border-t border-slate-200/60 dark:border-slate-800/60">
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center gap-2">
+                  <BarChart3 className="h-4 w-4 text-green-600" />
+                  <span className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                    Audit Analysis
+                  </span>
+                </div>
+                <div className="text-xs text-slate-500 dark:text-slate-400">
+                  Available when all workflows complete
+                </div>
+              </div>
+              
+              <div className="space-y-3 p-4 bg-green-50/50 dark:bg-green-950/20 rounded-lg border border-green-200 dark:border-green-800">
+                <p className="text-sm text-green-700 dark:text-green-300">
+                  Conduct statistical analysis of findings categorized as positives, observations, and non-conformities.
+                </p>
+                
+                <div className="flex flex-wrap gap-2">
+                  {/* Overall Audit Analysis */}
+                  <Button
+                    onClick={() => handleStartAuditAnalysis()}
+                    disabled={!isAnalysisAvailable()}
+                    size="sm"
+                    className={`${
+                      isAnalysisAvailable() 
+                        ? "bg-green-600 hover:bg-green-700 text-white" 
+                        : "bg-gray-300 text-gray-500 cursor-not-allowed"
+                    }`}
+                    title={
+                      isAnalysisAvailable() 
+                        ? "Start comprehensive audit analysis" 
+                        : "Complete all workflows to enable analysis"
+                    }
+                  >
+                    <BarChart3 className="h-3 w-3 mr-1" />
+                    Overall Analysis
+                  </Button>
+                  
+                  {/* Department-specific Analysis */}
+                  {departments.map((dept: string) => {
+                    const deptCategorizedCount = findings.filter(f => 
+                      f.department === dept && 
+                      f.category && 
+                      (f.category === "COMPLIANCE" || f.category === "IMPROVEMENT" || f.category === "NON_CONFORMITY")
+                    ).length;
+                    
+                    if (deptCategorizedCount === 0) return null;
+                    
+                    const deptAnalysisAvailable = isAnalysisAvailable(dept);
+                    
+                    return (
+                      <Button
+                        key={dept}
+                        onClick={() => handleStartAuditAnalysis(dept)}
+                        disabled={!deptAnalysisAvailable}
+                        variant="outline"
+                        size="sm"
+                        className={`${
+                          deptAnalysisAvailable
+                            ? "text-green-600 border-green-200 hover:bg-green-50"
+                            : "text-gray-400 border-gray-200 cursor-not-allowed"
+                        }`}
+                        title={
+                          deptAnalysisAvailable 
+                            ? `Analyze ${dept} findings` 
+                            : `Complete ${dept} workflows to enable analysis`
+                        }
+                      >
+                        <BarChart3 className="h-3 w-3 mr-1" />
+                        {dept} ({deptCategorizedCount})
+                      </Button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -868,19 +985,6 @@ export default function AuditFindingsManagement({
                                   >
                                     <Lightbulb className="h-3 w-3 mr-1" />
                                     Preventive Action
-                                  </Button>
-                                )}
-                                
-                                {/* Audit Analysis for all categorized findings - Show for all categories */}
-                                {(finding.category === "COMPLIANCE" || finding.category === "IMPROVEMENT" || finding.category === "NON_CONFORMITY") && (
-                                  <Button
-                                    size="sm"
-                                    onClick={() => handleStartAuditAnalysis(finding)}
-                                    className="bg-green-600 hover:bg-green-700 text-white h-8 px-3 text-xs"
-                                    title="Start audit analysis workflow"
-                                  >
-                                    <BarChart3 className="h-3 w-3 mr-1" />
-                                    Audit Analysis
                                   </Button>
                                 )}
                               </div>

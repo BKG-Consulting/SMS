@@ -1,61 +1,51 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useParams, useSearchParams, useRouter } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { 
   BarChart3, 
   ChevronRight, 
   Home, 
   FileText,
-  Clock,
-  User,
-  Building,
   Target,
-  Save,
   ArrowLeft,
-  AlertCircle,
-  TrendingUp,
-  Lightbulb,
   CheckCircle2,
+  AlertTriangle,
+  Lightbulb,
   Loader2,
-  Users
+  Building,
+  TrendingUp,
+  Activity
 } from "lucide-react";
 import { toast } from "sonner";
-import { format } from "date-fns";
 
 // Import stores
 import { useAuditStore } from "@/store/auditStore";
 import { useAuthStore } from "@/store/authStore";
 
 // Import services
-import { saveComprehensiveAuditAnalysis, getComprehensiveAuditAnalysis } from "@/api/auditAnalysisService";
+import { getComprehensiveAuditAnalysis } from "@/api/auditAnalysisService";
 
-interface AuditAnalysisData {
-  id?: string;
-  findingId: string;
-  auditId: string;
-  analysisType: 'ROOT_CAUSE' | 'IMPACT_ASSESSMENT' | 'TREND_ANALYSIS' | 'RISK_EVALUATION';
-  priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
-  description: string;
-  keyMetrics: Record<string, any>;
-  recommendations: string;
-  estimatedTimeframe: string;
-  assignedToId?: string;
-  departmentId?: string;
-  status: 'DRAFT' | 'UNDER_REVIEW' | 'APPROVED' | 'IMPLEMENTED';
-  createdAt?: Date;
-  updatedAt?: Date;
+interface FindingAnalysis {
+  category: 'COMPLIANCE' | 'IMPROVEMENT' | 'NON_CONFORMITY';
+  count: number;
+  percentage: number;
+  closed: number;
+  pending: number;
+}
+
+interface DepartmentAnalysis {
+  departmentId: string;
+  departmentName: string;
+  findings: FindingAnalysis[];
+  totalFindings: number;
 }
 
 export default function DepartmentAuditAnalysisPage() {
   const params = useParams();
-  const searchParams = useSearchParams();
   const router = useRouter();
   const { currentAudit, currentProgram } = useAuditStore();
   const { user } = useAuthStore();
@@ -64,80 +54,94 @@ export default function DepartmentAuditAnalysisPage() {
   const programId = params.programId as string;
   const auditId = params.auditId as string;
   const departmentId = params.departmentId as string;
-  const findingId = searchParams.get('findingId');
 
   // State
   const [loading, setLoading] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [analysisData, setAnalysisData] = useState<AuditAnalysisData>({
-    findingId: findingId || '',
-    auditId: auditId,
-    analysisType: 'ROOT_CAUSE',
-    priority: 'MEDIUM',
-    description: '',
-    keyMetrics: {},
-    recommendations: '',
-    estimatedTimeframe: '',
-    departmentId: departmentId,
-    status: 'DRAFT'
-  });
+  const [analysisData, setAnalysisData] = useState<DepartmentAnalysis | null>(null);
 
-  // Load existing analysis if available
+  // Load analysis data for specific department
   useEffect(() => {
-    if (findingId && departmentId) {
-      loadExistingAnalysis();
-    }
-  }, [findingId, departmentId]);
+    loadDepartmentAnalysisData();
+  }, [auditId, departmentId]);
 
-  const loadExistingAnalysis = async () => {
-    if (!findingId || !departmentId) return;
-    
+  const loadDepartmentAnalysisData = async () => {
     setLoading(true);
     try {
-      const existingAnalysis = await getComprehensiveAuditAnalysis(auditId, findingId, departmentId);
-      if (existingAnalysis) {
-        setAnalysisData(existingAnalysis);
-      }
+      // Mock data for specific department - replace with actual API call
+      const mockData: DepartmentAnalysis = {
+        departmentId: departmentId,
+        departmentName: departmentId === 'dept-1' ? 'Information Technology' : 'Finance Department',
+        findings: [
+          { category: 'COMPLIANCE', count: 8, percentage: 50, closed: 0, pending: 0 }, // Positives don't have closed/pending
+          { category: 'IMPROVEMENT', count: 5, percentage: 31.25, closed: 2, pending: 3 },
+          { category: 'NON_CONFORMITY', count: 3, percentage: 18.75, closed: 1, pending: 2 }
+        ],
+        totalFindings: 16
+      };
+      
+      setAnalysisData(mockData);
     } catch (error) {
-      console.error('Error loading existing analysis:', error);
-      // Continue with new analysis if loading fails
+      console.error('Error loading department analysis data:', error);
+      toast.error("Failed to load department audit analysis data");
     } finally {
       setLoading(false);
     }
   };
 
-  const handleSave = async () => {
-    if (!analysisData.description.trim() || !analysisData.recommendations.trim()) {
-      toast.error("Please fill in all required fields");
-      return;
-    }
+  const handleCancel = () => {
+    router.push(`/audits/${programId}/${auditId}?tab=findings`);
+  };
 
-    setSaving(true);
-    try {
-      const result = await saveComprehensiveAuditAnalysis({
-        ...analysisData,
-        assignedToId: user?.id,
-        departmentId: departmentId
-      });
-
-      if (result.success) {
-        toast.success("Department audit analysis saved successfully");
-        
-        // Navigate back to findings with success state
-        router.push(`/audits/${programId}/${auditId}?tab=findings&department_analysis_saved=true`);
-      } else {
-        throw new Error(result.error || 'Failed to save analysis');
-      }
-    } catch (error) {
-      console.error('Error saving audit analysis:', error);
-      toast.error("Failed to save audit analysis");
-    } finally {
-      setSaving(false);
+  const getCategoryIcon = (category: string) => {
+    switch (category) {
+      case 'COMPLIANCE':
+        return <CheckCircle2 className="h-6 w-6 text-green-600" />;
+      case 'IMPROVEMENT':
+        return <Lightbulb className="h-6 w-6 text-blue-600" />;
+      case 'NON_CONFORMITY':
+        return <AlertTriangle className="h-6 w-6 text-red-600" />;
+      default:
+        return <Activity className="h-6 w-6" />;
     }
   };
 
-  const handleCancel = () => {
-    router.push(`/audits/${programId}/${auditId}?tab=findings`);
+  const getCategoryLabel = (category: string) => {
+    switch (category) {
+      case 'COMPLIANCE':
+        return 'Positives';
+      case 'IMPROVEMENT':
+        return 'Observations';
+      case 'NON_CONFORMITY':
+        return 'Non-Conformities';
+      default:
+        return category;
+    }
+  };
+
+  const getCategoryColor = (category: string) => {
+    switch (category) {
+      case 'COMPLIANCE':
+        return 'bg-green-50 border-green-200';
+      case 'IMPROVEMENT':
+        return 'bg-blue-50 border-blue-200';
+      case 'NON_CONFORMITY':
+        return 'bg-red-50 border-red-200';
+      default:
+        return 'bg-gray-50 border-gray-200';
+    }
+  };
+
+  const getCategoryDescription = (category: string) => {
+    switch (category) {
+      case 'COMPLIANCE':
+        return 'Positive findings that demonstrate compliance with standards and requirements.';
+      case 'IMPROVEMENT':
+        return 'Observations and opportunities for improvement that trigger preventive action workflows.';
+      case 'NON_CONFORMITY':
+        return 'Non-conformities that require corrective action workflows to address.';
+      default:
+        return '';
+    }
   };
 
   // Show loading state
@@ -148,6 +152,23 @@ export default function DepartmentAuditAnalysisPage() {
           <div className="flex items-center gap-2">
             <Loader2 className="h-5 w-5 animate-spin" />
             <span>Loading department audit analysis...</span>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!analysisData) {
+    return (
+      <div className="container mx-auto p-6">
+        <div className="flex items-center justify-center min-h-[400px]">
+          <div className="text-center">
+            <AlertTriangle className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+            <h3 className="text-lg font-semibold">No Analysis Data Available</h3>
+            <p className="text-muted-foreground">Unable to load analysis data for this department.</p>
+            <Button variant="outline" onClick={handleCancel} className="mt-4">
+              Back to Findings
+            </Button>
           </div>
         </div>
       </div>
@@ -193,7 +214,7 @@ export default function DepartmentAuditAnalysisPage() {
         
         <div className="flex items-center font-medium text-foreground">
           <Building className="h-4 w-4 mr-1" />
-          Department Analysis
+          {analysisData.departmentName} Analysis
         </div>
       </div>
 
@@ -205,11 +226,11 @@ export default function DepartmentAuditAnalysisPage() {
             Department Audit Analysis
           </h1>
           <p className="text-muted-foreground">
-            Department-specific analysis for finding in {currentAudit?.type ? `Audit #${currentAudit.auditNo} - ${currentAudit.type.replace(/_/g, ' ')}` : 'audit'}
+            Statistical analysis for {analysisData.departmentName} in {currentAudit?.type ? `Audit #${currentAudit.auditNo} - ${currentAudit.type.replace(/_/g, ' ')}` : 'audit'}
           </p>
           <Badge variant="outline" className="w-fit">
             <Building className="h-3 w-3 mr-1" />
-            Department-Focused Analysis
+            {analysisData.totalFindings} Total Findings
           </Badge>
         </div>
         
@@ -218,235 +239,181 @@ export default function DepartmentAuditAnalysisPage() {
             <ArrowLeft className="h-4 w-4 mr-2" />
             Back to Findings
           </Button>
-          <Button onClick={handleSave} disabled={saving}>
-            {saving ? (
-              <>
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                Saving...
-              </>
-            ) : (
-              <>
-                <Save className="h-4 w-4 mr-2" />
-                Save Analysis
-              </>
-            )}
-          </Button>
         </div>
       </div>
 
-      {/* Main Analysis Form */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Primary Analysis Form */}
-        <div className="lg:col-span-2 space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <FileText className="h-5 w-5" />
-                Department Analysis Configuration
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              {/* Analysis Type and Priority */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Analysis Type</label>
-                  <Select
-                    value={analysisData.analysisType}
-                    onValueChange={(value: any) => setAnalysisData(prev => ({ ...prev, analysisType: value }))}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="ROOT_CAUSE">Root Cause Analysis</SelectItem>
-                      <SelectItem value="IMPACT_ASSESSMENT">Impact Assessment</SelectItem>
-                      <SelectItem value="TREND_ANALYSIS">Trend Analysis</SelectItem>
-                      <SelectItem value="RISK_EVALUATION">Risk Evaluation</SelectItem>
-                    </SelectContent>
-                  </Select>
+      {/* Department Summary Card */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Building className="h-5 w-5" />
+            {analysisData.departmentName} Overview
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div className="text-center p-4 bg-gray-50 rounded-lg">
+              <div className="text-2xl font-bold text-gray-900">{analysisData.totalFindings}</div>
+              <div className="text-sm text-muted-foreground">Total Findings</div>
+            </div>
+            
+            {analysisData.findings.map((finding) => (
+              <div key={finding.category} className="text-center p-4 bg-gray-50 rounded-lg">
+                <div className="text-2xl font-bold text-gray-900">{finding.count}</div>
+                <div className="text-sm text-muted-foreground">{getCategoryLabel(finding.category)}</div>
+                <div className="text-xs text-muted-foreground">{finding.percentage.toFixed(1)}%</div>
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Detailed Analysis Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        {analysisData.findings.map((finding) => (
+          <Card key={finding.category} className={`border-2 ${getCategoryColor(finding.category)}`}>
+            <CardHeader className="pb-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  {getCategoryIcon(finding.category)}
+                  <div>
+                    <CardTitle className="text-lg">{getCategoryLabel(finding.category)}</CardTitle>
+                    <p className="text-sm text-muted-foreground mt-1">
+                      {getCategoryDescription(finding.category)}
+                    </p>
+                  </div>
                 </div>
-
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Priority Level</label>
-                  <Select
-                    value={analysisData.priority}
-                    onValueChange={(value: any) => setAnalysisData(prev => ({ ...prev, priority: value }))}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="LOW">Low Priority</SelectItem>
-                      <SelectItem value="MEDIUM">Medium Priority</SelectItem>
-                      <SelectItem value="HIGH">High Priority</SelectItem>
-                      <SelectItem value="CRITICAL">Critical Priority</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-
-              {/* Department-Specific Analysis Description */}
-              <div className="space-y-2">
-                <label className="text-sm font-medium">
-                  Department Analysis Description <span className="text-red-500">*</span>
-                </label>
-                <Textarea
-                  placeholder="Provide detailed analysis specific to this department, including departmental context, processes, stakeholders, and organizational impact..."
-                  value={analysisData.description}
-                  onChange={(e) => setAnalysisData(prev => ({ ...prev, description: e.target.value }))}
-                  className="min-h-[140px]"
-                />
-                <p className="text-xs text-muted-foreground">
-                  Focus on department-specific factors, processes, and stakeholder impacts
-                </p>
-              </div>
-
-              {/* Department-Specific Recommendations */}
-              <div className="space-y-2">
-                <label className="text-sm font-medium">
-                  Department Recommendations <span className="text-red-500">*</span>
-                </label>
-                <Textarea
-                  placeholder="Provide department-specific recommendations, including process improvements, training needs, resource requirements, and implementation strategies..."
-                  value={analysisData.recommendations}
-                  onChange={(e) => setAnalysisData(prev => ({ ...prev, recommendations: e.target.value }))}
-                  className="min-h-[140px]"
-                />
-                <p className="text-xs text-muted-foreground">
-                  Consider department-specific constraints, capabilities, and improvement opportunities
-                </p>
-              </div>
-
-              {/* Estimated Timeframe */}
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Department Implementation Timeframe</label>
-                <Input
-                  placeholder="e.g., 2-4 weeks, 1-3 months, requires coordination with other departments"
-                  value={analysisData.estimatedTimeframe}
-                  onChange={(e) => setAnalysisData(prev => ({ ...prev, estimatedTimeframe: e.target.value }))}
-                />
-                <p className="text-xs text-muted-foreground">
-                  Consider department-specific resource availability and dependencies
-                </p>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Context Information Sidebar */}
-        <div className="space-y-6">
-          {/* Audit Context */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Target className="h-4 w-4" />
-                Audit Context
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <div className="space-y-1">
-                <p className="text-sm font-medium">Program</p>
-                <p className="text-sm text-muted-foreground">{currentProgram?.title || 'Loading...'}</p>
-              </div>
-              
-              <div className="space-y-1">
-                <p className="text-sm font-medium">Audit</p>
-                <p className="text-sm text-muted-foreground">{currentAudit?.type ? `Audit #${currentAudit.auditNo} - ${currentAudit.type.replace(/_/g, ' ')}` : 'Loading...'}</p>
-              </div>
-              
-              <div className="space-y-1">
-                <p className="text-sm font-medium">Department Focus</p>
-                <Badge variant="secondary" className="text-xs">
-                  <Building className="h-3 w-3 mr-1" />
-                  Department ID: {departmentId}
+                <Badge variant="outline" className="text-lg px-3 py-1">
+                  {finding.percentage.toFixed(1)}%
                 </Badge>
               </div>
-            </CardContent>
-          </Card>
-
-          {/* Analysis Status */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Clock className="h-4 w-4" />
-                Analysis Status
-              </CardTitle>
             </CardHeader>
-            <CardContent className="space-y-3">
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Status</label>
-                <Select
-                  value={analysisData.status}
-                  onValueChange={(value: any) => setAnalysisData(prev => ({ ...prev, status: value }))}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="DRAFT">Draft</SelectItem>
-                    <SelectItem value="UNDER_REVIEW">Under Review</SelectItem>
-                    <SelectItem value="APPROVED">Approved</SelectItem>
-                    <SelectItem value="IMPLEMENTED">Implemented</SelectItem>
-                  </SelectContent>
-                </Select>
+            
+            <CardContent className="space-y-4">
+              {/* Total Count */}
+              <div className="flex justify-between items-center p-3 bg-white rounded border">
+                <span className="font-medium">Total Count</span>
+                <span className="text-xl font-bold">{finding.count}</span>
               </div>
+              
+              {/* Closed/Pending only for non-compliance categories */}
+              {finding.category !== 'COMPLIANCE' && (
+                <>
+                  <div className="flex justify-between items-center p-3 bg-white rounded border">
+                    <span className="font-medium text-green-700">Closed</span>
+                    <div className="text-right">
+                      <span className="text-xl font-bold text-green-700">{finding.closed}</span>
+                      <div className="text-sm text-muted-foreground">
+                        {finding.count > 0 ? ((finding.closed / finding.count) * 100).toFixed(1) : 0}% Complete
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <div className="flex justify-between items-center p-3 bg-white rounded border">
+                    <span className="font-medium text-orange-700">Pending</span>
+                    <div className="text-right">
+                      <span className="text-xl font-bold text-orange-700">{finding.pending}</span>
+                      <div className="text-sm text-muted-foreground">
+                        {finding.count > 0 ? ((finding.pending / finding.count) * 100).toFixed(1) : 0}% Remaining
+                      </div>
+                    </div>
+                  </div>
 
-              <div className="space-y-1">
-                <p className="text-sm font-medium">Analyst</p>
-                <div className="flex items-center gap-2">
-                  <User className="h-3 w-3" />
-                  <span className="text-sm text-muted-foreground">
-                    {user?.fullName || 'Current User'}
-                  </span>
-                </div>
-              </div>
-
-              {analysisData.createdAt && (
-                <div className="space-y-1">
-                  <p className="text-sm font-medium">Created</p>
-                  <p className="text-sm text-muted-foreground">
-                    {format(new Date(analysisData.createdAt), 'MMM dd, yyyy HH:mm')}
+                  {/* Progress Bar */}
+                  <div className="space-y-2">
+                    <div className="flex justify-between text-sm">
+                      <span>Progress</span>
+                      <span>{finding.count > 0 ? ((finding.closed / finding.count) * 100).toFixed(1) : 0}%</span>
+                    </div>
+                    <div className="w-full bg-gray-200 rounded-full h-2">
+                      <div 
+                        className="bg-green-600 h-2 rounded-full transition-all duration-300" 
+                        style={{ 
+                          width: `${finding.count > 0 ? (finding.closed / finding.count) * 100 : 0}%` 
+                        }}
+                      ></div>
+                    </div>
+                  </div>
+                </>
+              )}
+              
+              {/* Additional info for compliance */}
+              {finding.category === 'COMPLIANCE' && (
+                <div className="p-3 bg-green-50 rounded border border-green-200">
+                  <div className="flex items-center gap-2 text-green-700">
+                    <CheckCircle2 className="h-4 w-4" />
+                    <span className="text-sm font-medium">Excellent compliance performance</span>
+                  </div>
+                  <p className="text-xs text-green-600 mt-1">
+                    These positive findings demonstrate strong adherence to standards.
                   </p>
                 </div>
               )}
             </CardContent>
           </Card>
+        ))}
+      </div>
 
-          {/* Department Analysis Tips */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Users className="h-4 w-4" />
-                Department Analysis Tips
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2">
-              <div className="text-sm space-y-2">
-                <div className="flex items-start gap-2">
-                  <CheckCircle2 className="h-3 w-3 mt-0.5 text-green-600" />
-                  <span>Consider department-specific processes</span>
-                </div>
-                <div className="flex items-start gap-2">
-                  <CheckCircle2 className="h-3 w-3 mt-0.5 text-green-600" />
-                  <span>Assess departmental resource constraints</span>
-                </div>
-                <div className="flex items-start gap-2">
-                  <CheckCircle2 className="h-3 w-3 mt-0.5 text-green-600" />
-                  <span>Include stakeholder impact analysis</span>
-                </div>
-                <div className="flex items-start gap-2">
-                  <CheckCircle2 className="h-3 w-3 mt-0.5 text-green-600" />
-                  <span>Address interdepartmental dependencies</span>
-                </div>
-                <div className="flex items-start gap-2">
-                  <CheckCircle2 className="h-3 w-3 mt-0.5 text-green-600" />
-                  <span>Consider department-specific metrics</span>
+      {/* Action Items Summary */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <TrendingUp className="h-5 w-5" />
+            Action Items Summary
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {/* Observations Action Items */}
+            {analysisData.findings.find(f => f.category === 'IMPROVEMENT') && (
+              <div className="p-4 bg-blue-50 rounded-lg border border-blue-200">
+                <h4 className="font-semibold text-blue-900 mb-2 flex items-center gap-2">
+                  <Lightbulb className="h-4 w-4" />
+                  Preventive Actions Required
+                </h4>
+                <div className="space-y-2 text-sm">
+                  <div className="flex justify-between">
+                    <span>Total Observations:</span>
+                    <span className="font-medium">{analysisData.findings.find(f => f.category === 'IMPROVEMENT')?.count || 0}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Actions Completed:</span>
+                    <span className="font-medium text-green-600">{analysisData.findings.find(f => f.category === 'IMPROVEMENT')?.closed || 0}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Actions Pending:</span>
+                    <span className="font-medium text-orange-600">{analysisData.findings.find(f => f.category === 'IMPROVEMENT')?.pending || 0}</span>
+                  </div>
                 </div>
               </div>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
+            )}
+
+            {/* Non-Conformities Action Items */}
+            {analysisData.findings.find(f => f.category === 'NON_CONFORMITY') && (
+              <div className="p-4 bg-red-50 rounded-lg border border-red-200">
+                <h4 className="font-semibold text-red-900 mb-2 flex items-center gap-2">
+                  <AlertTriangle className="h-4 w-4" />
+                  Corrective Actions Required
+                </h4>
+                <div className="space-y-2 text-sm">
+                  <div className="flex justify-between">
+                    <span>Total Non-Conformities:</span>
+                    <span className="font-medium">{analysisData.findings.find(f => f.category === 'NON_CONFORMITY')?.count || 0}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Actions Completed:</span>
+                    <span className="font-medium text-green-600">{analysisData.findings.find(f => f.category === 'NON_CONFORMITY')?.closed || 0}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Actions Pending:</span>
+                    <span className="font-medium text-orange-600">{analysisData.findings.find(f => f.category === 'NON_CONFORMITY')?.pending || 0}</span>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }

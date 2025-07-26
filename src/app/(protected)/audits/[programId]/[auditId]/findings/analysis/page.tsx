@@ -4,52 +4,46 @@ import { useState, useEffect } from "react";
 import { useParams, useSearchParams, useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { 
   BarChart3, 
   ChevronRight, 
   Home, 
   FileText,
-  Clock,
-  User,
-  Building,
   Target,
-  Save,
   ArrowLeft,
-  AlertCircle,
   TrendingUp,
-  Lightbulb,
   CheckCircle2,
-  Loader2
+  AlertTriangle,
+  Lightbulb,
+  Loader2,
+  Building,
+  PieChart,
+  Activity
 } from "lucide-react";
 import { toast } from "sonner";
-import { format } from "date-fns";
 
 // Import stores
 import { useAuditStore } from "@/store/auditStore";
 import { useAuthStore } from "@/store/authStore";
 
 // Import services
-import { saveComprehensiveAuditAnalysis, getComprehensiveAuditAnalysis } from "@/api/auditAnalysisService";
+import { getComprehensiveAuditAnalysis } from "@/api/auditAnalysisService";
 
-interface AuditAnalysisData {
-  id?: string;
-  findingId: string;
-  auditId: string;
-  analysisType: 'ROOT_CAUSE' | 'IMPACT_ASSESSMENT' | 'TREND_ANALYSIS' | 'RISK_EVALUATION';
-  priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
-  description: string;
-  keyMetrics: Record<string, any>;
-  recommendations: string;
-  estimatedTimeframe: string;
-  assignedToId?: string;
-  departmentId?: string;
-  status: 'DRAFT' | 'UNDER_REVIEW' | 'APPROVED' | 'IMPLEMENTED';
-  createdAt?: Date;
-  updatedAt?: Date;
+interface FindingAnalysis {
+  category: 'COMPLIANCE' | 'IMPROVEMENT' | 'NON_CONFORMITY';
+  count: number;
+  percentage: number;
+  closed: number;
+  pending: number;
+}
+
+interface DepartmentAnalysis {
+  departmentId: string;
+  departmentName: string;
+  findings: FindingAnalysis[];
+  totalFindings: number;
 }
 
 export default function AuditAnalysisPage() {
@@ -62,80 +56,121 @@ export default function AuditAnalysisPage() {
   // Extract parameters
   const programId = params.programId as string;
   const auditId = params.auditId as string;
-  const findingId = searchParams.get('findingId');
-  const departmentId = searchParams.get('departmentId');
+  const selectedDepartmentId = searchParams.get('departmentId');
 
   // State
   const [loading, setLoading] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [analysisData, setAnalysisData] = useState<AuditAnalysisData>({
-    findingId: findingId || '',
-    auditId: auditId,
-    analysisType: 'ROOT_CAUSE',
-    priority: 'MEDIUM',
-    description: '',
-    keyMetrics: {},
-    recommendations: '',
-    estimatedTimeframe: '',
-    departmentId: departmentId || undefined,
-    status: 'DRAFT'
-  });
+  const [analysisData, setAnalysisData] = useState<DepartmentAnalysis[]>([]);
+  const [selectedDepartment, setSelectedDepartment] = useState<string>(selectedDepartmentId || 'all');
 
-  // Load existing analysis if available
+  // Load analysis data
   useEffect(() => {
-    if (findingId) {
-      loadExistingAnalysis();
-    }
-  }, [findingId]);
+    loadAnalysisData();
+  }, [auditId, selectedDepartment]);
 
-  const loadExistingAnalysis = async () => {
-    if (!findingId) return;
-    
+  const loadAnalysisData = async () => {
     setLoading(true);
     try {
-      const existingAnalysis = await getComprehensiveAuditAnalysis(auditId, findingId, departmentId || undefined);
-      if (existingAnalysis) {
-        setAnalysisData(existingAnalysis);
-      }
+      // Mock data for now - replace with actual API call
+      const mockData: DepartmentAnalysis[] = [
+        {
+          departmentId: 'dept-1',
+          departmentName: 'Information Technology',
+          findings: [
+            { category: 'COMPLIANCE', count: 8, percentage: 50, closed: 0, pending: 0 }, // Positives don't have closed/pending
+            { category: 'IMPROVEMENT', count: 5, percentage: 31.25, closed: 2, pending: 3 },
+            { category: 'NON_CONFORMITY', count: 3, percentage: 18.75, closed: 1, pending: 2 }
+          ],
+          totalFindings: 16
+        },
+        {
+          departmentId: 'dept-2',
+          departmentName: 'Finance',
+          findings: [
+            { category: 'COMPLIANCE', count: 12, percentage: 60, closed: 0, pending: 0 },
+            { category: 'IMPROVEMENT', count: 6, percentage: 30, closed: 4, pending: 2 },
+            { category: 'NON_CONFORMITY', count: 2, percentage: 10, closed: 0, pending: 2 }
+          ],
+          totalFindings: 20
+        }
+      ];
+      
+      setAnalysisData(mockData);
     } catch (error) {
-      console.error('Error loading existing analysis:', error);
-      // Continue with new analysis if loading fails
+      console.error('Error loading analysis data:', error);
+      toast.error("Failed to load audit analysis data");
     } finally {
       setLoading(false);
     }
   };
 
-  const handleSave = async () => {
-    if (!analysisData.description.trim() || !analysisData.recommendations.trim()) {
-      toast.error("Please fill in all required fields");
-      return;
-    }
+  const handleCancel = () => {
+    router.push(`/audits/${programId}/${auditId}?tab=findings`);
+  };
 
-    setSaving(true);
-    try {
-      const result = await saveComprehensiveAuditAnalysis({
-        ...analysisData,
-        assignedToId: user?.id
-      });
+  // Filter data based on selected department
+  const filteredData = selectedDepartment === 'all' 
+    ? analysisData 
+    : analysisData.filter(dept => dept.departmentId === selectedDepartment);
 
-      if (result.success) {
-        toast.success("Audit analysis saved successfully");
-        
-        // Navigate back to findings with success state
-        router.push(`/audits/${programId}/${auditId}?tab=findings&analysis_saved=true`);
+  // Calculate overall statistics for all departments view
+  const overallStats = analysisData.reduce((acc, dept) => {
+    dept.findings.forEach(finding => {
+      const existing = acc.find(item => item.category === finding.category);
+      if (existing) {
+        existing.count += finding.count;
+        existing.closed += finding.closed;
+        existing.pending += finding.pending;
       } else {
-        throw new Error(result.error || 'Failed to save analysis');
+        acc.push({ ...finding });
       }
-    } catch (error) {
-      console.error('Error saving audit analysis:', error);
-      toast.error("Failed to save audit analysis");
-    } finally {
-      setSaving(false);
+    });
+    return acc;
+  }, [] as FindingAnalysis[]);
+
+  // Recalculate percentages for overall stats
+  const totalFindings = overallStats.reduce((sum, stat) => sum + stat.count, 0);
+  overallStats.forEach(stat => {
+    stat.percentage = totalFindings > 0 ? (stat.count / totalFindings) * 100 : 0;
+  });
+
+  const getCategoryIcon = (category: string) => {
+    switch (category) {
+      case 'COMPLIANCE':
+        return <CheckCircle2 className="h-5 w-5 text-green-600" />;
+      case 'IMPROVEMENT':
+        return <Lightbulb className="h-5 w-5 text-blue-600" />;
+      case 'NON_CONFORMITY':
+        return <AlertTriangle className="h-5 w-5 text-red-600" />;
+      default:
+        return <Activity className="h-5 w-5" />;
     }
   };
 
-  const handleCancel = () => {
-    router.push(`/audits/${programId}/${auditId}?tab=findings`);
+  const getCategoryLabel = (category: string) => {
+    switch (category) {
+      case 'COMPLIANCE':
+        return 'Positives';
+      case 'IMPROVEMENT':
+        return 'Observations';
+      case 'NON_CONFORMITY':
+        return 'Non-Conformities';
+      default:
+        return category;
+    }
+  };
+
+  const getCategoryColor = (category: string) => {
+    switch (category) {
+      case 'COMPLIANCE':
+        return 'bg-green-50 border-green-200';
+      case 'IMPROVEMENT':
+        return 'bg-blue-50 border-blue-200';
+      case 'NON_CONFORMITY':
+        return 'bg-red-50 border-red-200';
+      default:
+        return 'bg-gray-50 border-gray-200';
+    }
   };
 
   // Show loading state
@@ -200,11 +235,10 @@ export default function AuditAnalysisPage() {
         <div className="space-y-1">
           <h1 className="text-2xl font-bold flex items-center gap-2">
             <BarChart3 className="h-6 w-6" />
-            Audit Analysis Workflow
+            Audit Analysis Dashboard
           </h1>
           <p className="text-muted-foreground">
-            Comprehensive analysis for finding in {currentAudit?.type ? `Audit #${currentAudit.auditNo} - ${currentAudit.type.replace(/_/g, ' ')}` : 'audit'}
-            {departmentId && " • Department-specific analysis"}
+            Statistical analysis of findings for {currentAudit?.type ? `Audit #${currentAudit.auditNo} - ${currentAudit.type.replace(/_/g, ' ')}` : 'audit'}
           </p>
         </div>
         
@@ -213,224 +247,173 @@ export default function AuditAnalysisPage() {
             <ArrowLeft className="h-4 w-4 mr-2" />
             Back to Findings
           </Button>
-          <Button onClick={handleSave} disabled={saving}>
-            {saving ? (
-              <>
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                Saving...
-              </>
-            ) : (
-              <>
-                <Save className="h-4 w-4 mr-2" />
-                Save Analysis
-              </>
-            )}
-          </Button>
         </div>
       </div>
 
-      {/* Main Analysis Form */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Primary Analysis Form */}
-        <div className="lg:col-span-2 space-y-6">
+      {/* Department Filter */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-lg">
+            <Building className="h-5 w-5" />
+            Department Analysis Filter
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-center gap-4">
+            <label className="text-sm font-medium">Select Department:</label>
+            <Select value={selectedDepartment} onValueChange={setSelectedDepartment}>
+              <SelectTrigger className="w-64">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Departments</SelectItem>
+                {analysisData.map(dept => (
+                  <SelectItem key={dept.departmentId} value={dept.departmentId}>
+                    {dept.departmentName}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Analysis Results */}
+      {selectedDepartment === 'all' ? (
+        // Overall Statistics View
+        <div className="space-y-6">
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <FileText className="h-5 w-5" />
-                Analysis Configuration
+                <PieChart className="h-5 w-5" />
+                Overall Audit Analysis (All Departments)
               </CardTitle>
             </CardHeader>
-            <CardContent className="space-y-6">
-              {/* Analysis Type and Priority */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Analysis Type</label>
-                  <Select
-                    value={analysisData.analysisType}
-                    onValueChange={(value: any) => setAnalysisData(prev => ({ ...prev, analysisType: value }))}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="ROOT_CAUSE">Root Cause Analysis</SelectItem>
-                      <SelectItem value="IMPACT_ASSESSMENT">Impact Assessment</SelectItem>
-                      <SelectItem value="TREND_ANALYSIS">Trend Analysis</SelectItem>
-                      <SelectItem value="RISK_EVALUATION">Risk Evaluation</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Priority Level</label>
-                  <Select
-                    value={analysisData.priority}
-                    onValueChange={(value: any) => setAnalysisData(prev => ({ ...prev, priority: value }))}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="LOW">Low Priority</SelectItem>
-                      <SelectItem value="MEDIUM">Medium Priority</SelectItem>
-                      <SelectItem value="HIGH">High Priority</SelectItem>
-                      <SelectItem value="CRITICAL">Critical Priority</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-
-              {/* Analysis Description */}
-              <div className="space-y-2">
-                <label className="text-sm font-medium">
-                  Analysis Description <span className="text-red-500">*</span>
-                </label>
-                <Textarea
-                  placeholder="Provide detailed analysis of the finding, including context, methodology, and key observations..."
-                  value={analysisData.description}
-                  onChange={(e) => setAnalysisData(prev => ({ ...prev, description: e.target.value }))}
-                  className="min-h-[120px]"
-                />
-              </div>
-
-              {/* Recommendations */}
-              <div className="space-y-2">
-                <label className="text-sm font-medium">
-                  Recommendations <span className="text-red-500">*</span>
-                </label>
-                <Textarea
-                  placeholder="Provide specific, actionable recommendations based on the analysis..."
-                  value={analysisData.recommendations}
-                  onChange={(e) => setAnalysisData(prev => ({ ...prev, recommendations: e.target.value }))}
-                  className="min-h-[120px]"
-                />
-              </div>
-
-              {/* Estimated Timeframe */}
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Estimated Implementation Timeframe</label>
-                <Input
-                  placeholder="e.g., 2-4 weeks, 1-3 months, immediate action required"
-                  value={analysisData.estimatedTimeframe}
-                  onChange={(e) => setAnalysisData(prev => ({ ...prev, estimatedTimeframe: e.target.value }))}
-                />
+            <CardContent>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                {overallStats.map((stat) => (
+                  <div key={stat.category} className={`p-6 rounded-lg border-2 ${getCategoryColor(stat.category)}`}>
+                    <div className="flex items-center justify-between mb-4">
+                      <div className="flex items-center gap-2">
+                        {getCategoryIcon(stat.category)}
+                        <h3 className="font-semibold">{getCategoryLabel(stat.category)}</h3>
+                      </div>
+                      <Badge variant="outline">{stat.percentage.toFixed(1)}%</Badge>
+                    </div>
+                    
+                    <div className="space-y-3">
+                      <div className="flex justify-between items-center">
+                        <span className="text-sm text-muted-foreground">Total Count:</span>
+                        <span className="font-medium">{stat.count}</span>
+                      </div>
+                      
+                      {stat.category !== 'COMPLIANCE' && (
+                        <>
+                          <div className="flex justify-between items-center">
+                            <span className="text-sm text-muted-foreground">Closed:</span>
+                            <span className="font-medium text-green-600">{stat.closed}</span>
+                          </div>
+                          <div className="flex justify-between items-center">
+                            <span className="text-sm text-muted-foreground">Pending:</span>
+                            <span className="font-medium text-orange-600">{stat.pending}</span>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                ))}
               </div>
             </CardContent>
           </Card>
+
+          {/* Department Breakdown */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {analysisData.map((dept) => (
+              <Card key={dept.departmentId}>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <Building className="h-4 w-4" />
+                    {dept.departmentName}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-4">
+                    {dept.findings.map((finding) => (
+                      <div key={finding.category} className="flex items-center justify-between p-3 bg-gray-50 rounded">
+                        <div className="flex items-center gap-2">
+                          {getCategoryIcon(finding.category)}
+                          <span className="text-sm font-medium">{getCategoryLabel(finding.category)}</span>
+                        </div>
+                        <div className="flex items-center gap-4 text-sm">
+                          <span>{finding.count} ({finding.percentage.toFixed(1)}%)</span>
+                          {finding.category !== 'COMPLIANCE' && (
+                            <span className="text-muted-foreground">
+                              {finding.closed}C / {finding.pending}P
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
         </div>
-
-        {/* Context Information Sidebar */}
-        <div className="space-y-6">
-          {/* Audit Context */}
-          <Card>
+      ) : (
+        // Single Department View
+        filteredData.map((dept) => (
+          <Card key={dept.departmentId}>
             <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Target className="h-4 w-4" />
-                Audit Context
+              <CardTitle className="flex items-center gap-2">
+                <Building className="h-5 w-5" />
+                {dept.departmentName} Analysis
               </CardTitle>
             </CardHeader>
-            <CardContent className="space-y-3">
-              <div className="space-y-1">
-                <p className="text-sm font-medium">Program</p>
-                <p className="text-sm text-muted-foreground">{currentProgram?.title || 'Loading...'}</p>
-              </div>
-              
-              <div className="space-y-1">
-                <p className="text-sm font-medium">Audit</p>
-                <p className="text-sm text-muted-foreground">{currentAudit?.type ? `Audit #${currentAudit.auditNo} - ${currentAudit.type.replace(/_/g, ' ')}` : 'Loading...'}</p>
-              </div>
-              
-              {departmentId && (
-                <div className="space-y-1">
-                  <p className="text-sm font-medium">Department</p>
-                  <Badge variant="outline" className="text-xs">
-                    <Building className="h-3 w-3 mr-1" />
-                    Department-specific
-                  </Badge>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Analysis Status */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Clock className="h-4 w-4" />
-                Analysis Status
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Status</label>
-                <Select
-                  value={analysisData.status}
-                  onValueChange={(value: any) => setAnalysisData(prev => ({ ...prev, status: value }))}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="DRAFT">Draft</SelectItem>
-                    <SelectItem value="UNDER_REVIEW">Under Review</SelectItem>
-                    <SelectItem value="APPROVED">Approved</SelectItem>
-                    <SelectItem value="IMPLEMENTED">Implemented</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-1">
-                <p className="text-sm font-medium">Analyst</p>
-                <div className="flex items-center gap-2">
-                  <User className="h-3 w-3" />
-                  <span className="text-sm text-muted-foreground">
-                    {user?.fullName || 'Current User'}
-                  </span>
-                </div>
-              </div>
-
-              {analysisData.createdAt && (
-                <div className="space-y-1">
-                  <p className="text-sm font-medium">Created</p>
-                  <p className="text-sm text-muted-foreground">
-                    {format(new Date(analysisData.createdAt), 'MMM dd, yyyy HH:mm')}
-                  </p>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Quick Analysis Tips */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Lightbulb className="h-4 w-4" />
-                Analysis Tips
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2">
-              <div className="text-sm space-y-2">
-                <div className="flex items-start gap-2">
-                  <CheckCircle2 className="h-3 w-3 mt-0.5 text-green-600" />
-                  <span>Be specific and actionable in recommendations</span>
-                </div>
-                <div className="flex items-start gap-2">
-                  <CheckCircle2 className="h-3 w-3 mt-0.5 text-green-600" />
-                  <span>Consider resource requirements</span>
-                </div>
-                <div className="flex items-start gap-2">
-                  <CheckCircle2 className="h-3 w-3 mt-0.5 text-green-600" />
-                  <span>Include measurable outcomes</span>
-                </div>
-                <div className="flex items-start gap-2">
-                  <CheckCircle2 className="h-3 w-3 mt-0.5 text-green-600" />
-                  <span>Address root causes, not symptoms</span>
-                </div>
+            <CardContent>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                {dept.findings.map((finding) => (
+                  <div key={finding.category} className={`p-6 rounded-lg border-2 ${getCategoryColor(finding.category)}`}>
+                    <div className="flex items-center justify-between mb-4">
+                      <div className="flex items-center gap-2">
+                        {getCategoryIcon(finding.category)}
+                        <h3 className="font-semibold">{getCategoryLabel(finding.category)}</h3>
+                      </div>
+                      <Badge variant="outline">{finding.percentage.toFixed(1)}%</Badge>
+                    </div>
+                    
+                    <div className="space-y-3">
+                      <div className="flex justify-between items-center">
+                        <span className="text-sm text-muted-foreground">Total Count:</span>
+                        <span className="font-medium">{finding.count}</span>
+                      </div>
+                      
+                      {finding.category !== 'COMPLIANCE' && (
+                        <>
+                          <div className="flex justify-between items-center">
+                            <span className="text-sm text-muted-foreground">Closed:</span>
+                            <span className="font-medium text-green-600">{finding.closed}</span>
+                          </div>
+                          <div className="flex justify-between items-center">
+                            <span className="text-sm text-muted-foreground">Pending:</span>
+                            <span className="font-medium text-orange-600">{finding.pending}</span>
+                          </div>
+                          <div className="flex justify-between items-center">
+                            <span className="text-sm text-muted-foreground">Completion:</span>
+                            <span className="font-medium">
+                              {finding.count > 0 ? ((finding.closed / finding.count) * 100).toFixed(1) : 0}%
+                            </span>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                ))}
               </div>
             </CardContent>
           </Card>
-        </div>
-      </div>
+        ))
+      )}
     </div>
   );
 }
