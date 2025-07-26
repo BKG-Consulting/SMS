@@ -26,7 +26,7 @@ export default function CorrectionRequirementForm({ initial, onSave, onCancel }:
     requirement: initial?.requirement || "",
     evidence: initial?.evidence || "",
     category: initial?.category || "",
-    auditor: user?.firstName + " " + user?.lastName || "",
+    auditor: initial?.auditor || "", // Don't pre-fill with current user
   });
 
   return (
@@ -85,6 +85,7 @@ export default function CorrectionRequirementForm({ initial, onSave, onCancel }:
         <Input
           value={form.auditor}
           readOnly
+          placeholder="Will be set when correction requirement is committed"
         />
       </div>
       <div className="flex gap-2 justify-end mt-4">
