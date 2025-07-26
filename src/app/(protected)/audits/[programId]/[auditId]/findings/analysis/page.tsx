@@ -20,17 +20,21 @@ import {
   Loader2,
   Building,
   PieChart,
-  Activity
+  Activity,
+  Save,
+  Send
 } from "lucide-react";
 import { toast } from "sonner";
 
 // Import stores
 import { useAuditStore } from "@/store/auditStore";
 import { useAuthStore } from "@/store/authStore";
+import { Textarea } from "@/components/ui/textarea";
 
 // Import services
-import { getComprehensiveAuditAnalysis } from "@/api/auditAnalysisService";
+import { getComprehensiveAnalysis, saveComprehensiveAnalysis, ComprehensiveAnalysisData, DetailedFindingAnalysis } from "@/api/auditAnalysisService";
 
+// Type definitions for analysis data
 interface FindingAnalysis {
   category: 'COMPLIANCE' | 'IMPROVEMENT' | 'NON_CONFORMITY';
   count: number;

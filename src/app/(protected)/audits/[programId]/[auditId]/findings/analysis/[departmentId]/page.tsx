@@ -18,37 +18,26 @@ import {
   Loader2,
   Building,
   TrendingUp,
-  Activity
+  Activity,
+  Save,
+  Send
 } from "lucide-react";
 import { toast } from "sonner";
 
 // Import stores
 import { useAuditStore } from "@/store/auditStore";
 import { useAuthStore } from "@/store/authStore";
+import { Textarea } from "@/components/ui/textarea";
 
 // Import services
-import { getComprehensiveAuditAnalysis } from "@/api/auditAnalysisService";
-
-interface FindingAnalysis {
-  category: 'COMPLIANCE' | 'IMPROVEMENT' | 'NON_CONFORMITY';
-  count: number;
-  percentage: number;
-  closed: number;
-  pending: number;
-}
-
-interface DepartmentAnalysis {
-  departmentId: string;
-  departmentName: string;
-  findings: FindingAnalysis[];
-  totalFindings: number;
-}
+import { getComprehensiveAnalysis, saveComprehensiveAnalysis, ComprehensiveAnalysisData, DetailedFindingAnalysis } from "@/api/auditAnalysisService";
+import { sendAuditAnalysisCompletionNotification } from "@/api/auditAnalysisNotificationService";
 
 export default function DepartmentAuditAnalysisPage() {
   const params = useParams();
   const router = useRouter();
   const { currentAudit, currentProgram } = useAuditStore();
-  const { user } = useAuthStore();
+  const { user, accessToken } = useAuthStore();
 
   // Extract parameters
   const programId = params.programId as string;
@@ -57,7 +46,10 @@ export default function DepartmentAuditAnalysisPage() {
 
   // State
   const [loading, setLoading] = useState(false);
-  const [analysisData, setAnalysisData] = useState<DepartmentAnalysis | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [analysisData, setAnalysisData] = useState<ComprehensiveAnalysisData | null>(null);
+  const [remarks, setRemarks] = useState("");
+  const [isCompleted, setIsCompleted] = useState(false);
 
   // Load analysis data for specific department
   useEffect(() => {
@@ -65,26 +57,63 @@ export default function DepartmentAuditAnalysisPage() {
   }, [auditId, departmentId]);
 
   const loadDepartmentAnalysisData = async () => {
+    if (!accessToken) return;
+    
     setLoading(true);
     try {
-      // Mock data for specific department - replace with actual API call
-      const mockData: DepartmentAnalysis = {
-        departmentId: departmentId,
-        departmentName: departmentId === 'dept-1' ? 'Information Technology' : 'Finance Department',
-        findings: [
-          { category: 'COMPLIANCE', count: 8, percentage: 50, closed: 0, pending: 0 }, // Positives don't have closed/pending
-          { category: 'IMPROVEMENT', count: 5, percentage: 31.25, closed: 2, pending: 3 },
-          { category: 'NON_CONFORMITY', count: 3, percentage: 18.75, closed: 1, pending: 2 }
-        ],
-        totalFindings: 16
-      };
-      
-      setAnalysisData(mockData);
+      // Use the enhanced service to get real workflow data
+      const data = await getComprehensiveAnalysis(auditId, accessToken, departmentId);
+      setAnalysisData(data);
+      setRemarks(data.remarks || "");
+      setIsCompleted(data.isCompleted || false);
     } catch (error) {
       console.error('Error loading department analysis data:', error);
       toast.error("Failed to load department audit analysis data");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleSaveAnalysis = async (finishAnalysis = false) => {
+    if (!analysisData || !accessToken) return;
+    
+    setSaving(true);
+    try {
+      const updatedAnalysis: ComprehensiveAnalysisData = {
+        ...analysisData,
+        remarks: remarks.trim(),
+        isCompleted: finishAnalysis,
+        analyzedBy: user?.firstName && user?.lastName ? `${user.firstName} ${user.lastName}` : user?.email || 'Unknown'
+      };
+      
+      await saveComprehensiveAnalysis(updatedAnalysis, accessToken);
+      
+      if (finishAnalysis) {
+        setIsCompleted(true);
+        
+        // Send notification to all users when analysis is completed
+        try {
+          await sendAuditAnalysisCompletionNotification(
+            auditId,
+            departmentId,
+            updatedAnalysis
+          );
+          
+          toast.success("Audit analysis completed and notification sent to all users!");
+        } catch (notificationError) {
+          console.error('Error sending completion notification:', notificationError);
+          toast.success("Audit analysis completed, but notification failed to send");
+        }
+      } else {
+        toast.success("Analysis saved successfully");
+      }
+      
+      setAnalysisData(updatedAnalysis);
+    } catch (error) {
+      console.error('Error saving analysis:', error);
+      toast.error("Failed to save analysis");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -212,8 +241,8 @@ export default function DepartmentAuditAnalysisPage() {
         </Button>
         <ChevronRight className="h-4 w-4 mx-2" />
         
-        <div className="flex items-center font-medium text-foreground">
-          <Building className="h-4 w-4 mr-1" />
+        <div className="flex items-center gap-2">
+          <Building className="h-3 w-3 mr-1" />
           {analysisData.departmentName} Analysis
         </div>
       </div>
@@ -228,13 +257,37 @@ export default function DepartmentAuditAnalysisPage() {
           <p className="text-muted-foreground">
             Statistical analysis for {analysisData.departmentName} in {currentAudit?.type ? `Audit #${currentAudit.auditNo} - ${currentAudit.type.replace(/_/g, ' ')}` : 'audit'}
           </p>
-          <Badge variant="outline" className="w-fit">
-            <Building className="h-3 w-3 mr-1" />
-            {analysisData.totalFindings} Total Findings
-          </Badge>
+          <div className="flex items-center gap-2">
+            <Badge variant="outline" className="w-fit">
+              <Building className="h-3 w-3 mr-1" />
+              {analysisData.totalFindings} Total Findings
+            </Badge>
+            {analysisData.isCompleted && (
+              <Badge variant="default" className="bg-green-600">
+                <CheckCircle2 className="h-3 w-3 mr-1" />
+                Analysis Completed
+              </Badge>
+            )}
+          </div>
         </div>
         
         <div className="flex items-center gap-2">
+          <Button 
+            variant="outline" 
+            onClick={() => handleSaveAnalysis(false)}
+            disabled={saving || isCompleted}
+          >
+            <Save className="h-4 w-4 mr-2" />
+            {saving ? "Saving..." : "Save"}
+          </Button>
+          <Button 
+            onClick={() => handleSaveAnalysis(true)}
+            disabled={saving || isCompleted || !remarks.trim()}
+            className="bg-green-600 hover:bg-green-700"
+          >
+            <Send className="h-4 w-4 mr-2" />
+            {saving ? "Finishing..." : "Finish Analysis"}
+          </Button>
           <Button variant="outline" onClick={handleCancel}>
             <ArrowLeft className="h-4 w-4 mr-2" />
             Back to Findings
@@ -257,7 +310,7 @@ export default function DepartmentAuditAnalysisPage() {
               <div className="text-sm text-muted-foreground">Total Findings</div>
             </div>
             
-            {analysisData.findings.map((finding) => (
+            {analysisData.analysisData.map((finding) => (
               <div key={finding.category} className="text-center p-4 bg-gray-50 rounded-lg">
                 <div className="text-2xl font-bold text-gray-900">{finding.count}</div>
                 <div className="text-sm text-muted-foreground">{getCategoryLabel(finding.category)}</div>
@@ -265,12 +318,29 @@ export default function DepartmentAuditAnalysisPage() {
               </div>
             ))}
           </div>
+          
+          {/* Completion Progress */}
+          <div className="mt-4 p-4 bg-blue-50 rounded-lg border border-blue-200">
+            <div className="flex justify-between items-center mb-2">
+              <span className="font-medium text-blue-900">Workflow Completion</span>
+              <span className="text-blue-700 font-semibold">{analysisData.completionPercentage.toFixed(1)}%</span>
+            </div>
+            <div className="w-full bg-blue-200 rounded-full h-2">
+              <div 
+                className="bg-blue-600 h-2 rounded-full transition-all duration-300" 
+                style={{ width: `${analysisData.completionPercentage}%` }}
+              ></div>
+            </div>
+            <div className="text-xs text-blue-600 mt-1">
+              All corrective and preventive actions must be completed before finalizing analysis
+            </div>
+          </div>
         </CardContent>
       </Card>
 
       {/* Detailed Analysis Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {analysisData.findings.map((finding) => (
+        {analysisData.analysisData.map((finding) => (
           <Card key={finding.category} className={`border-2 ${getCategoryColor(finding.category)}`}>
             <CardHeader className="pb-4">
               <div className="flex items-center justify-between">
@@ -365,7 +435,7 @@ export default function DepartmentAuditAnalysisPage() {
         <CardContent>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Observations Action Items */}
-            {analysisData.findings.find(f => f.category === 'IMPROVEMENT') && (
+            {analysisData.analysisData.find(f => f.category === 'IMPROVEMENT') && (
               <div className="p-4 bg-blue-50 rounded-lg border border-blue-200">
                 <h4 className="font-semibold text-blue-900 mb-2 flex items-center gap-2">
                   <Lightbulb className="h-4 w-4" />
@@ -374,22 +444,22 @@ export default function DepartmentAuditAnalysisPage() {
                 <div className="space-y-2 text-sm">
                   <div className="flex justify-between">
                     <span>Total Observations:</span>
-                    <span className="font-medium">{analysisData.findings.find(f => f.category === 'IMPROVEMENT')?.count || 0}</span>
+                    <span className="font-medium">{analysisData.analysisData.find(f => f.category === 'IMPROVEMENT')?.count || 0}</span>
                   </div>
                   <div className="flex justify-between">
                     <span>Actions Completed:</span>
-                    <span className="font-medium text-green-600">{analysisData.findings.find(f => f.category === 'IMPROVEMENT')?.closed || 0}</span>
+                    <span className="font-medium text-green-600">{analysisData.analysisData.find(f => f.category === 'IMPROVEMENT')?.closed || 0}</span>
                   </div>
                   <div className="flex justify-between">
                     <span>Actions Pending:</span>
-                    <span className="font-medium text-orange-600">{analysisData.findings.find(f => f.category === 'IMPROVEMENT')?.pending || 0}</span>
+                    <span className="font-medium text-orange-600">{analysisData.analysisData.find(f => f.category === 'IMPROVEMENT')?.pending || 0}</span>
                   </div>
                 </div>
               </div>
             )}
 
             {/* Non-Conformities Action Items */}
-            {analysisData.findings.find(f => f.category === 'NON_CONFORMITY') && (
+            {analysisData.analysisData.find(f => f.category === 'NON_CONFORMITY') && (
               <div className="p-4 bg-red-50 rounded-lg border border-red-200">
                 <h4 className="font-semibold text-red-900 mb-2 flex items-center gap-2">
                   <AlertTriangle className="h-4 w-4" />
@@ -398,17 +468,63 @@ export default function DepartmentAuditAnalysisPage() {
                 <div className="space-y-2 text-sm">
                   <div className="flex justify-between">
                     <span>Total Non-Conformities:</span>
-                    <span className="font-medium">{analysisData.findings.find(f => f.category === 'NON_CONFORMITY')?.count || 0}</span>
+                    <span className="font-medium">{analysisData.analysisData.find(f => f.category === 'NON_CONFORMITY')?.count || 0}</span>
                   </div>
                   <div className="flex justify-between">
                     <span>Actions Completed:</span>
-                    <span className="font-medium text-green-600">{analysisData.findings.find(f => f.category === 'NON_CONFORMITY')?.closed || 0}</span>
+                    <span className="font-medium text-green-600">{analysisData.analysisData.find(f => f.category === 'NON_CONFORMITY')?.closed || 0}</span>
                   </div>
                   <div className="flex justify-between">
                     <span>Actions Pending:</span>
-                    <span className="font-medium text-orange-600">{analysisData.findings.find(f => f.category === 'NON_CONFORMITY')?.pending || 0}</span>
+                    <span className="font-medium text-orange-600">{analysisData.analysisData.find(f => f.category === 'NON_CONFORMITY')?.pending || 0}</span>
                   </div>
                 </div>
+              </div>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Team Leader Remarks Section */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <FileText className="h-5 w-5" />
+            Team Leader Remarks
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-4">
+            <Textarea
+              placeholder="Provide your analysis remarks, conclusions, and recommendations..."
+              value={remarks}
+              onChange={(e) => setRemarks(e.target.value)}
+              rows={6}
+              className="w-full"
+              disabled={isCompleted}
+            />
+            
+            {isCompleted && (
+              <div className="p-3 bg-green-50 border border-green-200 rounded-lg">
+                <div className="flex items-center gap-2 text-green-700">
+                  <CheckCircle2 className="h-4 w-4" />
+                  <span className="text-sm font-medium">Analysis completed</span>
+                </div>
+                <p className="text-xs text-green-600 mt-1">
+                  This analysis has been finalized by {analysisData.analyzedBy} on {new Date(analysisData.generatedAt).toLocaleDateString()}
+                </p>
+              </div>
+            )}
+            
+            {!isCompleted && (
+              <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg">
+                <div className="flex items-center gap-2 text-amber-700">
+                  <AlertTriangle className="h-4 w-4" />
+                  <span className="text-sm font-medium">Analysis in progress</span>
+                </div>
+                <p className="text-xs text-amber-600 mt-1">
+                  Remarks are required to finish the analysis. Ensure all corrective and preventive actions are completed before finalizing.
+                </p>
               </div>
             )}
           </div>

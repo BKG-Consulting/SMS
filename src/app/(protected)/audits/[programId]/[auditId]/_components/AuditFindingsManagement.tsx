@@ -141,18 +141,20 @@ export default function AuditFindingsManagement({
     
     if (!allCategorized) return false;
     
-    // Check if all non-conformities and observations have completed corrective/preventive actions
-    const needsActions = departmentFindings.filter(f => 
+    // For now, we use a simplified check - in production this would query actual workflow status
+    // Check if all non-conformities and observations have completed workflows
+    const needsWorkflows = departmentFindings.filter(f => 
       f.category === "NON_CONFORMITY" || (f.category === "IMPROVEMENT" && f.status === "ACCEPTED")
     );
     
-    // For now, assume actions are complete if findings are categorized and accepted/refused
-    // This would need to be enhanced with actual corrective/preventive action tracking
-    const allActionsComplete = needsActions.every(f => 
+    // Simplified workflow completion check:
+    // In production, this would check actual corrective/preventive action completion status
+    // For now, we assume workflows are complete if findings are categorized and accepted/refused
+    const allWorkflowsComplete = needsWorkflows.every(f => 
       f.status === "ACCEPTED" || f.status === "REFUSED"
     );
     
-    return allActionsComplete;
+    return allWorkflowsComplete;
   };
 
   // Handle audit analysis navigation
