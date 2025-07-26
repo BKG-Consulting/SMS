@@ -103,6 +103,19 @@ export async function updateFindingCategory(findingId: string, category: string,
   return res.json();
 }
 
+export async function updateNonConformityClassification(nonConformityId: string, data: { type?: string; severity?: string }, token: string) {
+  const res = await fetch(buildApiUrl(`/api/findings/non-conformities/${nonConformityId}`), {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) throw new Error((await res.json()).message || 'Failed to update non-conformity classification');
+  return res.json();
+}
+
 export async function finishCategorization(auditId: string, department: string, token: string) {
   const res = await fetch(buildApiUrl('/api/findings/finish-categorization'), {
     method: 'POST',

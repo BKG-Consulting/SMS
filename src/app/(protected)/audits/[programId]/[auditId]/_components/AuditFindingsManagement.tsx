@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { 
   Search,
   Plus,
@@ -24,14 +25,18 @@ import {
   Eye,
   Edit,
   Trash2,
-  Tag
+  Tag,
+  ArrowRight,
+  Zap,
+  Lightbulb,
+  Loader2
 } from "lucide-react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { format } from "date-fns";
 
 // Import finding service
-import { commitFindings, finishCategorization, updateFindingCategory } from "@/api/findingService";
+import { commitFindings, finishCategorization, updateFindingCategory, updateNonConformityClassification } from "@/api/findingService";
 import { useAuthStore } from "@/store/authStore";
 import AddFindingModal from "./AddFindingModal";
 
@@ -79,6 +84,13 @@ export default function AuditFindingsManagement({
   const [categorizationMode, setCategorizationMode] = useState(false);
   const [categorizationLoading, setCategorizationLoading] = useState(false);
   const [showDebug, setShowDebug] = useState(false);
+  
+  // Non-conformity classification state
+  const [classificationModalOpen, setClassificationModalOpen] = useState(false);
+  const [selectedFindingForClassification, setSelectedFindingForClassification] = useState<any>(null);
+  const [classificationType, setClassificationType] = useState<string>('MAJOR');
+  const [classificationSeverity, setClassificationSeverity] = useState<string>('MEDIUM');
+  const [classificationLoading, setClassificationLoading] = useState(false);
 
   // Get unique departments from audit scope
   const departments = useMemo(() => {
@@ -161,6 +173,37 @@ export default function AuditFindingsManagement({
     router.push(`/audits/${program.id}/${audit.id}/findings/${finding.id}`);
   };
 
+  // Handle start corrective action workflow
+  const handleStartCorrectiveAction = async (finding: any) => {
+    if (!finding.nonConformities || finding.nonConformities.length === 0) {
+      toast.error("No non-conformity record found for this finding. Please ensure the finding is properly categorized.");
+      return;
+    }
+
+    const nonConformityId = finding.nonConformities[0].id;
+    
+    // Show appropriate message based on finding status
+    if (finding.status === "REFUSED") {
+      toast.info("Initiating corrective action for refused non-conformity. Corrective action is required regardless of HOD decision.");
+    }
+    
+    // Navigate directly to the corrective action workflow using the non-conformity ID
+    router.push(`/auditors/corrective-actions/${nonConformityId}`);
+  };
+
+  // Handle start preventive action workflow
+  const handleStartPreventiveAction = async (finding: any) => {
+    if (!finding.improvements) {
+      toast.error("No improvement opportunity record found for this finding. Please ensure the finding is properly categorized.");
+      return;
+    }
+
+    const improvementOpportunityId = finding.improvements.id;
+    
+    // Navigate directly to the preventive action workflow using the improvement opportunity ID
+    router.push(`/auditors/preventive-actions/${improvementOpportunityId}`);
+  };
+
   // Handle commit findings for department
   const handleCommitFindings = async (department?: string) => {
     if (!accessToken) return;
@@ -182,11 +225,75 @@ export default function AuditFindingsManagement({
     
     try {
       await updateFindingCategory(findingId, category, accessToken);
+      
+      // If categorized as NON_CONFORMITY, show classification modal
+      if (category === 'NON_CONFORMITY') {
+        const finding = findings.find(f => f.id === findingId);
+        if (finding && (!finding.nonConformities || finding.nonConformities.length === 0)) {
+          // New non-conformity, show classification modal
+          setSelectedFindingForClassification(finding);
+          setClassificationModalOpen(true);
+          return; // Don't refresh yet, wait for classification
+        }
+      }
+      
       toast.success("Finding category updated");
       onRefresh();
     } catch (error) {
       console.error("Failed to update finding category:", error);
       toast.error("Failed to update finding category");
+    }
+  };
+
+  // Handle non-conformity classification
+  const handleNonConformityClassification = async () => {
+    if (!accessToken || !selectedFindingForClassification) return;
+    
+    setClassificationLoading(true);
+    try {
+      // Small delay to allow backend to create the non-conformity record
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      
+      // Fetch fresh findings to get the newly created non-conformity
+      await onRefresh();
+      
+      // Wait a bit more and try again if needed
+      await new Promise(resolve => setTimeout(resolve, 500));
+      
+      // Use a timeout to search for the non-conformity ID
+      let attempts = 0;
+      let nonConformityId = null;
+      
+      while (attempts < 3 && !nonConformityId) {
+        const currentFindings = findings.find(f => f.id === selectedFindingForClassification.id);
+        if (currentFindings?.nonConformities && currentFindings.nonConformities.length > 0) {
+          nonConformityId = currentFindings.nonConformities[0].id;
+          break;
+        }
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        await onRefresh();
+        attempts++;
+      }
+      
+      if (nonConformityId) {
+        await updateNonConformityClassification(nonConformityId, {
+          type: classificationType,
+          severity: classificationSeverity
+        }, accessToken);
+        
+        toast.success("Non-conformity classified successfully");
+      } else {
+        toast.warning("Non-conformity will use default classification (MAJOR/MEDIUM)");
+      }
+      
+      setClassificationModalOpen(false);
+      setSelectedFindingForClassification(null);
+      onRefresh();
+    } catch (error) {
+      console.error("Failed to classify non-conformity:", error);
+      toast.error("Failed to classify non-conformity");
+    } finally {
+      setClassificationLoading(false);
     }
   };
 
@@ -723,6 +830,39 @@ export default function AuditFindingsManagement({
                           </div>
                           
                           <div className="flex items-center gap-2 ml-4">
+                            {/* Workflow Action Buttons - Show for categorized findings */}
+                            {(finding.status === "ACCEPTED" || finding.status === "REFUSED") && finding.category && (
+                              <div className="flex items-center gap-2 mr-3">
+                                {/* Corrective Action for Non-Conformities - Show regardless of ACCEPTED/REFUSED */}
+                                {finding.category === "NON_CONFORMITY" && (
+                                  <Button
+                                    size="sm"
+                                    onClick={() => handleStartCorrectiveAction(finding)}
+                                    className="bg-red-600 hover:bg-red-700 text-white h-8 px-3 text-xs"
+                                    title={finding.status === "REFUSED" ? "Corrective action required even for refused non-conformities" : "Start corrective action workflow"}
+                                  >
+                                    <Zap className="h-3 w-3 mr-1" />
+                                    Corrective Action
+                                    {finding.status === "REFUSED" && (
+                                      <span className="ml-1 text-xs opacity-75">(Required)</span>
+                                    )}
+                                  </Button>
+                                )}
+                                
+                                {/* Preventive Action for Observations - Only for ACCEPTED improvements */}
+                                {finding.category === "IMPROVEMENT" && finding.status === "ACCEPTED" && (
+                                  <Button
+                                    size="sm"
+                                    onClick={() => handleStartPreventiveAction(finding)}
+                                    className="bg-blue-600 hover:bg-blue-700 text-white h-8 px-3 text-xs"
+                                  >
+                                    <Lightbulb className="h-3 w-3 mr-1" />
+                                    Preventive Action
+                                  </Button>
+                                )}
+                              </div>
+                            )}
+                            
                             {/* Categorization dropdown when in categorization mode */}
                             {categorizationMode && isTeamLeader && (finding.status === "ACCEPTED" || finding.status === "REFUSED") && (
                               <Select 
@@ -792,6 +932,84 @@ export default function AuditFindingsManagement({
         departments={departments}
         existingFindings={findings}
       />
+
+      {/* Non-Conformity Classification Modal */}
+      <Dialog open={classificationModalOpen} onOpenChange={setClassificationModalOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Classify Non-Conformity</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                Finding: {selectedFindingForClassification?.title}
+              </label>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Please classify this non-conformity by selecting its type and severity level.
+              </p>
+            </div>
+            
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                Type
+              </label>
+              <Select value={classificationType} onValueChange={setClassificationType}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select type" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="MAJOR">Major</SelectItem>
+                  <SelectItem value="MINOR">Minor</SelectItem>
+                  <SelectItem value="OBSERVATION">Observation</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                Severity
+              </label>
+              <Select value={classificationSeverity} onValueChange={setClassificationSeverity}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select severity" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="LOW">Low</SelectItem>
+                  <SelectItem value="MEDIUM">Medium</SelectItem>
+                  <SelectItem value="HIGH">High</SelectItem>
+                  <SelectItem value="CRITICAL">Critical</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button 
+              variant="outline" 
+              onClick={() => {
+                setClassificationModalOpen(false);
+                setSelectedFindingForClassification(null);
+                onRefresh(); // Refresh to show the categorized finding
+              }}
+            >
+              Skip Classification
+            </Button>
+            <Button 
+              onClick={handleNonConformityClassification}
+              disabled={classificationLoading}
+              className="bg-[#00A79D] hover:bg-[#00A79D]/90"
+            >
+              {classificationLoading ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Classifying...
+                </>
+              ) : (
+                'Classify Non-Conformity'
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
