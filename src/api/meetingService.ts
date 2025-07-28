@@ -16,13 +16,20 @@ export interface MeetingData {
 }
 
 export interface MeetingUpdateData {
-  attendanceUpdates?: {
-    update: Array<{
-      userId: string;
-      present: boolean;
-      remarks?: string;
-    }>;
-  };
+  attendanceUpdates?:
+    | {
+        update: Array<{
+          userId: string;
+          present: boolean;
+          remarks?: string;
+        }>;
+      }
+    | {
+        [userId: string]: {
+          present: boolean;
+          remarks?: string;
+        };
+      };
   agendaUpdates?: {
     update: Array<{
       agendaId: string;
@@ -171,3 +178,29 @@ export const completeMeeting = async (meetingId: string, token: string): Promise
 
   return response.json();
 };
+
+export async function updateAgendaDiscussed(agendaId: string, discussed: boolean, token: string) {
+  const res = await fetch(`${API_BASE_URL}/audits/planning-meetings/agenda/${agendaId}`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${token}`,
+    },
+    body: JSON.stringify({ discussed }),
+  });
+  if (!res.ok) throw new Error((await res.json()).message || 'Failed to update agenda');
+  return res.json();
+}
+
+export async function updateAttendancePresent(attendanceId: string, present: boolean, token: string) {
+  const res = await fetch(`${API_BASE_URL}/audits/planning-meetings/attendance/${attendanceId}`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ present }),
+  });
+  if (!res.ok) throw new Error((await res.json()).message || 'Failed to update attendance');
+  return res.json();
+}

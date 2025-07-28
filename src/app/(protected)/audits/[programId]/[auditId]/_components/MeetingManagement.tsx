@@ -23,13 +23,15 @@ import { toast } from "sonner";
 import { format } from "date-fns";
 import { getUsersForTenant } from "@/api/tenantService";
 import { 
-  createMeeting, 
-  updateMeeting, 
   getMeetingsByType, 
+  createMeeting, 
   startMeeting, 
-  completeMeeting,
+  completeMeeting, 
+  updateMeeting,
+  updateAgendaDiscussed,
+  updateAttendancePresent,
   type Meeting,
-  type MeetingData 
+  type MeetingData
 } from "@/api/meetingService";
 import { API_CONFIG } from "@/config/api";
 import { useAuth } from "@/context/auth-context";
@@ -227,12 +229,19 @@ export default function MeetingManagement({
       const meetings = await getMeetingsByType(audit.id, meetingTypeUpper, token);
       
       if (meetings.length > 0) {
-        const meeting = meetings[0]; // Get the first (and should be only) meeting
+        let meeting = meetings[0]; // Get the first (and should be only) meeting
         setExistingMeeting(meeting);
         
         // Set meeting state based on existing meeting
         setMeetingStarted(meeting.status === 'ACTIVE' || meeting.status === 'COMPLETED');
         setMeetingSaved(meeting.status === 'COMPLETED');
+        
+        console.log(`🔍 Checking existing ${meetingTypeUpper} meeting for missing records:`, {
+          meetingId: meeting.id,
+          status: meeting.status,
+          attendancesCount: meeting.attendances?.length || 0,
+          agendasCount: meeting.agendas?.length || 0
+        });
         
         // Load existing attendance data - only update attendees with existing attendance
         if (meeting.attendances && meeting.attendances.length > 0) {
@@ -249,10 +258,12 @@ export default function MeetingManagement({
         
         // Load existing agenda progress - reset and load for this meeting type
         if (meeting.agendas && meeting.agendas.length > 0) {
+          // Map discussed state by agenda text
           const discussedIndices = new Set<number>();
-          meeting.agendas.forEach((agenda, index) => {
-            if (agenda.discussed) {
-              discussedIndices.add(index);
+          currentAgenda.forEach((agendaText, idx) => {
+            const backendAgenda = meeting.agendas.find(a => a.agendaText === agendaText);
+            if (backendAgenda && backendAgenda.discussed) {
+              discussedIndices.add(idx);
             }
           });
           setDiscussedAgendas(discussedIndices);
@@ -285,28 +296,150 @@ export default function MeetingManagement({
     }
   };
 
-  const toggleAttendance = (attendeeId: string) => {
+  const toggleAttendance = async (attendeeId: string) => {
     if (!canManageMeeting || meetingSaved) return;
     
-    setAttendees(prev => prev.map(attendee => 
-      attendee.id === attendeeId 
-        ? { ...attendee, isPresent: !attendee.isPresent }
-        : attendee
+    const attendee = attendees.find(a => a.id === attendeeId);
+    if (!attendee) return;
+    
+    const newPresentState = !attendee.isPresent;
+    
+    console.log('🔄 [Attendance Toggle]', {
+      attendeeId,
+      newPresentState,
+      existingMeeting: !!existingMeeting,
+      meetingId: existingMeeting?.id,
+      attendances: existingMeeting?.attendances?.length || 0
+    });
+    
+    // Optimistic UI update
+    setAttendees(prev => prev.map(a => 
+      a.id === attendeeId ? { ...a, isPresent: newPresentState } : a
     ));
+    
+    // Backend update - create or update attendance record
+    if (existingMeeting && token) {
+      try {
+        // Find the attendance record for this attendee
+        const attendanceRecord = existingMeeting.attendances?.find((a: any) => a.userId === attendeeId);
+        console.log('🔍 [Attendance Record Found]', {
+          attendanceRecord: !!attendanceRecord,
+          recordId: attendanceRecord?.id,
+          userId: attendanceRecord?.userId
+        });
+        
+        if (attendanceRecord && attendanceRecord.id) {
+          // Update existing attendance record
+          console.log('📡 [Calling updateAttendancePresent]', {
+            attendanceId: attendanceRecord.id,
+            present: newPresentState
+          });
+          await updateAttendancePresent(attendanceRecord.id, newPresentState, token);
+          console.log('✅ [Attendance Update Success]');
+        } else {
+          // Create new attendance record using batch update
+          console.log('📝 [Creating new attendance record]', {
+            userId: attendeeId,
+            present: newPresentState
+          });
+          const attendanceUpdates: Record<string, { present: boolean; remarks: string }> = {};
+          attendanceUpdates[attendeeId] = {
+            present: newPresentState,
+            remarks: newPresentState ? 'Present' : 'Absent'
+          };
+          
+          await updateMeeting(existingMeeting.id, { attendanceUpdates }, token);
+          
+          // Refresh meeting data to get the new attendance record
+          const meetingTypeUpper = meetingType.toUpperCase() as 'OPENING' | 'CLOSING';
+          const refreshedMeetings = await getMeetingsByType(audit.id, meetingTypeUpper, token);
+          const refreshedMeeting = refreshedMeetings[0];
+          setExistingMeeting(refreshedMeeting);
+          console.log('✅ [Attendance Record Created Success]');
+        }
+      } catch (error) {
+        console.error('❌ [Attendance Update Error]', error);
+        // Revert UI state on error
+        setAttendees(prev => prev.map(a => 
+          a.id === attendeeId ? { ...a, isPresent: !newPresentState } : a
+        ));
+        toast.error('Failed to update attendance');
+      }
+    } else {
+      console.log('⚠️ [Cannot Update Attendance]', {
+        hasExistingMeeting: !!existingMeeting,
+        hasToken: !!token
+      });
+    }
   };
 
-  const toggleAgenda = (agendaIndex: number) => {
+  const toggleAgenda = async (agendaIndex: number) => {
     if (!canManageMeeting || meetingSaved) return;
     
+    const newDiscussedState = !discussedAgendas.has(agendaIndex);
+    
+    console.log('🔄 [Agenda Toggle]', {
+      agendaIndex,
+      newDiscussedState,
+      existingMeeting: !!existingMeeting,
+      meetingId: existingMeeting?.id,
+      agendas: existingMeeting?.agendas?.length || 0,
+      agendaText: currentAgenda[agendaIndex]
+    });
+    
+    // Optimistic UI update
     setDiscussedAgendas(prev => {
       const newSet = new Set(prev);
-      if (newSet.has(agendaIndex)) {
-        newSet.delete(agendaIndex);
-      } else {
+      if (newDiscussedState) {
         newSet.add(agendaIndex);
+      } else {
+        newSet.delete(agendaIndex);
       }
       return newSet;
     });
+    
+    // Optimistic backend update if meeting exists and agenda record exists
+    if (existingMeeting && token) {
+      try {
+        const agendaText = currentAgenda[agendaIndex];
+        const agendaRecord = existingMeeting.agendas?.find((a: any) => a.agendaText === agendaText);
+        
+        console.log('🔍 [Agenda Record Found]', {
+          agendaRecord: !!agendaRecord,
+          recordId: agendaRecord?.id,
+          agendaText: agendaRecord?.agendaText
+        });
+        
+        if (agendaRecord && agendaRecord.id) {
+          console.log('📡 [Calling updateAgendaDiscussed]', {
+            agendaId: agendaRecord.id,
+            discussed: newDiscussedState
+          });
+          await updateAgendaDiscussed(agendaRecord.id, newDiscussedState, token);
+          console.log('✅ [Agenda Update Success]');
+        } else {
+          console.log('⚠️ [No Agenda Record Found] - Cannot update');
+        }
+      } catch (error) {
+        console.error('❌ [Agenda Update Error]', error);
+        // Revert UI state on error
+        setDiscussedAgendas(prev => {
+          const newSet = new Set(prev);
+          if (!newDiscussedState) {
+            newSet.add(agendaIndex);
+          } else {
+            newSet.delete(agendaIndex);
+          }
+          return newSet;
+        });
+        toast.error('Failed to update agenda discussed state');
+      }
+    } else {
+      console.log('⚠️ [Cannot Update Agenda]', {
+        hasExistingMeeting: !!existingMeeting,
+        hasToken: !!token
+      });
+    }
   };
 
   const handleStartMeeting = async () => {
@@ -334,6 +467,36 @@ export default function MeetingManagement({
         meeting = await createMeeting(audit.id, meetingData, token);
         setExistingMeeting(meeting);
         console.log('✅ Meeting created successfully:', meeting);
+      } else {
+        // Check if existing meeting has attendance records
+        console.log('🔍 Checking existing meeting for attendance records:', {
+          meetingId: meeting.id,
+          attendancesCount: meeting.attendances?.length || 0,
+          agendasCount: meeting.agendas?.length || 0
+        });
+        
+        // If no attendance records, create them
+        if (!meeting.attendances || meeting.attendances.length === 0) {
+          console.log('📝 Creating missing attendance records for existing meeting');
+          const attendanceUpdates: Record<string, { present: boolean; remarks: string }> = {};
+          attendees.forEach(attendee => {
+            attendanceUpdates[attendee.id] = {
+              present: false,
+              remarks: 'Present'
+            };
+          });
+          
+          // Create attendance records using batch update
+          await updateMeeting(meeting.id, { attendanceUpdates }, token);
+          
+          // Refresh meeting data to get the new attendance records
+          const meetingTypeUpper = meetingType.toUpperCase() as 'OPENING' | 'CLOSING';
+          const refreshedMeetings = await getMeetingsByType(audit.id, meetingTypeUpper, token);
+          const refreshedMeeting = refreshedMeetings[0];
+          setExistingMeeting(refreshedMeeting);
+          meeting = refreshedMeeting;
+          console.log('✅ Attendance records created for existing meeting');
+        }
       }
       
       // Start the meeting (set status to ACTIVE)
@@ -383,48 +546,17 @@ export default function MeetingManagement({
     
     setLoading(true);
     try {
-      // Prepare attendance updates
-      const attendanceUpdates = {
-        update: attendees.map(attendee => ({
-          userId: attendee.id,
-          present: attendee.isPresent,
-          remarks: attendee.isPresent ? 'Present' : 'Absent'
-        }))
-      };
+      // Complete the meeting (individual attendance/agenda updates are already saved optimistically)
+      console.log('🎯 Completing meeting...');
+      await completeMeeting(existingMeeting.id, token);
+      console.log('✅ Meeting completed successfully');
       
-      // Prepare agenda updates (if the meeting has stored agendas)
-      let agendaUpdates = undefined;
-      if (existingMeeting.agendas && existingMeeting.agendas.length > 0) {
-        agendaUpdates = {
-          update: existingMeeting.agendas.map((agenda, index) => ({
-            agendaId: agenda.id,
-            discussed: discussedAgendas.has(index)
-          }))
-        };
-      }
-      
-      // Prepare meeting completion data
-      const updateData = {
-        attendanceUpdates,
-        agendaUpdates,
-        statusUpdate: 'COMPLETED' as const,
-        notesUpdate: `${meetingType === 'opening' ? 'Opening' : 'Closing'} meeting completed successfully. ${attendees.filter(a => a.isPresent).length} out of ${attendees.length} attendees were present. ${discussedAgendas.size} out of ${currentAgenda.length} agenda items were discussed.`
-      };
-      
-      console.log('💾 Saving meeting data:', updateData);
-      console.log('🌐 API URL will be:', `${API_CONFIG.BASE_URL}/audits/planning-meetings/${existingMeeting.id}/batch`);
-      
-      // Update the meeting
-      const updatedMeeting = await updateMeeting(existingMeeting.id, updateData, token);
-      setExistingMeeting(updatedMeeting);
       setMeetingSaved(true);
-      
-      console.log('✅ Meeting saved successfully:', updatedMeeting);
-      toast.success('Meeting completed and saved successfully');
+      toast.success(`${meetingType === 'opening' ? 'Opening' : 'Closing'} meeting completed successfully`);
       
     } catch (error) {
-      console.error('❌ Failed to save meeting:', error);
-      toast.error(`Failed to save meeting: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      console.error('❌ Failed to complete meeting:', error);
+      toast.error('Failed to complete meeting. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -503,12 +635,12 @@ export default function MeetingManagement({
             <div className="flex items-center gap-4">
               <button
                 onClick={() => setMeetingType('opening')}
-                disabled={meetingStarted && meetingType === 'closing'} // Prevent switching if closing meeting is active
+                disabled={meetingStarted && meetingType === 'closing' && existingMeeting?.status !== 'COMPLETED'} // Only disable if closing meeting is started and not completed
                 className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
                   meetingType === 'opening'
                     ? 'bg-[#00A79D] text-white shadow-sm'
                     : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-                } ${(meetingStarted && meetingType === 'closing') ? 'opacity-50 cursor-not-allowed' : ''}`}
+                } ${(meetingStarted && meetingType === 'closing' && existingMeeting?.status !== 'COMPLETED') ? 'opacity-50 cursor-not-allowed' : ''}`}
               >
                 Opening Meeting
                 {meetingType === 'opening' && existingMeeting && (
@@ -520,12 +652,12 @@ export default function MeetingManagement({
               </button>
               <button
                 onClick={() => setMeetingType('closing')}
-                disabled={meetingStarted && meetingType === 'opening'} // Prevent switching if opening meeting is active
+                disabled={meetingStarted && meetingType === 'opening' && existingMeeting?.status !== 'COMPLETED'} // Only disable if opening meeting is started and not completed
                 className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
                   meetingType === 'closing'
                     ? 'bg-[#00A79D] text-white shadow-sm'
                     : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-                } ${(meetingStarted && meetingType === 'opening') ? 'opacity-50 cursor-not-allowed' : ''}`}
+                } ${(meetingStarted && meetingType === 'opening' && existingMeeting?.status !== 'COMPLETED') ? 'opacity-50 cursor-not-allowed' : ''}`}
               >
                 Closing Meeting
                 {meetingType === 'closing' && existingMeeting && (

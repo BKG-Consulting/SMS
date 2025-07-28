@@ -15,6 +15,7 @@ import { addOrUpdateAttendance, addAgendaItem, getPlanningMeetingsByAudit, creat
 import { toast } from "sonner";
 import { planningMeetingService } from '@/api/planningMeetingService';
 import { usePlanningMeetingStore } from '@/store/planningMeetingStore';
+import { updateAgendaDiscussed, updateAttendancePresent } from '@/api/meetingService';
 
 // --- Custom hook for optimized data fetching ---
 function useOpeningMeetingData({ auditId, programId, accessToken, setAudit, setProgram, setUsers, audit, program, users }: {
@@ -154,6 +155,7 @@ export default function OpeningMeetingPage() {
   const setProgram = useAuditStore((s) => s.setCurrentProgram);
   const users = useInstitutionBaseStore((s) => s.users);
   const setUsers = useInstitutionBaseStore((s: any) => s.setUsers);
+  const planningMeetingStore = usePlanningMeetingStore();
 
   // Use optimized hook
   const {
@@ -177,6 +179,13 @@ export default function OpeningMeetingPage() {
     users
   });
 
+  // Add debug logs for data load
+  useEffect(() => {
+    console.log('[OpeningMeeting] Params:', { auditId, programId });
+    console.log('[OpeningMeeting] Users:', users);
+    console.log('[OpeningMeeting] Meetings:', planningMeetingStore.meetings);
+  }, [auditId, programId, users, planningMeetingStore.meetings]);
+
   // Filter users to only auditors
   const filteredAuditors = (users || []).filter(
     (user: any) =>
@@ -191,7 +200,11 @@ export default function OpeningMeetingPage() {
   // --- Meeting state ---
   const [savingAttendance, setSavingAttendance] = useState(false);
   const [savingAgenda, setSavingAgenda] = useState(false);
-  const planningMeetingStore = usePlanningMeetingStore();
+
+  // Add debug log for found meeting
+  useEffect(() => {
+    console.log('[OpeningMeeting] Found opening meeting:', planningMeetingStore.getMeetingById(meetingId));
+  }, [meetingId, planningMeetingStore.meetings]);
 
   const PREDEFINED_AGENDAS = [
     "Introduction and registration",
@@ -225,12 +238,39 @@ export default function OpeningMeetingPage() {
     setPendingAgenda(agendaMap);
   }, [attendances, agendas]);
 
-  const handleAttendanceChange = (userId: string, present: boolean) => {
+  // Add debug logs for attendance/agenda state
+  useEffect(() => {
+    console.log('[OpeningMeeting] Attendance state:', pendingAttendance);
+    console.log('[OpeningMeeting] Agenda state:', pendingAgenda);
+  }, [pendingAttendance, pendingAgenda]);
+
+  const handleAttendanceChange = async (userId: string, present: boolean) => {
     setPendingAttendance((prev) => ({ ...prev, [userId]: present }));
+    // Optimistic update: persist attendance state immediately if attendance record exists in backend
+    const attendance = (attendances || []).find((a: any) => a.userId === userId);
+    if (attendance && attendance.id && accessToken) {
+      try {
+        await updateAttendancePresent(attendance.id, present, accessToken);
+      } catch (e) {
+        setPendingAttendance((prev) => ({ ...prev, [userId]: !present }));
+        toast.error('Failed to update attendance');
+      }
+    }
   };
 
-  const handleAgendaToggle = (idx: number, checked: boolean) => {
+  const handleAgendaToggle = async (idx: number, checked: boolean) => {
     setPendingAgenda((prev) => ({ ...prev, [idx]: checked }));
+    // Optimistic update: persist discussed state immediately if agenda exists in backend
+    const agendaText = PREDEFINED_AGENDAS[idx];
+    const agenda = (agendas || []).find((a: any) => a.agendaText === agendaText);
+    if (agenda && agenda.id && accessToken) {
+      try {
+        await updateAgendaDiscussed(agenda.id, checked, accessToken);
+      } catch (e) {
+        setPendingAgenda((prev) => ({ ...prev, [idx]: !checked }));
+        toast.error('Failed to update agenda discussed state');
+      }
+    }
   };
 
   // --- Save Attendance & Agenda Handler (BATCH) ---
@@ -242,29 +282,58 @@ export default function OpeningMeetingPage() {
     setSavingAttendance(true);
     setSavingAgenda(true);
     try {
-      // Build attendanceUpdates: { [userId]: { userId, present } }
-      const attendanceUpdates = filteredAuditors.reduce((acc: any, user: any) => {
-        const safeId = String(user.id ?? '');
-        acc[safeId] = {
-          userId: safeId,
-          present: !!pendingAttendance[safeId],
-        };
-        return acc;
-      }, {});
-      // Build agendaUpdates: { add: AgendaData[] }
-      const agendaAdds: { agendaText: string; order: number }[] = PREDEFINED_AGENDAS.map((agenda, idx) =>
-        pendingAgenda[idx] ? { agendaText: agenda, order: idx + 1 } : null
-      ).filter((item): item is { agendaText: string; order: number } => item !== null);
-      const batchPayload = {
+      // Only create initial attendance records if they don't exist
+      const attendanceUpdates: Record<string, { present: boolean; remarks: string }> = {};
+      if (!attendances || attendances.length === 0) {
+        filteredAuditors.forEach((user: any) => {
+          const safeId = String(user.id ?? '');
+          attendanceUpdates[safeId] = {
+            present: !!pendingAttendance[safeId],
+            remarks: 'Present',
+          };
+        });
+      }
+
+      // Create all predefined agenda records if they don't exist (agendas are hardcoded)
+      let agendaAdds: { agendaText: string; order: number }[] = [];
+      if (!agendas || agendas.length === 0) {
+        // Create all predefined agendas initially
+        agendaAdds = PREDEFINED_AGENDAS.map((agenda, idx) => ({
+          agendaText: agenda,
+          order: idx + 1
+        }));
+      }
+
+      // If no agenda is marked as discussed, mark all as discussed
+      const agendaValues = Object.values(pendingAgenda);
+      if (agendaValues.every((v) => !v)) {
+        Object.keys(pendingAgenda).forEach((k) => {
+          pendingAgenda[Number(k)] = true;
+        });
+      }
+
+      const batchPayload: any = {
         meetingId,
-        attendanceUpdates,
-        agendaUpdates: { add: agendaAdds },
+        agendaUpdates: {},
       };
+      
+      // Only include attendance updates if we need to create initial records
+      if (Object.keys(attendanceUpdates).length > 0) {
+        batchPayload.attendanceUpdates = attendanceUpdates;
+      }
+      
+      // Only include agenda adds if we need to create initial records
+      if (agendaAdds.length > 0) {
+        batchPayload.agendaUpdates.add = agendaAdds;
+      }
+
+      console.log('[OpeningMeeting] Saving batch (initial creation only):', batchPayload);
       await planningMeetingService.batchUpdateMeeting(batchPayload);
-      toast.success('Attendance and agenda saved successfully');
+      toast.success('Meeting data initialized successfully');
+      console.log('[OpeningMeeting] Save response: success');
     } catch (e: any) {
       console.error('[OpeningMeeting] Error batch saving', e);
-      toast.error(e?.message || 'Failed to save attendance/agenda');
+      toast.error(e?.message || 'Failed to initialize meeting data');
     } finally {
       setSavingAttendance(false);
       setSavingAgenda(false);
@@ -367,6 +436,8 @@ export default function OpeningMeetingPage() {
                 return leader ? `${leader.user.firstName} ${leader.user.lastName}` : "-";
               })()}</span>
             )}
+            {/* Add meeting status indicator */}
+            {openingMeeting?.status && <span><b>Status:</b> {openingMeeting.status}</span>}
           </div>
         </div>
 
@@ -430,7 +501,7 @@ export default function OpeningMeetingPage() {
           </div>
         </div>
 
-        {/* Save Button */}
+        {/* Save Button (always render if openingMeeting exists) */}
         <div className="flex justify-end sticky bottom-0 bg-gradient-to-r from-white to-[#e6f7f6] py-6 z-10 rounded-b-2xl shadow-lg">
           <Button
             className="bg-[#00A79D] text-white px-10 py-4 font-bold rounded-xl shadow-lg hover:bg-[#009688] transition text-lg"
