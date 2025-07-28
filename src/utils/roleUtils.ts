@@ -28,4 +28,40 @@ export function roleCheck(user: any, roleName: string): boolean {
 export function hasDefaultRole(user: any, roleName: string): boolean {
   if (!user || !user.defaultRole || !roleName) return false;
   return user.defaultRole.name?.trim().toUpperCase() === roleName.trim().toUpperCase();
+}
+
+// Comprehensive role check that checks all possible role locations
+export function hasRole(user: any, roleName: string): boolean {
+  if (!user || !roleName) return false;
+  const target = roleName.trim().toUpperCase();
+  
+  // Check defaultRole
+  if (user.defaultRole?.name?.trim().toUpperCase() === target) return true;
+  
+  // Check userRoles array
+  if (Array.isArray(user.userRoles) && user.userRoles.some((r: any) => r.name?.trim().toUpperCase() === target)) return true;
+  
+  // Check departmentRoles array (roles assigned within departments)
+  if (Array.isArray(user.departmentRoles) && user.departmentRoles.some((dr: any) => dr.role?.name?.trim().toUpperCase() === target)) return true;
+  
+  // Check primaryRole
+  if (user.primaryRole?.name?.trim().toUpperCase() === target) return true;
+  
+  // Check if user is a department head (HOD)
+  if (target === 'HOD' && Array.isArray(user.headedDepartments) && user.headedDepartments.length > 0) return true;
+  
+  return false;
+}
+
+// Specific HOD check that also considers department head status
+export function isHOD(user: any): boolean {
+  if (!user) return false;
+  
+  // Check if user has HOD role
+  if (hasRole(user, 'HOD')) return true;
+  
+  // Check if user is a department head (headedDepartments array)
+  if (Array.isArray(user.headedDepartments) && user.headedDepartments.length > 0) return true;
+  
+  return false;
 } 

@@ -209,8 +209,10 @@ export default function ContextAwareCorrectiveActionPage() {
               <div className="flex items-center gap-3">
                 <User className="h-5 w-5 text-gray-400" />
                 <div>
-                  <p className="text-sm text-gray-500">Auditee</p>
-                  <p className="font-medium">{finding?.auditee || 'N/A'}</p>
+                  <p className="text-sm text-gray-500">Auditee (HOD)</p>
+                  <p className="font-medium">
+                    {finding?.auditee || (finding?.department ? `HOD for ${finding.department} (Not Assigned)` : 'N/A')}
+                  </p>
                 </div>
               </div>
               <div className="flex items-center gap-3">

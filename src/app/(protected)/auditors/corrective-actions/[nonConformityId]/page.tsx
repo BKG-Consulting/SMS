@@ -9,7 +9,7 @@ import CorrectionRequirementForm from "../CorrectionRequirementForm";
 import type { CorrectionRequirement } from "../CorrectionRequirementForm";
 import { commitCorrectionRequirement } from "@/api/correctiveActionService";
 import { useAuthStore } from "@/store/authStore";
-import { hasDefaultRole } from "@/utils/roleUtils";
+import { hasDefaultRole, hasRole, isHOD } from "@/utils/roleUtils";
 import { useParams } from "next/navigation";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -56,6 +56,8 @@ const steps = [
 ];
 
 export default function CorrectiveActionPage() {
+  console.log('🔍 [COMPONENT_DEBUG] CorrectiveActionPage component mounted');
+  
   const { selectedNonConformity, setSelectedNonConformity } = useNonConformityStore();
   const [openCorrectionModal, setOpenCorrectionModal] = useState(false);
   const [correctionRequirement, setCorrectionRequirement] = useState<CorrectionRequirement | null>(null);
@@ -91,22 +93,104 @@ export default function CorrectiveActionPage() {
   const [notifyMRSubmitting, setNotifyMRSubmitting] = useState(false);
   const notifyMRButtonRef = useRef<HTMLButtonElement>(null);
 
+  // Debug logging for user and role information
+  useEffect(() => {
+    console.log('🔍 [ROLE_DEBUG] User data loaded:', {
+      userId: user?.id,
+      userEmail: user?.email,
+      userName: user ? `${user.firstName} ${user.lastName}` : 'No user',
+      hasUser: !!user,
+      userObject: user
+    });
+
+    if (user) {
+      console.log('🔍 [ROLE_DEBUG] Detailed user role structure:', {
+        defaultRole: user.defaultRole,
+        userRoles: user.userRoles,
+        departmentRoles: user.departmentRoles,
+        headedDepartments: user.headedDepartments,
+        primaryRole: user.primaryRole,
+        primaryDepartment: user.primaryDepartment
+      });
+
+      console.log('🔍 [ROLE_DEBUG] Role check results:', {
+        isHOD: isHOD(user),
+        hasRoleHOD: hasRole(user, 'HOD'),
+        hasDefaultRoleHOD: hasDefaultRole(user, 'HOD'),
+        hasRoleAUDITOR: hasRole(user, 'AUDITOR'),
+        hasDefaultRoleAUDITOR: hasDefaultRole(user, 'AUDITOR')
+      });
+
+      // Log each role check step for HOD
+      console.log('🔍 [ROLE_DEBUG] HOD check breakdown:', {
+        hasDefaultRole: user.defaultRole?.name?.trim().toUpperCase() === 'HOD',
+        hasUserRole: Array.isArray(user.userRoles) && user.userRoles.some((r: any) => r.name?.trim().toUpperCase() === 'HOD'),
+        hasDepartmentRole: Array.isArray(user.departmentRoles) && user.departmentRoles.some((dr: any) => dr.role?.name?.trim().toUpperCase() === 'HOD'),
+        hasPrimaryRole: user.primaryRole?.name?.trim().toUpperCase() === 'HOD',
+        isDepartmentHead: Array.isArray(user.headedDepartments) && user.headedDepartments.length > 0
+      });
+
+      // Log when the page renders and what the user can see
+      console.log('🔍 [PAGE_RENDER_DEBUG] Page rendering with user context:', {
+        canSeeProposedActionButton: isHOD(user) && !correctiveAction?.proposedAction,
+        canEditProposedAction: isHOD(user) && correctiveAction?.proposedAction && correctiveAction?.appropriatenessReview?.response === 'NO',
+        canSubmitAppropriateness: hasRole(user, 'AUDITOR') && correctiveAction?.proposedAction && !correctiveAction?.appropriatenessReview,
+        pageState: {
+          hasCorrectiveAction: !!correctiveAction,
+          correctiveActionStatus: correctiveAction?.status,
+          hasProposedAction: !!correctiveAction?.proposedAction,
+          hasAppropriatenessReview: !!correctiveAction?.appropriatenessReview
+        }
+      });
+    }
+  }, [user, correctiveAction]);
+
   // Fetch data on mount
   useEffect(() => {
     async function fetchData() {
       if (!nonConformityId || !accessToken) return;
       
+      console.log('🔍 [PAGE_DEBUG] Starting data fetch:', {
+        nonConformityId,
+        hasAccessToken: !!accessToken,
+        userId: user?.id
+      });
+      
       setLoading(true);
       try {
         // Fetch non-conformity first
         const nonConformityData = await getNonConformityById(nonConformityId, accessToken);
+        console.log('🔍 [PAGE_DEBUG] Non-conformity data fetched:', {
+          nonConformityId: nonConformityData?.id,
+          title: nonConformityData?.title,
+          department: nonConformityData?.department
+        });
         setSelectedNonConformity(nonConformityData);
         
         // Get or create corrective action for this non-conformity
         const res = await getOrCreateCorrectiveActionForNonConformity(nonConformityId, accessToken);
+        console.log('🔍 [PAGE_DEBUG] Corrective action data fetched:', {
+          correctiveActionId: res.correctiveAction?.id,
+          status: res.correctiveAction?.status,
+          hasProposedAction: !!res.correctiveAction?.proposedAction,
+          hasCorrectionRequirement: !!res.correctiveAction?.correctionRequirement
+        });
         setCorrectiveAction(res.correctiveAction);
+        
+        // Debug: Log user role information
+        console.log('🔍 [DEBUG] User role information:', {
+          userId: user?.id,
+          userEmail: user?.email,
+          defaultRole: user?.defaultRole,
+          userRoles: user?.userRoles,
+          departmentRoles: user?.departmentRoles,
+          headedDepartments: user?.headedDepartments,
+          isHOD: isHOD(user),
+          hasRoleHOD: hasRole(user, 'HOD'),
+          hasDefaultRoleHOD: hasDefaultRole(user, 'HOD')
+        });
       } catch (err) {
-        console.error('Failed to fetch data:', err);
+        console.error('❌ [PAGE_DEBUG] Failed to fetch data:', err);
         toast.error('Failed to load corrective action data');
       } finally {
         setLoading(false);
@@ -114,7 +198,7 @@ export default function CorrectiveActionPage() {
     }
     
     fetchData();
-  }, [nonConformityId, accessToken, setSelectedNonConformity]);
+  }, [nonConformityId, accessToken, setSelectedNonConformity, user]);
 
   if (loading) {
     return (
@@ -317,7 +401,7 @@ export default function CorrectiveActionPage() {
                 <div className="mt-4 ml-2 pl-4 border-l-2 border-dashed border-gray-200 dark:border-gray-700">
                   {correctiveAction?.proposedAction ? (
                     // If appropriatenessReview is NO and user is HOD, allow editing
-                    correctiveAction?.appropriatenessReview?.response === 'NO' && hasDefaultRole(user, 'HOD') ? (
+                    correctiveAction?.appropriatenessReview?.response === 'NO' && isHOD(user) ? (
                       <div className="space-y-4">
                         <div className="bg-yellow-50 border-l-4 border-yellow-400 p-3 text-yellow-800 rounded">
                           <div className="font-semibold mb-1">Auditor Feedback:</div>
@@ -354,17 +438,28 @@ export default function CorrectiveActionPage() {
                       </div>
                     )
                   ) : (
-                    hasDefaultRole(user, 'HOD') && (
-                      <div className="flex flex-col gap-2">
-                        <div className="text-gray-400 italic mb-2">No proposed action/root cause analysis provided. Click below to add.</div>
-                        <Button variant="outline" onClick={() => setOpenProposedActionModal(true)}>
-                          <BarChart2 className="h-4 w-4 mr-2" /> Root Cause Analysis
-                        </Button>
-                      </div>
-                    )
+                    <>
+                      {(() => {
+                        console.log('🔍 [PROPOSED_ACTION_DEBUG] Checking if user can add proposed action:', {
+                          isHOD: isHOD(user),
+                          userId: user?.id,
+                          userEmail: user?.email,
+                          hasProposedAction: !!correctiveAction?.proposedAction
+                        });
+                        return null;
+                      })()}
+                      {isHOD(user) && (
+                        <div className="flex flex-col gap-2">
+                          <div className="text-gray-400 italic mb-2">No proposed action/root cause analysis provided. Click below to add.</div>
+                          <Button variant="outline" onClick={() => setOpenProposedActionModal(true)}>
+                            <BarChart2 className="h-4 w-4 mr-2" /> Root Cause Analysis
+                          </Button>
+                        </div>
+                      )}
+                    </>
                   )}
                   {/* Modal for Proposed Action / Root Cause Analysis (HOD only) */}
-                  {hasDefaultRole(user, 'HOD') && (
+                  {isHOD(user) && (
                     <Dialog open={openProposedActionModal} onOpenChange={setOpenProposedActionModal}>
                       <DialogContent className="max-w-lg rounded-2xl shadow-2xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 animate-fade-in p-0">
                         <div className="flex items-center justify-between px-6 pt-6 pb-2">
