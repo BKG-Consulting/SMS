@@ -99,18 +99,18 @@ export default function CorrectiveActionPage() {
       userId: user?.id,
       userEmail: user?.email,
       userName: user ? `${user.firstName} ${user.lastName}` : 'No user',
-      hasUser: !!user,
-      userObject: user
+      userRoles: user?.userRoles?.map((r: any) => r.name),
+      userDepartmentRoles: user?.departmentRoles?.map((dr: any) => dr.role?.name),
+      defaultRole: user?.defaultRole?.name,
+      headedDepartments: user?.headedDepartments?.length || 0
     });
 
     if (user) {
       console.log('🔍 [ROLE_DEBUG] Detailed user role structure:', {
         defaultRole: user.defaultRole,
         userRoles: user.userRoles,
-        departmentRoles: user.departmentRoles,
-        headedDepartments: user.headedDepartments,
-        primaryRole: user.primaryRole,
-        primaryDepartment: user.primaryDepartment
+        userDepartmentRoles: user.departmentRoles,
+        headedDepartments: user.headedDepartments
       });
 
       console.log('🔍 [ROLE_DEBUG] Role check results:', {
@@ -121,29 +121,68 @@ export default function CorrectiveActionPage() {
         hasDefaultRoleAUDITOR: hasDefaultRole(user, 'AUDITOR')
       });
 
-      // Log each role check step for HOD
       console.log('🔍 [ROLE_DEBUG] HOD check breakdown:', {
-        hasDefaultRole: user.defaultRole?.name?.trim().toUpperCase() === 'HOD',
-        hasUserRole: Array.isArray(user.userRoles) && user.userRoles.some((r: any) => r.name?.trim().toUpperCase() === 'HOD'),
-        hasDepartmentRole: Array.isArray(user.departmentRoles) && user.departmentRoles.some((dr: any) => dr.role?.name?.trim().toUpperCase() === 'HOD'),
-        hasPrimaryRole: user.primaryRole?.name?.trim().toUpperCase() === 'HOD',
-        isDepartmentHead: Array.isArray(user.headedDepartments) && user.headedDepartments.length > 0
-      });
-
-      // Log when the page renders and what the user can see
-      console.log('🔍 [PAGE_RENDER_DEBUG] Page rendering with user context:', {
-        canSeeProposedActionButton: isHOD(user) && !correctiveAction?.proposedAction,
-        canEditProposedAction: isHOD(user) && correctiveAction?.proposedAction && correctiveAction?.appropriatenessReview?.response === 'NO',
-        canSubmitAppropriateness: hasRole(user, 'AUDITOR') && correctiveAction?.proposedAction && !correctiveAction?.appropriatenessReview,
-        pageState: {
-          hasCorrectiveAction: !!correctiveAction,
-          correctiveActionStatus: correctiveAction?.status,
-          hasProposedAction: !!correctiveAction?.proposedAction,
-          hasAppropriatenessReview: !!correctiveAction?.appropriatenessReview
-        }
+        hasDefaultRoleHOD: hasDefaultRole(user, 'HOD'),
+        hasRoleHOD: hasRole(user, 'HOD'),
+        isHOD: isHOD(user),
+        headedDepartmentsCount: user.headedDepartments?.length || 0
       });
     }
+
+    console.log('🔍 [PAGE_RENDER_DEBUG] Page rendering with user context:', {
+      canAddProposedAction: isHOD(user),
+      canReviewAppropriateness: hasDefaultRole(user, 'AUDITOR'),
+      canSubmitFollowUp: hasDefaultRole(user, 'AUDITOR'),
+      canSubmitEffectiveness: hasDefaultRole(user, 'AUDITOR')
+    });
   }, [user, correctiveAction]);
+
+  // Function to determine step status based on corrective action data
+  const getStepStatus = (stepKey: string) => {
+    if (!correctiveAction) return 'pending';
+
+    switch (stepKey) {
+      case 'correctionRequirement':
+        return correctiveAction.correctionRequirement ? 'completed' : 'pending';
+      
+      case 'proposedAction':
+        return correctiveAction.proposedAction ? 'completed' : 'pending';
+      
+      case 'appropriateness':
+        if (!correctiveAction.proposedAction) return 'pending';
+        return correctiveAction.appropriatenessReview ? 'completed' : 'pending';
+      
+      case 'followUp':
+        if (!correctiveAction.appropriatenessReview || correctiveAction.appropriatenessReview.response !== 'YES') return 'pending';
+        return correctiveAction.followUpAction ? 'completed' : 'pending';
+      
+      case 'effectiveness':
+        if (!correctiveAction.followUpAction) return 'pending';
+        return correctiveAction.actionEffectiveness ? 'completed' : 'pending';
+      
+      default:
+        return 'pending';
+    }
+  };
+
+  // Function to get auditor display name safely
+  const getAuditorDisplayName = (auditorData: any, fallbackUserId?: string) => {
+    if (auditorData?.firstName && auditorData?.lastName) {
+      return `${auditorData.firstName} ${auditorData.lastName}`;
+    }
+    
+    // If we have a fallback user ID and it's not the current user, show "Unknown Auditor"
+    if (fallbackUserId && fallbackUserId !== user?.id) {
+      return 'Unknown Auditor';
+    }
+    
+    // If it's the current user, show their name
+    if (user?.firstName && user?.lastName) {
+      return `${user.firstName} ${user.lastName}`;
+    }
+    
+    return 'Unknown Auditor';
+  };
 
   // Fetch data on mount
   useEffect(() => {
@@ -282,12 +321,14 @@ export default function CorrectiveActionPage() {
       <div className="flex flex-col gap-8">
         {/* Vertical Stepper */}
         <ol className="relative border-l-2 border-gray-200 dark:border-gray-700">
-          {steps.map((step, idx) => (
+          {steps.map((step, idx) => {
+            const stepStatus = getStepStatus(step.key);
+            return (
             <li key={step.key} className="mb-10 ml-6 group">
-              <span className={`absolute -left-4 flex items-center justify-center w-8 h-8 rounded-full border-2 ${step.key === 'correctionRequirement' ? correctionStepColor : (step.status === 'complete' ? 'bg-green-100 border-green-500' : 'bg-white border-gray-300 dark:bg-gray-900 dark:border-gray-700')} group-hover:border-primary transition-all`}>
+              <span className={`absolute -left-4 flex items-center justify-center w-8 h-8 rounded-full border-2 ${step.key === 'correctionRequirement' ? correctionStepColor : (stepStatus === 'completed' ? 'bg-green-100 border-green-500' : 'bg-white border-gray-300 dark:bg-gray-900 dark:border-gray-700')} group-hover:border-primary transition-all`}>
                 {step.key === 'correctionRequirement'
                   ? (correctionStepStatus === 'complete' ? <CheckCircle className="w-5 h-5 text-green-500" /> : <Circle className="w-5 h-5 text-blue-400" />)
-                  : (step.status === 'complete' ? <CheckCircle className="w-5 h-5 text-green-500" /> : <Circle className="w-5 h-5 text-gray-400" />)
+                  : (stepStatus === 'completed' ? <CheckCircle className="w-5 h-5 text-green-500" /> : <Circle className="w-5 h-5 text-gray-400" />)
                 }
               </span>
               <div className="flex items-center justify-between">
@@ -305,8 +346,8 @@ export default function CorrectiveActionPage() {
                         {['IN_PROGRESS','COMPLETED','VERIFIED','CLOSED','OPEN'].indexOf(normalizedStatus) === -1 && normalizedStatus}
                       </Badge>
                     ) : (
-                      <Badge variant={step.status === 'complete' ? 'default' : 'outline'} className="ml-2">
-                        {step.status === 'complete' ? 'Complete' : 'Pending'}
+                      <Badge variant={stepStatus === 'completed' ? 'default' : 'outline'} className="ml-2">
+                        {stepStatus === 'completed' ? 'Complete' : 'Pending'}
                       </Badge>
                     )}
                   </h3>
@@ -572,7 +613,7 @@ export default function CorrectiveActionPage() {
                           </div>
                         )}
                         <div className="text-xs text-gray-500">
-                          Auditor: {correctiveAction.appropriatenessReview.auditor ? `${correctiveAction.appropriatenessReview.auditor.firstName} ${correctiveAction.appropriatenessReview.auditor.lastName}` : `${user?.firstName} ${user?.lastName}`}
+                          Auditor: {getAuditorDisplayName(correctiveAction.appropriatenessReview.auditor, correctiveAction.appropriatenessReview.auditorId)}
                         </div>
                       </div>
                     ) : (
@@ -680,7 +721,7 @@ export default function CorrectiveActionPage() {
                             <span className="font-semibold">Status:</span> {correctiveAction.followUpAction.status}
                           </div>
                           <div className="text-xs text-gray-500">
-                            Auditor: {correctiveAction.followUpAction.auditor ? `${correctiveAction.followUpAction.auditor.firstName} ${correctiveAction.followUpAction.auditor.lastName}` : `${user?.firstName} ${user?.lastName}`}
+                            Auditor: {getAuditorDisplayName(correctiveAction.followUpAction.auditor)}
                           </div>
                         </div>
                         {/* Notify MR button (UI only) */}
@@ -810,9 +851,9 @@ export default function CorrectiveActionPage() {
                         <div><span className="font-semibold">Was corrective action effective?</span> {correctiveAction.actionEffectiveness.response}</div>
                         <div><span className="font-semibold">Details:</span> {correctiveAction.actionEffectiveness.details}</div>
                         <div><span className="font-semibold">Status:</span> {correctiveAction.actionEffectiveness.status}</div>
-                        <div className="text-xs text-gray-500">
-                          Auditor: {correctiveAction.actionEffectiveness.auditor ? `${correctiveAction.actionEffectiveness.auditor.firstName} ${correctiveAction.actionEffectiveness.auditor.lastName}` : `${user?.firstName} ${user?.lastName}`}
-                        </div>
+                                                  <div className="text-xs text-gray-500">
+                            Auditor: {getAuditorDisplayName(correctiveAction.actionEffectiveness.auditor)}
+                          </div>
                       </div>
                     ) : (
                       hasDefaultRole(user, 'AUDITOR') && (
@@ -896,7 +937,7 @@ export default function CorrectiveActionPage() {
                 </div>
               )}
             </li>
-          ))}
+          )})}
         </ol>
       </div>
 

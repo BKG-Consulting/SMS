@@ -36,7 +36,8 @@ import {
   updateChecklistItem,
   completeChecklistItem,
   deleteChecklistItem,
-  getChecklistProgress
+  getChecklistProgress,
+  updateChecklistWithAssigneesAndItems
 } from "@/api/auditService";
 import { useAuthStore } from "@/store/authStore";
 import { 
@@ -185,7 +186,25 @@ export default function ChecklistManagement({ auditId, canEdit = true }: Checkli
 
     setUpdating(true);
     try {
-      await updateChecklist(selectedChecklist.id, editForm, accessToken!);
+      // Use the comprehensive update function that includes items and assignees
+      const updateData = {
+        title: editForm.title || selectedChecklist.title,
+        description: editForm.description,
+        type: editForm.type || selectedChecklist.type,
+        department: editForm.department,
+        assigneeIds: selectedChecklist.assignees?.map(a => a.user.id) || [],
+        items: selectedChecklist.items?.map(item => ({
+          id: item.id,
+          title: item.title,
+          description: item.description || '',
+          clauseNumber: item.clauseNumber || '',
+          isRequired: item.isRequired,
+          order: item.order,
+          attachments: item.attachments || []
+        })) || []
+      };
+
+      await updateChecklistWithAssigneesAndItems(selectedChecklist.id, updateData, accessToken!);
       toast.success('Checklist updated successfully');
       setIsEditModalOpen(false);
       setSelectedChecklist(null);

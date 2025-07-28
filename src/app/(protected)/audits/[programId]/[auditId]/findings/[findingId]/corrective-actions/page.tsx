@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, FileText, Calendar, User, Building, Target } from "lucide-react";
+import { ArrowLeft, FileText, Calendar, User, Building, Target, CheckCircle, Clock, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -32,6 +32,84 @@ export default function ContextAwareCorrectiveActionPage() {
   const programId = Array.isArray(params.programId) ? params.programId[0] : params.programId;
   const auditId = Array.isArray(params.auditId) ? params.auditId[0] : params.auditId;
   const findingId = Array.isArray(params.findingId) ? params.findingId[0] : params.findingId;
+
+  // Helper function to determine if corrective action is completed
+  const isCorrectiveActionCompleted = (correctiveAction: any) => {
+    if (!correctiveAction) return false;
+    
+    // Check if the corrective action has reached a final state
+    const finalStatuses = ['COMPLETED', 'VERIFIED', 'CLOSED'];
+    if (finalStatuses.includes(correctiveAction.status)) {
+      return true;
+    }
+    
+    // Also check if all workflow steps are completed
+    const hasCorrectionRequirement = !!correctiveAction.correctionRequirement;
+    const hasProposedAction = !!correctiveAction.proposedAction;
+    const hasAppropriatenessReview = !!correctiveAction.appropriatenessReview;
+    const hasFollowUpAction = !!correctiveAction.followUpAction;
+    const hasActionEffectiveness = !!correctiveAction.actionEffectiveness;
+    
+    // If appropriateness review is NO, we don't need follow-up and effectiveness
+    const needsFollowUp = !correctiveAction.appropriatenessReview || 
+                         correctiveAction.appropriatenessReview.response === 'YES';
+    
+    return hasCorrectionRequirement && 
+           hasProposedAction && 
+           hasAppropriatenessReview && 
+           (!needsFollowUp || (hasFollowUpAction && hasActionEffectiveness));
+  };
+
+  // Helper function to get status badge variant
+  const getStatusBadgeVariant = (status: string) => {
+    switch (status) {
+      case 'COMPLETED':
+      case 'VERIFIED':
+      case 'CLOSED':
+        return 'default';
+      case 'IN_PROGRESS':
+        return 'secondary';
+      case 'OPEN':
+      default:
+        return 'outline';
+    }
+  };
+
+  // Helper function to get status display text
+  const getStatusDisplayText = (status: string) => {
+    switch (status) {
+      case 'COMPLETED':
+        return 'Completed';
+      case 'VERIFIED':
+        return 'Verified';
+      case 'CLOSED':
+        return 'Closed';
+      case 'IN_PROGRESS':
+        return 'In Progress';
+      case 'OPEN':
+        return 'Open';
+      default:
+        return status;
+    }
+  };
+
+  // Helper function to get workflow progress
+  const getWorkflowProgress = (correctiveAction: any) => {
+    if (!correctiveAction) return { completed: 0, total: 5, steps: [] };
+    
+    const steps = [
+      { key: 'correctionRequirement', label: 'Correction Requirement', completed: !!correctiveAction.correctionRequirement },
+      { key: 'proposedAction', label: 'Proposed Action', completed: !!correctiveAction.proposedAction },
+      { key: 'appropriateness', label: 'Appropriateness Review', completed: !!correctiveAction.appropriatenessReview },
+      { key: 'followUp', label: 'Follow Up Action', completed: !!correctiveAction.followUpAction },
+      { key: 'effectiveness', label: 'Action Effectiveness', completed: !!correctiveAction.actionEffectiveness }
+    ];
+    
+    const completed = steps.filter(step => step.completed).length;
+    const total = steps.length;
+    
+    return { completed, total, steps };
+  };
 
   // Load finding and corrective action data
   useEffect(() => {
@@ -130,6 +208,9 @@ export default function ContextAwareCorrectiveActionPage() {
     );
   }
 
+  const isCompleted = isCorrectiveActionCompleted(correctiveAction);
+  const progress = getWorkflowProgress(correctiveAction);
+
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-slate-950">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -186,13 +267,16 @@ export default function ContextAwareCorrectiveActionPage() {
                 <Badge variant="outline" className="bg-orange-50 text-orange-700 border-orange-200">
                   Non-Conformity
                 </Badge>
+                <Badge variant={getStatusBadgeVariant(correctiveAction?.status)}>
+                  {getStatusDisplayText(correctiveAction?.status)}
+                </Badge>
                 <Button
                   variant="outline"
                   size="sm"
                   onClick={handleViewFullWorkflow}
                   className="text-[#00A79D] border-[#00A79D] hover:bg-[#00A79D]/10"
                 >
-                  View Full Workflow
+                  {isCompleted ? 'View Workflow' : 'View Full Workflow'}
                 </Button>
               </div>
             </div>
@@ -269,14 +353,78 @@ export default function ContextAwareCorrectiveActionPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-center py-8">
-              <p className="text-gray-600 dark:text-gray-400 mb-4">
-                The corrective action workflow will be embedded here.
-              </p>
-              <Button onClick={handleViewFullWorkflow} className="bg-[#00A79D] hover:bg-[#008A82]">
-                Start Corrective Action Workflow
-              </Button>
-            </div>
+            {isCompleted ? (
+              <div className="text-center py-8">
+                <div className="flex items-center justify-center mb-4">
+                  <CheckCircle className="h-16 w-16 text-green-500" />
+                </div>
+                <h3 className="text-xl font-semibold text-gray-900 dark:text-gray-100 mb-2">
+                  Corrective Action Completed
+                </h3>
+                <p className="text-gray-600 dark:text-gray-400 mb-6">
+                  This corrective action workflow has been successfully completed. All required steps have been finished.
+                </p>
+                <div className="flex justify-center gap-3">
+                  <Button onClick={handleViewFullWorkflow} variant="outline">
+                    View Completed Workflow
+                  </Button>
+                  <Button onClick={handleBack} variant="ghost">
+                    Back to Findings
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-6">
+                {/* Progress Overview */}
+                <div className="text-center">
+                  <div className="flex items-center justify-center mb-4">
+                    <Clock className="h-12 w-12 text-blue-500" />
+                  </div>
+                  <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-2">
+                    Workflow Progress
+                  </h3>
+                  <p className="text-gray-600 dark:text-gray-400 mb-4">
+                    {progress.completed} of {progress.total} steps completed
+                  </p>
+                  
+                  {/* Progress Bar */}
+                  <div className="w-full bg-gray-200 rounded-full h-2 mb-6">
+                    <div 
+                      className="bg-[#00A79D] h-2 rounded-full transition-all duration-300"
+                      style={{ width: `${(progress.completed / progress.total) * 100}%` }}
+                    ></div>
+                  </div>
+                </div>
+
+                {/* Step Details */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {progress.steps.map((step, index) => (
+                    <div key={step.key} className="flex items-center gap-3 p-3 rounded-lg border">
+                      {step.completed ? (
+                        <CheckCircle className="h-5 w-5 text-green-500 flex-shrink-0" />
+                      ) : (
+                        <div className="h-5 w-5 rounded-full border-2 border-gray-300 flex-shrink-0"></div>
+                      )}
+                      <div className="flex-1">
+                        <p className={`text-sm font-medium ${step.completed ? 'text-gray-900 dark:text-gray-100' : 'text-gray-500 dark:text-gray-400'}`}>
+                          {step.label}
+                        </p>
+                        <p className="text-xs text-gray-400">
+                          {step.completed ? 'Completed' : 'Pending'}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Action Button */}
+                <div className="text-center pt-4">
+                  <Button onClick={handleViewFullWorkflow} className="bg-[#00A79D] hover:bg-[#008A82]">
+                    {progress.completed === 0 ? 'Start Corrective Action Workflow' : 'Continue Workflow'}
+                  </Button>
+                </div>
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>

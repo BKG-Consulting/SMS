@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, FileText, Calendar, User, Building, Target } from "lucide-react";
+import { ArrowLeft, FileText, Calendar, User, Building, Target, CheckCircle, Clock, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,6 +21,7 @@ export default function ContextAwarePreventiveActionPage() {
   const { user, accessToken } = useAuthStore();
   
   const [finding, setFinding] = useState<any>(null);
+  const [improvementOpportunity, setImprovementOpportunity] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -28,6 +29,81 @@ export default function ContextAwarePreventiveActionPage() {
   const programId = Array.isArray(params.programId) ? params.programId[0] : params.programId;
   const auditId = Array.isArray(params.auditId) ? params.auditId[0] : params.auditId;
   const findingId = Array.isArray(params.findingId) ? params.findingId[0] : params.findingId;
+
+  // Helper function to determine if preventive action is completed
+  const isPreventiveActionCompleted = (improvementOpportunity: any) => {
+    if (!improvementOpportunity) return false;
+    
+    // Check if the improvement opportunity has reached a final state
+    const finalStatuses = ['COMPLETED', 'CLOSED'];
+    if (finalStatuses.includes(improvementOpportunity.status)) {
+      return true;
+    }
+    
+    // Also check if all workflow steps are completed
+    const hasObservationRequirement = !!improvementOpportunity.observationRequirement;
+    const hasProposedAction = !!improvementOpportunity.proposedAction;
+    const hasAppropriatenessReview = !!improvementOpportunity.appropriatenessReview;
+    const hasFollowUpAction = !!improvementOpportunity.followUpAction;
+    const hasActionEffectiveness = !!improvementOpportunity.actionEffectiveness;
+    
+    // If appropriateness review is NO, we don't need follow-up and effectiveness
+    const needsFollowUp = !improvementOpportunity.appropriatenessReview || 
+                         improvementOpportunity.appropriatenessReview.response === 'YES';
+    
+    return hasObservationRequirement && 
+           hasProposedAction && 
+           hasAppropriatenessReview && 
+           (!needsFollowUp || (hasFollowUpAction && hasActionEffectiveness));
+  };
+
+  // Helper function to get status badge variant
+  const getStatusBadgeVariant = (status: string) => {
+    switch (status) {
+      case 'COMPLETED':
+      case 'CLOSED':
+        return 'default';
+      case 'IN_PROGRESS':
+        return 'secondary';
+      case 'OPEN':
+      default:
+        return 'outline';
+    }
+  };
+
+  // Helper function to get status display text
+  const getStatusDisplayText = (status: string) => {
+    switch (status) {
+      case 'COMPLETED':
+        return 'Completed';
+      case 'CLOSED':
+        return 'Closed';
+      case 'IN_PROGRESS':
+        return 'In Progress';
+      case 'OPEN':
+        return 'Open';
+      default:
+        return status;
+    }
+  };
+
+  // Helper function to get workflow progress
+  const getWorkflowProgress = (improvementOpportunity: any) => {
+    if (!improvementOpportunity) return { completed: 0, total: 5, steps: [] };
+    
+    const steps = [
+      { key: 'observationRequirement', label: 'Observation Requirement', completed: !!improvementOpportunity.observationRequirement },
+      { key: 'proposedAction', label: 'Potential Root Cause Analysis', completed: !!improvementOpportunity.proposedAction },
+      { key: 'appropriateness', label: 'Appropriateness Review', completed: !!improvementOpportunity.appropriatenessReview },
+      { key: 'followUp', label: 'Follow Up Action', completed: !!improvementOpportunity.followUpAction },
+      { key: 'effectiveness', label: 'Action Effectiveness', completed: !!improvementOpportunity.actionEffectiveness }
+    ];
+    
+    const completed = steps.filter(step => step.completed).length;
+    const total = steps.length;
+    
+    return { completed, total, steps };
+  };
 
   // Load finding data
   useEffect(() => {
@@ -48,6 +124,9 @@ export default function ContextAwarePreventiveActionPage() {
           setError("No improvement opportunity record found for this finding.");
           return;
         }
+
+        // Set the improvement opportunity
+        setImprovementOpportunity(findingData.improvements);
 
       } catch (err: any) {
         console.error("Failed to load preventive action data:", err);
@@ -114,6 +193,9 @@ export default function ContextAwarePreventiveActionPage() {
     );
   }
 
+  const isCompleted = isPreventiveActionCompleted(improvementOpportunity);
+  const progress = getWorkflowProgress(improvementOpportunity);
+
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-slate-950">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -162,7 +244,7 @@ export default function ContextAwarePreventiveActionPage() {
                     Preventive Action Workflow
                   </CardTitle>
                   <p className="text-gray-600 dark:text-gray-400 mt-1">
-                    Finding #{finding?.findingNumber} - {finding?.category || 'OBSERVATION'}
+                    Finding #{finding?.findingNumber} - {finding?.category || 'IMPROVEMENT'}
                   </p>
                 </div>
               </div>
@@ -170,13 +252,16 @@ export default function ContextAwarePreventiveActionPage() {
                 <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">
                   Improvement Opportunity
                 </Badge>
+                <Badge variant={getStatusBadgeVariant(improvementOpportunity?.status)}>
+                  {getStatusDisplayText(improvementOpportunity?.status)}
+                </Badge>
                 <Button
                   variant="outline"
                   size="sm"
                   onClick={handleViewFullWorkflow}
                   className="text-[#00A79D] border-[#00A79D] hover:bg-[#00A79D]/10"
                 >
-                  View Full Workflow
+                  {isCompleted ? 'View Workflow' : 'View Full Workflow'}
                 </Button>
               </div>
             </div>
@@ -237,7 +322,7 @@ export default function ContextAwarePreventiveActionPage() {
                   {finding?.status || 'PENDING'}
                 </Badge>
                 <Badge variant="outline">
-                  {finding?.category || 'OBSERVATION'}
+                  {finding?.category || 'IMPROVEMENT'}
                 </Badge>
               </div>
             </div>
@@ -253,14 +338,78 @@ export default function ContextAwarePreventiveActionPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-center py-8">
-              <p className="text-gray-600 dark:text-gray-400 mb-4">
-                The preventive action workflow will be embedded here.
-              </p>
-              <Button onClick={handleViewFullWorkflow} className="bg-[#00A79D] hover:bg-[#008A82]">
-                Start Preventive Action Workflow
-              </Button>
-            </div>
+            {isCompleted ? (
+              <div className="text-center py-8">
+                <div className="flex items-center justify-center mb-4">
+                  <CheckCircle className="h-16 w-16 text-green-500" />
+                </div>
+                <h3 className="text-xl font-semibold text-gray-900 dark:text-gray-100 mb-2">
+                  Preventive Action Completed
+                </h3>
+                <p className="text-gray-600 dark:text-gray-400 mb-6">
+                  This preventive action workflow has been successfully completed. All required steps have been finished.
+                </p>
+                <div className="flex justify-center gap-3">
+                  <Button onClick={handleViewFullWorkflow} variant="outline">
+                    View Completed Workflow
+                  </Button>
+                  <Button onClick={handleBack} variant="ghost">
+                    Back to Findings
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-6">
+                {/* Progress Overview */}
+                <div className="text-center">
+                  <div className="flex items-center justify-center mb-4">
+                    <Clock className="h-12 w-12 text-blue-500" />
+                  </div>
+                  <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-2">
+                    Workflow Progress
+                  </h3>
+                  <p className="text-gray-600 dark:text-gray-400 mb-4">
+                    {progress.completed} of {progress.total} steps completed
+                  </p>
+                  
+                  {/* Progress Bar */}
+                  <div className="w-full bg-gray-200 rounded-full h-2 mb-6">
+                    <div 
+                      className="bg-[#00A79D] h-2 rounded-full transition-all duration-300"
+                      style={{ width: `${(progress.completed / progress.total) * 100}%` }}
+                    ></div>
+                  </div>
+                </div>
+
+                {/* Step Details */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {progress.steps.map((step, index) => (
+                    <div key={step.key} className="flex items-center gap-3 p-3 rounded-lg border">
+                      {step.completed ? (
+                        <CheckCircle className="h-5 w-5 text-green-500 flex-shrink-0" />
+                      ) : (
+                        <div className="h-5 w-5 rounded-full border-2 border-gray-300 flex-shrink-0"></div>
+                      )}
+                      <div className="flex-1">
+                        <p className={`text-sm font-medium ${step.completed ? 'text-gray-900 dark:text-gray-100' : 'text-gray-500 dark:text-gray-400'}`}>
+                          {step.label}
+                        </p>
+                        <p className="text-xs text-gray-400">
+                          {step.completed ? 'Completed' : 'Pending'}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Action Button */}
+                <div className="text-center pt-4">
+                  <Button onClick={handleViewFullWorkflow} className="bg-[#00A79D] hover:bg-[#008A82]">
+                    {progress.completed === 0 ? 'Start Preventive Action Workflow' : 'Continue Workflow'}
+                  </Button>
+                </div>
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>

@@ -92,6 +92,136 @@ export default function AuditFindingsManagement({
   const [classificationSeverity, setClassificationSeverity] = useState<string>('MEDIUM');
   const [classificationLoading, setClassificationLoading] = useState(false);
 
+  // Helper function to check if corrective action is completed
+  const isCorrectiveActionCompleted = (finding: any) => {
+    if (!finding.nonConformities || finding.nonConformities.length === 0) {
+      return false;
+    }
+    
+    const nonConformity = finding.nonConformities[0];
+    if (!nonConformity.correctiveActions || nonConformity.correctiveActions.length === 0) {
+      return false;
+    }
+    
+    const correctiveAction = nonConformity.correctiveActions[0];
+    
+    // Check if the corrective action has reached a final state
+    const finalStatuses = ['COMPLETED', 'VERIFIED', 'CLOSED'];
+    if (finalStatuses.includes(correctiveAction.status)) {
+      return true;
+    }
+    
+    // Also check if all workflow steps are completed
+    const hasCorrectionRequirement = !!correctiveAction.correctionRequirement;
+    const hasProposedAction = !!correctiveAction.proposedAction;
+    const hasAppropriatenessReview = !!correctiveAction.appropriatenessReview;
+    const hasFollowUpAction = !!correctiveAction.followUpAction;
+    const hasActionEffectiveness = !!correctiveAction.actionEffectiveness;
+    
+    // If appropriateness review is NO, we don't need follow-up and effectiveness
+    const needsFollowUp = !correctiveAction.appropriatenessReview || 
+                         correctiveAction.appropriatenessReview.response === 'YES';
+    
+    // Check if all required steps are completed
+    const isCompleted = hasCorrectionRequirement && 
+                       hasProposedAction && 
+                       hasAppropriatenessReview && 
+                       (!needsFollowUp || (hasFollowUpAction && hasActionEffectiveness));
+    
+    // Debug logging
+    if (typeof window !== 'undefined') {
+      console.log('[CorrectiveAction] Completion check for finding:', finding.id, {
+        hasCorrectionRequirement,
+        hasProposedAction,
+        hasAppropriatenessReview,
+        hasFollowUpAction,
+        hasActionEffectiveness,
+        needsFollowUp,
+        isCompleted,
+        status: correctiveAction.status
+      });
+    }
+    
+    return isCompleted;
+  };
+
+  // Helper function to check if preventive action is completed
+  const isPreventiveActionCompleted = (finding: any) => {
+    if (!finding.improvements) {
+      return false;
+    }
+    
+    const improvementOpportunity = finding.improvements;
+    
+    // Check if the improvement opportunity has reached a final state
+    const finalStatuses = ['COMPLETED', 'CLOSED'];
+    if (finalStatuses.includes(improvementOpportunity.status)) {
+      return true;
+    }
+    
+    // Also check if all workflow steps are completed
+    const hasObservationRequirement = !!improvementOpportunity.observationRequirement;
+    const hasProposedAction = !!improvementOpportunity.proposedAction;
+    const hasAppropriatenessReview = !!improvementOpportunity.appropriatenessReview;
+    const hasFollowUpAction = !!improvementOpportunity.followUpAction;
+    const hasActionEffectiveness = !!improvementOpportunity.actionEffectiveness;
+    
+    // If appropriateness review is NO, we don't need follow-up and effectiveness
+    const needsFollowUp = !improvementOpportunity.appropriatenessReview || 
+                         improvementOpportunity.appropriatenessReview.response === 'YES';
+    
+    // Check if all required steps are completed
+    const isCompleted = hasObservationRequirement && 
+                       hasProposedAction && 
+                       hasAppropriatenessReview && 
+                       (!needsFollowUp || (hasFollowUpAction && hasActionEffectiveness));
+    
+    // Debug logging
+    if (typeof window !== 'undefined') {
+      console.log('[PreventiveAction] Completion check for finding:', finding.id, {
+        hasObservationRequirement,
+        hasProposedAction,
+        hasAppropriatenessReview,
+        hasFollowUpAction,
+        hasActionEffectiveness,
+        needsFollowUp,
+        isCompleted,
+        status: improvementOpportunity.status
+      });
+    }
+    
+    return isCompleted;
+  };
+
+  // Helper function to get corrective action status display
+  const getCorrectiveActionStatusDisplay = (finding: any) => {
+    if (!finding.nonConformities || finding.nonConformities.length === 0) {
+      return null;
+    }
+    
+    const nonConformity = finding.nonConformities[0];
+    if (!nonConformity.correctiveActions || nonConformity.correctiveActions.length === 0) {
+      return null;
+    }
+    
+    const correctiveAction = nonConformity.correctiveActions[0];
+    
+    switch (correctiveAction.status) {
+      case 'COMPLETED':
+        return { text: 'Completed', variant: 'default' as const, color: 'text-green-600' };
+      case 'VERIFIED':
+        return { text: 'Verified', variant: 'default' as const, color: 'text-green-600' };
+      case 'CLOSED':
+        return { text: 'Closed', variant: 'default' as const, color: 'text-green-600' };
+      case 'IN_PROGRESS':
+        return { text: 'In Progress', variant: 'secondary' as const, color: 'text-blue-600' };
+      case 'OPEN':
+        return { text: 'Open', variant: 'outline' as const, color: 'text-gray-600' };
+      default:
+        return { text: correctiveAction.status, variant: 'outline' as const, color: 'text-gray-600' };
+    }
+  };
+
   // Get unique departments from audit scope
   const departments = useMemo(() => {
     return audit?.scope || [];
@@ -964,30 +1094,76 @@ export default function AuditFindingsManagement({
                               <div className="flex items-center gap-2 mr-3">
                                 {/* Corrective Action for Non-Conformities - Show regardless of ACCEPTED/REFUSED */}
                                 {finding.category === "NON_CONFORMITY" && (
-                                  <Button
-                                    size="sm"
-                                    onClick={() => handleStartCorrectiveAction(finding)}
-                                    className="bg-red-600 hover:bg-red-700 text-white h-8 px-3 text-xs"
-                                    title={finding.status === "REFUSED" ? "Corrective action required even for refused non-conformities" : "Start corrective action workflow"}
-                                  >
-                                    <Zap className="h-3 w-3 mr-1" />
-                                    Corrective Action
-                                    {finding.status === "REFUSED" && (
-                                      <span className="ml-1 text-xs opacity-75">(Required)</span>
+                                  <div className="flex items-center gap-2">
+                                    {isCorrectiveActionCompleted(finding) ? (
+                                      <div className="flex items-center gap-2">
+                                        <Badge variant="default" className="bg-green-100 text-green-700 border-green-200">
+                                          <CheckCircle2 className="h-3 w-3 mr-1" />
+                                          Completed
+                                        </Badge>
+                                        <Button
+                                          size="sm"
+                                          variant="outline"
+                                          onClick={() => handleStartCorrectiveAction(finding)}
+                                          className="h-8 px-3 text-xs"
+                                          title="View completed corrective action workflow"
+                                        >
+                                          <Eye className="h-3 w-3 mr-1" />
+                                          View Workflow
+                                        </Button>
+                                      </div>
+                                    ) : (
+                                      <Button
+                                        size="sm"
+                                        onClick={() => handleStartCorrectiveAction(finding)}
+                                        className="bg-red-600 hover:bg-red-700 text-white h-8 px-3 text-xs"
+                                        title={finding.status === "REFUSED" ? "Corrective action required even for refused non-conformities" : "Start corrective action workflow"}
+                                      >
+                                        <Zap className="h-3 w-3 mr-1" />
+                                        Corrective Action
+                                        {finding.status === "REFUSED" && (
+                                          <span className="ml-1 text-xs opacity-75">(Required)</span>
+                                        )}
+                                      </Button>
                                     )}
-                                  </Button>
+                                  </div>
                                 )}
                                 
-                                {/* Preventive Action for Observations - Only for ACCEPTED improvements */}
-                                {finding.category === "IMPROVEMENT" && finding.status === "ACCEPTED" && (
-                                  <Button
-                                    size="sm"
-                                    onClick={() => handleStartPreventiveAction(finding)}
-                                    className="bg-blue-600 hover:bg-blue-700 text-white h-8 px-3 text-xs"
-                                  >
-                                    <Lightbulb className="h-3 w-3 mr-1" />
-                                    Preventive Action
-                                  </Button>
+                                {/* Preventive Action for Observations - Show regardless of ACCEPTED/REFUSED */}
+                                {finding.category === "IMPROVEMENT" && (
+                                  <div className="flex items-center gap-2">
+                                    {isPreventiveActionCompleted(finding) ? (
+                                      <div className="flex items-center gap-2">
+                                        <Badge variant="default" className="bg-green-100 text-green-700 border-green-200">
+                                          <CheckCircle2 className="h-3 w-3 mr-1" />
+                                          Completed
+                                        </Badge>
+                                        <Button
+                                          size="sm"
+                                          variant="outline"
+                                          onClick={() => handleStartPreventiveAction(finding)}
+                                          className="h-8 px-3 text-xs"
+                                          title="View completed preventive action workflow"
+                                        >
+                                          <Eye className="h-3 w-3 mr-1" />
+                                          View Workflow
+                                        </Button>
+                                      </div>
+                                    ) : (
+                                      <Button
+                                        size="sm"
+                                        onClick={() => handleStartPreventiveAction(finding)}
+                                        className="bg-blue-600 hover:bg-blue-700 text-white h-8 px-3 text-xs"
+                                        title={finding.status === "REFUSED" ? "Preventive action available even for refused observations" : "Start preventive action workflow"}
+                                      >
+                                        <Lightbulb className="h-3 w-3 mr-1" />
+                                        Preventive Action
+                                        {finding.status === "REFUSED" && (
+                                          <span className="ml-1 text-xs opacity-75">(Available)</span>
+                                        )}
+                                      </Button>
+                                    )}
+                                  </div>
                                 )}
                               </div>
                             )}
