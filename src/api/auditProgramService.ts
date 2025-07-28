@@ -15,6 +15,8 @@ export interface CreateAuditData {
   auditDateTo?: string;
   teamLeaderAppointmentDate?: string;
   teamMemberAppointmentDate?: string;
+  managementReviewDateFrom?: string;
+  managementReviewDateTo?: string;
 }
 
 export interface UpdateAuditData {

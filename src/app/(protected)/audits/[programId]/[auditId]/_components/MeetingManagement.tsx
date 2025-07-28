@@ -1,27 +1,5 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Checkbox } from "@/components/ui/checkbox";
-import { 
-  Users, 
-  Calendar,
-  Clock,
-  CheckSquare,
-  UserCheck,
-  FileText,
-  Play,
-  Square,
-  CheckCircle2,
-  Building,
-  Target,
-  CalendarDays
-} from "lucide-react";
-import { toast } from "sonner";
-import { format } from "date-fns";
-import { getUsersForTenant } from "@/api/tenantService";
 import { 
   getMeetingsByType, 
   createMeeting, 
@@ -33,8 +11,33 @@ import {
   type Meeting,
   type MeetingData
 } from "@/api/meetingService";
+import { getUsersForTenant } from "@/api/tenantService";
+import { MANAGEMENT_REVIEW_AGENDAS } from "@/constants/managementReviewAgendas";
 import { API_CONFIG } from "@/config/api";
 import { useAuth } from "@/context/auth-context";
+import { useState, useEffect } from "react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { 
+  Calendar, 
+  Users, 
+  CheckSquare, 
+  CheckCircle2, 
+  Square, 
+  Play, 
+  CheckCircle2 as CheckCircle2Icon,
+  Clock,
+  Building,
+  Target,
+  CalendarDays,
+  Loader2,
+  FileText
+} from "lucide-react";
+import { toast } from "sonner";
+import { format } from "date-fns";
+import RichTextEditor from "@/components/PlanningMeeting/RichTextEditor";
 
 // Define the predefined agenda items for opening meeting
 const OPENING_MEETING_AGENDA = [
@@ -110,16 +113,45 @@ export default function MeetingManagement({
   console.log('Meeting Management - hasAuditorRole:', hasAuditorRole);
   console.log('Meeting Management - canManageMeeting:', canManageMeeting);
   
-  const [meetingType, setMeetingType] = useState<'opening' | 'closing'>('opening');
+  const [meetingType, setMeetingType] = useState<'opening' | 'closing' | 'management-review'>('opening');
   const [attendees, setAttendees] = useState<AttendeeData[]>([]);
   const [discussedAgendas, setDiscussedAgendas] = useState<Set<number>>(new Set());
   const [loading, setLoading] = useState(false);
   const [meetingStarted, setMeetingStarted] = useState(false);
   const [existingMeeting, setExistingMeeting] = useState<Meeting | null>(null);
   const [meetingSaved, setMeetingSaved] = useState(false);
+  
+  // Management Review specific state
+  const [agendaNotes, setAgendaNotes] = useState<Record<string, string>>({});
+  const [discussedAgendasMR, setDiscussedAgendasMR] = useState<Record<string, boolean>>({});
+  
+  // Management Review invitation state
+  const [showInvitation, setShowInvitation] = useState(false);
+  const [invitationData, setInvitationData] = useState({
+    startTime: '',
+    endTime: '',
+    venue: ''
+  });
+
+  // Get management review dates from audit
+  const managementReviewDateFrom = audit?.managementReviewDateFrom;
+  const managementReviewDateTo = audit?.managementReviewDateTo;
+  const hasManagementReviewDates = managementReviewDateFrom && managementReviewDateTo;
+  
+  // Debug logging for management review dates
+  console.log('🔍 [MEETING_MANAGEMENT] Management Review Dates Debug:', {
+    auditId: audit?.id,
+    auditType: audit?.type,
+    managementReviewDateFrom,
+    managementReviewDateTo,
+    hasManagementReviewDates,
+    auditKeys: audit ? Object.keys(audit) : 'No audit object'
+  });
 
   // Get the appropriate agenda based on meeting type
-  const currentAgenda = meetingType === 'opening' ? OPENING_MEETING_AGENDA : CLOSING_MEETING_AGENDA;
+  const currentAgenda = meetingType === 'opening' ? OPENING_MEETING_AGENDA : 
+                       meetingType === 'closing' ? CLOSING_MEETING_AGENDA : 
+                       MANAGEMENT_REVIEW_AGENDAS.map(agenda => agenda.label);
 
   // Load attendees and check for existing meetings on component mount
   useEffect(() => {
@@ -134,90 +166,35 @@ export default function MeetingManagement({
     }
     
     try {
-      console.log('🔄 Calling getUsersForTenant with tenantId:', user.tenantId);
-      // Fetch all users in the tenant
-      const users = await getUsersForTenant(user.tenantId, token);
-      console.log('✅ API call successful! Retrieved users:', users.length, users);
+      console.log('Loading attendees for tenant:', user.tenantId);
+      const response = await getUsersForTenant(user.tenantId, token);
+      console.log('Attendees loaded:', response.users.length);
       
-      // Filter users who should attend opening/closing meetings:
-      // 1. AUDITOR roles
-      // 2. HOD roles  
-      // 3. MR roles
-      const eligibleAttendees: AttendeeData[] = [];
-      
-      users.forEach((user: any) => {
-        let shouldInclude = false;
-        let userRole = 'STAFF';
-        
-        // Check userRoles for AUDITOR, MR
-        if (user.userRoles?.some((ur: any) => 
-          ['AUDITOR', 'MR', 'PRINCIPAL'].includes(ur.name)
-        )) {
-          shouldInclude = true;
-          const role = user.userRoles.find((ur: any) => 
-            ['AUDITOR', 'MR', 'PRINCIPAL'].includes(ur.name)
-          );
-          userRole = role?.name || 'AUDITOR';
-        }
-        
-        // Check userDepartmentRoles for HOD
-        if (user.userDepartmentRoles?.some((udr: any) => 
-          udr.role?.name === 'HOD'
-        )) {
-          shouldInclude = true;
-          userRole = 'HOD';
-        }
-        
-        if (shouldInclude) {
-          eligibleAttendees.push({
-            id: user.id,
-            firstName: user.firstName,
-            lastName: user.lastName,
-            email: user.email,
-            role: userRole,
-            isPresent: false
-          });
-        }
+      // Filter out users without roles or with only USER role
+      const eligibleUsers = response.users.filter((user: any) => {
+        const hasRoles = user.roles && user.roles.length > 0;
+        const hasNonUserRole = user.roles && user.roles.some((role: any) => {
+          const roleName = typeof role === 'string' ? role : role.name;
+          return roleName && roleName.toUpperCase() !== 'USER';
+        });
+        return hasRoles && hasNonUserRole;
       });
       
-      // Also include audit team members as they should be present
-      const teamMemberAttendees: AttendeeData[] = audit.teamMembers?.map((member: any) => ({
-        id: member.userId || member.user?.id,
-        firstName: member.user?.firstName || member.firstName,
-        lastName: member.user?.lastName || member.lastName,
-        email: member.user?.email || member.email,
-        role: member.role || 'AUDITOR',
+      console.log('Eligible attendees:', eligibleUsers.length);
+      
+      const attendeeData: AttendeeData[] = eligibleUsers.map((user: any) => ({
+        id: user.id,
+        firstName: user.firstName || '',
+        lastName: user.lastName || '',
+        email: user.email || '',
+        role: user.roles?.[0] || 'Unknown',
         isPresent: false
-      })) || [];
+      }));
       
-      // Combine and deduplicate attendees
-      const allAttendees = [...eligibleAttendees];
-      teamMemberAttendees.forEach(teamMember => {
-        if (!allAttendees.some(a => a.id === teamMember.id)) {
-          allAttendees.push(teamMember);
-        }
-      });
-      
-      setAttendees(allAttendees);
-      console.log('✅ Final attendees loaded for opening/closing meeting:', allAttendees.length, allAttendees);
-      
+      setAttendees(attendeeData);
     } catch (error) {
-      console.error('❌ Failed to load attendees:', error);
-      console.log('🔄 Using fallback to team members only');
+      console.error('Failed to load attendees:', error);
       toast.error('Failed to load attendees');
-      
-      // Fallback to team members only
-      const fallbackAttendees: AttendeeData[] = audit.teamMembers?.map((member: any) => ({
-        id: member.userId || member.user?.id,
-        firstName: member.user?.firstName || member.firstName,
-        lastName: member.user?.lastName || member.lastName,
-        email: member.user?.email || member.email,
-        role: member.role || 'AUDITOR',
-        isPresent: false
-      })) || [];
-      
-      setAttendees(fallbackAttendees);
-      console.log('📋 Fallback attendees (team members only):', fallbackAttendees.length, fallbackAttendees);
     }
   };
 
@@ -225,7 +202,8 @@ export default function MeetingManagement({
     if (!token || !audit?.id) return;
     
     try {
-      const meetingTypeUpper = meetingType.toUpperCase() as 'OPENING' | 'CLOSING';
+      const meetingTypeUpper = meetingType === 'management-review' ? 'MANAGEMENT_REVIEW' : 
+                               meetingType.toUpperCase() as 'OPENING' | 'CLOSING';
       const meetings = await getMeetingsByType(audit.id, meetingTypeUpper, token);
       
       if (meetings.length > 0) {
@@ -243,33 +221,90 @@ export default function MeetingManagement({
           agendasCount: meeting.agendas?.length || 0
         });
         
-        // Load existing attendance data - only update attendees with existing attendance
-        if (meeting.attendances && meeting.attendances.length > 0) {
-          setAttendees(prev => prev.map(attendee => {
-            const existingAttendance = meeting.attendances.find(a => a.userId === attendee.id);
-            return existingAttendance 
-              ? { ...attendee, isPresent: existingAttendance.present }
-              : { ...attendee, isPresent: false }; // Reset to false for this meeting type
-          }));
+        // Handle Management Review differently
+        if (meetingType === 'management-review') {
+          // Initialize agenda notes for Management Review
+          const initialNotes: Record<string, string> = {};
+          const initialDiscussed: Record<string, boolean> = {};
+          
+          if (meeting.agendas && meeting.agendas.length > 0) {
+            // Use backend agendas if available
+            meeting.agendas.forEach((agenda: any) => {
+              const agendaKey = agenda.id || agenda.key;
+              initialNotes[agendaKey] = agenda.agendaText || '';
+              initialDiscussed[agendaKey] = !!agenda.discussed;
+            });
+          } else {
+            // Use static Management Review agendas
+            MANAGEMENT_REVIEW_AGENDAS.forEach((agenda) => {
+              initialNotes[agenda.key] = '';
+              initialDiscussed[agenda.key] = false;
+            });
+          }
+          
+          setAgendaNotes(initialNotes);
+          setDiscussedAgendasMR(initialDiscussed);
         } else {
-          // Reset all attendance to false for this meeting type
-          setAttendees(prev => prev.map(attendee => ({ ...attendee, isPresent: false })));
-        }
-        
-        // Load existing agenda progress - reset and load for this meeting type
-        if (meeting.agendas && meeting.agendas.length > 0) {
-          // Map discussed state by agenda text
-          const discussedIndices = new Set<number>();
-          currentAgenda.forEach((agendaText, idx) => {
-            const backendAgenda = meeting.agendas.find(a => a.agendaText === agendaText);
-            if (backendAgenda && backendAgenda.discussed) {
-              discussedIndices.add(idx);
-            }
-          });
-          setDiscussedAgendas(discussedIndices);
-        } else {
-          // Reset agenda progress for this meeting type
-          setDiscussedAgendas(new Set());
+          // Handle Opening/Closing meetings - use existing attendance data
+          if (meeting.attendances && meeting.attendances.length > 0) {
+            console.log(`✅ Using existing attendance data from meeting:`, meeting.attendances.length, 'attendees');
+            
+            // Convert meeting attendance data to attendee format
+            const existingAttendees: AttendeeData[] = meeting.attendances.map((attendance: any) => {
+              // Extract role from user data - check multiple possible sources
+              let role = 'Unknown';
+              if (attendance.user) {
+                // Check if user has roles array
+                if (attendance.user.roles && attendance.user.roles.length > 0) {
+                  role = attendance.user.roles[0];
+                }
+                // Check if user has userRoles
+                else if (attendance.user.userRoles && attendance.user.userRoles.length > 0) {
+                  role = attendance.user.userRoles[0].name;
+                }
+                // Check if user has defaultRole
+                else if (attendance.user.defaultRole) {
+                  role = attendance.user.defaultRole.name;
+                }
+                // Check if user has userDepartmentRoles
+                else if (attendance.user.userDepartmentRoles && attendance.user.userDepartmentRoles.length > 0) {
+                  role = attendance.user.userDepartmentRoles[0].role.name;
+                }
+              }
+              
+              return {
+                id: attendance.userId,
+                firstName: attendance.user?.firstName || '',
+                lastName: attendance.user?.lastName || '',
+                email: attendance.user?.email || '',
+                role: role,
+                isPresent: attendance.present
+              };
+            });
+            
+            setAttendees(existingAttendees);
+            console.log(`✅ Set attendees from existing meeting data:`, existingAttendees.length, 'attendees');
+          } else {
+            console.log(`⚠️ No existing attendance data found, will load from tenant users`);
+            // Load attendees from tenant if no existing attendance data
+            await loadAttendees();
+          }
+          
+          // Load existing agenda progress - reset and load for this meeting type
+          if (meeting.agendas && meeting.agendas.length > 0) {
+            // Map discussed state by agenda text
+            const discussedIndices = new Set<number>();
+            currentAgenda.forEach((agendaText, idx) => {
+              const backendAgenda = meeting.agendas.find(a => a.agendaText === agendaText);
+              if (backendAgenda && backendAgenda.discussed) {
+                discussedIndices.add(idx);
+              }
+            });
+            setDiscussedAgendas(discussedIndices);
+          } else {
+            // Reset agenda progress for this meeting type
+            setDiscussedAgendas(new Set());
+          }
         }
         
         console.log(`✅ Found existing ${meetingTypeUpper} meeting:`, meeting);
@@ -278,10 +313,22 @@ export default function MeetingManagement({
         setExistingMeeting(null);
         setMeetingStarted(false);
         setMeetingSaved(false);
-        setDiscussedAgendas(new Set()); // Reset agenda progress
         
-        // Reset attendance to false for this meeting type
-        setAttendees(prev => prev.map(attendee => ({ ...attendee, isPresent: false })));
+        if (meetingType === 'management-review') {
+          // Initialize Management Review state
+          const initialNotes: Record<string, string> = {};
+          const initialDiscussed: Record<string, boolean> = {};
+          MANAGEMENT_REVIEW_AGENDAS.forEach((agenda) => {
+            initialNotes[agenda.key] = '';
+            initialDiscussed[agenda.key] = false;
+          });
+          setAgendaNotes(initialNotes);
+          setDiscussedAgendasMR(initialDiscussed);
+        } else {
+          setDiscussedAgendas(new Set()); // Reset agenda progress
+          // Load attendees from tenant for new meeting
+          await loadAttendees();
+        }
         
         console.log(`📝 No existing ${meetingTypeUpper} meeting found - state reset`);
       }
@@ -291,9 +338,25 @@ export default function MeetingManagement({
       setExistingMeeting(null);
       setMeetingStarted(false);
       setMeetingSaved(false);
-      setDiscussedAgendas(new Set());
-      setAttendees(prev => prev.map(attendee => ({ ...attendee, isPresent: false })));
+      
+      if (meetingType === 'management-review') {
+        setAgendaNotes({});
+        setDiscussedAgendasMR({});
+      } else {
+        setDiscussedAgendas(new Set());
+        // Try to load attendees as fallback
+        await loadAttendees();
+      }
     }
+  };
+
+  // Management Review specific functions
+  const handleAgendaNoteChange = (agendaKey: string, value: string) => {
+    setAgendaNotes(prev => ({ ...prev, [agendaKey]: value }));
+  };
+
+  const handleDiscussedChange = (agendaKey: string, discussed: boolean) => {
+    setDiscussedAgendasMR(prev => ({ ...prev, [agendaKey]: discussed }));
   };
 
   const toggleAttendance = async (attendeeId: string) => {
@@ -351,7 +414,8 @@ export default function MeetingManagement({
           await updateMeeting(existingMeeting.id, { attendanceUpdates }, token);
           
           // Refresh meeting data to get the new attendance record
-          const meetingTypeUpper = meetingType.toUpperCase() as 'OPENING' | 'CLOSING';
+          const meetingTypeUpper = meetingType === 'management-review' ? 'MANAGEMENT_REVIEW' : 
+                                   meetingType.toUpperCase() as 'OPENING' | 'CLOSING';
           const refreshedMeetings = await getMeetingsByType(audit.id, meetingTypeUpper, token);
           const refreshedMeeting = refreshedMeetings[0];
           setExistingMeeting(refreshedMeeting);
@@ -445,13 +509,20 @@ export default function MeetingManagement({
   const handleStartMeeting = async () => {
     if (!token || !audit?.id || !canManageMeeting) return;
     
+    // For Management Review meetings, show invitation first
+    if (meetingType === 'management-review' && !existingMeeting) {
+      setShowInvitation(true);
+      return;
+    }
+    
     setLoading(true);
     try {
       let meeting = existingMeeting;
       
       // If no existing meeting, create one first
       if (!meeting) {
-        const meetingTypeUpper = meetingType.toUpperCase() as 'OPENING' | 'CLOSING';
+        const meetingTypeUpper = meetingType === 'management-review' ? 'MANAGEMENT_REVIEW' : 
+                                 meetingType.toUpperCase() as 'OPENING' | 'CLOSING';
         const meetingData: MeetingData = {
           type: meetingTypeUpper,
           scheduledAt: new Date().toISOString(),
@@ -467,36 +538,6 @@ export default function MeetingManagement({
         meeting = await createMeeting(audit.id, meetingData, token);
         setExistingMeeting(meeting);
         console.log('✅ Meeting created successfully:', meeting);
-      } else {
-        // Check if existing meeting has attendance records
-        console.log('🔍 Checking existing meeting for attendance records:', {
-          meetingId: meeting.id,
-          attendancesCount: meeting.attendances?.length || 0,
-          agendasCount: meeting.agendas?.length || 0
-        });
-        
-        // If no attendance records, create them
-        if (!meeting.attendances || meeting.attendances.length === 0) {
-          console.log('📝 Creating missing attendance records for existing meeting');
-          const attendanceUpdates: Record<string, { present: boolean; remarks: string }> = {};
-          attendees.forEach(attendee => {
-            attendanceUpdates[attendee.id] = {
-              present: false,
-              remarks: 'Present'
-            };
-          });
-          
-          // Create attendance records using batch update
-          await updateMeeting(meeting.id, { attendanceUpdates }, token);
-          
-          // Refresh meeting data to get the new attendance records
-          const meetingTypeUpper = meetingType.toUpperCase() as 'OPENING' | 'CLOSING';
-          const refreshedMeetings = await getMeetingsByType(audit.id, meetingTypeUpper, token);
-          const refreshedMeeting = refreshedMeetings[0];
-          setExistingMeeting(refreshedMeeting);
-          meeting = refreshedMeeting;
-          console.log('✅ Attendance records created for existing meeting');
-        }
       }
       
       // Start the meeting (set status to ACTIVE)
@@ -507,11 +548,81 @@ export default function MeetingManagement({
       }
       
       setMeetingStarted(true);
-      toast.success(`${meetingType === 'opening' ? 'Opening' : 'Closing'} meeting started successfully`);
+      toast.success(`${meetingType === 'opening' ? 'Opening' : meetingType === 'closing' ? 'Closing' : 'Management Review'} meeting started successfully`);
       
     } catch (error) {
       console.error('❌ Failed to start meeting:', error);
       toast.error('Failed to start meeting. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCreateInvitation = async () => {
+    if (!invitationData.startTime || !invitationData.endTime || !invitationData.venue) {
+      toast.error('Please fill in all invitation details');
+      return;
+    }
+    
+    if (!hasManagementReviewDates) {
+      toast.error('Management review dates must be set in the audit before creating the meeting');
+      return;
+    }
+    
+    setLoading(true);
+    try {
+      // Create the meeting with invitation data
+      const meetingData: MeetingData = {
+        type: 'MANAGEMENT_REVIEW',
+        scheduledAt: new Date(managementReviewDateFrom + 'T' + invitationData.startTime).toISOString(),
+        venue: invitationData.venue,
+        notes: `Management Review Meeting\nDate: ${format(new Date(managementReviewDateFrom), 'EEEE, MMMM dd, yyyy')}\nTime: ${invitationData.startTime} - ${invitationData.endTime}\nVenue: ${invitationData.venue}`,
+        agendas: currentAgenda, // Uses the dynamically selected agenda
+        attendance: attendees.map(attendee => ({
+          userId: attendee.id,
+          present: false
+        }))
+      };
+      
+      console.log('🚀 Creating Management Review meeting with invitation:', meetingData);
+      const meeting = await createMeeting(audit.id, meetingData, token);
+      setExistingMeeting(meeting);
+      setShowInvitation(false);
+      setMeetingStarted(true);
+      
+      // Send invitation messages to attendees
+      console.log('📧 Sending invitation messages to attendees');
+      const invitationResponse = await fetch('/api/messages/management-review-invitation', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          auditId: audit.id,
+          meetingId: meeting.id,
+          programTitle: program?.title,
+          auditType: formatAuditType(audit?.type || ''),
+          meetingDate: format(new Date(managementReviewDateFrom), 'EEEE, MMMM dd, yyyy'),
+          startTime: invitationData.startTime,
+          endTime: invitationData.endTime,
+          venue: invitationData.venue,
+          attendeeIds: attendees.map(attendee => attendee.id)
+        }),
+      });
+      
+      if (invitationResponse.ok) {
+        const invitationResult = await invitationResponse.json();
+        console.log('✅ Invitation messages sent successfully:', invitationResult);
+        toast.success(`Management Review meeting created and ${invitationResult.data.summary.totalSent} invitations sent successfully`);
+      } else {
+        console.error('❌ Failed to send invitation messages:', invitationResponse.statusText);
+        toast.success('Management Review meeting created successfully, but invitation messages failed to send');
+      }
+      
+    } catch (error) {
+      console.error('❌ Failed to create invitation:', error);
+      toast.error('Failed to create invitation. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -575,15 +686,471 @@ export default function MeetingManagement({
             Meeting Management
           </h3>
           <p className="text-sm text-slate-600 dark:text-slate-400 text-center">
-            Only team leaders and auditors can manage opening and closing meetings.
+            Only team leaders and auditors can manage opening, closing, and management review meetings.
           </p>
         </CardContent>
       </Card>
     );
   }
 
+  // Render Management Review meeting differently
+  if (meetingType === 'management-review') {
+    return (
+      <div className="space-y-6">
+        {/* Management Review Invitation Modal */}
+        {showInvitation && (
+          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+            <div className="bg-white dark:bg-slate-900 rounded-lg p-6 w-full max-w-md mx-4">
+              <div className="flex items-center gap-3 mb-6">
+                <div className="bg-[#00A79D]/10 p-2 rounded-lg">
+                  <Calendar className="h-6 w-6 text-[#00A79D]" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+                    Management Review Meeting Invitation
+                  </h3>
+                  <p className="text-sm text-slate-600 dark:text-slate-400">
+                    Schedule and send invitation
+                  </p>
+                </div>
+              </div>
+              
+              {/* Meeting Information */}
+              <div className="space-y-4 mb-6">
+                <div className="bg-slate-50 dark:bg-slate-800 rounded-lg p-4">
+                  <h4 className="font-medium text-slate-900 dark:text-slate-100 mb-2">Meeting Details</h4>
+                  <div className="space-y-2 text-sm">
+                    <div className="flex justify-between">
+                      <span className="text-slate-600 dark:text-slate-400">Program:</span>
+                      <span className="font-medium">{program?.title}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-600 dark:text-slate-400">Audit Type:</span>
+                      <span className="font-medium">{formatAuditType(audit?.type || '')}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-600 dark:text-slate-400">Management Review Dates:</span>
+                      <span className="font-medium">
+                        {hasManagementReviewDates 
+                          ? `${format(new Date(managementReviewDateFrom), 'MMM dd, yyyy')} - ${format(new Date(managementReviewDateTo), 'MMM dd, yyyy')}`
+                          : 'Not set'
+                        }
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                
+                {!hasManagementReviewDates && (
+                  <div className="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg p-4">
+                    <div className="flex items-center gap-2">
+                      <div className="w-2 h-2 bg-yellow-500 rounded-full"></div>
+                      <span className="text-sm font-medium text-yellow-800 dark:text-yellow-200">
+                        Management Review Dates Required
+                      </span>
+                    </div>
+                    <p className="text-sm text-yellow-700 dark:text-yellow-300 mt-1">
+                      Please set the management review dates in the audit settings before creating the meeting.
+                    </p>
+                  </div>
+                )}
+              </div>
+              
+              {/* Invitation Form */}
+              <div className="space-y-4">
+                {hasManagementReviewDates ? (
+                  <div>
+                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      Meeting Date
+                    </label>
+                    <input
+                      type="text"
+                      value={`${format(new Date(managementReviewDateFrom), 'EEEE, MMMM dd, yyyy')}`}
+                      className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-400 cursor-not-allowed"
+                      disabled
+                    />
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                      Date is set from audit management review dates
+                    </p>
+                  </div>
+                ) : (
+                  <div>
+                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      Meeting Date
+                    </label>
+                    <input
+                      type="text"
+                      value="Management review dates not set"
+                      className="w-full px-3 py-2 border border-red-300 dark:border-red-600 rounded-lg bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 cursor-not-allowed"
+                      disabled
+                    />
+                  </div>
+                )}
+                
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      Start Time
+                    </label>
+                    <input
+                      type="time"
+                      value={invitationData.startTime}
+                      onChange={(e) => setInvitationData(prev => ({ ...prev, startTime: e.target.value }))}
+                      className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-[#00A79D] focus:border-transparent dark:bg-slate-800 dark:text-slate-100"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      End Time
+                    </label>
+                    <input
+                      type="time"
+                      value={invitationData.endTime}
+                      onChange={(e) => setInvitationData(prev => ({ ...prev, endTime: e.target.value }))}
+                      className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-[#00A79D] focus:border-transparent dark:bg-slate-800 dark:text-slate-100"
+                    />
+                  </div>
+                </div>
+                
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    Venue
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g., Conference Room A, Board Room"
+                    value={invitationData.venue}
+                    onChange={(e) => setInvitationData(prev => ({ ...prev, venue: e.target.value }))}
+                    className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-[#00A79D] focus:border-transparent dark:bg-slate-800 dark:text-slate-100"
+                  />
+                </div>
+              </div>
+              
+              {/* Action Buttons */}
+              <div className="flex gap-3 mt-6">
+                <button
+                  onClick={() => setShowInvitation(false)}
+                  className="flex-1 px-4 py-2 border border-slate-300 dark:border-slate-600 rounded-lg text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleCreateInvitation}
+                  disabled={loading || !hasManagementReviewDates}
+                  className="flex-1 px-4 py-2 bg-[#00A79D] text-white rounded-lg hover:bg-[#00A79D]/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  {loading ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin inline" />
+                      Creating...
+                    </>
+                  ) : (
+                    'Create & Send Invitation'
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Management Review Meeting UI */}
+        <div className="space-y-6">
+          {/* Meeting Header */}
+          <Card className="border-slate-200/60 dark:border-slate-800/60 shadow-sm overflow-hidden">
+            <div className="bg-gradient-to-r from-[#6C63FF] to-[#8B7FFF] p-6 text-white">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="bg-white/20 p-2 rounded-lg">
+                  <Calendar className="h-6 w-6" />
+                </div>
+                <div>
+                  <h2 className="text-2xl font-bold">Management Review Meeting</h2>
+                  <p className="text-white/80">Manage management review meeting with rich text notes</p>
+                </div>
+              </div>
+              
+              {/* Context Information */}
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
+                <div className="flex items-center gap-2">
+                  <Building className="h-4 w-4 text-white/70" />
+                  <span className="text-white/90">Tenant:</span>
+                  <span className="font-medium">{user?.tenantName || 'N/A'}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <FileText className="h-4 w-4 text-white/70" />
+                  <span className="text-white/90">Program:</span>
+                  <span className="font-medium">{program?.title}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Target className="h-4 w-4 text-white/70" />
+                  <span className="text-white/90">Type:</span>
+                  <span className="font-medium">{formatAuditType(audit?.type || '')}</span>
+                </div>
+                {hasManagementReviewDates && (
+                  <div className="flex items-center gap-2">
+                    <CalendarDays className="h-4 w-4 text-white/70" />
+                    <span className="text-white/90">Management Review:</span>
+                    <span className="font-medium">
+                      {format(new Date(managementReviewDateFrom), 'MMM dd')} - {format(new Date(managementReviewDateTo), 'MMM dd')}
+                    </span>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Meeting Type Selection */}
+            <div className="p-6 border-b border-slate-200/60 dark:border-slate-800/60">
+              <div className="flex items-center gap-4">
+                <label className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                  Meeting Type:
+                </label>
+                <div className="flex items-center gap-4">
+                  <button
+                    onClick={() => setMeetingType('opening')}
+                    className="px-4 py-2 rounded-lg text-sm font-medium transition-all bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
+                  >
+                    Opening Meeting
+                  </button>
+                  <button
+                    onClick={() => setMeetingType('closing')}
+                    className="px-4 py-2 rounded-lg text-sm font-medium transition-all bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
+                  >
+                    Closing Meeting
+                  </button>
+                  <button
+                    onClick={() => setMeetingType('management-review')}
+                    className="px-4 py-2 rounded-lg text-sm font-medium transition-all bg-[#6C63FF] text-white shadow-sm"
+                  >
+                    Management Review
+                  </button>
+                </div>
+                {!meetingSaved && !existingMeeting && (
+                  <Button 
+                    onClick={() => setShowInvitation(true)}
+                    disabled={loading}
+                    className="ml-auto bg-[#6C63FF] hover:bg-[#6C63FF]/90 text-white"
+                  >
+                    {loading ? (
+                      <Clock className="h-4 w-4 mr-2 animate-spin" />
+                    ) : (
+                      <Play className="h-4 w-4 mr-2" />
+                    )}
+                    Create Meeting
+                  </Button>
+                )}
+                {existingMeeting && (
+                  <Badge className="ml-auto bg-blue-100 text-blue-800 border-blue-200">
+                    {existingMeeting.status === 'COMPLETED' ? 'Completed' : 
+                     existingMeeting.status === 'ACTIVE' ? 'Active' : 'Scheduled'}
+                  </Badge>
+                )}
+              </div>
+            </div>
+          </Card>
+
+          {/* Management Review Agenda Section */}
+          <div className="flex-1 flex flex-col gap-6">
+            <div className="flex items-center gap-2 mb-2">
+              <FileText className="h-5 w-5" />
+              <h2 className="text-lg font-semibold">Agenda & Minutes</h2>
+            </div>
+            <div className="space-y-4">
+              {MANAGEMENT_REVIEW_AGENDAS.map((agenda) => {
+                const agendaKey = agenda.key;
+                const discussed = discussedAgendasMR[agendaKey] || false;
+                return (
+                  <div key={agendaKey} className="bg-white rounded-xl shadow p-6">
+                    <div className="flex items-center justify-between mb-3">
+                      <div className="font-semibold text-gray-800">
+                        {agenda.label}
+                      </div>
+                      <div className="flex items-center gap-3">
+                        {agenda.isRequired && (
+                          <span className="text-xs text-red-500 bg-red-50 px-2 py-1 rounded">
+                            Required
+                          </span>
+                        )}
+                        <label className="flex items-center gap-1 text-xs font-medium">
+                          <input
+                            type="checkbox"
+                            checked={discussed}
+                            disabled={!canManageMeeting || meetingSaved}
+                            onChange={e => handleDiscussedChange(agendaKey, e.target.checked)}
+                            className="accent-[#6C63FF]"
+                          />
+                          Discussed
+                        </label>
+                      </div>
+                    </div>
+                    <RichTextEditor
+                      value={agendaNotes[agendaKey] || ''}
+                      onChange={(value) => handleAgendaNoteChange(agendaKey, value)}
+                      placeholder={`Enter notes for ${agenda.label.toLowerCase()}...`}
+                      editable={canManageMeeting && !meetingSaved}
+                      className="mt-2"
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Action Buttons */}
+          {existingMeeting && !meetingSaved && (
+            <div className="sticky bottom-0 left-0 w-full bg-white border-t border-gray-200 shadow-lg flex justify-end px-8 py-4 z-20">
+              <Button 
+                onClick={handleSaveMeeting}
+                disabled={loading}
+                size="lg"
+                className="bg-[#6C63FF] hover:bg-[#6C63FF]/90 text-white border-0 shadow-md"
+              >
+                {loading ? (
+                  <>
+                    <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                    Saving Meeting...
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 className="mr-2 h-5 w-5" />
+                    Complete Meeting
+                  </>
+                )}
+              </Button>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
+      {/* Management Review Invitation Modal */}
+      {showInvitation && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+          <div className="bg-white dark:bg-slate-900 rounded-lg p-6 w-full max-w-md mx-4">
+            <div className="flex items-center gap-3 mb-6">
+              <div className="bg-[#00A79D]/10 p-2 rounded-lg">
+                <Calendar className="h-6 w-6 text-[#00A79D]" />
+              </div>
+              <div>
+                <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+                  Management Review Meeting Invitation
+                </h3>
+                <p className="text-sm text-slate-600 dark:text-slate-400">
+                  Schedule and send invitation
+                </p>
+              </div>
+            </div>
+            
+            {/* Meeting Information */}
+            <div className="space-y-4 mb-6">
+              <div className="bg-slate-50 dark:bg-slate-800 rounded-lg p-4">
+                <h4 className="font-medium text-slate-900 dark:text-slate-100 mb-2">Meeting Details</h4>
+                <div className="space-y-2 text-sm">
+                  <div className="flex justify-between">
+                    <span className="text-slate-600 dark:text-slate-400">Program:</span>
+                    <span className="font-medium">{program?.title}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-600 dark:text-slate-400">Audit Type:</span>
+                    <span className="font-medium">{formatAuditType(audit?.type || '')}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-600 dark:text-slate-400">Audit Dates:</span>
+                    <span className="font-medium">
+                      {hasManagementReviewDates 
+                        ? `${format(new Date(managementReviewDateFrom), 'MMM dd')} - ${format(new Date(managementReviewDateTo), 'MMM dd')}`
+                        : 'N/A'
+                      }
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            
+            {/* Invitation Form */}
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Meeting Date
+                </label>
+                <input
+                  type="date"
+                  value={managementReviewDateFrom}
+                  onChange={(e) => {
+                    const date = new Date(e.target.value);
+                    setInvitationData(prev => ({ ...prev, date: date.toISOString().split('T')[0] }));
+                  }}
+                  className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-[#00A79D] focus:border-transparent dark:bg-slate-800 dark:text-slate-100"
+                  disabled
+                />
+              </div>
+              
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    Start Time
+                  </label>
+                  <input
+                    type="time"
+                    value={invitationData.startTime}
+                    onChange={(e) => setInvitationData(prev => ({ ...prev, startTime: e.target.value }))}
+                    className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-[#00A79D] focus:border-transparent dark:bg-slate-800 dark:text-slate-100"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    End Time
+                  </label>
+                  <input
+                    type="time"
+                    value={invitationData.endTime}
+                    onChange={(e) => setInvitationData(prev => ({ ...prev, endTime: e.target.value }))}
+                    className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-[#00A79D] focus:border-transparent dark:bg-slate-800 dark:text-slate-100"
+                  />
+                </div>
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Venue
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g., Conference Room A, Board Room"
+                  value={invitationData.venue}
+                  onChange={(e) => setInvitationData(prev => ({ ...prev, venue: e.target.value }))}
+                  className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-[#00A79D] focus:border-transparent dark:bg-slate-800 dark:text-slate-100"
+                />
+              </div>
+            </div>
+            
+            {/* Action Buttons */}
+            <div className="flex gap-3 mt-6">
+              <button
+                onClick={() => setShowInvitation(false)}
+                className="flex-1 px-4 py-2 border border-slate-300 dark:border-slate-600 rounded-lg text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleCreateInvitation}
+                disabled={loading}
+                className="flex-1 px-4 py-2 bg-[#00A79D] text-white rounded-lg hover:bg-[#00A79D]/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              >
+                {loading ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin inline" />
+                    Creating...
+                  </>
+                ) : (
+                  'Create & Send Invitation'
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Meeting Header with Context */}
       <Card className="border-slate-200/60 dark:border-slate-800/60 shadow-sm overflow-hidden">
         <div className="bg-gradient-to-r from-[#00A79D] to-[#00B5A3] p-6 text-white">
@@ -593,7 +1160,7 @@ export default function MeetingManagement({
             </div>
             <div>
               <h2 className="text-2xl font-bold">Meeting Management</h2>
-              <p className="text-white/80">Manage opening and closing meetings</p>
+              <p className="text-white/80">Manage opening, closing, and management review meetings</p>
             </div>
           </div>
           
@@ -614,12 +1181,12 @@ export default function MeetingManagement({
               <span className="text-white/90">Type:</span>
               <span className="font-medium">{formatAuditType(audit?.type || '')}</span>
             </div>
-            {audit.auditDateFrom && audit.auditDateTo && (
+            {hasManagementReviewDates && (
               <div className="flex items-center gap-2">
                 <CalendarDays className="h-4 w-4 text-white/70" />
                 <span className="text-white/90">Dates:</span>
                 <span className="font-medium">
-                  {format(new Date(audit.auditDateFrom), 'MMM dd')} - {format(new Date(audit.auditDateTo), 'MMM dd')}
+                  {format(new Date(managementReviewDateFrom), 'MMM dd')} - {format(new Date(managementReviewDateTo), 'MMM dd')}
                 </span>
               </div>
             )}
@@ -666,6 +1233,15 @@ export default function MeetingManagement({
                      existingMeeting.status === 'ACTIVE' ? 'Active' : 'Scheduled'}
                   </Badge>
                 )}
+              </button>
+              <button
+                onClick={() => setMeetingType('management-review')}
+                disabled={meetingStarted && (meetingType === 'opening' || meetingType === 'closing') && existingMeeting?.status !== 'COMPLETED'}
+                className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+                  'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                } ${(meetingStarted && (meetingType === 'opening' || meetingType === 'closing') && existingMeeting?.status !== 'COMPLETED') ? 'opacity-50 cursor-not-allowed' : ''}`}
+              >
+                Management Review
               </button>
             </div>
             {!meetingSaved && (
