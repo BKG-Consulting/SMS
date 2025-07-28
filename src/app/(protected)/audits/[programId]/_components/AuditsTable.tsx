@@ -1,6 +1,6 @@
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Calendar, Plus, Bell, Eye, CheckCircle, AlertCircle, FileText } from "lucide-react";
+import { Calendar, Plus, Bell, Eye, CheckCircle, AlertCircle, FileText, BarChart3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -11,6 +11,8 @@ import { useAuditStore } from "@/store/auditStore";
 import { planningMeetingService } from '@/api/planningMeetingService';
 import SimplePlanningMeetingAction from '@/components/audit/SimplePlanningMeetingAction';
 import { toast } from "sonner";
+import { generateAuditReport } from '@/api/auditReportService';
+import { useAuthStore } from "@/store/authStore";
 
 interface AuditsTableProps {
   audits: any[];
@@ -46,6 +48,7 @@ export const AuditsTable: React.FC<AuditsTableProps> = ({
     canInteractWithAudits,
     canAddAudits,
     canSendNotifications,
+    canGenerateReports,
     validatedAudits
   } = useMemo(() => {
     // Determine if user can interact with audits
@@ -53,6 +56,8 @@ export const AuditsTable: React.FC<AuditsTableProps> = ({
     // MR can only add audits if status is DRAFT (not APPROVED)
     const canAddAudits = isMR && program?.status === 'DRAFT';
     const canSendNotifications = isMR && program?.status === 'APPROVED';
+    // Only auditors and MR can generate reports
+    const canGenerateReports = userRoles.includes('AUDITOR') || isMR;
 
     // Validate and normalize audit data
     const validatedAudits = Array.isArray(audits)
@@ -63,6 +68,7 @@ export const AuditsTable: React.FC<AuditsTableProps> = ({
       canInteractWithAudits,
       canAddAudits,
       canSendNotifications,
+      canGenerateReports,
       validatedAudits
     };
   }, [audits, program?.status, isMR, userRoles, isPrincipal]);
@@ -89,6 +95,30 @@ export const AuditsTable: React.FC<AuditsTableProps> = ({
     fetchMeetings();
     return () => { isMounted = false; };
   }, [validatedAudits]);
+
+  // Report generation handler
+  const handleGenerateReport = async (audit: any) => {
+    const { accessToken } = useAuthStore.getState();
+    if (!accessToken) {
+      toast.error("You are not authenticated. Please log in again.");
+      return;
+    }
+    try {
+      const response = await generateAuditReport(audit.id, accessToken);
+      if (response.document) {
+        if (response.message && response.message.toLowerCase().includes('already exists')) {
+          toast.info('A report for this audit already exists. You can view it in the Documents section.');
+        } else {
+          toast.success('Audit report generated successfully!');
+        }
+        // Optionally redirect to the document
+        router.push(`/documents/${response.document.id}`);
+      }
+    } catch (error: any) {
+      console.error('Error generating audit report:', error);
+      toast.error(error.message || 'Failed to generate audit report');
+    }
+  };
 
   // Validation function
   const validateAudit = (audit: any) => {
@@ -289,6 +319,30 @@ export const AuditsTable: React.FC<AuditsTableProps> = ({
                             <span className="sr-only">Audit Plan</span>
                           </Button>
                         </div>
+                      )}
+                      
+                      {/* Report Generation Button for Auditors and MR */}
+                      {canGenerateReports && (
+                        <TooltipProvider>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="flex items-center gap-1"
+                                onClick={e => {
+                                  e.stopPropagation();
+                                  handleGenerateReport(audit);
+                                }}
+                                aria-label="Generate Audit Report"
+                              >
+                                <BarChart3 className="h-4 w-4 text-[#00A79D]" />
+                                <span className="sr-only">Generate Report</span>
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>Generate Audit Report</TooltipContent>
+                          </Tooltip>
+                        </TooltipProvider>
                       )}
                     </div>
                   </div>

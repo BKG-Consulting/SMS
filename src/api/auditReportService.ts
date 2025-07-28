@@ -44,6 +44,7 @@ export interface AuditReportDocument {
 }
 
 export async function generateAuditReport(auditId: string, token: string): Promise<{ message: string; document: AuditReportDocument }> {
+  if (!token) throw new Error("No access token provided");
   const res = await fetch(buildApiUrl(`/api/audit-reports/${auditId}`), {
     headers: { Authorization: `Bearer ${token}` },
   });
@@ -52,6 +53,7 @@ export async function generateAuditReport(auditId: string, token: string): Promi
 }
 
 export async function getAuditReportStats(auditId: string, token: string): Promise<{ message: string; stats: AuditReportStats }> {
+  if (!token) throw new Error("No access token provided");
   const res = await fetch(buildApiUrl(`/api/audit-reports/${auditId}/stats`), {
     headers: { Authorization: `Bearer ${token}` },
   });
@@ -61,6 +63,7 @@ export async function getAuditReportStats(auditId: string, token: string): Promi
 
 // Concise and robust: Check if an audit report document exists for a given audit
 export async function fetchAuditReportDocument(auditId: string, auditTitle: string, auditNo: number, token: string): Promise<AuditReportDocument | null> {
+  if (!token) throw new Error("No access token provided");
   // The backend document title format: `Audit Report - ${auditTitle} (Audit #${auditNo})`
   const title = `Audit Report - ${auditTitle} (Audit #${auditNo})`;
   const params = new URLSearchParams({ title, type: 'AUDIT_REPORT' });

@@ -16,7 +16,12 @@ export async function getOverviewData(token: string) {
     // Defensive: check for a successful response
     if (!res.ok) {
       const text = await res.text();
-      console.error(`Failed to fetch MR dashboard data: ${res.status} ${text.slice(0, 200)}`);
+      // Only log as warning for 403 errors since this is expected for non-MR users
+      if (res.status === 403) {
+        console.warn(`User doesn't have MR permissions - using default dashboard data`);
+      } else {
+        console.error(`Failed to fetch MR dashboard data: ${res.status} ${text.slice(0, 200)}`);
+      }
       // Return default values instead of throwing
       return {
         totalAuditPrograms: { value: 0, growthRate: 0 },

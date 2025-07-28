@@ -20,7 +20,8 @@ import {
   Trash2,
   Loader2,
   RefreshCw,
-  AlertCircle
+  AlertCircle,
+  BarChart3
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/store/authStore";
@@ -28,6 +29,7 @@ import { useAuditStore } from "@/store/auditStore";
 import { useAuditPrograms } from "@/hooks/useAuditPrograms";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
+import { generateAuditReport } from "@/api/auditReportService";
 
 interface AuditProgramTableProps {
   className?: string;
@@ -48,6 +50,8 @@ export function AuditProgramTable({ className }: AuditProgramTableProps) {
 
   const isMR = user?.roles?.some((role: any) => role.name === 'MR');
   const isPrincipal = user?.roles?.some((role: any) => role.name === 'Principal');
+  const isAuditor = user?.roles?.some((role: any) => role.name === 'AUDITOR');
+  const canGenerateReports = isAuditor || isMR;
 
   const getStatusBadge = (status: string) => {
     const statusConfig = {
@@ -118,6 +122,29 @@ export function AuditProgramTable({ className }: AuditProgramTableProps) {
       setSelectedProgram(null);
     } catch (error) {
       console.error('Error deleting program:', error);
+    }
+  };
+
+  const handleGenerateReport = async (audit: any) => {
+    const { accessToken } = useAuthStore.getState();
+    if (!accessToken) {
+      toast.error("You are not authenticated. Please log in again.");
+      return;
+    }
+    try {
+      const response = await generateAuditReport(audit.id, accessToken);
+      if (response.document) {
+        if (response.message && response.message.toLowerCase().includes('already exists')) {
+          toast.info('A report for this audit already exists. You can view it in the Documents section.');
+        } else {
+          toast.success('Audit report generated successfully!');
+        }
+        // Optionally redirect to the document
+        router.push(`/documents/${response.document.id}`);
+      }
+    } catch (error: any) {
+      console.error('Error generating audit report:', error);
+      toast.error(error.message || 'Failed to generate audit report');
     }
   };
 

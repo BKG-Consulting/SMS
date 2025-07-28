@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { BrandedButton } from "@/components/ui/branded-button";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { ClipboardList, Plus, Calendar, BarChart3, RefreshCw, AlertCircle, ArrowLeft } from "lucide-react";
+import { ClipboardList, Plus, Calendar, BarChart3, RefreshCw, AlertCircle, ArrowLeft, FileText, Download, Eye } from "lucide-react";
 import { AuditProgramTable } from "./_components/AuditProgramTable";
 import { AuditProgramFormModal } from "@/components/InstitutionManagement/AuditProgramFormModal";
 import { useAuthStore } from "@/store/authStore";
@@ -21,6 +21,8 @@ import { useAuditPrograms } from "@/hooks/useAuditPrograms";
 import AuditAnalytics from "./_components/AuditAnalytics";
 import { RequireNotSuperAdmin } from '@/components/RequireNotSuperAdmin';
 import { hasDefaultRole } from "@/utils/roleUtils";
+import { generateAuditReport, getAuditReportStats } from "@/api/auditReportService";
+import { Badge } from "@/components/ui/badge";
 
 type PropsType = {
   searchParams: Promise<{
@@ -32,9 +34,13 @@ export default function AuditsPage({ searchParams }: PropsType) {
   const [selected_time_frame, setSelectedTimeFrame] = useState<string | undefined>();
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
+  const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [selectedProgramId, setSelectedProgramId] = useState<string>("");
   const [selectedAuditId, setSelectedAuditId] = useState<string>("");
   const [error, setError] = useState<string | null>(null);
+  const [reportLoading, setReportLoading] = useState(false);
+  const [reportStats, setReportStats] = useState<any>(null);
+  const [existingReport, setExistingReport] = useState<any>(null);
   
   const { user } = useAuthStore();
   const router = useRouter();
@@ -73,9 +79,10 @@ export default function AuditsPage({ searchParams }: PropsType) {
   // Get audits for selected program
   const audits = safePrograms.find((p: any) => p.id === selectedProgramId)?.audits || [];
 
-  // Only show to auditors
+  // Only show to auditors and MR
   const isAuditor = user ? hasDefaultRole(user, 'AUDITOR') : false;
   const isMR = user ? hasDefaultRole(user, 'MR') : false;
+  const canGenerateReports = isAuditor || isMR;
 
   const handleSchedule = () => {
     if (selectedProgramId && selectedAuditId) {
@@ -87,6 +94,93 @@ export default function AuditsPage({ searchParams }: PropsType) {
   const handleRefresh = () => {
     setError(null);
     refresh();
+  };
+
+  const handleReportModalOpen = () => {
+    setIsReportModalOpen(true);
+    setSelectedProgramId("");
+    setSelectedAuditId("");
+    setReportStats(null);
+    setExistingReport(null);
+  };
+
+  const handleAuditSelection = async (auditId: string) => {
+    if (!auditId) {
+      setReportStats(null);
+      setExistingReport(null);
+      return;
+    }
+    const { accessToken } = useAuthStore.getState();
+    if (!accessToken) {
+      toast.error("You are not authenticated. Please log in again.");
+      setReportStats(null);
+      setExistingReport(null);
+      return;
+    }
+    try {
+      setReportLoading(true);
+      // Get audit report stats
+      const statsResponse = await getAuditReportStats(auditId, accessToken);
+      setReportStats(statsResponse.stats);
+      // Try to generate report (this will return existing report if it exists)
+      try {
+        const reportResponse = await generateAuditReport(auditId, accessToken);
+        if (reportResponse.document) {
+          setExistingReport(reportResponse.document);
+          if (reportResponse.message && reportResponse.message.toLowerCase().includes('already exists')) {
+            toast.info('A report for this audit already exists and is ready for viewing.');
+          } else {
+            toast.success('Audit report generated successfully!');
+          }
+        }
+      } catch (error: any) {
+        console.log('No existing report found, will generate new one');
+        setExistingReport(null);
+      }
+    } catch (error: any) {
+      console.error('Error fetching audit data:', error);
+      toast.error('Failed to load audit data');
+      setReportStats(null);
+      setExistingReport(null);
+    } finally {
+      setReportLoading(false);
+    }
+  };
+
+  const handleGenerateReport = async () => {
+    if (!selectedAuditId) return;
+    const { accessToken } = useAuthStore.getState();
+    if (!accessToken) {
+      toast.error("You are not authenticated. Please log in again.");
+      return;
+    }
+    try {
+      setReportLoading(true);
+      const response = await generateAuditReport(selectedAuditId, accessToken);
+      if (response.document) {
+        setExistingReport(response.document);
+        toast.success(response.message || 'Audit report generated successfully');
+      }
+    } catch (error: any) {
+      console.error('Error generating audit report:', error);
+      toast.error(error.message || 'Failed to generate audit report');
+    } finally {
+      setReportLoading(false);
+    }
+  };
+
+  const getStatusBadge = (status: string) => {
+    const statusConfig = {
+      'DRAFT': { variant: 'secondary', text: 'Draft' },
+      'UNDER_REVIEW': { variant: 'default', text: 'Under Review' },
+      'APPROVED': { variant: 'default', text: 'Approved' },
+      'REJECTED': { variant: 'destructive', text: 'Rejected' },
+      'OBSOLETE': { variant: 'secondary', text: 'Obsolete' },
+      'PUBLISHED': { variant: 'default', text: 'Published' }
+    };
+    
+    const config = statusConfig[status as keyof typeof statusConfig] || { variant: 'secondary', text: status };
+    return <Badge variant={config.variant as any}>{config.text}</Badge>;
   };
 
   return (
@@ -111,14 +205,17 @@ export default function AuditsPage({ searchParams }: PropsType) {
                   Audit Plan Meeting
                 </Button>
               )}
-              <Button 
-                variant="outline" 
-                size="sm"
-                className="border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-[#00A79D]/30 hover:text-[#00A79D] dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:border-[#00A79D]/30 dark:hover:text-[#00A79D] transition-colors"
-              >
-                <BarChart3 className="mr-2 h-4 w-4" />
-                Audit Reports
-              </Button>
+              {canGenerateReports && (
+                <Button 
+                  variant="outline" 
+                  size="sm"
+                  onClick={handleReportModalOpen}
+                  className="border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-[#00A79D]/30 hover:text-[#00A79D] dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:border-[#00A79D]/30 dark:hover:text-[#00A79D] transition-colors"
+                >
+                  <BarChart3 className="mr-2 h-4 w-4" />
+                  Audit Reports
+                </Button>
+              )}
               {isMR && (
                 <BrandedButton 
                   size="sm"
@@ -130,6 +227,190 @@ export default function AuditsPage({ searchParams }: PropsType) {
               )}
             </div>
           </PageHeader>
+
+          {/* Audit Report Modal */}
+          <Dialog open={isReportModalOpen} onOpenChange={setIsReportModalOpen}>
+            <DialogContent className="max-w-4xl border border-slate-200/60 shadow-lg bg-white/95 dark:bg-slate-800/95 backdrop-blur-sm rounded-xl">
+              <DialogHeader className="pb-4 border-b border-slate-200/60">
+                <DialogTitle className="text-lg font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                  <FileText className="h-5 w-5" />
+                  Audit Report Generation
+                </DialogTitle>
+              </DialogHeader>
+              
+              {programsLoading ? (
+                <div className="flex items-center justify-center py-8">
+                  <div className="flex items-center space-x-2">
+                    <div className="w-4 h-4 border-2 border-slate-300 border-t-[#00A79D] rounded-full animate-spin" />
+                    <span className="text-slate-600 dark:text-slate-400">Loading programs...</span>
+                  </div>
+                </div>
+              ) : programsError ? (
+                <div className="text-red-500 py-8 text-center">{programsError}</div>
+              ) : (
+                <div className="space-y-6">
+                  {/* Selection Section */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs text-slate-500 dark:text-slate-500 uppercase tracking-wide font-medium mb-2">
+                        Select Audit Program
+                      </label>
+                      <select
+                        className="w-full border border-slate-200 rounded-lg p-3 bg-white dark:bg-slate-700 dark:border-slate-600 text-slate-700 dark:text-slate-300 focus:ring-2 focus:ring-[#00A79D]/30 focus:border-[#00A79D]/50 transition-colors"
+                        value={selectedProgramId}
+                        onChange={e => {
+                          setSelectedProgramId(e.target.value);
+                          setSelectedAuditId("");
+                          setReportStats(null);
+                          setExistingReport(null);
+                        }}
+                      >
+                        <option value="">-- Select Program --</option>
+                        {safePrograms.map((p: any) => (
+                          <option key={p.id} value={p.id}>{p.title}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs text-slate-500 dark:text-slate-500 uppercase tracking-wide font-medium mb-2">
+                        Select Audit
+                      </label>
+                      <select
+                        className="w-full border border-slate-200 rounded-lg p-3 bg-white dark:bg-slate-700 dark:border-slate-600 text-slate-700 dark:text-slate-300 focus:ring-2 focus:ring-[#00A79D]/30 focus:border-[#00A79D]/50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        value={selectedAuditId}
+                        onChange={e => {
+                          setSelectedAuditId(e.target.value);
+                          handleAuditSelection(e.target.value);
+                        }}
+                        disabled={!selectedProgramId}
+                      >
+                        <option value="">-- Select Audit --</option>
+                        {audits.map((a: any) => (
+                          <option key={a.id} value={a.id}>#{a.auditNo} - {a.type?.replace(/_/g, ' ') || 'Unknown Type'}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Report Statistics */}
+                  {reportStats && (
+                    <Card className="border border-slate-200/60 shadow-sm bg-white/80 dark:bg-slate-800/80 backdrop-blur-sm rounded-xl">
+                      <CardHeader className="pb-3">
+                        <CardTitle className="text-base font-semibold text-slate-900 dark:text-white">
+                          Audit Findings Summary
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent className="space-y-4">
+                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                          <div className="text-center">
+                            <div className="text-2xl font-bold text-slate-900 dark:text-white">{reportStats.totalFindings}</div>
+                            <div className="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wide">Total Findings</div>
+                          </div>
+                          <div className="text-center">
+                            <div className="text-2xl font-bold text-green-600">{reportStats.byCategory.positives}</div>
+                            <div className="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wide">Positives</div>
+                          </div>
+                          <div className="text-center">
+                            <div className="text-2xl font-bold text-blue-600">{reportStats.byCategory.improvements}</div>
+                            <div className="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wide">Improvements</div>
+                          </div>
+                          <div className="text-center">
+                            <div className="text-2xl font-bold text-red-600">{reportStats.byCategory.nonConformities}</div>
+                            <div className="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wide">Non-Conformities</div>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  )}
+
+                  {/* Existing Report */}
+                  {existingReport && (
+                    <Card className="border border-slate-200/60 shadow-sm bg-white/80 dark:bg-slate-800/80 backdrop-blur-sm rounded-xl">
+                      <CardHeader className="pb-3">
+                        <CardTitle className="text-base font-semibold text-slate-900 dark:text-white flex items-center justify-between">
+                          <span>Existing Report</span>
+                          {getStatusBadge(existingReport.status)}
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent className="space-y-3">
+                        <div>
+                          <h4 className="font-medium text-slate-900 dark:text-white">{existingReport.title}</h4>
+                          <p className="text-sm text-slate-600 dark:text-slate-400">{existingReport.description}</p>
+                        </div>
+                        <div className="flex gap-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => window.open(existingReport.currentVersion?.fileUrl, '_blank')}
+                            className="border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                          >
+                            <Eye className="mr-2 h-4 w-4" />
+                            View Report
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              const link = document.createElement('a');
+                              link.href = existingReport.currentVersion?.fileUrl;
+                              link.download = `${existingReport.title}.pdf`;
+                              link.click();
+                            }}
+                            className="border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                          >
+                            <Download className="mr-2 h-4 w-4" />
+                            Download
+                          </Button>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  )}
+
+                  {/* Loading State */}
+                  {reportLoading && (
+                    <div className="flex items-center justify-center py-4">
+                      <div className="flex items-center space-x-2">
+                        <div className="w-4 h-4 border-2 border-slate-300 border-t-[#00A79D] rounded-full animate-spin" />
+                        <span className="text-slate-600 dark:text-slate-400">
+                          {existingReport ? 'Updating report...' : 'Generating report...'}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+              
+              <DialogFooter className="pt-4 border-t border-slate-200/60">
+                <DialogClose asChild>
+                  <Button 
+                    variant="outline"
+                    className="border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                  >
+                    Close
+                  </Button>
+                </DialogClose>
+                {selectedAuditId && !existingReport && (
+                  <Button
+                    onClick={handleGenerateReport}
+                    disabled={reportLoading}
+                    className="bg-[#00A79D] hover:bg-[#00A79D]/90 text-white border-0 shadow-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {reportLoading ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Generating...
+                      </>
+                    ) : (
+                      <>
+                        <FileText className="mr-2 h-4 w-4" />
+                        Generate Report
+                      </>
+                    )}
+                  </Button>
+                )}
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
 
           {/* Schedule Audit Modal */}
           <Dialog open={isScheduleModalOpen} onOpenChange={setIsScheduleModalOpen}>
@@ -180,7 +461,7 @@ export default function AuditsPage({ searchParams }: PropsType) {
                     >
                       <option value="">-- Select Audit --</option>
                       {audits.map((a: any) => (
-                        <option key={a.id} value={a.id}>#{a.auditNo} - {a.type.replace(/_/g, ' ')}</option>
+                        <option key={a.id} value={a.id}>#{a.auditNo} - {a.type?.replace(/_/g, ' ') || 'Unknown Type'}</option>
                       ))}
                     </select>
                   </div>

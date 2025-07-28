@@ -23,7 +23,8 @@ import {
   MapPin,
   AlertCircle,
   CheckSquare,
-  UserCheck
+  UserCheck,
+  BarChart3
 } from "lucide-react";
 import { toast } from "sonner";
 import { format } from "date-fns";
@@ -44,6 +45,8 @@ import TeamManagement from "./_components/TeamManagement";
 import EnhancedTeamManagement from "./_components/EnhancedTeamManagement";
 import DateScheduling from "./_components/DateScheduling";
 import { auditProgramService } from "@/api/auditProgramService";
+import { generateAuditReport } from "@/api/auditReportService";
+import { useAuthStore } from "@/store/authStore";
 
 interface ModernAuditManagementClientProps {
   params: {
@@ -150,6 +153,30 @@ export default function ModernAuditManagementClient({
       router.push(`/audits/${program.id}`);
     } catch (error: any) {
       toast.error(error.response?.data?.message || "Failed to reject program");
+    }
+  };
+
+  const handleGenerateReport = async () => {
+    if (!audit) return;
+    const { accessToken } = useAuthStore.getState();
+    if (!accessToken) {
+      toast.error("You are not authenticated. Please log in again.");
+      return;
+    }
+    try {
+      const response = await generateAuditReport(audit.id, accessToken);
+      if (response.document) {
+        if (response.message && response.message.toLowerCase().includes('already exists')) {
+          toast.info('A report for this audit already exists. You can view it in the Documents section.');
+        } else {
+          toast.success('Audit report generated successfully!');
+        }
+        // Redirect to the document
+        router.push(`/documents/${response.document.id}`);
+      }
+    } catch (error: any) {
+      console.error('Error generating audit report:', error);
+      toast.error(error.message || 'Failed to generate audit report');
     }
   };
 
@@ -284,6 +311,18 @@ export default function ModernAuditManagementClient({
 
                 {/* Action Buttons */}
                 <div className="flex items-center gap-3">
+                  {/* Report Generation Button */}
+                  {userPermissions.canEditAudit && (
+                    <Button
+                      onClick={handleGenerateReport}
+                      variant="secondary"
+                      className="bg-white/10 hover:bg-white/20 text-white border-white/20"
+                    >
+                      <BarChart3 className="h-4 w-4 mr-2" />
+                      Generate Report
+                    </Button>
+                  )}
+                  
                   {userPermissions.canEditAudit && (
                     <Button
                       onClick={handleEdit}
