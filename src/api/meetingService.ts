@@ -31,10 +31,17 @@ export interface MeetingUpdateData {
         };
       };
   agendaUpdates?: {
-    update: Array<{
+    add?: Array<{
+      agendaText: string;
+      order: number;
+      discussed?: boolean;
+      notes?: string;
+    }>;
+    update?: Array<{
       agendaId: string;
       discussed: boolean;
     }>;
+    remove?: string[];
   };
   statusUpdate?: 'UPCOMING' | 'ACTIVE' | 'COMPLETED';
   notesUpdate?: string;

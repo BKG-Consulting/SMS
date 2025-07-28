@@ -13,7 +13,7 @@ import {
 } from "@/api/meetingService";
 import { getUsersForTenant } from "@/api/tenantService";
 import { MANAGEMENT_REVIEW_AGENDAS } from "@/constants/managementReviewAgendas";
-import { API_CONFIG } from "@/config/api";
+import { API_CONFIG, buildApiUrl } from "@/config/api";
 import { useAuth } from "@/context/auth-context";
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -155,9 +155,12 @@ export default function MeetingManagement({
 
   // Load attendees and check for existing meetings on component mount
   useEffect(() => {
-    loadAttendees();
+    // Only load attendees if we don't have them already
+    if (attendees.length === 0) {
+      loadAttendees();
+    }
     checkExistingMeeting();
-  }, [meetingType]); // Re-check when meeting type changes
+  }, [meetingType, attendees.length]); // Re-check when meeting type changes or attendees are loaded
 
   const loadAttendees = async () => {
     if (!token || !user?.tenantId) {
@@ -168,10 +171,15 @@ export default function MeetingManagement({
     try {
       console.log('Loading attendees for tenant:', user.tenantId);
       const response = await getUsersForTenant(user.tenantId, token);
-      console.log('Attendees loaded:', response.users.length);
+      console.log('🔍 [ATTENDEES] Raw response:', response);
+      console.log('Attendees loaded:', response.users?.length || response.length || 0);
+      
+      // Handle different response formats
+      const users = response.users || response || [];
+      console.log('🔍 [ATTENDEES] Users array:', users);
       
       // Filter out users without roles or with only USER role
-      const eligibleUsers = response.users.filter((user: any) => {
+      const eligibleUsers = users.filter((user: any) => {
         const hasRoles = user.roles && user.roles.length > 0;
         const hasNonUserRole = user.roles && user.roles.some((role: any) => {
           const roleName = typeof role === 'string' ? role : role.name;
@@ -181,6 +189,12 @@ export default function MeetingManagement({
       });
       
       console.log('Eligible attendees:', eligibleUsers.length);
+      console.log('🔍 [ATTENDEES] Eligible users details:', eligibleUsers.map((u: any) => ({
+        id: u.id,
+        name: `${u.firstName} ${u.lastName}`,
+        email: u.email,
+        roles: u.roles
+      })));
       
       const attendeeData: AttendeeData[] = eligibleUsers.map((user: any) => ({
         id: user.id,
@@ -192,9 +206,18 @@ export default function MeetingManagement({
       }));
       
       setAttendees(attendeeData);
+      console.log('🔍 [ATTENDEES] Final attendee data:', attendeeData.map(a => ({
+        id: a.id,
+        name: `${a.firstName} ${a.lastName}`,
+        email: a.email,
+        role: a.role
+      })));
     } catch (error) {
       console.error('Failed to load attendees:', error);
-      toast.error('Failed to load attendees');
+      // Only show error toast if we don't have any attendees loaded and it's a real error
+      if (attendees.length === 0 && error instanceof Error && !error.message.includes('already been loaded')) {
+        toast.error('Failed to load attendees');
+      }
     }
   };
 
@@ -230,9 +253,14 @@ export default function MeetingManagement({
           if (meeting.agendas && meeting.agendas.length > 0) {
             // Use backend agendas if available
             meeting.agendas.forEach((agenda: any) => {
-              const agendaKey = agenda.id || agenda.key;
-              initialNotes[agendaKey] = agenda.agendaText || '';
-              initialDiscussed[agendaKey] = !!agenda.discussed;
+              // Find the corresponding management review agenda by text
+              const mrAgenda = MANAGEMENT_REVIEW_AGENDAS.find(mr => mr.label === agenda.agendaText);
+              const agendaKey = mrAgenda?.key;
+              
+              if (agendaKey) {
+                initialNotes[agendaKey] = agenda.notes || '';
+                initialDiscussed[agendaKey] = !!agenda.discussed;
+              }
             });
           } else {
             // Use static Management Review agendas
@@ -244,6 +272,11 @@ export default function MeetingManagement({
           
           setAgendaNotes(initialNotes);
           setDiscussedAgendasMR(initialDiscussed);
+          
+          // Management Review meetings don't have attendance, so load attendees from tenant
+          if (attendees.length === 0) {
+            await loadAttendees();
+          }
         } else {
           // Handle Opening/Closing meetings - use existing attendance data
           if (meeting.attendances && meeting.attendances.length > 0) {
@@ -286,8 +319,10 @@ export default function MeetingManagement({
             console.log(`✅ Set attendees from existing meeting data:`, existingAttendees.length, 'attendees');
           } else {
             console.log(`⚠️ No existing attendance data found, will load from tenant users`);
-            // Load attendees from tenant if no existing attendance data
-            await loadAttendees();
+            // Load attendees from tenant if no existing attendance data and we don't have attendees
+            if (attendees.length === 0) {
+              await loadAttendees();
+            }
           }
           
           // Load existing agenda progress - reset and load for this meeting type
@@ -326,8 +361,10 @@ export default function MeetingManagement({
           setDiscussedAgendasMR(initialDiscussed);
         } else {
           setDiscussedAgendas(new Set()); // Reset agenda progress
-          // Load attendees from tenant for new meeting
-          await loadAttendees();
+          // Load attendees from tenant for new meeting if we don't have them
+          if (attendees.length === 0) {
+            await loadAttendees();
+          }
         }
         
         console.log(`📝 No existing ${meetingTypeUpper} meeting found - state reset`);
@@ -344,8 +381,10 @@ export default function MeetingManagement({
         setDiscussedAgendasMR({});
       } else {
         setDiscussedAgendas(new Set());
-        // Try to load attendees as fallback
-        await loadAttendees();
+        // Try to load attendees as fallback if we don't have them
+        if (attendees.length === 0) {
+          await loadAttendees();
+        }
       }
     }
   };
@@ -353,10 +392,66 @@ export default function MeetingManagement({
   // Management Review specific functions
   const handleAgendaNoteChange = (agendaKey: string, value: string) => {
     setAgendaNotes(prev => ({ ...prev, [agendaKey]: value }));
+    
+    // Save to backend if meeting exists
+    if (existingMeeting && !meetingSaved) {
+      saveManagementReviewData();
+    }
+  };
+
+  const saveManagementReviewData = async () => {
+    if (!existingMeeting || meetingSaved || !token) return;
+    
+    try {
+      // If meeting has existing agendas, update them; otherwise create new ones
+      let agendaUpdates;
+      
+      if (existingMeeting.agendas && existingMeeting.agendas.length > 0) {
+        // Update existing agendas
+        agendaUpdates = {
+          update: existingMeeting.agendas.map((agenda: any) => {
+            // Find the corresponding management review agenda by text
+            const mrAgenda = MANAGEMENT_REVIEW_AGENDAS.find(mr => mr.label === agenda.agendaText);
+            const agendaKey = mrAgenda?.key;
+            
+            return {
+              agendaId: agenda.id,
+              discussed: agendaKey ? (discussedAgendasMR[agendaKey] || false) : agenda.discussed
+            };
+          })
+        };
+      } else {
+        // Create new agendas
+        agendaUpdates = {
+          add: MANAGEMENT_REVIEW_AGENDAS.map((agenda, idx) => ({
+            agendaText: agenda.label,
+            order: idx + 1,
+            discussed: discussedAgendasMR[agenda.key] || false,
+            notes: agendaNotes[agenda.key] || ''
+          }))
+        };
+      }
+      
+      await updateMeeting(existingMeeting.id, {
+        agendaUpdates,
+        notesUpdate: `Management Review Meeting Notes\n\n${MANAGEMENT_REVIEW_AGENDAS.map(agenda => 
+          `${agenda.label}:\n${agendaNotes[agenda.key] || 'No notes'}\n`
+        ).join('\n')}`
+      }, token);
+      
+      console.log('✅ Management Review data saved to backend');
+    } catch (error) {
+      console.error('❌ Failed to save Management Review data:', error);
+    }
   };
 
   const handleDiscussedChange = (agendaKey: string, discussed: boolean) => {
     setDiscussedAgendasMR(prev => ({ ...prev, [agendaKey]: discussed }));
+    
+    // Save to backend if meeting exists
+    if (existingMeeting && !meetingSaved) {
+      saveManagementReviewData();
+    }
   };
 
   const toggleAttendance = async (attendeeId: string) => {
@@ -571,17 +666,40 @@ export default function MeetingManagement({
     
     setLoading(true);
     try {
+      // Debug the date values
+      console.log('🔍 [INVITATION] Date debugging:', {
+        managementReviewDateFrom,
+        managementReviewDateTo,
+        invitationData,
+        hasManagementReviewDates
+      });
+      
+      // Validate the date before creating
+      if (!managementReviewDateFrom || !invitationData.startTime) {
+        throw new Error('Management review date and start time are required');
+      }
+      
       // Create the meeting with invitation data
+      let scheduledAt: string;
+      try {
+        // Extract just the date part (YYYY-MM-DD) from the ISO string
+        const dateOnly = managementReviewDateFrom.split('T')[0];
+        const dateTimeString = `${dateOnly}T${invitationData.startTime}`;
+        console.log('🔍 [INVITATION] Creating date from:', dateTimeString);
+        scheduledAt = new Date(dateTimeString).toISOString();
+        console.log('✅ [INVITATION] Created scheduledAt:', scheduledAt);
+      } catch (dateError) {
+        console.error('❌ [INVITATION] Date creation failed:', dateError);
+        throw new Error(`Invalid date/time format: ${managementReviewDateFrom} ${invitationData.startTime}`);
+      }
+      
       const meetingData: MeetingData = {
         type: 'MANAGEMENT_REVIEW',
-        scheduledAt: new Date(managementReviewDateFrom + 'T' + invitationData.startTime).toISOString(),
+        scheduledAt,
         venue: invitationData.venue,
         notes: `Management Review Meeting\nDate: ${format(new Date(managementReviewDateFrom), 'EEEE, MMMM dd, yyyy')}\nTime: ${invitationData.startTime} - ${invitationData.endTime}\nVenue: ${invitationData.venue}`,
         agendas: currentAgenda, // Uses the dynamically selected agenda
-        attendance: attendees.map(attendee => ({
-          userId: attendee.id,
-          present: false
-        }))
+        attendance: [] // Management Review meetings don't track attendance
       };
       
       console.log('🚀 Creating Management Review meeting with invitation:', meetingData);
@@ -592,7 +710,7 @@ export default function MeetingManagement({
       
       // Send invitation messages to attendees
       console.log('📧 Sending invitation messages to attendees');
-      const invitationResponse = await fetch('/api/messages/management-review-invitation', {
+      const invitationResponse = await fetch(buildApiUrl('/messages/management-review-invitation'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -634,7 +752,8 @@ export default function MeetingManagement({
       existingMeeting: existingMeeting?.id,
       token: !!token,
       meetingStarted,
-      meetingSaved
+      meetingSaved,
+      meetingType
     });
     
     if (!canManageMeeting) {
@@ -657,13 +776,76 @@ export default function MeetingManagement({
     
     setLoading(true);
     try {
-      // Complete the meeting (individual attendance/agenda updates are already saved optimistically)
+      // For Management Review meetings, save agenda notes and discussed state first
+      if (meetingType === 'management-review') {
+        console.log('📝 Saving Management Review meeting data...');
+        
+        // Prepare agenda updates for Management Review
+        let agendaUpdates;
+        
+        if (existingMeeting.agendas && existingMeeting.agendas.length > 0) {
+          // Update existing agendas
+          agendaUpdates = {
+            update: existingMeeting.agendas.map((agenda: any) => {
+              // Find the corresponding management review agenda by text
+              const mrAgenda = MANAGEMENT_REVIEW_AGENDAS.find(mr => mr.label === agenda.agendaText);
+              const agendaKey = mrAgenda?.key;
+              
+              return {
+                agendaId: agenda.id,
+                discussed: agendaKey ? (discussedAgendasMR[agendaKey] || false) : agenda.discussed
+              };
+            })
+          };
+        } else {
+          // Create new agendas
+          agendaUpdates = {
+            add: MANAGEMENT_REVIEW_AGENDAS.map((agenda, idx) => ({
+              agendaText: agenda.label,
+              order: idx + 1,
+              discussed: discussedAgendasMR[agenda.key] || false,
+              notes: agendaNotes[agenda.key] || ''
+            }))
+          };
+        }
+        
+        console.log('🔍 [MR_SAVE] Agenda updates:', agendaUpdates);
+        
+        // Save the meeting data
+        await updateMeeting(existingMeeting.id, {
+          agendaUpdates,
+          notesUpdate: `Management Review Meeting Notes\n\n${MANAGEMENT_REVIEW_AGENDAS.map(agenda => 
+            `${agenda.label}:\n${agendaNotes[agenda.key] || 'No notes'}\n`
+          ).join('\n')}`
+        }, token);
+        
+        console.log('✅ Management Review meeting data saved successfully');
+      }
+      
+      // Complete the meeting
       console.log('🎯 Completing meeting...');
       await completeMeeting(existingMeeting.id, token);
       console.log('✅ Meeting completed successfully');
       
       setMeetingSaved(true);
-      toast.success(`${meetingType === 'opening' ? 'Opening' : 'Closing'} meeting completed successfully`);
+      
+      // Generate appropriate success message based on meeting type
+      let successMessage = '';
+      switch (meetingType) {
+        case 'opening':
+          successMessage = 'Opening meeting completed successfully';
+          break;
+        case 'closing':
+          successMessage = 'Closing meeting completed successfully';
+          break;
+        case 'management-review':
+          successMessage = 'Management Review meeting completed successfully';
+          break;
+        default:
+          successMessage = 'Meeting completed successfully';
+      }
+      
+      toast.success(successMessage);
       
     } catch (error) {
       console.error('❌ Failed to complete meeting:', error);
