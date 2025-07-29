@@ -2,8 +2,7 @@ import "@/css/satoshi.css";
 import "@/css/style.css";
 import '@syncfusion/ej2-react-documenteditor/styles/material.css';
 import { Toaster } from "@/components/ui/sonner"
-import { Sidebar } from "@/components/Layouts/sidebar";
-import { SidebarProvider } from "@/components/Layouts/sidebar/sidebar-context";
+
 
 import "flatpickr/dist/flatpickr.min.css";
 import "jsvectormap/dist/jsvectormap.css";
@@ -32,31 +31,25 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <Providers>
       <ProtectedRoute>
         <TenantBrandingProvider>
-          <SidebarProvider>
-            <NextTopLoader color="#5750F1" showSpinner={false} />
-
-            <Toaster
-              position="top-right"
-              toastOptions={{
-                className: "bg-white dark:bg-gray-200",
-                style: {
-                  color: "#000",
-                  fontSize: "14px",
-                  fontFamily: "Satoshi, sans-serif",
-                },
-              }}
-            />
-            <div className="flex min-h-screen">
-              <Sidebar />
-              <div className="w-full bg-gray-200 dark:bg-[#020d1a] flex flex-col min-h-screen">
-                <Header />
-                <main className="flex-1 mx-auto w-full max-w-screen-2xl overflow-hidden p-2 md:p-4 xl:p-6">
-                  {children}
-                </main>
-              </div>
-            </div>
-            <SessionManager />
-          </SidebarProvider>
+          <NextTopLoader color="#5750F1" showSpinner={false} />
+          <Toaster
+            position="top-right"
+            toastOptions={{
+              className: "bg-white dark:bg-gray-200",
+              style: {
+                color: "#000",
+                fontSize: "14px",
+                fontFamily: "Satoshi, sans-serif",
+              },
+            }}
+          />
+          <div className="min-h-screen flex flex-col bg-gray-200 dark:bg-[#020d1a]">
+            <Header />
+            <main className="flex-1 mx-auto w-full max-w-screen-2xl overflow-y-auto p-2 md:p-4 xl:p-6">
+              {children}
+            </main>
+          </div>
+          <SessionManager />
         </TenantBrandingProvider>
       </ProtectedRoute>
     </Providers>
