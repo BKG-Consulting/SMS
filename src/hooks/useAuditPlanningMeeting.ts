@@ -76,13 +76,19 @@ export function useAuditPlanningMeeting(token: string) {
   }, [token, setLoading, setError]);
 
   // Create a new planning meeting
-  const createMeeting = useCallback(async (auditId: string, data: { scheduledAtLocal: string; timeZone: string; notes?: string }) => {
+  const createMeeting = useCallback(async (auditId: string, data: { 
+    scheduledAtLocal: string; 
+    timeZone: string; 
+    notes?: string;
+    attendance?: Array<{ userId: string; present: boolean; remarks?: string }>;
+    agendas?: string[];
+  }) => {
     setLoading(true); setError(null);
     try {
       const res = await api.createPlanningMeeting(auditId, data, token);
       setMeeting(res.meeting);
       addMeeting(res.meeting);
-      return res.meeting;
+      return res; // Return the full response including action information
     } catch (e: any) {
       setError(e.message || 'Failed to create meeting');
       throw e;

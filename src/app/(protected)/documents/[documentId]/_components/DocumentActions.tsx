@@ -42,13 +42,56 @@ export function DocumentActions({ document, documentId, token, onSuccess, change
   });
   const [submittingChangeRequest, setSubmittingChangeRequest] = useState(false);
 
-  const isPrincipal = Array.isArray(user?.roles)
+  // Helper: is this an audit report?
+  const isAuditReport = document?.type === 'AUDIT_REPORT';
+  // Helper: is the current user the owner/team leader?
+  const isOwner = user?.id && document?.ownerId && user.id === document.ownerId;
+  // Helper: check if user is a Team Leader (for audit reports)
+  // For AUDIT_REPORT documents, the owner is typically the Team Leader
+  // We'll check if they have AUDITOR role and are the owner, or if they have TEAM_LEADER role
+  const isTeamLeader = Array.isArray(user?.roles)
     ? user.roles.some(
-        (role: any) =>
-          (typeof role === "string" && role.toUpperCase() === "PRINCIPAL") ||
-          (typeof role === "object" && role.name && role.name.toUpperCase() === "PRINCIPAL")
+        (role: any) => {
+          const roleName = typeof role === "string" ? role : role.name;
+          return roleName && (
+            roleName.toUpperCase() === "TEAM_LEADER" ||
+            (roleName.toUpperCase() === "AUDITOR" && isOwner && isAuditReport)
+          );
+        }
       )
     : false;
+  // Helper: can commit for approval (Team Leader for DRAFT audit reports)
+  const canCommitForApproval = isAuditReport && isTeamLeader && isOwner && document?.status === 'DRAFT';
+
+  // Handler for commit for approval
+  const [commitLoading, setCommitLoading] = useState(false);
+  const [commitError, setCommitError] = useState<string | null>(null);
+  const [commitSuccess, setCommitSuccess] = useState<string | null>(null);
+  const handleCommitForApproval = async () => {
+    setCommitLoading(true);
+    setCommitError(null);
+    setCommitSuccess(null);
+    try {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "https://dualdauth.onrender.com"}/api/documents/${documentId}/submit-for-approval`, {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.message || 'Failed to submit document for approval');
+      }
+      setCommitSuccess('Document submitted for approval! MR will be notified.');
+      onSuccess();
+    } catch (err: any) {
+      setCommitError(err.message || 'Failed to submit document for approval');
+    } finally {
+      setCommitLoading(false);
+    }
+  };
+
   const isMR = Array.isArray(user?.roles)
     ? user.roles.some(
         (role: any) =>
@@ -56,8 +99,10 @@ export function DocumentActions({ document, documentId, token, onSuccess, change
           (typeof role === "object" && role.name && role.name.toUpperCase() === "MR")
       )
     : false;
-  const canReview = isPrincipal && document?.status === "UNDER_REVIEW";
-  const canPublish = isMR && document?.status === "APPROVED" && document?.ownerId === user?.id;
+  // MR can review (approve/reject) AUDIT_REPORT documents that are UNDER_REVIEW
+  const canReview = isMR && isAuditReport && document?.status === "UNDER_REVIEW";
+  // For AUDIT_REPORT documents, MR approval automatically publishes them, so no separate publish action needed
+  const canPublish = isMR && !isAuditReport && document?.status === "APPROVED";
   const canRequestChanges = document?.status === "PUBLISHED" && user?.id !== document?.ownerId;
 
   // Check if there are approved change requests that need MR attention
@@ -83,7 +128,11 @@ export function DocumentActions({ document, documentId, token, onSuccess, change
         throw new Error(err.message || `Failed to ${action} document`);
       }
       
-      setReviewSuccess(`Document ${action === "approve" ? "approved" : "rejected"} successfully!`);
+      if (action === "approve" && isAuditReport) {
+        setReviewSuccess(`Audit report approved and published successfully! All users have been notified.`);
+      } else {
+        setReviewSuccess(`Document ${action === "approve" ? "approved" : "rejected"} successfully!`);
+      }
       onSuccess();
     } catch (err: any) {
       setReviewError(err.message || `Failed to ${action} document`);
@@ -176,7 +225,33 @@ export function DocumentActions({ document, documentId, token, onSuccess, change
     setShowConfirmation(false);
   };
 
-  if (!canReview && !canPublish && !canRequestChanges) {
+  // Debug: log all relevant variables for commit for approval button
+  console.log({
+    isAuditReport,
+    isTeamLeader,
+    isOwner,
+    status: document?.status,
+    userId: user?.id,
+    ownerId: document?.ownerId,
+    roles: user?.roles,
+    canCommitForApproval,
+    roleCheckDetails: {
+      hasAuditorRole: user?.roles?.some((role: any) => {
+        const roleName = typeof role === "string" ? role : role.name;
+        return roleName?.toUpperCase() === "AUDITOR";
+      }),
+      hasTeamLeaderRole: user?.roles?.some((role: any) => {
+        const roleName = typeof role === "string" ? role : role.name;
+        return roleName?.toUpperCase() === "TEAM_LEADER";
+      }),
+      isAuditorAndOwner: user?.roles?.some((role: any) => {
+        const roleName = typeof role === "string" ? role : role.name;
+        return roleName?.toUpperCase() === "AUDITOR" && isOwner && isAuditReport;
+      })
+    }
+  });
+
+  if (!canReview && !canPublish && !canRequestChanges && !canCommitForApproval) {
     return (
       <div className="mt-8 p-6 bg-gradient-to-r from-gray-50 to-gray-100 dark:from-gray-800 dark:to-gray-900 rounded-lg border border-gray-200 dark:border-gray-700">
         <div className="text-center">
@@ -210,6 +285,32 @@ export function DocumentActions({ document, documentId, token, onSuccess, change
 
   return (
     <div className="mt-8 space-y-6">
+      {/* Commit for Approval for Audit Reports */}
+      {canCommitForApproval && (
+        <Card className="border-blue-200 dark:border-blue-800 bg-gradient-to-r from-blue-50 to-blue-100 dark:from-blue-900/20 dark:to-blue-900/10">
+          <CardHeader>
+            <CardTitle className="text-blue-800 dark:text-blue-200 flex items-center gap-2">
+              <CheckCircle className="h-5 w-5" />
+              Submit Audit Report for Approval
+            </CardTitle>
+            <CardDescription className="text-blue-700 dark:text-blue-300">
+              Submit this audit report for approval by the MR. Once approved, it will be automatically published and available to all users.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {commitError && <div className="text-red-500 text-sm bg-red-50 dark:bg-red-900/20 p-3 rounded-lg">{commitError}</div>}
+            {commitSuccess && <div className="text-green-600 text-sm bg-green-50 dark:bg-green-900/20 p-3 rounded-lg">{commitSuccess}</div>}
+            <Button
+              variant="default"
+              disabled={commitLoading}
+              onClick={handleCommitForApproval}
+              className="bg-blue-600 hover:bg-blue-700 text-white"
+            >
+              {commitLoading ? 'Submitting...' : 'Submit for Approval'}
+            </Button>
+          </CardContent>
+        </Card>
+      )}
       {/* MR Notification for Approved Change Requests */}
       {hasApprovedChangeRequests && (
         <Card className="border-purple-200 dark:border-purple-800 bg-gradient-to-r from-purple-50 to-indigo-50 dark:from-purple-900/20 dark:to-indigo-900/20">
@@ -253,16 +354,16 @@ export function DocumentActions({ document, documentId, token, onSuccess, change
         </Card>
       )}
 
-      {/* Principal Review Panel */}
+      {/* MR Review Panel for Audit Reports */}
       {canReview && (
         <Card className="border-yellow-200 dark:border-yellow-800 bg-gradient-to-r from-yellow-50 to-orange-50 dark:from-yellow-900/20 dark:to-orange-900/20">
           <CardHeader>
             <CardTitle className="text-yellow-800 dark:text-yellow-200 flex items-center gap-2">
               <AlertTriangle className="h-5 w-5" />
-              Review Document
+              Review Audit Report
             </CardTitle>
             <CardDescription className="text-yellow-700 dark:text-yellow-300">
-              Review and approve or reject this document submission
+              Review and approve or reject this audit report. If approved, it will be automatically published and available to all users.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -298,7 +399,7 @@ export function DocumentActions({ document, documentId, token, onSuccess, change
         </Card>
       )}
 
-      {/* MR Publish Panel */}
+      {/* MR Publish Panel (for non-AUDIT_REPORT documents) */}
       {canPublish && (
         <Card className="border-green-200 dark:border-green-800 bg-gradient-to-r from-green-50 to-emerald-50 dark:from-green-900/20 dark:to-emerald-900/20">
           <CardHeader>
@@ -307,7 +408,7 @@ export function DocumentActions({ document, documentId, token, onSuccess, change
               Publish Document
             </CardTitle>
             <CardDescription className="text-green-700 dark:text-green-300">
-              Your document has been approved by the Principal. You can now publish it to make it available to all users in the system.
+              Your document has been approved. You can now publish it to make it available to all users in the system.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -326,7 +427,7 @@ export function DocumentActions({ document, documentId, token, onSuccess, change
       )}
 
       {/* Change Request Section for Published Documents */}
-      {canRequestChanges && (
+      {!isAuditReport && canRequestChanges && (
         <Card className="border-blue-200 dark:border-blue-800 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20">
           {!showChangeRequestForm ? (
             <>
@@ -336,7 +437,7 @@ export function DocumentActions({ document, documentId, token, onSuccess, change
                   Request Changes
                 </CardTitle>
                 <CardDescription className="text-blue-700 dark:text-blue-300">
-                  Submit a change request for this document. Your request will be reviewed by your HOD and then by the Principal.
+                  Submit a change request for this document. Your request will be reviewed by your HOD and then by the MR.
                 </CardDescription>
               </CardHeader>
               <CardContent>

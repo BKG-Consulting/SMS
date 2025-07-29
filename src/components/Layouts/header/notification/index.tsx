@@ -55,7 +55,8 @@ export function Notification() {
       console.log("Received notification:", notification);
       
       // Show toast for document-related notifications
-      if (notification.type === 'DOCUMENT_UPDATED') {
+      if (notification.type === 'DOCUMENT_UPDATED' || 
+          notification.type === 'DOCUMENT_UPDATED_VIA_CHANGE_REQUEST') {
         toast.success(
           <div>
             <div className="font-medium">{notification.title}</div>
@@ -64,6 +65,26 @@ export function Notification() {
           {
             position: "top-right",
             autoClose: 5000,
+            hideProgressBar: false,
+            closeOnClick: true,
+            pauseOnHover: true,
+            draggable: true,
+          }
+        );
+      }
+      
+      // Show toast for document approval/rejection notifications
+      if (notification.type === 'DOCUMENT_APPROVAL' || 
+          notification.type === 'DOCUMENT_REJECTION' ||
+          notification.type === 'DOCUMENT_PUBLISHED') {
+        toast.info(
+          <div>
+            <div className="font-medium">{notification.title}</div>
+            <div className="text-sm">{notification.message}</div>
+          </div>,
+          {
+            position: "top-right",
+            autoClose: 6000,
             hideProgressBar: false,
             closeOnClick: true,
             pauseOnHover: true,
@@ -336,6 +357,26 @@ export function Notification() {
                           </span>
                           <span className="text-xs text-blue-600 dark:text-blue-400">
                             Click to view updated document
+                          </span>
+                        </div>
+                      )}
+                      {item.type === 'DOCUMENT_REJECTION' && (
+                        <div className="flex items-center gap-2 mt-1">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200">
+                            Document Rejected
+                          </span>
+                          <span className="text-xs text-red-600 dark:text-red-400">
+                            Click to view document and resubmit
+                          </span>
+                        </div>
+                      )}
+                      {item.type === 'DOCUMENT_APPROVAL' && (
+                        <div className="flex items-center gap-2 mt-1">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">
+                            Document Approved
+                          </span>
+                          <span className="text-xs text-green-600 dark:text-green-400">
+                            Click to view published document
                           </span>
                         </div>
                       )}

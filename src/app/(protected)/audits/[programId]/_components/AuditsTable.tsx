@@ -112,6 +112,12 @@ export const AuditsTable: React.FC<AuditsTableProps> = ({
 
   // Report generation handler
   const handleGenerateReport = async (audit: any) => {
+    // Check if user is team leader for this audit
+    if (!isTeamLeaderForAudit(audit)) {
+      toast.error("Only team leaders can generate reports for this audit.");
+      return;
+    }
+    
     const { accessToken } = useAuthStore.getState();
     if (!accessToken) {
       toast.error("You are not authenticated. Please log in again.");
@@ -310,38 +316,7 @@ export const AuditsTable: React.FC<AuditsTableProps> = ({
                           </Tooltip>
                         </TooltipProvider>
                       )}
-                      {/* Planning Meeting Actions - Modern Professional Workflow */}
-                      {isTeamLeader && (
-                        <div
-                          onClick={e => e.stopPropagation()}
-                          className="flex items-center gap-2"
-                        >
-                          <SimplePlanningMeetingAction
-                            auditId={audit.id}
-                            programId={program.id}
-                            auditNo={String(audit.auditNo || '')}
-                            auditTitle={audit.type ? `${audit.type.replace('_', ' ')}` : 'Audit'}
-                            teamMembers={audit.teamMembers || []}
-                            onMeetingUpdated={() => {
-                              toast.success('Planning meeting updated successfully!');
-                            }}
-                          />
-                          {/* Audit Plan Icon/Button for Team Leader */}
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="flex items-center gap-1"
-                            onClick={e => {
-                              e.stopPropagation();
-                              router.push(`/audits/${program.id}/${audit.id}/create-plan`);
-                            }}
-                            aria-label="Create/View Audit Plan"
-                          >
-                            <FileText className="h-4 w-4 text-blue-600" />
-                            <span className="sr-only">Audit Plan</span>
-                          </Button>
-                        </div>
-                      )}
+                      {/* Removed planning meeting actions */}
                       
                       {/* Report Generation Button for Team Leaders Only */}
                       {canGenerateReports && isTeamLeaderForAudit(audit) && (

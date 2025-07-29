@@ -393,7 +393,9 @@ export const auditProgramService = {
     scheduledAt?: string;
     notes?: string;
     type?: string;
-  }): Promise<{ meeting: any }> {
+    attendance?: Array<{ userId: string; present: boolean; remarks?: string }>;
+    agendas?: string[];
+  }): Promise<{ meeting: any; message: string; action: 'created' | 'updated' }> {
     const { baseURL, headers } = createApiClient();
     const response = await fetch(`${baseURL}/audits/${auditId}/planning-meetings`, {
       method: 'POST',

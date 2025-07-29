@@ -35,6 +35,7 @@ export default function AuditsPage({ searchParams }: PropsType) {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
+  const [isPlanModalOpen, setIsPlanModalOpen] = useState(false);
   const [selectedProgramId, setSelectedProgramId] = useState<string>("");
   const [selectedAuditId, setSelectedAuditId] = useState<string>("");
   const [error, setError] = useState<string | null>(null);
@@ -77,12 +78,36 @@ export default function AuditsPage({ searchParams }: PropsType) {
   // Defensive: ensure programs is always an array
   const safePrograms = Array.isArray(programs) ? programs : [];
   // Get audits for selected program
-  const audits = safePrograms.find((p: any) => p.id === selectedProgramId)?.audits || [];
+  const selectedProgram = safePrograms.find((p: any) => p.id === selectedProgramId);
+  const audits = selectedProgram?.audits || [];
+  const auditsLoading = programsLoading || (selectedProgramId && !selectedProgram);
 
   // Only show to auditors and MR
   const isAuditor = user ? hasDefaultRole(user, 'AUDITOR') : false;
   const isMR = user ? hasDefaultRole(user, 'MR') : false;
   const canGenerateReports = isAuditor || isMR;
+
+  // Helper function to check if current user is team leader for a specific audit
+  const isTeamLeaderForAudit = (auditId: string) => {
+    if (!user?.id || !auditId) return false;
+    const selectedAudit = audits.find((a: any) => a.id === auditId);
+    if (!selectedAudit) {
+      console.warn('[isTeamLeaderForAudit] Audit not found for auditId:', auditId, 'in audits:', audits.map((a: any) => a.id));
+      return false;
+    }
+    if (!selectedAudit?.teamMembers) {
+      console.warn('[isTeamLeaderForAudit] No teamMembers for audit:', selectedAudit);
+      return false;
+    }
+    const isLeader = selectedAudit.teamMembers.some((member: any) => 
+      member.user?.id === user.id && member.role === 'TEAM_LEADER'
+    );
+    console.log('[isTeamLeaderForAudit] user:', user.id, 'audit:', auditId, 'isLeader:', isLeader);
+    return isLeader;
+  };
+
+  // Check if current user can generate report for selected audit
+  const canGenerateReportForSelectedAudit = selectedAuditId ? isTeamLeaderForAudit(selectedAuditId) : false;
 
   const handleSchedule = () => {
     if (selectedProgramId && selectedAuditId) {
@@ -110,6 +135,15 @@ export default function AuditsPage({ searchParams }: PropsType) {
       setExistingReport(null);
       return;
     }
+    
+    // Check if user is team leader for this audit
+    if (!isTeamLeaderForAudit(auditId)) {
+      toast.error("Only team leaders can generate reports for this audit.");
+      setReportStats(null);
+      setExistingReport(null);
+      return;
+    }
+    
     const { accessToken } = useAuthStore.getState();
     if (!accessToken) {
       toast.error("You are not authenticated. Please log in again.");
@@ -149,6 +183,13 @@ export default function AuditsPage({ searchParams }: PropsType) {
 
   const handleGenerateReport = async () => {
     if (!selectedAuditId) return;
+    
+    // Check if user is team leader for this audit
+    if (!isTeamLeaderForAudit(selectedAuditId)) {
+      toast.error("Only team leaders can generate reports for this audit.");
+      return;
+    }
+    
     const { accessToken } = useAuthStore.getState();
     if (!accessToken) {
       toast.error("You are not authenticated. Please log in again.");
@@ -216,6 +257,17 @@ export default function AuditsPage({ searchParams }: PropsType) {
                   Audit Reports
                 </Button>
               )}
+              {canGenerateReports && (
+                <Button 
+                  variant="outline" 
+                  size="sm"
+                  onClick={() => setIsPlanModalOpen(true)}
+                  className="border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-[#0EA5E9]/30 hover:text-[#0EA5E9] dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:border-[#0EA5E9]/30 dark:hover:text-[#0EA5E9] transition-colors"
+                >
+                  <ClipboardList className="mr-2 h-4 w-4" />
+                  Audit Plan
+                </Button>
+              )}
               {isMR && (
                 <BrandedButton 
                   size="sm"
@@ -277,20 +329,41 @@ export default function AuditsPage({ searchParams }: PropsType) {
                       </label>
                       <select
                         className="w-full border border-slate-200 rounded-lg p-3 bg-white dark:bg-slate-700 dark:border-slate-600 text-slate-700 dark:text-slate-300 focus:ring-2 focus:ring-[#00A79D]/30 focus:border-[#00A79D]/50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                        value={selectedAuditId}
+                        value={selectedAuditId ? String(selectedAuditId) : ""}
                         onChange={e => {
                           setSelectedAuditId(e.target.value);
                           handleAuditSelection(e.target.value);
                         }}
-                        disabled={!selectedProgramId}
+                        disabled={!selectedProgramId || auditsLoading ? true : false}
                       >
                         <option value="">-- Select Audit --</option>
-                        {audits.map((a: any) => (
-                          <option key={a.id} value={a.id}>#{a.auditNo} - {a.type?.replace(/_/g, ' ') || 'Unknown Type'}</option>
-                        ))}
+                        {audits.map((a: any) => {
+                          const isTeamLeader = isTeamLeaderForAudit(a.id);
+                          return (
+                            <option key={a.id} value={a.id}>
+                              #{a.auditNo} - {a.type?.replace(/_/g, ' ') || 'Unknown Type'}
+                              {isTeamLeader ? ' (You are Team Leader)' : ''}
+                            </option>
+                          );
+                        })}
                       </select>
+                      {auditsLoading && (
+                        <div className="text-xs text-blue-600 mt-2">Loading audits for selected program...</div>
+                      )}
                     </div>
                   </div>
+
+                  {/* Team Leader Requirement Message */}
+                  {selectedAuditId && !canGenerateReportForSelectedAudit && (
+                    <div className="p-4 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-lg">
+                      <div className="flex items-center gap-2">
+                        <AlertCircle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                        <p className="text-sm text-amber-700 dark:text-amber-300">
+                          Only team leaders can generate reports for this audit. Please contact your team leader to generate the report.
+                        </p>
+                      </div>
+                    </div>
+                  )}
 
                   {/* Report Statistics */}
                   {reportStats && (
@@ -341,7 +414,7 @@ export default function AuditsPage({ searchParams }: PropsType) {
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => window.open(existingReport.currentVersion?.fileUrl, '_blank')}
+                            onClick={() => router.push(`/documents/${existingReport.id}`)}
                             className="border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
                           >
                             <Eye className="mr-2 h-4 w-4" />
@@ -392,13 +465,23 @@ export default function AuditsPage({ searchParams }: PropsType) {
                 {selectedAuditId && !existingReport && (
                   <Button
                     onClick={handleGenerateReport}
-                    disabled={reportLoading}
+                    disabled={reportLoading || !canGenerateReportForSelectedAudit || !selectedAuditId || !audits.find((a: any) => a.id === selectedAuditId)}
                     className="bg-[#00A79D] hover:bg-[#00A79D]/90 text-white border-0 shadow-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {reportLoading ? (
                       <>
                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                         Generating...
+                      </>
+                    ) : !selectedAuditId || !audits.find((a: any) => a.id === selectedAuditId) ? (
+                      <>
+                        <FileText className="mr-2 h-4 w-4" />
+                        Select a valid audit
+                      </>
+                    ) : !canGenerateReportForSelectedAudit ? (
+                      <>
+                        <FileText className="mr-2 h-4 w-4" />
+                        Team Leader Only
                       </>
                     ) : (
                       <>
@@ -553,6 +636,99 @@ export default function AuditsPage({ searchParams }: PropsType) {
             onSubmit={handleCreateAuditProgram}
             loading={false} // Loading state is handled in the hook
           />
+
+          {/* Audit Plan Modal */}
+          <Dialog open={isPlanModalOpen} onOpenChange={setIsPlanModalOpen}>
+            <DialogContent className="max-w-4xl border border-slate-200/60 shadow-lg bg-white/95 dark:bg-slate-800/95 backdrop-blur-sm rounded-xl">
+              <DialogHeader className="pb-4 border-b border-slate-200/60">
+                <DialogTitle className="text-lg font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                  <ClipboardList className="h-5 w-5" />
+                  Audit Plan
+                </DialogTitle>
+              </DialogHeader>
+              <div className="space-y-6">
+                {/* Selection Section */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs text-slate-500 dark:text-slate-500 uppercase tracking-wide font-medium mb-2">
+                      Select Audit Program
+                    </label>
+                    <select
+                      className="w-full border border-slate-200 rounded-lg p-3 bg-white dark:bg-slate-700 dark:border-slate-600 text-slate-700 dark:text-slate-300 focus:ring-2 focus:ring-[#0EA5E9]/30 focus:border-[#0EA5E9]/50 transition-colors"
+                      value={selectedProgramId}
+                      onChange={e => {
+                        setSelectedProgramId(e.target.value);
+                        setSelectedAuditId("");
+                      }}
+                    >
+                      <option value="">-- Select Program --</option>
+                      {safePrograms.map((p: any) => (
+                        <option key={p.id} value={p.id}>{p.title}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs text-slate-500 dark:text-slate-500 uppercase tracking-wide font-medium mb-2">
+                      Select Audit
+                    </label>
+                    <select
+                      className="w-full border border-slate-200 rounded-lg p-3 bg-white dark:bg-slate-700 dark:border-slate-600 text-slate-700 dark:text-slate-300 focus:ring-2 focus:ring-[#0EA5E9]/30 focus:border-[#0EA5E9]/50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                      value={selectedAuditId ? String(selectedAuditId) : ""}
+                      onChange={e => setSelectedAuditId(e.target.value)}
+                      disabled={(!selectedProgramId || auditsLoading) ? true : false}
+                    >
+                      <option value="">-- Select Audit --</option>
+                      {audits.map((a: any) => {
+                        const isTeamLeader = isTeamLeaderForAudit(a.id);
+                        return (
+                          <option key={a.id} value={a.id}>
+                            #{a.auditNo} - {a.type?.replace(/_/g, ' ') || 'Unknown Type'}
+                            {isTeamLeader ? ' (You are Team Leader)' : ''}
+                          </option>
+                        );
+                      })}
+                    </select>
+                    {auditsLoading && (
+                      <div className="text-xs text-blue-600 mt-2">Loading audits for selected program...</div>
+                    )}
+                  </div>
+                </div>
+                {/* Team Leader Requirement Message */}
+                {selectedAuditId && !canGenerateReportForSelectedAudit && (
+                  <div className="p-4 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-lg">
+                    <div className="flex items-center gap-2">
+                      <AlertCircle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                      <p className="text-sm text-amber-700 dark:text-amber-300">
+                        Only team leaders can create an audit plan for this audit. Please contact your team leader.
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </div>
+              <DialogFooter className="pt-4 border-t border-slate-200/60">
+                <DialogClose asChild>
+                  <Button 
+                    variant="outline"
+                    className="border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                  >
+                    Close
+                  </Button>
+                </DialogClose>
+                <Button
+                  onClick={() => {
+                    if (selectedProgramId && selectedAuditId && canGenerateReportForSelectedAudit) {
+                      router.push(`/audits/${selectedProgramId}/${selectedAuditId}/create-plan`);
+                      setIsPlanModalOpen(false);
+                    }
+                  }}
+                  disabled={!selectedProgramId || !selectedAuditId || !canGenerateReportForSelectedAudit}
+                  className="bg-[#0EA5E9] hover:bg-[#0EA5E9]/90 text-white border-0 shadow-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Go to Audit Plan
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
         </div>
       </div>
     </RequireNotSuperAdmin>

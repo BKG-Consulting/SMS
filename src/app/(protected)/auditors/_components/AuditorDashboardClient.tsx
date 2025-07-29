@@ -1,190 +1,73 @@
 "use client";
 
-import React, { useEffect, useCallback, useState, useMemo } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import {  
-  Settings, 
-  Loader2,  
-  RefreshCw,
+import { 
+  BarChart3,
   FileText,
+  Users,
+  Calendar,
+  Clock,
+  CheckCircle,
+  AlertTriangle,
+  Plus,
+  Eye,
+  ChevronRight,
+  TrendingUp,
+  Loader2,
+  RefreshCw
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuthStore } from "@/store/authStore";
-
-import { useAuditorDashboardStore } from "@/store/auditorDashboardStore";
-import { useMeetingsStore } from '@/store/meetingsStore';
-import { useFindingsData } from "./hooks/useFindingsData";
-import { fetchAuditReportDocument } from '@/api/auditReportService';
-
-// Import modular components
-import QuickScheduleMeeting from "./QuickScheduleMeeting";
-
-
-// Import section components
-import AuditAssignmentsSection from "./sections/AuditAssignmentsSection";
-import PlanningMeetingsSection from "./sections/PlanningMeetingsSection";
-import FindingsSection from "./sections/FindingsSection";
-import CorrectiveActionsSection from "./sections/CorrectiveActionsSection";
-import ChecklistsSection from "./sections/ChecklistsSection";
-import NotificationsSection from "./sections/NotificationsSection";
-import NonConformitiesSection from "./sections/NonConformitiesSection";
-import AuditExecutionSection from "./sections/AuditExecutionSection";
-import ImprovementsSection from "./sections/ImprovementsSection";
-
-import { getChecklistById } from "@/api/auditService";
-import { useAuditPlanningMeeting } from "@/hooks/useAuditPlanningMeeting";
-import { AuditProgramTable } from "@/app/(protected)/audits/_components/AuditProgramTable";
+import { useAuditPrograms } from "@/hooks/useAuditPrograms";
+import { getOverviewData } from '@/app/(protected)/documents/fetch';
+import { hasDefaultRole } from "@/utils/roleUtils";
 
 interface AuditorDashboardClientProps {
   selectedTimeFrame: string;
 }
 
-// Minimal UI type for audit selector
-interface AssignedAudit {
-  auditId: string;
-  title: string;
-  scope: string[];
-}
-
 export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDashboardClientProps) {
   const router = useRouter();
   const { user: currentUser, accessToken, hydrated } = useAuthStore();
-  const { data, loading, error, fetchDashboardData } = useAuditorDashboardStore();
+  const { programs, loading: programsLoading } = useAuditPrograms();
 
+  // Documents data
+  const [documentsData, setDocumentsData] = useState<any>(null);
+  const [documentsLoading, setDocumentsLoading] = useState(true);
+
+  // Role checks
+  const isMR = currentUser ? hasDefaultRole(currentUser, 'MR') : false;
+  const isAuditor = currentUser ? hasDefaultRole(currentUser, 'AUDITOR') : false;
+  const isPrincipal = currentUser ? hasDefaultRole(currentUser, 'PRINCIPAL') : false;
+
+  // Load documents overview data
   useEffect(() => {
-    if (accessToken) fetchDashboardData(accessToken);
-  }, [accessToken, fetchDashboardData]);
-
-  const auditAssignments = data?.assignments || [];
-  const planningMeetings = data?.meetings || [];
-  const findings = data?.findings || [];
-  const correctiveActions = data?.correctiveActions || [];
-  const notifications = data?.notifications || [];
-
-  // Handler for instant planning meeting creation
-  const { createMeeting } = useAuditPlanningMeeting(accessToken || "");
-  const handleQuickCreatePlanningMeeting = useCallback(
-    async (auditAssignment: any) => {
-      const existingMeeting = planningMeetings.find(
-        (m: any) => m.auditId === auditAssignment.auditId && (m.type === 'PLANNING' || !m.type)
-      );
-      if (existingMeeting) {
-        router.push(`/audits/${auditAssignment.programId}/${auditAssignment.auditId}/planning-meeting?meetingId=${existingMeeting.id}`);
-        return;
-      }
+    if (!accessToken) return;
+    
+    const loadDocumentsData = async () => {
       try {
-        const now = new Date();
-        const scheduledAtLocal = now.toISOString().slice(0, 16);
-        const meeting = await createMeeting(auditAssignment.auditId, {
-          scheduledAtLocal,
-          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-          notes: ""
-        });
-        toast.success("Planning meeting created!");
-        if (accessToken) fetchDashboardData(accessToken);
-        router.push(`/audits/${auditAssignment.programId}/${auditAssignment.auditId}/planning-meeting?meetingId=${meeting.id}`);
-      } catch (error: any) {
-        toast.error(error?.message || "Failed to create planning meeting");
+        setDocumentsLoading(true);
+        const data = await getOverviewData(accessToken);
+        setDocumentsData(data);
+      } catch (error) {
+        console.error('Failed to load documents data:', error);
+        toast.error('Failed to load documents overview');
+      } finally {
+        setDocumentsLoading(false);
       }
-    },
-    [createMeeting, router, planningMeetings, fetchDashboardData, accessToken]
-  );
+    };
 
-  // Optimized event handlers using useCallback
-  const handleCreateMeeting = useCallback((auditAssignment: any) => {
-    handleQuickCreatePlanningMeeting(auditAssignment);
-  }, [handleQuickCreatePlanningMeeting]);
+    loadDocumentsData();
+  }, [accessToken]);
 
-  const handleCreateFinding = useCallback(() => {
-    toast.info("Create finding functionality");
-  }, []);
-
-  const handleCreateAction = useCallback(() => {
-    toast.info("Create action functionality");
-  }, []);
-
-  const handleCreateChecklist = useCallback(() => {
-    router.push("/auditors/checklists");
-  }, [router]);
-
-  const handleViewAudit = useCallback((auditId: string) => {
-    router.push(`/audits/${auditId}`);
-  }, [router]);
-
-  const handleViewFinding = useCallback((findingId: string) => {
-    router.push(`/audits/findings/${findingId}`);
-  }, [router]);
-
-  const handleViewAction = useCallback((actionId: string) => {
-    router.push(`/audits/actions/${actionId}`);
-  }, [router]);
-
-  const handleViewChecklist = useCallback((checklistId: string) => {
-    router.push(`/auditors/checklists?checklistId=${checklistId}`);
-  }, [router]);
-
-  const handleMarkAsRead = useCallback((notificationId: string) => {
-    toast.info("Mark as read functionality");
-  }, []);
-
-  const handleViewNotification = useCallback((notification: any) => {
-    if (notification.link) {
-      router.push(notification.link);
-    }
-  }, [router]);
-
-  const handleRefresh = useCallback(() => {
-    if (accessToken) fetchDashboardData(accessToken);
+  const handleRefresh = () => {
     toast.success("Dashboard refreshed");
-  }, [fetchDashboardData, accessToken]);
-
-  const handleGenerateReport = useCallback((auditId: string) => {
-    router.push(`/auditors/audit-report?auditId=${auditId}`);
-  }, [router]);
-
-  const handleMeetingCreated = useCallback(() => {
-    if (accessToken) fetchDashboardData(accessToken);
-    toast.success("Planning meeting scheduled successfully!");
-  }, [fetchDashboardData, accessToken]);
-
-  useEffect(() => {
-    const handleVisibilityChange = () => {
-      if (!document.hidden && error && accessToken) {
-        fetchDashboardData(accessToken);
-      }
-    };
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    return () => {
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-    };
-  }, [error, fetchDashboardData, accessToken]);
-
-  useEffect(() => {
-    if (error && !loading && accessToken) {
-      fetchDashboardData(accessToken);
-    }
-  }, [error, loading, fetchDashboardData, accessToken]);
-
-  // State to cache report existence by auditId
-  const [reportDocs, setReportDocs] = useState<Record<string, { id: string } | null>>({});
-  useEffect(() => {
-    if (!accessToken || !auditAssignments.length) return;
-    auditAssignments.forEach(async (assignment: any) => {
-      if (!assignment.auditId || reportDocs[assignment.auditId]) return;
-      const auditNo = typeof assignment.auditNo === 'number' ? assignment.auditNo : 0;
-      const auditTitle = assignment.programTitle || assignment.auditId || '';
-      const doc = await fetchAuditReportDocument(
-        assignment.auditId,
-        auditTitle,
-        auditNo,
-        accessToken
-      );
-      setReportDocs((prev: any) => ({ ...prev, [assignment.auditId]: doc ? { id: doc.id } : null }));
-    });
-  }, [accessToken, auditAssignments]);
+    // Add refresh logic here
+  };
 
   if (!hydrated) {
     return (
@@ -195,177 +78,341 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
     );
   }
 
-  if (error) {
-    return (
-      <div className="flex items-center justify-center h-[calc(100vh-200px)]">
-        <div className="text-center">
-          <span className="text-red-500 block mb-4">Failed to load dashboard data.</span>
-          <Button onClick={() => accessToken && fetchDashboardData(accessToken)} variant="outline">
-            <RefreshCw className="h-4 w-4 mr-2" />
-            Retry
+  // Safe programs array
+  const safePrograms = Array.isArray(programs) ? programs : [];
+
+  // Helper function to get status icon
+  const getStatusIcon = (status: string) => {
+    const statusIcons = {
+      DRAFT: <FileText className="h-4 w-4 text-gray-400" />,
+      UNDER_REVIEW: <Clock className="h-4 w-4 text-blue-500" />,
+      APPROVED: <CheckCircle className="h-4 w-4 text-green-500" />,
+      REJECTED: <AlertTriangle className="h-4 w-4 text-red-500" />,
+      OBSOLETE: <AlertTriangle className="h-4 w-4 text-orange-500" />,
+    };
+    return statusIcons[status as keyof typeof statusIcons] || statusIcons.DRAFT;
+  };
+
+  // Render role-appropriate quick actions
+  const renderQuickActions = () => {
+    if (isMR) {
+      // MR Actions: Can create audit programs and upload documents
+      return (
+        <>
+          <Button 
+            variant="outline" 
+            className="h-20 flex flex-col items-center justify-center gap-2 p-4"
+            onClick={() => router.push('/audits')}
+          >
+            <BarChart3 className="h-6 w-6 text-blue-600" />
+            <span className="text-sm font-medium">Create Audit Program</span>
           </Button>
-        </div>
-      </div>
-    );
-  }
+          
+          <Button 
+            variant="outline" 
+            className="h-20 flex flex-col items-center justify-center gap-2 p-4"
+            onClick={() => router.push('/documents')}
+          >
+            <FileText className="h-6 w-6 text-green-600" />
+            <span className="text-sm font-medium">Upload Document</span>
+          </Button>
+          
+          <Button 
+            variant="outline" 
+            className="h-20 flex flex-col items-center justify-center gap-2 p-4"
+            onClick={() => router.push('/auditors/checklists')}
+          >
+            <Users className="h-6 w-6 text-purple-600" />
+            <span className="text-sm font-medium">Manage Checklists</span>
+          </Button>
+          
+          <Button 
+            variant="outline" 
+            className="h-20 flex flex-col items-center justify-center gap-2 p-4"
+            onClick={() => router.push('/auditors')}
+          >
+            <Calendar className="h-6 w-6 text-orange-600" />
+            <span className="text-sm font-medium">Schedule Meeting</span>
+          </Button>
+        </>
+      );
+    } else {
+      // Non-MR Actions: Can view documents and raise change requests
+      return (
+        <>
+          <Button 
+            variant="outline" 
+            className="h-20 flex flex-col items-center justify-center gap-2 p-4"
+            onClick={() => router.push('/documents')}
+          >
+            <Eye className="h-6 w-6 text-blue-600" />
+            <span className="text-sm font-medium">View Documents</span>
+          </Button>
+          
+          <Button 
+            variant="outline" 
+            className="h-20 flex flex-col items-center justify-center gap-2 p-4"
+            onClick={() => router.push('/documents')}
+          >
+            <AlertTriangle className="h-6 w-6 text-purple-600" />
+            <span className="text-sm font-medium">Raise Change Request</span>
+          </Button>
+          
+          <Button 
+            variant="outline" 
+            className="h-20 flex flex-col items-center justify-center gap-2 p-4"
+            onClick={() => router.push('/auditors/checklists')}
+          >
+            <Users className="h-6 w-6 text-green-600" />
+            <span className="text-sm font-medium">View Checklists</span>
+          </Button>
+          
+          <Button 
+            variant="outline" 
+            className="h-20 flex flex-col items-center justify-center gap-2 p-4"
+            onClick={() => router.push('/auditors')}
+          >
+            <Calendar className="h-6 w-6 text-orange-600" />
+            <span className="text-sm font-medium">Schedule Meeting</span>
+          </Button>
+        </>
+      );
+    }
+  };
 
   return (
     <div className="space-y-6">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <p className="text-gray-600 dark:text-gray-400">
+          <h1 className="text-2xl font-bold text-gray-900">
             Welcome back, {currentUser?.firstName} {currentUser?.lastName}
+          </h1>
+          <p className="text-gray-600 mt-1">
+            Here's an overview of your audit management activities
           </p>
-          {error && ( // Use error state from store
-            <p className="text-sm text-yellow-600 mt-1">
-              Showing cached data. Click refresh to get latest updates.
-            </p>
-          )}
         </div>
-        <div className="flex items-center gap-2">
-          <Badge variant="outline">
+        <div className="flex items-center gap-3">
+          <Badge variant="outline" className="px-3 py-1">
             {selectedTimeFrame}
           </Badge>
           <Button 
             variant="outline" 
             size="sm" 
             onClick={handleRefresh}
-            disabled={loading}
+            className="px-4"
           >
-            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-          </Button>
-          <Button variant="outline" size="sm">
-            <Settings className="h-4 w-4" />
+            <RefreshCw className="h-4 w-4 mr-2" />
+            Refresh
           </Button>
         </div>
       </div>
 
-      {/* Audit Programs Table (replaces QuickActions) */}
-      <AuditProgramTable />
-
-      {/* Reports Section - Top Level */}
-      {auditAssignments.length > 0 && (
-        <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-lg p-6 border border-blue-200">
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center space-x-3">
-              <div className="p-2 bg-blue-100 rounded-lg">
-                <FileText className="h-6 w-6 text-blue-600" />
-              </div>
-              <div>
-                <h3 className="text-lg font-semibold text-gray-900">Audit Reports</h3>
-                <p className="text-sm text-gray-600">Generate professional audit reports for your assigned audits</p>
-              </div>
-            </div>
-          </div>
-          
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {auditAssignments.slice(0, 6).map((assignment) => {
-              const reportDoc = reportDocs[assignment.auditId];
-              // Use programTitle or fallback to auditId as auditTitle
-              const auditTitle = assignment.programTitle || assignment.auditId || '';
-              // Ensure auditNo is always a number
-              const auditNo = typeof assignment.auditNo === 'number' ? assignment.auditNo : 0;
-              const isTeamLeader = assignment.role === 'TEAM_LEADER';
-              return (
-                <div key={assignment.auditId} className="bg-white rounded-lg p-4 border border-blue-200 hover:border-blue-300 transition-colors">
-                  <div className="flex items-center justify-between mb-2">
-                    <h4 className="font-medium text-gray-900 truncate">
-                      {assignment.auditNo ? `Audit #${assignment.auditNo}` : 'Audit'}
-                    </h4>
-                    <Badge variant="secondary" className="text-xs">
-                      {assignment.type || 'Internal'}
-                    </Badge>
-                  </div>
-                  <p className="text-sm text-gray-600 mb-3 line-clamp-2">
-                    {assignment.programTitle || 'Audit Program'}
-                  </p>
-                  {reportDoc ? (
-                    <Button
-                      size="sm"
-                      onClick={() => router.push(`/documents/${reportDoc.id}`)}
-                      className="w-full"
-                    >
-                      <FileText className="h-4 w-4 mr-2" />
-                      View Report
-                    </Button>
-                  ) : isTeamLeader ? (
-                    <Button
-                      size="sm"
-                      onClick={() => handleGenerateReport(assignment.auditId)}
-                      className="w-full"
-                    >
-                      <FileText className="h-4 w-4 mr-2" />
-                      Generate Report
-                    </Button>
-                  ) : (
-                    <Button size="sm" className="w-full" disabled>
-                      <FileText className="h-4 w-4 mr-2" />
-                      Only Team Leader can generate
-                    </Button>
-                  )}
+      {/* Domain Overview Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        
+        {/* Audit Programs Summary */}
+        <Card className="border-0 shadow-sm">
+          <CardHeader className="pb-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-blue-50 rounded-lg">
+                  <BarChart3 className="h-5 w-5 text-blue-600" />
                 </div>
-              );
-            })}
-          </div>
-          
-          {auditAssignments.length > 6 && (
-            <div className="mt-4 text-center">
-              <p className="text-sm text-gray-600">
-                +{auditAssignments.length - 6} more audits available for reporting
-              </p>
+                <div>
+                  <CardTitle className="text-lg font-semibold">Audit Programs</CardTitle>
+                  <CardDescription className="text-sm">Program management overview</CardDescription>
+                </div>
+              </div>
+              <Badge variant="secondary" className="text-xs">
+                {safePrograms.length}
+              </Badge>
             </div>
-          )}
-        </div>
-      )}
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {programsLoading ? (
+              <div className="space-y-3">
+                {[1, 2, 3].map((i) => (
+                  <div key={i} className="animate-pulse">
+                    <div className="h-4 bg-gray-200 rounded w-3/4"></div>
+                    <div className="h-3 bg-gray-100 rounded w-1/2 mt-2"></div>
+                  </div>
+                ))}
+              </div>
+            ) : safePrograms.length === 0 ? (
+              <div className="text-center py-6">
+                <FileText className="h-8 w-8 text-gray-400 mx-auto mb-2" />
+                <p className="text-sm text-gray-500">No audit programs</p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {safePrograms.slice(0, 3).map((program: any) => (
+                  <div key={program.id} className="flex items-center gap-3 p-3 rounded-lg hover:bg-gray-50 transition-colors cursor-pointer" onClick={() => router.push(`/audits/${program.id}`)}>
+                    {getStatusIcon(program.status)}
+                    <div className="flex-1 min-w-0">
+                      <h4 className="text-sm font-medium text-gray-900 truncate">{program.title}</h4>
+                      <p className="text-xs text-gray-500">{program.audits?.length || 0} audits</p>
+                    </div>
+                    <ChevronRight className="h-4 w-4 text-gray-400" />
+                  </div>
+                ))}
+                {safePrograms.length > 3 && (
+                  <div className="text-center pt-2">
+                    <Button variant="ghost" size="sm" onClick={() => router.push('/audits')}>
+                      View all {safePrograms.length} programs
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
+            <div className="pt-3 border-t">
+              <Button variant="outline" size="sm" className="w-full" onClick={() => router.push('/audits')}>
+                <Plus className="h-4 w-4 mr-2" />
+                {isMR ? 'Manage Programs' : 'View Programs'}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
 
-      {/* Planning Meetings Section */}
-      <PlanningMeetingsSection
-        loading={loading}
-        meetings={planningMeetings.slice(0, 3)}
-        auditAssignments={auditAssignments}
-        onCreateMeeting={handleQuickCreatePlanningMeeting}
-      />
+        {/* Documents Summary */}
+        <Card className="border-0 shadow-sm">
+          <CardHeader className="pb-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-green-50 rounded-lg">
+                  <FileText className="h-5 w-5 text-green-600" />
+                </div>
+                <div>
+                  <CardTitle className="text-lg font-semibold">Documents</CardTitle>
+                  <CardDescription className="text-sm">Document control overview</CardDescription>
+                </div>
+              </div>
+              <Badge variant="secondary" className="text-xs">
+                {documentsData?.total?.value || 0}
+              </Badge>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {documentsLoading ? (
+              <div className="space-y-3">
+                {[1, 2, 3].map((i) => (
+                  <div key={i} className="animate-pulse">
+                    <div className="h-4 bg-gray-200 rounded w-3/4"></div>
+                    <div className="h-3 bg-gray-100 rounded w-1/2 mt-2"></div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between p-3 rounded-lg bg-blue-50">
+                  <div className="flex items-center gap-2">
+                    <Clock className="h-4 w-4 text-blue-500" />
+                    <span className="text-sm font-medium">Pending Review</span>
+                  </div>
+                  <Badge variant="outline" className="text-blue-700 bg-blue-100">
+                    {documentsData?.pending?.value || 0}
+                  </Badge>
+                </div>
+                <div className="flex items-center justify-between p-3 rounded-lg bg-green-50">
+                  <div className="flex items-center gap-2">
+                    <CheckCircle className="h-4 w-4 text-green-500" />
+                    <span className="text-sm font-medium">Approved</span>
+                  </div>
+                  <Badge variant="outline" className="text-green-700 bg-green-100">
+                    {documentsData?.approved?.value || 0}
+                  </Badge>
+                </div>
+                <div className="flex items-center justify-between p-3 rounded-lg bg-orange-50">
+                  <div className="flex items-center gap-2">
+                    <AlertTriangle className="h-4 w-4 text-orange-500" />
+                    <span className="text-sm font-medium">Obsolete</span>
+                  </div>
+                  <Badge variant="outline" className="text-orange-700 bg-orange-100">
+                    {documentsData?.obsolete?.value || 0}
+                  </Badge>
+                </div>
+              </div>
+            )}
+            <div className="pt-3 border-t">
+              <Button variant="outline" size="sm" className="w-full" onClick={() => router.push('/documents')}>
+                <Eye className="h-4 w-4 mr-2" />
+                {isMR ? 'Manage Documents' : 'View Documents'}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
 
-      {/* Audit Assignments */}
-      <AuditAssignmentsSection
-        loading={loading}
-        assignments={auditAssignments}
-        onViewAudit={handleViewAudit}
-      />
+        {/* Checklists Summary */}
+        <Card className="border-0 shadow-sm">
+          <CardHeader className="pb-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-purple-50 rounded-lg">
+                  <Users className="h-5 w-5 text-purple-600" />
+                </div>
+                <div>
+                  <CardTitle className="text-lg font-semibold">Checklists</CardTitle>
+                  <CardDescription className="text-sm">Audit checklist management</CardDescription>
+                </div>
+              </div>
+              <Badge variant="secondary" className="text-xs">
+                0
+              </Badge>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="text-center py-8">
+              <Users className="h-8 w-8 text-gray-400 mx-auto mb-2" />
+              <p className="text-sm text-gray-500">No checklists available</p>
+              <p className="text-xs text-gray-400 mt-1">Checklists will appear here when assigned</p>
+            </div>
+            <div className="pt-3 border-t">
+              <Button variant="outline" size="sm" className="w-full" onClick={() => router.push('/auditors/checklists')}>
+                <Plus className="h-4 w-4 mr-2" />
+                {isMR ? 'Manage Checklists' : 'View Checklists'}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
 
-      {/* Audit Execution for Team Leaders */}
-      {currentUser?.role === 'TEAM_LEADER' && (
-        <AuditExecutionSection auditAssignments={auditAssignments} />
-      )}
+      {/* Quick Actions Section */}
+      <Card className="border-0 shadow-sm">
+        <CardHeader>
+          <CardTitle className="text-lg font-semibold flex items-center gap-2">
+            <TrendingUp className="h-5 w-5 text-blue-600" />
+            Quick Actions
+          </CardTitle>
+          <CardDescription>
+            {isMR 
+              ? "Common tasks for Management Representative"
+              : "Common tasks and shortcuts for your daily workflow"
+            }
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            {renderQuickActions()}
+          </div>
+        </CardContent>
+      </Card>
 
-      {/* Quick Schedule Meeting Modal */}
-      {/* This state is removed, so this modal will not open */}
-      {/* {showMeetingModal && selectedAuditAssignment && (
-        <QuickScheduleMeeting
-          auditAssignment={selectedAuditAssignment}
-          accessToken={accessToken || ''}
-          autoOpen={true}
-          onMeetingCreated={handleMeetingCreated}
-        />
-      )} */}
-
-      {/* Findings and Non-Conformities - now stacked vertically */}
-      {/* <FindingsSection findings={findings} /> */}
-      <NonConformitiesSection selectedTimeFrame={selectedTimeFrame} />
-
-      {/* Improvement Opportunities - Full Width */}
-      <ImprovementsSection selectedTimeFrame={selectedTimeFrame} />
-
-      {/* Corrective Actions */}
-      <CorrectiveActionsSection
-        actions={correctiveActions}
-        onCreateAction={handleCreateAction}
-        onViewAction={handleViewAction}
-      />
-
-     
-
+      {/* Recent Activity Section */}
+      <Card className="border-0 shadow-sm">
+        <CardHeader>
+          <CardTitle className="text-lg font-semibold">Recent Activity</CardTitle>
+          <CardDescription>
+            Latest updates and activities across all domains
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="text-center py-8">
+            <Clock className="h-8 w-8 text-gray-400 mx-auto mb-2" />
+            <p className="text-sm text-gray-500">No recent activity</p>
+            <p className="text-xs text-gray-400 mt-1">Activity feed will show your latest actions</p>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 } 

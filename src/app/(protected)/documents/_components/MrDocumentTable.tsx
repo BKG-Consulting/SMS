@@ -2,7 +2,7 @@
 import { useAuth } from "@/context/auth-context";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Send, CheckCircle, Archive, Edit, MoreHorizontal, FileText, ExternalLink } from "lucide-react";
+import { Send, CheckCircle, Archive, Edit, MoreHorizontal, FileText, ExternalLink, RefreshCw, AlertCircle } from "lucide-react";
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from "@/components/ui/tooltip";
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -36,6 +36,7 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
   const [confirmResubmitId, setConfirmResubmitId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
+  const [showRecentlyUpdated, setShowRecentlyUpdated] = useState(false);
   
   // Check if user is MR (Management Representative)
   const isMR = user ? hasDefaultRole(user, 'MR') : false;
@@ -122,10 +123,16 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
     return <div className="py-8 text-center text-red-500 dark:text-red-400">{error}</div>;
   }
 
-  // Filter documents based on showArchived state
-  const filteredDocuments = showArchived 
-    ? documents 
-    : documents.filter(doc => doc.status !== 'OBSOLETE');
+  // Filter documents based on showArchived and showRecentlyUpdated state
+  let filteredDocuments = documents;
+  
+  if (showRecentlyUpdated) {
+    filteredDocuments = filteredDocuments.filter(doc => doc.isRecentlyUpdated);
+  } else if (showArchived) {
+    filteredDocuments = filteredDocuments;
+  } else {
+    filteredDocuments = filteredDocuments.filter(doc => doc.status !== 'OBSOLETE');
+  }
 
   return (
     <TooltipProvider>
@@ -136,9 +143,29 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
             {isMR && (
               <>
                 <Button
+                  variant={showRecentlyUpdated ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => {
+                    setShowRecentlyUpdated(!showRecentlyUpdated);
+                    if (showRecentlyUpdated) setShowArchived(false);
+                  }}
+                  className="flex items-center gap-2"
+                >
+                  <RefreshCw className="h-4 w-4" />
+                  {showRecentlyUpdated ? "Show All" : "Recently Updated"}
+                </Button>
+                {!showRecentlyUpdated && documents.some(doc => doc.isRecentlyUpdated) && (
+                  <span className="text-sm text-gray-500">
+                    ({documents.filter(doc => doc.isRecentlyUpdated).length} updated)
+                  </span>
+                )}
+                <Button
                   variant={showArchived ? "default" : "outline"}
                   size="sm"
-                  onClick={() => setShowArchived(!showArchived)}
+                  onClick={() => {
+                    setShowArchived(!showArchived);
+                    if (showArchived) setShowRecentlyUpdated(false);
+                  }}
                   className="flex items-center gap-2"
                 >
                   <Archive className="h-4 w-4" />
@@ -172,6 +199,8 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
           <div className="py-8 text-center text-gray-500 dark:text-gray-400">
             {!isMR ? (
               "No published documents available. Documents will appear here once they are published by the Management Representative."
+            ) : showRecentlyUpdated ? (
+              "No recently updated documents found."
             ) : showArchived ? (
               "No documents found (including archived)."
             ) : (
@@ -206,12 +235,39 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
                     className={`${
                       doc.status === "OBSOLETE"
                         ? "bg-gray-100 dark:bg-gray-800 opacity-60"
+                        : doc.isRecentlyUpdated
+                        ? "bg-green-50 dark:bg-green-900/20 border-l-4 border-l-green-500"
                         : index % 2 === 0 
                         ? "bg-white dark:bg-gray-900" 
                         : "bg-gray-50 dark:bg-gray-800"
-                    } hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors`}
+                    } hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors relative`}
                   >
-                    <TableCell className="px-6 py-4 text-sm text-gray-900 dark:text-gray-100">{doc.title}</TableCell>
+                    <TableCell className="px-6 py-4 text-sm text-gray-900 dark:text-gray-100">
+                      <div className="flex items-center gap-2">
+                        {doc.title}
+                        {doc.isRecentlyUpdated && (
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <div className="flex items-center gap-1 text-green-600 dark:text-green-400">
+                                <RefreshCw className="h-3 w-3 animate-pulse" />
+                                <span className="text-xs font-medium">Updated</span>
+                              </div>
+                            </TooltipTrigger>
+                            <TooltipContent className="bg-gray-800 text-white dark:bg-gray-200 dark:text-gray-900">
+                              <div className="text-xs">
+                                <div className="font-medium">Recently Updated</div>
+                                <div>This document was updated via change request</div>
+                                {doc.lastUpdatedViaChangeRequest && (
+                                  <div className="text-gray-300 dark:text-gray-600 mt-1">
+                                    {new Date(doc.lastUpdatedViaChangeRequest).toLocaleDateString()}
+                                  </div>
+                                )}
+                              </div>
+                            </TooltipContent>
+                          </Tooltip>
+                        )}
+                      </div>
+                    </TableCell>
                     <TableCell className="px-6 py-4 text-sm text-gray-900 dark:text-gray-100">{doc.type}</TableCell>
                     <TableCell className="px-6 py-4 text-sm">
                       <span

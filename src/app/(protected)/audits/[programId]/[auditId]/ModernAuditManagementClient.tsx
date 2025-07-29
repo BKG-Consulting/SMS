@@ -156,8 +156,23 @@ export default function ModernAuditManagementClient({
     }
   };
 
+  // Helper function to check if current user is team leader for this audit
+  const isTeamLeaderForAudit = () => {
+    if (!currentUser?.id || !audit?.teamMembers) return false;
+    return audit.teamMembers.some((member: any) => 
+      member.user?.id === currentUser.id && member.role === 'TEAM_LEADER'
+    );
+  };
+
   const handleGenerateReport = async () => {
     if (!audit) return;
+    
+    // Check if user is team leader for this audit
+    if (!isTeamLeaderForAudit()) {
+      toast.error("Only team leaders can generate reports for this audit.");
+      return;
+    }
+    
     const { accessToken } = useAuthStore.getState();
     if (!accessToken) {
       toast.error("You are not authenticated. Please log in again.");
@@ -312,7 +327,7 @@ export default function ModernAuditManagementClient({
                 {/* Action Buttons */}
                 <div className="flex items-center gap-3">
                   {/* Report Generation Button */}
-                  {userPermissions.canEditAudit && (
+                  {userPermissions.canEditAudit && isTeamLeaderForAudit() && (
                     <Button
                       onClick={handleGenerateReport}
                       variant="secondary"

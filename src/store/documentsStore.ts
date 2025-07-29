@@ -8,6 +8,7 @@ export type DocumentVersion = {
   createdById: string;
   createdAt: string;
   changeRequestId?: string | null;
+  status?: string;
 };
 
 export type DocumentOwner = {
@@ -26,6 +27,9 @@ export type Document = {
   tenantId: string;
   ownerId: string;
   currentVersionId?: string | null;
+  auditId?: string | null;
+  lastUpdatedViaChangeRequest?: string | null;
+  isRecentlyUpdated?: boolean;
   createdAt: string;
   updatedAt: string;
   currentVersion?: DocumentVersion;

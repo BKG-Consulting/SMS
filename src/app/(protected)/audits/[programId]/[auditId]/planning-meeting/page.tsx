@@ -16,6 +16,7 @@ import { useMeetingsStore } from "@/store/meetingsStore";
 import { useAuditStore } from "@/store/auditStore";
 import ChecklistTab from "./_components/ChecklistTab";
 import { AgendaRichTextEditor } from "@/components/ui/agenda-rich-text-editor";
+import { planningMeetingService } from "@/api/planningMeetingService";
 
 // Try to import Switch, fallback to checkbox if not available
 let SwitchComponent: any = undefined;
@@ -58,6 +59,16 @@ export default function PlanningMeetingPage() {
   const [localAgendas, setLocalAgendas] = useState<any[]>([]);
   const [editingAgendaId, setEditingAgendaId] = useState<string | null>(null);
   const [newAgendaContent, setNewAgendaContent] = useState("");
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+
+  // Granular loading states for better UX
+  const [savingMeeting, setSavingMeeting] = useState(false);
+  const [savingAttendance, setSavingAttendance] = useState<Record<string, boolean>>({});
+  const [savingAgenda, setSavingAgenda] = useState<Record<string, boolean>>({});
+  const [creatingMeeting, setCreatingMeeting] = useState(false);
+
+  // Add initialLoading state for first data fetch
+  const [initialLoading, setInitialLoading] = useState(true);
 
   // Zustand meetings store (for future use)
   // const meetingsStore = useMeetingsStore();
@@ -89,17 +100,37 @@ export default function PlanningMeetingPage() {
   // If meetingId is present, load and edit as before
   // If not, use local state only and only create meeting on save/close
 
-  // Remove all useEffect logic that pre-fetches or pre-creates meetings for the audit
-  // Only fetch audit and program context
+  // Update the useEffect for initial data fetch
   useEffect(() => {
-    if (!programId || !auditId) return;
-    if (!program || program.id !== programId) {
-      auditProgramService.getAuditProgramById(programId).then(res => setProgram(res.auditProgram));
+    let didCancel = false;
+    async function fetchInitial() {
+      if (!programId || !auditId) return;
+      try {
+        if (!program || program.id !== programId) {
+          await auditProgramService.getAuditProgramById(programId).then(res => setProgram(res.auditProgram));
+        }
+        if (!audit || audit.id !== auditId) {
+          await auditProgramService.getAuditById(auditId).then(res => setAudit(res.audit));
+        }
+        
+        // Check if a planning meeting already exists for this audit
+        try {
+          const { meeting: existingMeeting } = await planningMeetingService.getPlanningMeetingForAudit(auditId);
+          if (existingMeeting) {
+            // Update URL to include meetingId for future reference
+            router.replace(`/audits/${programId}/${auditId}/planning-meeting?meetingId=${existingMeeting.id}`);
+          }
+        } catch (error) {
+          // No existing meeting found, this is expected for new meetings
+          console.log('No existing planning meeting found for this audit');
+        }
+      } finally {
+        if (!didCancel) setInitialLoading(false);
+      }
     }
-    if (!audit || audit.id !== auditId) {
-      auditProgramService.getAuditById(auditId).then(res => setAudit(res.audit));
-    }
-  }, [programId, auditId, program, audit, setProgram, setAudit]);
+    fetchInitial();
+    return () => { didCancel = true; };
+  }, [programId, auditId, program, audit, setProgram, setAudit, router]);
 
   // If meetingId is present, fetch meeting as before
   useEffect(() => {
@@ -123,6 +154,27 @@ export default function PlanningMeetingPage() {
     if (meetingId) setLocalAgendas(agendas.map((a: any) => ({ ...a })));
   }, [meetingId, agendas]);
 
+  // Track unsaved changes
+  useEffect(() => {
+    if (!meetingId) {
+      // For new meetings, any content means unsaved changes
+      const hasChanges = Boolean(localNotes.trim()) || localAgendas.length > 0 || Object.keys(localAttendance).length > 0;
+      setHasUnsavedChanges(hasChanges);
+    } else {
+      // For existing meetings, compare with original data
+      const originalNotes = meeting?.notes || "";
+      const originalAttendance = attendances.reduce((acc: any, a: any) => ({ ...acc, [a.userId]: a.present }), {});
+      const originalAgendas = agendas.map((a: any) => a.agendaText).join('|');
+      const currentAgendas = localAgendas.map((a: any) => a.agendaText).join('|');
+      
+      const notesChanged = localNotes !== originalNotes;
+      const attendanceChanged = JSON.stringify(localAttendance) !== JSON.stringify(originalAttendance);
+      const agendasChanged = currentAgendas !== originalAgendas;
+      
+      setHasUnsavedChanges(Boolean(notesChanged || attendanceChanged || agendasChanged));
+    }
+  }, [localNotes, localAttendance, localAgendas, meetingId, meeting, attendances, agendas]);
+
   // Check user's role in the audit
   const userRole = useMemo(() => {
     if (!audit || !user) return null;
@@ -132,6 +184,34 @@ export default function PlanningMeetingPage() {
 
   const isTeamLeader = userRole === "TEAM_LEADER";
   const isTeamMember = userRole === "TEAM_MEMBER" || isTeamLeader;
+
+  // Helper to check if any operations are in progress
+  const isAnyOperationInProgress = useMemo(() => {
+    return creatingMeeting || 
+           savingMeeting || 
+           closing || 
+           Object.values(savingAttendance).some(Boolean) ||
+           Object.values(savingAgenda).some(Boolean);
+  }, [creatingMeeting, savingMeeting, closing, savingAttendance, savingAgenda]);
+
+  // Progress indicator for save operations
+  const saveProgress = useMemo(() => {
+    if (creatingMeeting) {
+      return {
+        current: 1,
+        total: 3,
+        message: 'Creating meeting...'
+      };
+    }
+    if (savingMeeting) {
+      return {
+        current: 1,
+        total: 2,
+        message: 'Saving changes...'
+      };
+    }
+    return null;
+  }, [creatingMeeting, savingMeeting]);
 
   // Debug: log user role
   console.log("user.id", user?.id, "userRole", userRole, "isTeamLeader", isTeamLeader);
@@ -178,64 +258,137 @@ export default function PlanningMeetingPage() {
 
   // Save handler for all meeting data
   const handleSaveAll = async () => {
-    setSaving(true);
+    if (!meetingId) {
+      setCreatingMeeting(true);
+    } else {
+      setSavingMeeting(true);
+    }
+    
     try {
       if (!meetingId) {
-        // Create meeting on backend with allowed properties only
+        // Create meeting on backend with all data including attendance and agendas
         const scheduledAtLocal = new Date().toISOString().slice(0, 16);
         const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Nairobi';
-        const createdMeeting = await createMeeting(auditId, {
+        
+        // Prepare attendance data for creation
+        const attendanceData = audit?.teamMembers?.map((member: any) => ({
+          userId: member.user.id,
+          present: !!localAttendance[member.user.id],
+          remarks: member.user.id === user?.id ? 
+            (localAttendance[member.user.id] ? "Self-registered as present" : "Self-registered as absent") : 
+            undefined
+        })) || [];
+
+        // Prepare agenda data for creation
+        const agendaData = localAgendas.map((agenda: any, index: number) => agenda.agendaText);
+
+        const result = await createMeeting(auditId, {
           scheduledAtLocal,
           timeZone,
-          notes: localNotes
+          notes: localNotes,
+          attendance: attendanceData,
+          agendas: agendaData
         });
-        // After creation, add agendas and attendance
-        await Promise.all(localAgendas.map((a: any, idx: number) =>
-          addAgendaItem(createdMeeting.id, { agendaText: a.agendaText, order: idx + 1 })
-        ));
-        await Promise.all(Object.entries(localAttendance).map(([userId, present]) =>
-          addOrUpdateAttendance(createdMeeting.id, { userId, present })
-        ));
-        toast.success('Meeting created successfully!');
+        
+        // Show appropriate success message based on action
+        if (result.action === 'created') {
+          toast.success('Meeting created successfully!');
+        } else {
+          toast.success('Meeting updated successfully!');
+        }
+        
         // Redirect to same page with meetingId in URL
-        router.replace(`/audits/${programId}/${auditId}/planning-meeting?meetingId=${createdMeeting.id}`);
+        router.replace(`/audits/${programId}/${auditId}/planning-meeting?meetingId=${result.meeting.id}`);
         return;
       }
-      // If meetingId exists, update as before
-      // Save attendance
-      await Promise.all(
-        audit?.teamMembers?.map((member: any) => {
-          const present = !!localAttendance[member.user.id];
-          return addOrUpdateAttendance(meeting.id as string, { userId: member.user.id, present });
-        }) || []
-      );
-      // Save notes
-      await updateMeeting(meeting.id as string, { notes: localNotes });
-      // Save agendas (add new, update existing, delete removed)
-      const backendAgendaIds = agendas.map((a: any) => a.id);
-      const localAgendaIds = localAgendas.map((a: any) => a.id);
-      // Add or update agendas
-      await Promise.all(
-        localAgendas.map(async (agenda: any, idx: number) => {
-          if (agenda.isLocal) {
-            await addAgendaItem(meeting.id, { agendaText: agenda.agendaText, order: agenda.order || idx + 1 });
-          } else {
-            // Optionally update existing agenda if text/order changed
-          }
-        })
-      );
-      // Delete agendas removed locally
-      await Promise.all(
-        backendAgendaIds.filter((id: string) => !localAgendaIds.includes(id)).map(
-          (id: string) => deleteAgendaItem(id, meeting.id)
-        )
-      );
-      toast.success('Meeting details saved');
+      
+      // If meetingId exists, use batch update
+      await batchUpdateMeeting(meetingId);
+      toast.success('Meeting details saved successfully!');
+      
     } catch (e: any) {
+      console.error('Save error:', e);
       toast.error(e.message || 'Failed to save meeting details');
     } finally {
-      setSaving(false);
+      setCreatingMeeting(false);
+      setSavingMeeting(false);
     }
+  };
+
+  // Batch update function that handles all meeting updates in one call
+  const batchUpdateMeeting = async (meetingId: string) => {
+    if (!accessToken) throw new Error('No access token available');
+    
+    // Prepare attendance updates - backend expects object with userId as key
+    const attendanceUpdates: Record<string, any> = {};
+    audit?.teamMembers?.forEach((member: any) => {
+      attendanceUpdates[member.user.id] = {
+        present: !!localAttendance[member.user.id],
+        remarks: member.user.id === user?.id ? 
+          (localAttendance[member.user.id] ? "Self-registered as present" : "Self-registered as absent") : 
+          undefined
+      };
+    });
+
+    // Prepare agenda updates - backend expects { add: [], remove: [], update: [] }
+    const agendaUpdates: any = { add: [], remove: [], update: [] };
+    
+    // Get existing agenda IDs from backend
+    const existingAgendaIds = agendas.map((a: any) => a.id);
+    const currentAgendaIds = localAgendas.filter((a: any) => !a.isLocal).map((a: any) => a.id);
+    
+    // Find agendas to remove (existing but not in current)
+    const agendasToRemove = existingAgendaIds.filter(id => !currentAgendaIds.includes(id));
+    agendaUpdates.remove = agendasToRemove;
+    
+    // Find new agendas to add
+    const newAgendas = localAgendas.filter((a: any) => a.isLocal);
+    agendaUpdates.add = newAgendas.map((agenda: any, index: number) => ({
+      agendaText: agenda.agendaText,
+      order: agenda.order || index + 1
+    }));
+    
+    // Find existing agendas to update (if any changes)
+    const existingAgendas = localAgendas.filter((a: any) => !a.isLocal);
+    agendaUpdates.update = existingAgendas.map((agenda: any) => ({
+      id: agenda.id,
+      discussed: agenda.discussed || false
+    }));
+
+    // Prepare notes update
+    const notesUpdate = localNotes;
+
+    // Call batch update endpoint
+    const response = await fetch(`https://dualdauth.onrender.com/api/audits/planning-meetings/${meetingId}/batch`, {
+      method: 'PUT',
+      headers: {
+        'Authorization': `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        attendanceUpdates,
+        agendaUpdates,
+        notesUpdate,
+        statusUpdate: undefined // Keep current status
+      })
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.message || `HTTP ${response.status}: ${response.statusText}`);
+    }
+
+    const result = await response.json();
+    
+    // Refresh meeting data after successful update
+    if (meetingId) {
+      await fetchMeeting(meetingId);
+    }
+    
+    // Reset unsaved changes flag
+    setHasUnsavedChanges(false);
+    
+    return result;
   };
 
   const BACKEND_BASE_URL = 'https://dualdauth.onrender.com'; // Production backend URL
@@ -306,7 +459,8 @@ export default function PlanningMeetingPage() {
     }
   }, [searchParams, activeTab]);
 
-  if (loading || !program || !audit) {
+  // Use initialLoading for full-page spinner
+  if (initialLoading || !program || !audit) {
     return (
       <div className="flex items-center justify-center h-[60vh]">
         <Loader2 className="h-8 w-8 animate-spin text-gray-500" />
@@ -339,6 +493,40 @@ export default function PlanningMeetingPage() {
   return (
     <div className="container mx-auto py-8 max-w-4xl">
       {AuditHeader}
+      
+      {/* Status Indicator */}
+      {isAnyOperationInProgress && (
+        <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+          <div className="flex items-center gap-2 text-sm text-blue-800">
+            <Loader2 className="h-4 w-4 animate-spin" />
+            <span>
+              {creatingMeeting && 'Creating meeting with all data...'}
+              {savingMeeting && 'Saving meeting changes...'}
+              {closing && 'Completing meeting...'}
+              {Object.values(savingAttendance).some(Boolean) && 'Updating attendance records...'}
+              {Object.values(savingAgenda).some(Boolean) && 'Updating agenda items...'}
+            </span>
+          </div>
+          {saveProgress && (
+            <div className="mt-2">
+              <div className="flex justify-between text-xs text-blue-600 mb-1">
+                <span>{saveProgress.message}</span>
+                <span>{saveProgress.current}/{saveProgress.total}</span>
+              </div>
+              <div className="w-full bg-blue-200 rounded-full h-1.5">
+                <div 
+                  className="bg-blue-600 h-1.5 rounded-full transition-all duration-300"
+                  style={{ width: `${(saveProgress.current / saveProgress.total) * 100}%` }}
+                />
+              </div>
+            </div>
+          )}
+          <div className="mt-1 text-xs text-blue-600">
+            You can continue working on other sections while this operation completes.
+          </div>
+        </div>
+      )}
+      
       <Tabs value={activeTab} onValueChange={v => setActiveTab((v ?? "minutes") as string)} className="w-full">
         <TabsList className="grid w-full grid-cols-5 mb-6">
           <TabsTrigger value="minutes">Minutes</TabsTrigger>
@@ -362,7 +550,7 @@ export default function PlanningMeetingPage() {
                         Start by adding attendance and agenda items below. Your meeting record will be created automatically when you save.
                       </p>
                       <div className="text-sm text-blue-600 bg-blue-50 border border-blue-200 rounded-lg p-3 max-w-md mx-auto">
-                        <strong>Tip:</strong> Add agenda items and mark attendance, then click "Save All Changes" to create the meeting record.
+                        <strong>Tip:</strong> Add agenda items and mark attendance, then click "Create Meeting & Save" to create the meeting record.
                       </div>
                     </>
                   ) : (
@@ -403,7 +591,9 @@ export default function PlanningMeetingPage() {
                   const canToggleAttendance = isTeamLeader || isCurrentUser; // Team leader can toggle anyone, members can only toggle themselves
                   
                   return (
-                    <div key={member.user.id} className={`flex items-center gap-4 p-3 rounded-lg border ${isCurrentUser ? 'bg-blue-50 border-blue-200' : 'bg-gray-50'}`}>
+                    <div key={member.user.id} className={`flex items-center gap-4 p-3 rounded-lg border transition-colors ${
+                      isCurrentUser ? 'bg-blue-50 border-blue-200' : 'bg-gray-50'
+                    } ${savingAttendance[member.user.id] ? 'border-blue-300 bg-blue-100' : ''}`}>
                       <Avatar>
                         <AvatarFallback>{member.user.firstName[0]}{member.user.lastName[0]}</AvatarFallback>
                       </Avatar>
@@ -415,58 +605,69 @@ export default function PlanningMeetingPage() {
                         <div className="text-xs text-gray-500">{member.role.replace('_', ' ')}</div>
                       </div>
                       {/* Attendance toggle: use Switch if available, else fallback to checkbox */}
-                      {SwitchComponent ? (
-                        <SwitchComponent
-                          checked={!!localAttendance[member.user.id]}
-                          disabled={!canToggleAttendance}
-                          onCheckedChange={async (checked: boolean) => {
-                            setLocalAttendance(prev => ({ ...prev, [member.user.id]: checked })); // Optimistic UI
-                            if (canToggleAttendance && meeting && typeof meeting.id === 'string') {
-                              try {
-                                await addOrUpdateAttendance(meeting.id, { 
-                                  userId: member.user.id, 
-                                  present: checked,
-                                  remarks: isCurrentUser ? (checked ? "Self-registered as present" : "Self-registered as absent") : undefined
-                                });
-                                if (isCurrentUser) {
-                                  toast.success(`Attendance marked as ${checked ? 'present' : 'absent'}`);
+                      <div className="flex items-center gap-2">
+                        {SwitchComponent ? (
+                          <SwitchComponent
+                            checked={!!localAttendance[member.user.id]}
+                            disabled={!canToggleAttendance || savingAttendance[member.user.id]}
+                            onCheckedChange={async (checked: boolean) => {
+                              setLocalAttendance(prev => ({ ...prev, [member.user.id]: checked })); // Optimistic UI
+                              if (canToggleAttendance && meeting && typeof meeting.id === 'string') {
+                                setSavingAttendance(prev => ({ ...prev, [member.user.id]: true }));
+                                try {
+                                  await addOrUpdateAttendance(meeting.id, { 
+                                    userId: member.user.id, 
+                                    present: checked,
+                                    remarks: isCurrentUser ? (checked ? "Self-registered as present" : "Self-registered as absent") : undefined
+                                  });
+                                  if (isCurrentUser) {
+                                    toast.success(`Attendance marked as ${checked ? 'present' : 'absent'}`);
+                                  }
+                                } catch (e: any) {
+                                  toast.error(e.message || 'Failed to update attendance');
+                                  // Revert local state on error
+                                  setLocalAttendance(prev => ({ ...prev, [member.user.id]: !checked }));
+                                } finally {
+                                  setSavingAttendance(prev => ({ ...prev, [member.user.id]: false }));
                                 }
-                              } catch (e: any) {
-                                toast.error(e.message || 'Failed to update attendance');
-                                // Revert local state on error
-                                setLocalAttendance(prev => ({ ...prev, [member.user.id]: !checked }));
                               }
-                            }
-                          }}
-                        />
-                      ) : (
-                        <input
-                          type="checkbox"
-                          checked={!!localAttendance[member.user.id]}
-                          disabled={!canToggleAttendance}
-                          onChange={async (e) => {
-                            const checked = e.target.checked;
-                            setLocalAttendance(prev => ({ ...prev, [member.user.id]: checked }));
-                            if (canToggleAttendance && meeting && typeof meeting.id === 'string') {
-                              try {
-                                await addOrUpdateAttendance(meeting.id, { 
-                                  userId: member.user.id, 
-                                  present: checked,
-                                  remarks: isCurrentUser ? (checked ? "Self-registered as present" : "Self-registered as absent") : undefined
-                                });
-                                if (isCurrentUser) {
-                                  toast.success(`Attendance marked as ${checked ? 'present' : 'absent'}`);
+                            }}
+                          />
+                        ) : (
+                          <input
+                            type="checkbox"
+                            checked={!!localAttendance[member.user.id]}
+                            disabled={!canToggleAttendance || savingAttendance[member.user.id]}
+                            onChange={async (e) => {
+                              const checked = e.target.checked;
+                              setLocalAttendance(prev => ({ ...prev, [member.user.id]: checked }));
+                              if (canToggleAttendance && meeting && typeof meeting.id === 'string') {
+                                setSavingAttendance(prev => ({ ...prev, [member.user.id]: true }));
+                                try {
+                                  await addOrUpdateAttendance(meeting.id, { 
+                                    userId: member.user.id, 
+                                    present: checked,
+                                    remarks: isCurrentUser ? (checked ? "Self-registered as present" : "Self-registered as absent") : undefined
+                                  });
+                                  if (isCurrentUser) {
+                                    toast.success(`Attendance marked as ${checked ? 'present' : 'absent'}`);
+                                  }
+                                } catch (e: any) {
+                                  toast.error(e.message || 'Failed to update attendance');
+                                  // Revert local state on error
+                                  setLocalAttendance(prev => ({ ...prev, [member.user.id]: !checked }));
+                                } finally {
+                                  setSavingAttendance(prev => ({ ...prev, [member.user.id]: false }));
                                 }
-                              } catch (e: any) {
-                                toast.error(e.message || 'Failed to update attendance');
-                                // Revert local state on error
-                                setLocalAttendance(prev => ({ ...prev, [member.user.id]: !checked }));
                               }
-                            }
-                          }}
-                          className="h-4 w-4"
-                        />
-                      )}
+                            }}
+                            className="h-4 w-4"
+                          />
+                        )}
+                        {savingAttendance[member.user.id] && (
+                          <Loader2 className="h-3 w-3 animate-spin text-blue-500" />
+                        )}
+                      </div>
                     </div>
                   );
                 })}
@@ -481,8 +682,28 @@ export default function PlanningMeetingPage() {
                 <div className="mt-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
                   <p className="text-sm text-blue-800">
                     <strong>Note:</strong> You can register your own attendance using the toggle above. 
-                    Your attendance will be recorded automatically.
+                    Your attendance will be recorded automatically when you save.
                   </p>
+                  {meetingId && (
+                    <div className="mt-3">
+                      <Button 
+                        size="sm" 
+                        variant="outline" 
+                        onClick={handleSaveAll}
+                        disabled={savingMeeting}
+                        className="text-xs"
+                      >
+                        {savingMeeting ? (
+                          <>
+                            <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+                            Saving...
+                          </>
+                        ) : (
+                          'Save My Attendance'
+                        )}
+                      </Button>
+                    </div>
+                  )}
                 </div>
               )}
             </CardContent>
@@ -640,14 +861,22 @@ export default function PlanningMeetingPage() {
                   />
                   <div className="text-xs text-gray-400 mb-4">{localNotes.length}/2000 characters</div>
                   <div className="flex gap-2">
-                    <Button onClick={handleSaveAll} disabled={saving || !meetingId}>
-                      {saving ? (
+                    <Button 
+                      onClick={handleSaveAll} 
+                      disabled={creatingMeeting || savingMeeting}
+                      variant={hasUnsavedChanges ? "default" : "outline"}
+                      className={hasUnsavedChanges ? "bg-blue-600 hover:bg-blue-700" : ""}
+                    >
+                      {creatingMeeting || savingMeeting ? (
                         <>
                           <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                          Saving...
+                          {creatingMeeting ? 'Creating...' : 'Saving...'}
                         </>
                       ) : (
-                        'Save All Changes'
+                        <>
+                          {meetingId ? 'Save All Changes' : 'Create Meeting & Save'}
+                          {hasUnsavedChanges && <span className="ml-2 text-xs">●</span>}
+                        </>
                       )}
                     </Button>
                     {meetingId && (

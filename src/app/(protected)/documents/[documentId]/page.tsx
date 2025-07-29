@@ -12,7 +12,7 @@ import { ArrowLeft, FileText, Clock, User, Calendar, Eye, Activity } from "lucid
 import { useDocumentDetails } from "./useDocumentDetails";
 import { DocumentHeader } from "./_components/DocumentHeader";
 import { DocumentOverview } from "./_components/DocumentOverview";
-import { DocumentVersions } from "./_components/DocumentVersions";
+import { DocumentVersionHistory } from "./_components/DocumentVersionHistory";
 import { DocumentChangeRequests } from "./_components/DocumentChangeRequests";
 import { DocumentActions } from "./_components/DocumentActions";
 
@@ -274,10 +274,9 @@ export default function DocumentDetailsPage({ params }: { params: any }) {
                     </TabsContent>
                     
                     <TabsContent value="versions" className="space-y-4 mt-0">
-                      <DocumentVersions 
-                        versions={versions} 
-                        loading={loading} 
+                      <DocumentVersionHistory 
                         documentId={documentId} 
+                        token={token}
                       />
                     </TabsContent>
                     
