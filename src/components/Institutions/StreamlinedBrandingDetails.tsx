@@ -52,7 +52,7 @@ const StreamlinedBrandingDetails = memo(({ data, errors, handleChange, loading }
         />
         <div className="md:col-span-2">
           <InputGroup
-            label="Institution Tagline"
+            label="Mission Statement"
             name="tagline"
             value={data.tagline}
             onChange={handleChange}

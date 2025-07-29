@@ -12,12 +12,7 @@ export default function SignIn() {
         <div className="bg-white dark:bg-gray-800 rounded-lg shadow-md p-8">
          
           <Signin />
-          <p className="mt-4 text-center text-sm text-gray-600 dark:text-gray-300">
-            Don't have an account?{' '}
-            <a href="/signup" className="text-amber-500 hover:underline dark:text-blue-400">
-              Sign up
-            </a>
-          </p>
+        
         </div>
       </div>
     </div>

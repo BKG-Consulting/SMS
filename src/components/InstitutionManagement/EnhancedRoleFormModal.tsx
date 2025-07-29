@@ -14,7 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { buildApiUrl } from '@/config/api';
 import { useAuthStore } from '@/store/authStore';
-import { useRoles } from '@/store/roleStore';
+import { useOptimizedInstitutionStore } from '@/store/optimizedInstitutionStore';
 
 interface PredefinedRole {
   name: string;
@@ -30,7 +30,8 @@ interface RoleFormModalProps {
 
 export function EnhancedRoleFormModal({ isOpen, onClose, onSubmit, role }: RoleFormModalProps) {
   const { accessToken } = useAuthStore();
-  const roles = useRoles();
+  const { selectors: { getAllRoles }, actions: { fetchRoles } } = useOptimizedInstitutionStore();
+  const roles = getAllRoles();
   const [predefinedRoles, setPredefinedRoles] = useState<PredefinedRole[]>([]);
   const [selectedPredefinedRole, setSelectedPredefinedRole] = useState<string>('');
   const [isLoadingRoles, setIsLoadingRoles] = useState(false);
@@ -53,8 +54,8 @@ export function EnhancedRoleFormModal({ isOpen, onClose, onSubmit, role }: RoleF
   const isRemovable = watch('isRemovable') as boolean;
   const roleName = watch('name') as string;
 
-  // All existing role names (case-insensitive)
-  const existingRoleNames = (roles || []).map(r => r.name.toLowerCase());
+  // All existing role names (case-insensitive, trimmed)
+  const existingRoleNames = (roles || []).map((r: any) => r.name.trim().toLowerCase());
 
   // Check for duplicate role name
   useEffect(() => {
@@ -74,12 +75,15 @@ export function EnhancedRoleFormModal({ isOpen, onClose, onSubmit, role }: RoleF
     }
   }, [roleName, existingRoleNames, role]);
 
-  // Fetch predefined roles
+  // Always refresh roles for the current tenant when the modal opens
   useEffect(() => {
     if (isOpen) {
+      console.log('Modal opened, fetching fresh roles data...');
+      // Force refresh roles data using optimized store
+      fetchRoles({ force: true });
       fetchPredefinedRoles();
     }
-  }, [isOpen]);
+  }, [isOpen, fetchRoles]);
 
   const fetchPredefinedRoles = async () => {
     setIsLoadingRoles(true);
@@ -150,10 +154,13 @@ export function EnhancedRoleFormModal({ isOpen, onClose, onSubmit, role }: RoleF
   const isPredefinedRole = predefinedRoles.some(r => r.name === roleName);
   const currentPredefinedRole = predefinedRoles.find(r => r.name === roleName);
 
-  // Predefined roles that are already created (case-insensitive)
+  // Predefined roles that are already created (case-insensitive, trimmed)
+  // Debug log for both lists
+  console.log('Existing role names:', existingRoleNames);
+  console.log('Predefined roles:', predefinedRoles.map(r => r.name));
   const predefinedRolesWithStatus = predefinedRoles.map(r => ({
     ...r,
-    exists: existingRoleNames.includes(r.name.toLowerCase()),
+    exists: existingRoleNames.includes(r.name.trim().toLowerCase()),
   }));
 
   return (
