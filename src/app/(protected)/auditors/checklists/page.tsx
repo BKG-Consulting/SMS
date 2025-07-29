@@ -131,7 +131,47 @@ export default function AuditorChecklistsPage() {
   // Helper: get member object by ID
   const getMember = (id: string) => teamMembers.find((m: any) => m.userId === id);
 
-  // Access control: Filter checklists to only show those the user can edit
+  // Access control: Check if user can create checklists
+  const canCreateChecklist = () => {
+    if (!user?.id) {
+      console.log('[AuditorChecklistsPage] canCreateChecklist: No user ID');
+      return false;
+    }
+    
+    // Check if user has auditor role
+    const userRoles = user?.roles?.map((r: any) => r.name) || [];
+    const isAuditor = userRoles.includes('AUDITOR') || userRoles.includes('HOD AUDITOR');
+    
+    if (!isAuditor) {
+      console.log('[AuditorChecklistsPage] canCreateChecklist: User is not an auditor', userRoles);
+      return false;
+    }
+    
+    // Check if user is a team member of this audit
+    const isTeamMember = teamMembers.some((member: any) => member.userId === user.id);
+    
+    // Debug logging
+    console.log('[AuditorChecklistsPage] canCreateChecklist debug:', {
+      userId: user.id,
+      userRoles,
+      isAuditor,
+      teamMembersCount: teamMembers.length,
+      teamMemberIds: teamMembers.map((m: any) => m.userId),
+      isTeamMember
+    });
+    
+    // If we have team members data, check if user is a member
+    if (teamMembers.length > 0) {
+      return isTeamMember;
+    }
+    
+    // If no team members data available, allow creation if user is an auditor
+    // This handles cases where team data might not be loaded yet
+    console.log('[AuditorChecklistsPage] canCreateChecklist: No team members data, allowing creation for auditor');
+    return true;
+  };
+
+  // Access control: Check if user can edit a specific checklist
   const canEditChecklist = (checklist: any) => {
     if (!user?.id) return false;
     
@@ -142,8 +182,17 @@ export default function AuditorChecklistsPage() {
     return checklist.assignees?.some((assignee: any) => assignee.user?.id === user.id);
   };
 
-  // Filter checklists to only show those the user can access
-  const accessibleChecklists = checklists.filter(canEditChecklist);
+  // Access control: Check if user can view a specific checklist
+  const canViewChecklist = (checklist: any) => {
+    if (!user?.id) return false;
+    
+    // Team members can view all checklists for transparency
+    const isTeamMember = teamMembers.some((member: any) => member.userId === user.id);
+    return isTeamMember;
+  };
+
+  // Filter checklists to show all checklists the user can view
+  const accessibleChecklists = checklists.filter(canViewChecklist);
 
   // Departments and assignees for table
   const departments = editingChecklist?.department
@@ -419,73 +468,142 @@ export default function AuditorChecklistsPage() {
           <div className="p-6">
             <div className="flex items-center justify-between mb-6">
               <h2 className="text-xl font-semibold text-slate-900 dark:text-slate-100">
-                My Checklists ({accessibleChecklists.length})
+                Audit Checklists ({accessibleChecklists.length})
               </h2>
-              <Button 
-                size="sm" 
-                onClick={handleCreateChecklist}
-                className="bg-[#00A79D] hover:bg-[#00A79D]/90 text-white"
-              >
-                <ClipboardList className="h-4 w-4 mr-2" />
-                Create New Checklist
-              </Button>
+              <div className="flex items-center gap-2">
+                {canCreateChecklist() ? (
+                  <Button 
+                    size="sm" 
+                    onClick={handleCreateChecklist}
+                    className="bg-[#00A79D] hover:bg-[#00A79D]/90 text-white"
+                  >
+                    <ClipboardList className="h-4 w-4 mr-2" />
+                    Create New Checklist
+                  </Button>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm text-slate-500 dark:text-slate-400">
+                      Need to create a checklist?
+                    </span>
+                    <Button 
+                      size="sm" 
+                      variant="outline"
+                      onClick={handleCreateChecklist}
+                      className="border-slate-300 text-slate-700 hover:bg-slate-50"
+                    >
+                      <ClipboardList className="h-4 w-4 mr-2" />
+                      Create Checklist
+                    </Button>
+                  </div>
+                )}
+              </div>
             </div>
             
-            <div className="overflow-hidden border border-slate-200/60 dark:border-slate-800/60 rounded-xl">
-              <table className="w-full text-sm bg-white dark:bg-slate-900">
-                <thead>
-                  <tr className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200/60 dark:border-slate-700/60">
-                    <th className="px-4 py-3 text-left font-medium text-slate-700 dark:text-slate-300">#</th>
-                    <th className="px-4 py-3 text-left font-medium text-slate-700 dark:text-slate-300">Departments</th>
-                    <th className="px-4 py-3 text-left font-medium text-slate-700 dark:text-slate-300">Assignees</th>
-                    <th className="px-4 py-3 text-center font-medium text-slate-700 dark:text-slate-300">Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {accessibleChecklists.map((checklist: any, idx: number) => {
-                    const departments = checklist.department
-                      ? checklist.department.split(',').map((d: string) => d.trim())
-                      : [];
-                    const assignees = checklist.assignees
-                      ? checklist.assignees.map((a: any) => a.user)
-                      : [];
-                    return (
-                      <tr key={checklist.id} className="border-b border-slate-200/60 dark:border-slate-700/60 hover:bg-slate-50/50 dark:hover:bg-slate-800/50 transition-colors">
-                        <td className="px-4 py-4 font-medium text-slate-900 dark:text-slate-100">{idx + 1}</td>
-                        <td className="px-4 py-4">
-                          <div className="flex flex-wrap gap-2">
-                            {departments.map((dep: string) => (
-                              <span key={dep} className="bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-400 px-2 py-1 rounded-full text-xs font-medium border border-blue-200 dark:border-blue-800">
-                                {dep}
+            {/* Debug Info - Only show in development */}
+            {process.env.NODE_ENV === 'development' && !canCreateChecklist() && (
+              <div className="mb-4 p-3 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg">
+                <div className="text-sm text-yellow-800 dark:text-yellow-200">
+                  <strong>Debug Info:</strong> Create button not showing because:
+                  <ul className="mt-1 ml-4 list-disc">
+                    {!user?.id && <li>No user ID</li>}
+                    {user?.id && !user?.roles?.some((r: any) => ['AUDITOR', 'HOD AUDITOR'].includes(r.name)) && (
+                      <li>User is not an auditor (roles: {user?.roles?.map((r: any) => r.name).join(', ') || 'none'})</li>
+                    )}
+                    {user?.id && teamMembers.length > 0 && !teamMembers.some((m: any) => m.userId === user.id) && (
+                      <li>User is not in team members list (user ID: {user.id}, team members: {teamMembers.map((m: any) => m.userId).join(', ')})</li>
+                    )}
+                    {user?.id && teamMembers.length === 0 && (
+                      <li>No team members data loaded yet</li>
+                    )}
+                  </ul>
+                </div>
+              </div>
+            )}
+            
+            {accessibleChecklists.length === 0 ? (
+              <div className="text-center py-12">
+                <ClipboardList className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+                <h3 className="text-lg font-medium text-gray-900 dark:text-gray-100 mb-2">No Checklists Found</h3>
+                <p className="text-gray-500 dark:text-gray-400 mb-4">
+                  No checklists have been created for this audit yet. 
+                  {!canCreateChecklist() && (
+                    <span className="block mt-2 text-sm">
+                      You can create checklists for departments you're auditing as per the audit timetable.
+                    </span>
+                  )}
+                </p>
+                <Button 
+                  size="sm" 
+                  onClick={handleCreateChecklist}
+                  className="bg-[#00A79D] hover:bg-[#00A79D]/90 text-white"
+                >
+                  <ClipboardList className="h-4 w-4 mr-2" />
+                  Create First Checklist
+                </Button>
+              </div>
+            ) : (
+              <div className="overflow-hidden border border-slate-200/60 dark:border-slate-800/60 rounded-xl">
+                <table className="w-full text-sm bg-white dark:bg-slate-900">
+                  <thead>
+                    <tr className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200/60 dark:border-slate-700/60">
+                      <th className="px-4 py-3 text-left font-medium text-slate-700 dark:text-slate-300">#</th>
+                      <th className="px-4 py-3 text-left font-medium text-slate-700 dark:text-slate-300">Departments</th>
+                      <th className="px-4 py-3 text-left font-medium text-slate-700 dark:text-slate-300">Assignees</th>
+                      <th className="px-4 py-3 text-center font-medium text-slate-700 dark:text-slate-300">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {accessibleChecklists.map((checklist: any, idx: number) => {
+                      const departments = checklist.department
+                        ? checklist.department.split(',').map((d: string) => d.trim())
+                        : [];
+                      const assignees = checklist.assignees
+                        ? checklist.assignees.map((a: any) => a.user)
+                        : [];
+                      return (
+                        <tr key={checklist.id} className="border-b border-slate-200/60 dark:border-slate-700/60 hover:bg-slate-50/50 dark:hover:bg-slate-800/50 transition-colors">
+                          <td className="px-4 py-4 font-medium text-slate-900 dark:text-slate-100">{idx + 1}</td>
+                          <td className="px-4 py-4">
+                            <div className="flex flex-wrap gap-2">
+                              {departments.map((dep: string) => (
+                                <span key={dep} className="bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-400 px-2 py-1 rounded-full text-xs font-medium border border-blue-200 dark:border-blue-800">
+                                  {dep}
+                                </span>
+                              ))}
+                            </div>
+                          </td>
+                          <td className="px-4 py-4">
+                            <div className="flex flex-wrap gap-2">
+                              {assignees.map((u: any) => (
+                                <span key={u?.id || u?.email} className="bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 px-2 py-1 rounded-full text-xs font-medium border border-slate-200 dark:border-slate-700">
+                                  {u?.firstName} {u?.lastName}
+                                </span>
+                              ))}
+                            </div>
+                          </td>
+                          <td className="px-4 py-4 text-center">
+                            {canEditChecklist(checklist) ? (
+                              <Button 
+                                size="sm" 
+                                variant="outline" 
+                                onClick={() => handleEditChecklist(checklist)}
+                                className="border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                              >
+                                Edit
+                              </Button>
+                            ) : (
+                              <span className="text-xs text-slate-500 dark:text-slate-400">
+                                View Only
                               </span>
-                            ))}
-                          </div>
-                        </td>
-                        <td className="px-4 py-4">
-                          <div className="flex flex-wrap gap-2">
-                            {assignees.map((u: any) => (
-                              <span key={u?.id || u?.email} className="bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 px-2 py-1 rounded-full text-xs font-medium border border-slate-200 dark:border-slate-700">
-                                {u?.firstName} {u?.lastName}
-                              </span>
-                            ))}
-                          </div>
-                        </td>
-                        <td className="px-4 py-4 text-center">
-                          <Button 
-                            size="sm" 
-                            variant="outline" 
-                            onClick={() => handleEditChecklist(checklist)}
-                            className="border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-                          >
-                            Edit
-                          </Button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </div>
       </div>

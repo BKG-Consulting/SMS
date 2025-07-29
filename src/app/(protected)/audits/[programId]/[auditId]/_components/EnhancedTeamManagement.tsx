@@ -133,6 +133,36 @@ export default function EnhancedTeamManagement({
     }
   };
 
+  // Access control: Check if user can create checklists
+  const canCreateChecklist = () => {
+    if (!currentUser?.id || !canEdit) return false;
+    
+    // Check if user has auditor role
+    const userRoles = currentUser?.roles?.map((r: any) => r.name) || [];
+    const isAuditor = userRoles.includes('AUDITOR') || userRoles.includes('HOD AUDITOR');
+    
+    return isAuditor;
+  };
+
+  // Access control: Check if user can edit a specific checklist
+  const canEditChecklist = (checklist: any) => {
+    if (!currentUser?.id) return false;
+    
+    // Creator can always edit
+    if (checklist.createdBy?.id === currentUser.id) return true;
+    
+    // Check if user is an assignee
+    return checklist.assignees?.some((assignee: any) => assignee.user?.id === currentUser.id);
+  };
+
+  // Access control: Check if user can view a specific checklist
+  const canViewChecklist = (checklist: any) => {
+    if (!currentUser?.id) return false;
+    
+    // Team members can view all checklists for transparency
+    return true;
+  };
+
   const getChecklistStatusColor = (status: string) => {
     switch (status) {
       case 'COMPLETED':
@@ -245,10 +275,19 @@ export default function EnhancedTeamManagement({
                       Manage checklists for this audit. Only assigned members can edit their checklists.
                     </p>
                   </div>
-                  {canEdit && (
+                  {canCreateChecklist() ? (
                     <Button 
                       onClick={handleCreateChecklist}
                       className="bg-[#00A79D] hover:bg-[#00A79D]/90 text-white"
+                    >
+                      <Plus className="h-4 w-4 mr-2" />
+                      Create Checklist
+                    </Button>
+                  ) : (
+                    <Button 
+                      onClick={handleCreateChecklist}
+                      variant="outline"
+                      className="border-slate-300 text-slate-700 hover:bg-slate-50"
                     >
                       <Plus className="h-4 w-4 mr-2" />
                       Create Checklist
@@ -290,13 +329,22 @@ export default function EnhancedTeamManagement({
                           <p className="text-sm text-slate-600 dark:text-slate-400 text-center mb-4">
                             Create your first checklist to start organizing audit tasks and requirements.
                           </p>
-                          {canEdit && (
+                          {canCreateChecklist() ? (
                             <Button 
                               onClick={handleCreateChecklist}
                               className="bg-[#00A79D] hover:bg-[#00A79D]/90 text-white"
                             >
                               <Plus className="h-4 w-4 mr-2" />
                               Create First Checklist
+                            </Button>
+                          ) : (
+                            <Button 
+                              onClick={handleCreateChecklist}
+                              variant="outline"
+                              className="border-slate-300 text-slate-700 hover:bg-slate-50"
+                            >
+                              <Plus className="h-4 w-4 mr-2" />
+                              Create Checklist
                             </Button>
                           )}
                         </CardContent>

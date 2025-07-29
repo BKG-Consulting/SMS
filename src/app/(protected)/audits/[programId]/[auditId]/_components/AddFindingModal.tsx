@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,6 +19,8 @@ interface AddFindingModalProps {
   departments: string[];
   onSuccess: () => void;
   existingFindings?: any[]; // Add this to get existing findings count
+  currentUser?: any; // Add current user for access control
+  userAssignedDepartments?: string[]; // Add user's assigned departments from checklists
 }
 
 export default function AddFindingModal({
@@ -27,15 +29,51 @@ export default function AddFindingModal({
   audit,
   departments,
   onSuccess,
-  existingFindings = []
+  existingFindings = [],
+  currentUser,
+  userAssignedDepartments = []
 }: AddFindingModalProps) {
   const { accessToken } = useAuthStore();
   const [loading, setLoading] = useState(false);
+  
+  // Determine which departments to show in dropdown
+  const availableDepartments = userAssignedDepartments.length > 0 
+    ? userAssignedDepartments 
+    : departments;
+  
+  // Prefill with first assigned department or first available department
+  const defaultDepartment = userAssignedDepartments.length > 0 
+    ? userAssignedDepartments[0] 
+    : departments.length > 0 ? departments[0] : "";
+  
   const [formData, setFormData] = useState({
     description: "",
     criteria: "",
-    department: ""
+    department: defaultDepartment
   });
+
+  // Reset form when modal opens/closes or when assigned departments change
+  useEffect(() => {
+    if (open) {
+      const newDefaultDepartment = userAssignedDepartments.length > 0 
+        ? userAssignedDepartments[0] 
+        : departments.length > 0 ? departments[0] : "";
+      
+      console.log('[AddFindingModal] Department prefilling debug:', {
+        open,
+        userAssignedDepartments,
+        departments,
+        newDefaultDepartment,
+        availableDepartments
+      });
+      
+      setFormData({
+        description: "",
+        criteria: "",
+        department: newDefaultDepartment
+      });
+    }
+  }, [open, userAssignedDepartments, departments]);
 
   // Auto-generate finding title based on count
   const generateFindingTitle = (department: string) => {
@@ -102,6 +140,11 @@ export default function AddFindingModal({
             <div className="space-y-2">
               <Label htmlFor="department" className="text-sm font-medium">
                 Department *
+                {userAssignedDepartments.length > 0 && (
+                  <span className="ml-2 text-xs text-blue-600 dark:text-blue-400 font-normal">
+                    (Filtered by your assignments)
+                  </span>
+                )}
               </Label>
               <Select
                 value={formData.department}
@@ -112,13 +155,21 @@ export default function AddFindingModal({
                   <SelectValue placeholder="Select department" />
                 </SelectTrigger>
                 <SelectContent>
-                  {departments.map((dept) => (
+                  {availableDepartments.map((dept) => (
                     <SelectItem key={dept} value={dept}>
                       {dept}
+                      {userAssignedDepartments.includes(dept) && (
+                        <span className="ml-2 text-xs text-blue-600">(Assigned)</span>
+                      )}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
+              {userAssignedDepartments.length === 0 && departments.length > 0 && (
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  All departments shown. Create checklists to filter by your assignments.
+                </p>
+              )}
             </div>
 
             {/* Auto-Generated Title Preview */}

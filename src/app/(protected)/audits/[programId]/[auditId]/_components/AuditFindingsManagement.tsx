@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 import { 
   Search,
   Plus,
@@ -39,6 +40,7 @@ import { format } from "date-fns";
 import { commitFindings, finishCategorization, updateFindingCategory, updateNonConformityClassification } from "@/api/findingService";
 import { useAuthStore } from "@/store/authStore";
 import AddFindingModal from "./AddFindingModal";
+import { getChecklistsByAudit } from "@/api/auditService";
 
 interface AuditFindingsManagementProps {
   audit: any;
@@ -259,20 +261,55 @@ export default function AuditFindingsManagement({
   const getUserAssignedDepartments = () => {
     if (!currentUser?.id) return [];
     
+    // Defensive check: ensure checklists is an array
+    if (!Array.isArray(checklists)) {
+      console.warn('[AuditFindingsManagement] checklists is not an array:', checklists);
+      return [];
+    }
+    
     const assignedDepartments = new Set<string>();
+    
+    console.log('[AuditFindingsManagement] getUserAssignedDepartments debug:', {
+      currentUserId: currentUser.id,
+      checklistsCount: checklists.length,
+      checklists: checklists.map(c => ({
+        id: c.id,
+        department: c.department,
+        assignees: c.assignees?.map((a: any) => ({ userId: a.user?.id, name: `${a.user?.firstName} ${a.user?.lastName}` })),
+        createdBy: { id: c.createdBy?.id, name: `${c.createdBy?.firstName} ${c.createdBy?.lastName}` }
+      }))
+    });
     
     checklists.forEach(checklist => {
       const isAssignedToChecklist = checklist.assignees?.some(
         (assignee: any) => assignee.user?.id === currentUser.id
       ) || checklist.createdBy?.id === currentUser.id;
       
+      console.log('[AuditFindingsManagement] Checklist assignment check:', {
+        checklistId: checklist.id,
+        checklistDepartment: checklist.department,
+        isAssignedToChecklist,
+        assignees: checklist.assignees?.map((a: any) => a.user?.id),
+        createdById: checklist.createdBy?.id,
+        currentUserId: currentUser.id
+      });
+      
       if (isAssignedToChecklist && checklist.department) {
         const departments = checklist.department.split(',').map((d: string) => d.trim());
         departments.forEach((dept: string) => assignedDepartments.add(dept));
+        
+        console.log('[AuditFindingsManagement] Added departments from checklist:', {
+          checklistId: checklist.id,
+          departments,
+          assignedDepartments: Array.from(assignedDepartments)
+        });
       }
     });
     
-    return Array.from(assignedDepartments);
+    const result = Array.from(assignedDepartments);
+    console.log('[AuditFindingsManagement] Final assigned departments:', result);
+    
+    return result;
   };
 
   // TODO: Load checklists for access control - will be implemented when checklist service is available
@@ -280,7 +317,13 @@ export default function AuditFindingsManagement({
 
   // Get unique departments from audit scope
   const departments = useMemo(() => {
-    return audit?.scope || [];
+    const scope = audit?.scope || [];
+    console.log('[AuditFindingsManagement] Departments from audit scope:', {
+      auditScope: scope,
+      scopeType: typeof scope,
+      scopeLength: Array.isArray(scope) ? scope.length : 'not array'
+    });
+    return scope;
   }, [audit?.scope]);
 
   // Filter findings based on search and filters
@@ -558,6 +601,43 @@ export default function AuditFindingsManagement({
     }
   };
 
+  // Load checklists for access control
+  const loadChecklists = async () => {
+    if (!accessToken || !audit?.id) return;
+    setChecklistsLoading(true);
+    try {
+      console.log('[AuditFindingsManagement] Loading checklists for audit:', audit.id);
+      const response = await getChecklistsByAudit(audit.id, accessToken);
+      console.log('[AuditFindingsManagement] Raw response from getChecklistsByAudit:', response);
+      
+      // Handle different response structures
+      let fetchedChecklists = [];
+      if (Array.isArray(response)) {
+        fetchedChecklists = response;
+      } else if (response && Array.isArray(response.checklists)) {
+        fetchedChecklists = response.checklists;
+      } else if (response && response.data && Array.isArray(response.data)) {
+        fetchedChecklists = response.data;
+      } else {
+        console.warn('[AuditFindingsManagement] Unexpected response structure:', response);
+        fetchedChecklists = [];
+      }
+      
+      console.log('[AuditFindingsManagement] Processed checklists:', fetchedChecklists);
+      setChecklists(fetchedChecklists);
+    } catch (error) {
+      console.error("Failed to load checklists:", error);
+      toast.error("Failed to load checklist assignments.");
+      setChecklists([]); // Set empty array on error
+    } finally {
+      setChecklistsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadChecklists();
+  }, [accessToken, audit?.id]);
+
   return (
     <div className="space-y-6">
       {/* Header Section */}
@@ -626,6 +706,54 @@ export default function AuditFindingsManagement({
           </div>
         </CardContent>
       </Card>
+
+      {/* User Assignment Information */}
+      {(() => {
+        const assignedDepartments = getUserAssignedDepartments();
+        return (
+          <Card className="border-blue-200/60 dark:border-blue-800/60 bg-blue-50/50 dark:bg-blue-900/10">
+            <CardContent className="p-4">
+              <div className="flex items-start gap-3">
+                <div className="bg-blue-100 dark:bg-blue-900/30 p-2 rounded-lg">
+                  <Target className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                </div>
+                <div className="flex-1">
+                  <h3 className="text-sm font-medium text-blue-900 dark:text-blue-100 mb-1">
+                    Your Assigned Departments
+                  </h3>
+                  {checklistsLoading ? (
+                    <p className="text-xs text-blue-700 dark:text-blue-300 mb-2">
+                      Loading checklist assignments...
+                    </p>
+                  ) : assignedDepartments.length > 0 ? (
+                    <>
+                      <p className="text-xs text-blue-700 dark:text-blue-300 mb-2">
+                        Based on your checklist assignments, you can add findings for these departments:
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {assignedDepartments.map((dept) => (
+                          <Badge key={dept} variant="secondary" className="bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-900/30 dark:text-blue-300 dark:border-blue-800">
+                            {dept}
+                          </Badge>
+                        ))}
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-xs text-blue-700 dark:text-blue-300 mb-2">
+                        No checklist assignments found. You can add findings for any department.
+                      </p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Debug: {Array.isArray(checklists) ? checklists.length : 'not array'} checklists loaded, {currentUser?.id} current user
+                      </p>
+                    </>
+                  )}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        );
+      })()}
 
       {/* Statistics Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-4">
@@ -1294,6 +1422,8 @@ export default function AuditFindingsManagement({
         audit={audit}
         departments={departments}
         existingFindings={findings}
+        currentUser={currentUser}
+        userAssignedDepartments={getUserAssignedDepartments()}
       />
 
       {/* Non-Conformity Classification Modal */}

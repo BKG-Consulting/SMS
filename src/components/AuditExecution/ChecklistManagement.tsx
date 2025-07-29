@@ -129,6 +129,17 @@ export default function ChecklistManagement({ auditId, canEdit = true }: Checkli
     attachments: []
   });
 
+  // Access control: Check if user can create checklists
+  const canCreateChecklist = () => {
+    if (!user?.id || !canEdit) return false;
+    
+    // Check if user has auditor role
+    const userRoles = user?.roles?.map((r: any) => r.name) || [];
+    const isAuditor = userRoles.includes('AUDITOR') || userRoles.includes('HOD AUDITOR');
+    
+    return isAuditor;
+  };
+
   // Access control: Check if user can edit a specific checklist
   const canEditChecklist = (checklist: Checklist) => {
     if (!user?.id || !canEdit) return false;
@@ -138,6 +149,14 @@ export default function ChecklistManagement({ auditId, canEdit = true }: Checkli
     
     // Check if user is an assignee
     return checklist.assignees?.some((assignee: any) => assignee.user?.id === user.id);
+  };
+
+  // Access control: Check if user can view a specific checklist
+  const canViewChecklist = (checklist: Checklist) => {
+    if (!user?.id) return false;
+    
+    // All team members can view checklists for transparency
+    return true;
   };
 
   useEffect(() => {
@@ -378,12 +397,12 @@ export default function ChecklistManagement({ auditId, canEdit = true }: Checkli
           <h2 className="text-2xl font-bold">Audit Checklists</h2>
           <p className="text-gray-600">Manage and track audit checklists for this plan</p>
         </div>
-        {canEdit && (
-          <Button onClick={() => setShowCreateModal(true)}>
-            <Plus className="h-4 w-4 mr-2" />
-            Create Checklist
-          </Button>
-        )}
+                  {canCreateChecklist() && (
+            <Button onClick={() => setShowCreateModal(true)}>
+              <Plus className="h-4 w-4 mr-2" />
+              Create Checklist
+            </Button>
+          )}
       </div>
 
       {checklists.length === 0 ? (
@@ -394,12 +413,12 @@ export default function ChecklistManagement({ auditId, canEdit = true }: Checkli
             <p className="text-gray-600 text-center mb-4">
               Create your first checklist to start tracking audit activities and compliance requirements.
             </p>
-            {canEdit && (
-              <Button onClick={() => setShowCreateModal(true)}>
-                <Plus className="h-4 w-4 mr-2" />
-                Create First Checklist
-              </Button>
-            )}
+                          {canCreateChecklist() && (
+                <Button onClick={() => setShowCreateModal(true)}>
+                  <Plus className="h-4 w-4 mr-2" />
+                  Create First Checklist
+                </Button>
+              )}
           </CardContent>
         </Card>
       ) : (
