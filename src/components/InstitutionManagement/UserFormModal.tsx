@@ -74,7 +74,8 @@ export function UserFormModal({ isOpen, onClose, onSubmit, user, departments: pr
   // New: departmentRolesMap maps departmentId to roleId
   const [departmentRolesMap, setDepartmentRolesMap] = useState<Record<string, string>>({});
   const [tenantRoleIds, setTenantRoleIds] = useState<string[]>([]);
-  const [defaultRole, setDefaultRole] = useState<{ id: string; type: 'userRole' | 'userDepartmentRole' } | null>(null);
+  // Update defaultRole type to include departmentId for department roles
+  const [defaultRole, setDefaultRole] = useState<{ id: string; type: 'userRole' | 'userDepartmentRole'; departmentId?: string } | null>(null);
   const [defaultRoleError, setDefaultRoleError] = useState<string | null>(null);
   const { register, handleSubmit, formState: { errors }, reset } = useForm({
     defaultValues: user ? {
@@ -139,6 +140,32 @@ export function UserFormModal({ isOpen, onClose, onSubmit, user, departments: pr
       }
     }
   }, [isOpen, departments.length, roles.length, optimizedStore.actions]);
+
+  // Debug logs when modal opens
+  useEffect(() => {
+    if (isOpen) {
+      console.log('--- UserFormModal Debug ---');
+      console.log('roles:', roles);
+      console.log('tenantRoleIds:', tenantRoleIds);
+      console.log('selectedDepartments:', selectedDepartments);
+      console.log('departmentRolesMap:', departmentRolesMap);
+      console.log('defaultRole:', defaultRole);
+      // Build RadioGroup options
+      const tenantRoleOptions = roles.filter((r) => tenantRoleIds.includes(r.id)).map((r) => `userRole:${r.id}`);
+      const deptRoleOptions = selectedDepartments.map(deptId => {
+        const roleId = departmentRolesMap[deptId];
+        return roleId ? `userDepartmentRole:${roleId}:${deptId}` : null;
+      }).filter(Boolean);
+      console.log('RadioGroup options:', [...tenantRoleOptions, ...deptRoleOptions]);
+      console.log('RadioGroup value:', defaultRole ? `${defaultRole.type}:${defaultRole.id}` : '');
+      console.log('--------------------------');
+    }
+  }, [isOpen, user, reset, roles, tenantRoleIds, selectedDepartments, departmentRolesMap, defaultRole]);
+
+  // Also log when defaultRole changes
+  useEffect(() => {
+    console.log('defaultRole changed:', defaultRole);
+  }, [defaultRole]);
 
   // Department options for select
   const departmentOptions = departments.map((dept: Department) => ({ value: dept.id, label: dept.name }));
@@ -381,14 +408,14 @@ export function UserFormModal({ isOpen, onClose, onSubmit, user, departments: pr
               <span className="text-gray-400 text-xs">(Choose one from assigned roles)</span>
             </div>
             <RadioGroup
-              value={defaultRole ? `${defaultRole.type}:${defaultRole.id}` : ''}
+              value={defaultRole ? (defaultRole.type === 'userRole' ? `userRole:${defaultRole.id}` : `userDepartmentRole:${defaultRole.id}:${defaultRole.departmentId}`) : ''}
               onValueChange={(val: string) => {
                 if (!val) return setDefaultRole(null);
-                const [type, id] = val.split(':');
+                const [type, id, departmentId] = val.split(':');
                 if (type === 'userRole') {
                   setDefaultRole({ id, type: 'userRole' });
                 } else {
-                  setDefaultRole({ id, type: 'userDepartmentRole' });
+                  setDefaultRole({ id, type: 'userDepartmentRole', departmentId });
                 }
                 setDefaultRoleError(null);
               }}
@@ -439,8 +466,12 @@ export function UserFormModal({ isOpen, onClose, onSubmit, user, departments: pr
               }).filter(Boolean).join(', ') || 'None'}</div>
               <div><b>Tenant Roles:</b> {tenantRoleIds.map(id => roles.find((r: Role) => r.id === id)?.name).filter(Boolean).join(', ') || 'None'}</div>
               <div><b>Default Role:</b> {defaultRole ? (defaultRole.type === 'userRole' ? (roles.find((r: Role) => r.id === defaultRole.id)?.name || ((user as any)?.userRoles?.find((ur: any) => ur.id === defaultRole.id)?.name) || 'Unknown') : (() => {
-                const udr = (user as any)?.userDepartmentRoles?.find((udr: any) => udr.role?.id === defaultRole.id);
-                return udr ? `${udr.role?.name ?? ''}${udr.department ? ` (${udr.department.name})` : ''}` : 'Unknown';
+                const foundUdr = (user as any)?.userDepartmentRoles?.find((udr: any) => udr.role?.id === defaultRole.id && udr.department?.id === defaultRole.departmentId);
+                if (foundUdr) return `${foundUdr.role?.name ?? ''}${foundUdr.department ? ` (${foundUdr.department.name})` : ''}`;
+                // Fallback: try to find in roles and departments
+                const fallbackRole = roles.find((r: Role) => r.id === defaultRole.id);
+                const fallbackDept = departments.find((d: Department) => d.id === defaultRole.departmentId);
+                return fallbackRole && fallbackDept ? `${fallbackRole.name} (${fallbackDept.name})` : 'Unknown';
               })()) : 'None'}</div>
             </div>
           </div>
