@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 
-export async function GET(request: NextRequest, { params }: { params: { auditId: string } }) {
+export async function GET(
+  request: NextRequest, 
+  { params }: { params: Promise<{ auditId: string }> }
+) {
   try {
     const { searchParams } = new URL(request.url);
-    const auditId = params.auditId;
+    const { auditId } = await params;
     const departmentId = searchParams.get('departmentId');
     
     if (!auditId) {

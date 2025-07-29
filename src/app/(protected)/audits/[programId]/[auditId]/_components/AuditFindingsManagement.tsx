@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -91,6 +91,8 @@ export default function AuditFindingsManagement({
   const [classificationType, setClassificationType] = useState<string>('MAJOR');
   const [classificationSeverity, setClassificationSeverity] = useState<string>('MEDIUM');
   const [classificationLoading, setClassificationLoading] = useState(false);
+  const [checklists, setChecklists] = useState<any[]>([]);
+  const [checklistsLoading, setChecklistsLoading] = useState(false);
 
   // Helper function to check if corrective action is completed
   const isCorrectiveActionCompleted = (finding: any) => {
@@ -221,6 +223,60 @@ export default function AuditFindingsManagement({
         return { text: correctiveAction.status, variant: 'outline' as const, color: 'text-gray-600' };
     }
   };
+
+  // Helper function to check if user can add findings for a specific department
+  const canAddFindingsForDepartment = (department: string) => {
+    if (!currentUser?.id || !department) return false;
+    
+    // Team leader can always add findings
+    if (isTeamLeader) return true;
+    
+    // All auditors can add findings for any department (as per user request)
+    // This allows auditors to add findings for departments they're auditing
+    const userRoles = currentUser?.roles?.map((r: any) => r.name) || [];
+    const isAuditor = userRoles.includes('AUDITOR') || userRoles.includes('HOD AUDITOR');
+    
+    if (isAuditor) return true;
+    
+    // TODO: When checklist service is available, implement department-specific access:
+    // Check if user is assigned to a checklist for this department
+    // return checklists.some(checklist => {
+    //   const checklistDepartments = checklist.department 
+    //     ? checklist.department.split(',').map((d: string) => d.trim())
+    //     : [];
+    //   
+    //   const isAssignedToChecklist = checklist.assignees?.some(
+    //     (assignee: any) => assignee.user?.id === currentUser.id
+    //   ) || checklist.createdBy?.id === currentUser.id;
+    //   
+    //   return checklistDepartments.includes(department) && isAssignedToChecklist;
+    // });
+    
+    return false;
+  };
+
+  // Helper function to get user's assigned departments from checklists
+  const getUserAssignedDepartments = () => {
+    if (!currentUser?.id) return [];
+    
+    const assignedDepartments = new Set<string>();
+    
+    checklists.forEach(checklist => {
+      const isAssignedToChecklist = checklist.assignees?.some(
+        (assignee: any) => assignee.user?.id === currentUser.id
+      ) || checklist.createdBy?.id === currentUser.id;
+      
+      if (isAssignedToChecklist && checklist.department) {
+        const departments = checklist.department.split(',').map((d: string) => d.trim());
+        departments.forEach((dept: string) => assignedDepartments.add(dept));
+      }
+    });
+    
+    return Array.from(assignedDepartments);
+  };
+
+  // TODO: Load checklists for access control - will be implemented when checklist service is available
+  // For now, we'll use a simplified approach where team leaders and all auditors can add findings
 
   // Get unique departments from audit scope
   const departments = useMemo(() => {
@@ -514,7 +570,8 @@ export default function AuditFindingsManagement({
             Manage and track findings for {program.title} - Audit #{audit.auditNo}
           </p>
         </div>
-        {isTeamLeader && (
+        {/* Allow team leaders and all auditors to add findings */}
+        {(isTeamLeader || canAddFindingsForDepartment('any')) && (
           <Button 
             onClick={handleCreateFinding}
             className="bg-[#00A79D] hover:bg-[#00A79D]/90 text-white"
@@ -1027,7 +1084,8 @@ export default function AuditFindingsManagement({
                       ? "Try adjusting your filters or search terms."
                       : "Start by creating your first finding for this audit."}
                   </p>
-                  {isTeamLeader && (
+                  {/* Allow team leaders and all auditors to create findings */}
+                  {(isTeamLeader || canAddFindingsForDepartment('any')) && (
                     <Button 
                       onClick={handleCreateFinding}
                       className="bg-[#00A79D] hover:bg-[#00A79D]/90 text-white"
