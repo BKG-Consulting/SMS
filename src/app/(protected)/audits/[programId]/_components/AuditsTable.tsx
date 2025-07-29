@@ -51,6 +51,12 @@ export const AuditsTable: React.FC<AuditsTableProps> = ({
     canGenerateReports,
     validatedAudits
   } = useMemo(() => {
+    // Debug logging for permissions
+    console.log('[AuditsTable] Debug - userRoles:', userRoles);
+    console.log('[AuditsTable] Debug - isMR:', isMR);
+    console.log('[AuditsTable] Debug - isPrincipal:', isPrincipal);
+    console.log('[AuditsTable] Debug - user:', user);
+    
     // Determine if user can interact with audits
     const canInteractWithAudits = isMR || userRoles.includes('AUDITOR') || isPrincipal;
     // MR can only add audits if status is DRAFT (not APPROVED)
@@ -58,6 +64,13 @@ export const AuditsTable: React.FC<AuditsTableProps> = ({
     const canSendNotifications = isMR && program?.status === 'APPROVED';
     // Only auditors and MR can generate reports
     const canGenerateReports = userRoles.includes('AUDITOR') || isMR;
+    
+    // Debug logging for calculated permissions
+    console.log('[AuditsTable] Debug - canInteractWithAudits:', canInteractWithAudits);
+    console.log('[AuditsTable] Debug - canAddAudits:', canAddAudits);
+    console.log('[AuditsTable] Debug - canSendNotifications:', canSendNotifications);
+    console.log('[AuditsTable] Debug - canGenerateReports:', canGenerateReports);
+    console.log('[AuditsTable] Debug - userRoles.includes("AUDITOR"):', userRoles.includes('AUDITOR'));
 
     // Validate and normalize audit data
     const validatedAudits = Array.isArray(audits)
@@ -332,6 +345,7 @@ export const AuditsTable: React.FC<AuditsTableProps> = ({
                                 className="flex items-center gap-1"
                                 onClick={e => {
                                   e.stopPropagation();
+                                  console.log('[AuditsTable] Debug - Generate report clicked for audit:', audit.id);
                                   handleGenerateReport(audit);
                                 }}
                                 aria-label="Generate Audit Report"
@@ -343,6 +357,16 @@ export const AuditsTable: React.FC<AuditsTableProps> = ({
                             <TooltipContent>Generate Audit Report</TooltipContent>
                           </Tooltip>
                         </TooltipProvider>
+                      )}
+                      {!canGenerateReports && (
+                        <div className="text-xs text-slate-400">
+                          {/* Debug info - remove in production */}
+                          <div className="hidden">
+                            Debug: canGenerateReports={canGenerateReports.toString()}, 
+                            userRoles={userRoles.join(',')}, 
+                            isMR={isMR.toString()}
+                          </div>
+                        </div>
                       )}
                     </div>
                   </div>

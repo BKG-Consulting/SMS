@@ -94,6 +94,53 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
   const isPrincipal = roleCheck(user, 'Principal');
   const isAuditor = roleCheck(user, 'AUDITOR') || roleCheck(user, 'HOD AUDITOR');
 
+  // Debug logging for user roles
+  console.log('[AuditProgramDetailsClient] Debug - user:', user);
+  console.log('[AuditProgramDetailsClient] Debug - user.roles:', user?.roles);
+  console.log('[AuditProgramDetailsClient] Debug - mapped userRoles:', user?.roles?.map((r: any) => r.name) || []);
+  console.log('[AuditProgramDetailsClient] Debug - isMR:', isMR);
+  console.log('[AuditProgramDetailsClient] Debug - isAuditor:', isAuditor);
+  console.log('[AuditProgramDetailsClient] Debug - isPrincipal:', isPrincipal);
+
+  // Helper function to extract all user roles
+  const getAllUserRoles = (user: any): string[] => {
+    const roles: string[] = [];
+    
+    // Add defaultRole
+    if (user?.defaultRole?.name) {
+      roles.push(user.defaultRole.name);
+    }
+    
+    // Add primaryRole
+    if (user?.primaryRole?.name) {
+      roles.push(user.primaryRole.name);
+    }
+    
+    // Add userRoles
+    if (Array.isArray(user?.userRoles)) {
+      user.userRoles.forEach((r: any) => {
+        if (r?.name) roles.push(r.name);
+      });
+    }
+    
+    // Add roles
+    if (Array.isArray(user?.roles)) {
+      user.roles.forEach((r: any) => {
+        if (typeof r === 'string') {
+          roles.push(r);
+        } else if (r?.name) {
+          roles.push(r.name);
+        }
+      });
+    }
+    
+    // Remove duplicates and return
+    return [...new Set(roles)];
+  };
+
+  const allUserRoles = getAllUserRoles(user);
+  console.log('[AuditProgramDetailsClient] Debug - allUserRoles:', allUserRoles);
+
   // Validate and normalize program data
   const validatedProgram = useMemo(() => {
     return program ? {
@@ -167,7 +214,7 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
       {/* Header */}
       <AuditProgramHeader
         program={strictProgram}
-        userRoles={user?.roles?.map((r: any) => r.name) || []}
+        userRoles={allUserRoles}
         isMR={isMR}
         isPrincipal={isPrincipal}
         onBack={() => router.push("/audits")}
@@ -187,7 +234,7 @@ export default function AuditProgramDetailsClient({ program }: AuditProgramDetai
           <AuditsTable
             audits={auditsArray}
             program={strictProgram}
-            userRoles={user?.roles?.map((r: any) => r.name) || []}
+            userRoles={allUserRoles}
             isMR={isMR}
             isPrincipal={isPrincipal}
             onAddAudit={() => setIsAddAuditModalOpen(true)}

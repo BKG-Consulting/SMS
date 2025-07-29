@@ -242,16 +242,18 @@ export default function EnhancedTeamManagement({
                       Audit Checklists
                     </h3>
                     <p className="text-sm text-slate-600 dark:text-slate-400">
-                      Manage checklists for this audit. Team members can create and complete checklists.
+                      Manage checklists for this audit. Only assigned members can edit their checklists.
                     </p>
                   </div>
-                  <Button 
-                    onClick={handleCreateChecklist}
-                    className="bg-[#00A79D] hover:bg-[#00A79D]/90 text-white"
-                  >
-                    <Plus className="h-4 w-4 mr-2" />
-                    Create Checklist
-                  </Button>
+                  {canEdit && (
+                    <Button 
+                      onClick={handleCreateChecklist}
+                      className="bg-[#00A79D] hover:bg-[#00A79D]/90 text-white"
+                    >
+                      <Plus className="h-4 w-4 mr-2" />
+                      Create Checklist
+                    </Button>
+                  )}
                 </div>
 
                 {/* Checklists Grid */}
@@ -288,13 +290,15 @@ export default function EnhancedTeamManagement({
                           <p className="text-sm text-slate-600 dark:text-slate-400 text-center mb-4">
                             Create your first checklist to start organizing audit tasks and requirements.
                           </p>
-                          <Button 
-                            onClick={handleCreateChecklist}
-                            className="bg-[#00A79D] hover:bg-[#00A79D]/90 text-white"
-                          >
-                            <Plus className="h-4 w-4 mr-2" />
-                            Create First Checklist
-                          </Button>
+                          {canEdit && (
+                            <Button 
+                              onClick={handleCreateChecklist}
+                              className="bg-[#00A79D] hover:bg-[#00A79D]/90 text-white"
+                            >
+                              <Plus className="h-4 w-4 mr-2" />
+                              Create First Checklist
+                            </Button>
+                          )}
                         </CardContent>
                       </Card>
                     );
@@ -302,23 +306,38 @@ export default function EnhancedTeamManagement({
                   
                   return (
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                      {checklists.map((checklist) => (
-                        <Card key={checklist.id} className="border-slate-200/60 dark:border-slate-800/60 hover:shadow-md transition-shadow">
-                          <CardHeader className="pb-3">
-                            <div className="flex items-start justify-between">
-                              <div className="flex-1 min-w-0">
-                                <CardTitle className="text-base font-medium text-slate-900 dark:text-slate-100 truncate">
-                                  {checklist.title || "Untitled Checklist"}
-                                </CardTitle>
-                                <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
-                                  {checklist.type || "GENERAL"}
-                                </p>
+                      {checklists.map((checklist) => {
+                        // Check if current user is assigned to this checklist
+                        const isAssigned = checklist.assignees?.some(
+                          (assignee: any) => assignee.user?.id === currentUser?.id
+                        ) || checklist.createdBy?.id === currentUser?.id;
+                        
+                        return (
+                          <Card key={checklist.id} className={`border-slate-200/60 dark:border-slate-800/60 hover:shadow-md transition-shadow ${
+                            isAssigned ? 'ring-2 ring-blue-200 dark:ring-blue-800' : ''
+                          }`}>
+                            <CardHeader className="pb-3">
+                              <div className="flex items-start justify-between">
+                                <div className="flex-1 min-w-0">
+                                  <div className="flex items-center gap-2 mb-1">
+                                    <CardTitle className="text-base font-medium text-slate-900 dark:text-slate-100 truncate">
+                                      {checklist.title || "Untitled Checklist"}
+                                    </CardTitle>
+                                    {isAssigned && (
+                                      <Badge variant="secondary" className="text-xs">
+                                        Assigned
+                                      </Badge>
+                                    )}
+                                  </div>
+                                  <p className="text-xs text-slate-600 dark:text-slate-400">
+                                    {checklist.type || "GENERAL"}
+                                  </p>
+                                </div>
+                                <Badge className={getChecklistStatusColor(checklist.status || 'PENDING')}>
+                                  {checklist.status || 'PENDING'}
+                                </Badge>
                               </div>
-                              <Badge className={getChecklistStatusColor(checklist.status || 'PENDING')}>
-                                {checklist.status || 'PENDING'}
-                              </Badge>
-                            </div>
-                          </CardHeader>
+                            </CardHeader>
                           <CardContent className="space-y-4">
                             {/* Department/Scope */}
                             {checklist.department && (
@@ -373,27 +392,45 @@ export default function EnhancedTeamManagement({
 
                             {/* Actions */}
                             <div className="flex items-center gap-2 pt-2 border-t border-slate-200/60 dark:border-slate-800/60">
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => handleEditChecklist(checklist)}
-                                className="flex-1"
-                              >
-                                <Edit className="h-3 w-3 mr-1" />
-                                Edit
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => handleDeleteChecklist(checklist.id)}
-                                className="text-red-600 hover:text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20"
-                              >
-                                <Trash2 className="h-3 w-3" />
-                              </Button>
+                              {(() => {
+                                // Check if current user can edit this checklist
+                                const canEditChecklist = checklist.assignees?.some(
+                                  (assignee: any) => assignee.user?.id === currentUser?.id
+                                ) || checklist.createdBy?.id === currentUser?.id;
+                                
+                                return canEditChecklist ? (
+                                  <>
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      onClick={() => handleEditChecklist(checklist)}
+                                      className="flex-1"
+                                    >
+                                      <Edit className="h-3 w-3 mr-1" />
+                                      Edit
+                                    </Button>
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      onClick={() => handleDeleteChecklist(checklist.id)}
+                                      className="text-red-600 hover:text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20"
+                                    >
+                                      <Trash2 className="h-3 w-3" />
+                                    </Button>
+                                  </>
+                                ) : (
+                                  <div className="flex-1 text-center">
+                                    <span className="text-xs text-slate-500 dark:text-slate-400">
+                                      Not assigned to this checklist
+                                    </span>
+                                  </div>
+                                );
+                              })()}
                             </div>
                           </CardContent>
                         </Card>
-                      ))}
+                      );
+                    })}
                     </div>
                   );
                 })()}
@@ -407,11 +444,12 @@ export default function EnhancedTeamManagement({
                       </div>
                       <div>
                         <h4 className="font-medium text-blue-900 dark:text-blue-100 mb-1">
-                          Team Access
+                          Checklist Access Control
                         </h4>
                         <p className="text-sm text-blue-800 dark:text-blue-200">
-                          All audit team members can create, edit, and complete checklists for this audit. 
-                          Checklists help organize tasks, track progress, and ensure compliance with audit requirements.
+                          Only team members assigned to a checklist can edit or delete it. This ensures 
+                          proper task ownership and prevents unauthorized modifications. All team members 
+                          can view checklists, but editing is restricted to assignees and creators.
                         </p>
                         <div className="mt-2 flex items-center gap-4 text-xs text-blue-700 dark:text-blue-300">
                           <div className="flex items-center gap-1">
