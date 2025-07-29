@@ -3,19 +3,21 @@ import React, { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { 
   FileText, 
   Clock, 
   User, 
-  Download, 
   Eye, 
-  Archive,
+  Download, 
   RefreshCw,
-  AlertCircle,
   CheckCircle,
-  XCircle
+  XCircle,
+  AlertCircle
 } from "lucide-react";
 import { DocumentVersion } from "@/store/documentsStore";
+import { SecurePdfViewerModal } from "../../_components/SecurePdfViewerModal";
+import { toast } from "react-toastify";
 
 interface DocumentVersionHistoryProps {
   documentId: string;
@@ -45,44 +47,46 @@ export function DocumentVersionHistory({ documentId, token }: DocumentVersionHis
   const [versions, setVersions] = useState<VersionWithDetails[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    fetchVersions();
-  }, [documentId, token]);
+  const [viewerOpen, setViewerOpen] = useState(false);
+  const [selectedVersion, setSelectedVersion] = useState<VersionWithDetails | null>(null);
 
   const fetchVersions = async () => {
     try {
       setLoading(true);
-      const response = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL || "https://dualdauth.onrender.com"}/api/documents/${documentId}/versions`,
-        {
-          headers: { Authorization: `Bearer ${token}` },
-        }
-      );
-      
+      setError(null);
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "https://dualdauth.onrender.com"}/api/documents/${documentId}/versions`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
       if (!response.ok) {
-        throw new Error('Failed to fetch versions');
+        throw new Error('Failed to fetch version history');
       }
-      
+
       const data = await response.json();
       setVersions(data.versions || []);
     } catch (err: any) {
-      setError(err.message || 'Failed to load version history');
+      setError(err.message || 'Failed to fetch version history');
     } finally {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    fetchVersions();
+  }, [documentId, token]);
 
   const getStatusIcon = (status: string) => {
     switch (status) {
       case 'ACTIVE':
         return <CheckCircle className="h-4 w-4 text-green-600" />;
       case 'OBSOLETE':
-        return <Archive className="h-4 w-4 text-gray-500" />;
+        return <XCircle className="h-4 w-4 text-gray-500" />;
       case 'ARCHIVED':
-        return <Archive className="h-4 w-4 text-yellow-600" />;
+        return <AlertCircle className="h-4 w-4 text-yellow-600" />;
       default:
-        return <AlertCircle className="h-4 w-4 text-gray-500" />;
+        return <FileText className="h-4 w-4 text-gray-500" />;
     }
   };
 
@@ -100,8 +104,30 @@ export function DocumentVersionHistory({ documentId, token }: DocumentVersionHis
   };
 
   const handleViewVersion = (version: VersionWithDetails) => {
-    // Open the version in a new tab
-    window.open(version.fileUrl, '_blank');
+    // Note: Currently viewing the current document version
+    // TODO: Implement version-specific viewing when backend supports it
+    setSelectedVersion(version);
+    setViewerOpen(true);
+    
+    // Inform user about the limitation for archived versions
+    if (version.status !== 'ACTIVE') {
+      toast.info(`📄 Viewing current document version. Archived version ${version.version} content is available for download.`, {
+        autoClose: 4000,
+        closeButton: true
+      });
+    }
+  };
+
+  const handleDownloadVersion = (version: VersionWithDetails) => {
+    // Download the version file
+    if (version.fileUrl) {
+      const link = document.createElement('a');
+      link.href = version.fileUrl;
+      link.download = `document-v${version.version}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
   };
 
   if (loading) {
@@ -174,6 +200,9 @@ export function DocumentVersionHistory({ documentId, token }: DocumentVersionHis
           <FileText className="h-5 w-5 text-purple-600 dark:text-purple-400" />
           Version History
         </CardTitle>
+        <div className="text-xs text-gray-500 dark:text-gray-400 mt-2 p-2 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
+          💡 <strong>Note:</strong> The "View" button shows the current document version. Use "Download" to access archived versions.
+        </div>
       </CardHeader>
       <CardContent>
         <div className="space-y-4">
@@ -256,6 +285,19 @@ export function DocumentVersionHistory({ documentId, token }: DocumentVersionHis
                       variant="outline"
                       onClick={() => handleViewVersion(version)}
                       className="text-green-600 border-green-300 hover:bg-green-50"
+                      title="View current document version"
+                    >
+                      <Eye className="h-4 w-4 mr-1" />
+                      View
+                    </Button>
+                  )}
+                  {version.status !== 'ACTIVE' && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleViewVersion(version)}
+                      className="text-gray-600 border-gray-300 hover:bg-gray-50"
+                      title="View current document version (archived versions show current)"
                     >
                       <Eye className="h-4 w-4 mr-1" />
                       View
@@ -264,7 +306,7 @@ export function DocumentVersionHistory({ documentId, token }: DocumentVersionHis
                   <Button
                     size="sm"
                     variant="ghost"
-                    onClick={() => handleViewVersion(version)}
+                    onClick={() => handleDownloadVersion(version)}
                   >
                     <Download className="h-4 w-4" />
                   </Button>
@@ -274,6 +316,13 @@ export function DocumentVersionHistory({ documentId, token }: DocumentVersionHis
           ))}
         </div>
       </CardContent>
+      <SecurePdfViewerModal
+        open={viewerOpen}
+        onClose={() => setViewerOpen(false)}
+        documentId={documentId}
+        token={token}
+        documentTitle={`Document Version ${selectedVersion?.version || ''}`}
+      />
     </Card>
   );
 } 

@@ -198,14 +198,90 @@ export function DocumentChangeRequests({ changeRequests, loading, highlightId, o
           setProcessing(false);
           return;
         }
-        await applyChangeRequest(selectedRequest.id, selectedFile, token);
-        toast.success('Change request applied successfully');
+        
+        // Enhanced feedback for MR applying change request
+        toast.info('🔄 Applying change request... This may take a moment.', {
+          autoClose: false,
+          toastId: 'applying-change-request'
+        });
+        
+        try {
+          await applyChangeRequest(selectedRequest.id, selectedFile, token);
+          
+          // Dismiss the loading toast and show success
+          toast.dismiss('applying-change-request');
+                      toast.success(
+              `✅ Change request applied successfully! 
+              
+📄 Document has been updated with the new version.
+🔄 Previous version has been archived.
+📢 All users have been notified about the update.
+            
+The document is now live and available to all users.`,
+              {
+                autoClose: 8000,
+                closeButton: true,
+                pauseOnHover: true
+              }
+            );
+            
+            // Additional success feedback
+            console.log('🎉 Change request applied successfully:', {
+              changeRequestId: selectedRequest.id,
+              fileName: selectedFile.name,
+              fileSize: `${(selectedFile.size / 1024 / 1024).toFixed(2)} MB`
+            });
+          
+        } catch (applyError: any) {
+          // Dismiss the loading toast
+          toast.dismiss('applying-change-request');
+          
+          // Enhanced error handling
+          let errorMessage = 'Failed to apply change request';
+          
+          if (applyError.message) {
+            if (applyError.message.includes('timeout')) {
+              errorMessage = 'The operation timed out. Please try again with a smaller file or check your connection.';
+            } else if (applyError.message.includes('file')) {
+              errorMessage = 'File upload failed. Please ensure the file is a valid PDF and try again.';
+            } else if (applyError.message.includes('permission') || applyError.message.includes('access')) {
+              errorMessage = 'You do not have permission to apply this change request. Only MR (Management Representative) can apply approved change requests.';
+            } else if (applyError.message.includes('status')) {
+              errorMessage = 'This change request is not in the correct status for application. It must be approved first.';
+            } else {
+              errorMessage = applyError.message;
+            }
+          }
+          
+          toast.error(`❌ ${errorMessage}`, {
+            autoClose: 6000,
+            closeButton: true
+          });
+          
+          console.error('❌ Failed to apply change request:', applyError);
+          return; // Don't proceed with success callback
+        }
       }
+      
       if (onSuccess) {
         onSuccess();
       }
     } catch (error: any) {
-      toast.error(error.message || 'Action failed');
+      // Handle other action errors
+      let errorMessage = 'Action failed';
+      
+      if (error.message) {
+        if (error.message.includes('permission')) {
+          errorMessage = 'You do not have permission to perform this action.';
+        } else if (error.message.includes('timeout')) {
+          errorMessage = 'The operation timed out. Please try again.';
+        } else {
+          errorMessage = error.message;
+        }
+      }
+      
+      toast.error(`❌ ${errorMessage}`);
+      console.error('❌ Action failed:', error);
     } finally {
       setProcessing(false);
       setActionDialog(null);
@@ -516,12 +592,23 @@ export function DocumentChangeRequests({ changeRequests, loading, highlightId, o
               {actionDialog === 'verify' && 'Verify Change Request'}
               {actionDialog === 'apply' && 'Apply Change Request'}
             </DialogTitle>
-            <DialogDescription>
-              {actionDialog === 'approve' && 'Are you sure you want to approve this change request?'}
-              {actionDialog === 'reject' && 'Are you sure you want to reject this change request?'}
-              {actionDialog === 'verify' && 'Are you sure you want to verify this change request?'}
-              {actionDialog === 'apply' && 'Upload the updated document with the approved changes.'}
-            </DialogDescription>
+                      <DialogDescription>
+            {actionDialog === 'approve' && 'Are you sure you want to approve this change request?'}
+            {actionDialog === 'reject' && 'Are you sure you want to reject this change request?'}
+            {actionDialog === 'verify' && 'Are you sure you want to verify this change request?'}
+            {actionDialog === 'apply' && (
+              <div className="space-y-2">
+                <p>Upload the updated document with the approved changes.</p>
+                <div className="text-xs text-gray-500 space-y-1">
+                  <div>✅ This will:</div>
+                  <div>• Create a new document version</div>
+                  <div>• Archive the previous version</div>
+                  <div>• Update the document status to PUBLISHED</div>
+                  <div>• Notify all users about the update</div>
+                </div>
+              </div>
+            )}
+          </DialogDescription>
           </DialogHeader>
           
           <div className="space-y-4">
@@ -539,15 +626,36 @@ export function DocumentChangeRequests({ changeRequests, loading, highlightId, o
             )}
             
             {actionDialog === 'apply' && (
-              <div>
-                <Label htmlFor="file">Updated Document (PDF)</Label>
-                <Input
-                  id="file"
-                  type="file"
-                  accept="application/pdf"
-                  onChange={handleFileChange}
-                  required
-                />
+              <div className="space-y-3">
+                <div>
+                  <Label htmlFor="file">Updated Document (PDF)</Label>
+                  <Input
+                    id="file"
+                    type="file"
+                    accept="application/pdf"
+                    onChange={handleFileChange}
+                    required
+                  />
+                  <p className="text-xs text-gray-500 mt-1">
+                    Upload the updated document with the approved changes. This will create a new version and archive the previous one.
+                  </p>
+                </div>
+                
+                {selectedFile && (
+                  <div className="p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
+                    <div className="flex items-center gap-2">
+                      <FileText className="h-4 w-4 text-blue-600" />
+                      <div className="flex-1">
+                        <div className="text-sm font-medium text-blue-700 dark:text-blue-300">
+                          {selectedFile.name}
+                        </div>
+                        <div className="text-xs text-blue-600 dark:text-blue-400">
+                          {(selectedFile.size / 1024 / 1024).toFixed(2)} MB
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -562,12 +670,17 @@ export function DocumentChangeRequests({ changeRequests, loading, highlightId, o
               </Button>
             )}
             <Button onClick={handleAction} disabled={processing}>
-              {processing ? 'Processing...' : 
+              {processing ? (
+                <div className="flex items-center gap-2">
+                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                  {actionDialog === 'apply' ? 'Applying Changes...' : 'Processing...'}
+                </div>
+              ) : (
                 actionDialog === 'approve' ? 'Approve' :
                 actionDialog === 'reject' ? 'Reject' :
                 actionDialog === 'verify' ? 'Verify' :
-                actionDialog === 'apply' ? 'Apply' : 'Confirm'
-              }
+                actionDialog === 'apply' ? 'Apply Changes' : 'Confirm'
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>
