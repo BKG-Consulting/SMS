@@ -1,15 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
-import { AlertCircle, RefreshCw, Settings, Trash2, ShieldCheck, Building2, Shield, Users, Star, Crown } from 'lucide-react';
+import { AlertCircle, Building2, Shield, Users } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { DepartmentFormModal } from './DepartmentFormModal';
 import { UserFormModal } from './UserFormModal';
-import { RoleFormModal } from './RoleFormModal';
 import { EnhancedRoleFormModal } from './EnhancedRoleFormModal';
-import { InstitutionHeader } from './InstitutionHeader';
 import { AnalyticsCards } from './AnalyticsCards';
-import { QuickActions } from './QuickActions';
 import { OverviewTab } from './OverviewTab';
 import { HodAssignmentModal } from './HodAssignmentModal';
 import { DepartmentsTab } from './tabs/DepartmentsTab';
@@ -20,19 +16,15 @@ import { FeatureCard } from './FeatureCard';
 import { PermissionMatrix } from './tabs/PermissionMatrix';
 import { toast } from 'react-toastify';
 import { userService } from '@/api/userService';
-import { Switch } from '@/components/ui/switch';
 import { useInstitutionBaseStore } from '@/store/institutionBaseStore';
 import { LoadingSkeleton } from './LoadingSkeleton';
 import { useTenant } from '@/context/tenant-context';
 import { useAuthStore } from '@/store/authStore';
 import { fetchInstitutionAnalytics } from '@/api/tenantService';
-
-// Optimized Components
 import { OptimizedRolesTab } from './tabs/OptimizedRolesTab';
 import { OptimizedUsersTab } from './tabs/OptimizedUsersTab';
 import { OptimizedDepartmentsTab } from './tabs/OptimizedDepartmentsTab';
 import { OptimizedPermissionMatrixTab } from './tabs/OptimizedPermissionMatrixTab';
-import { OptimizationDemoPanel } from './OptimizationDemoPanel';
 import { useOptimizedInstitutionStore } from '@/store/optimizedInstitutionStore';
 import { useTenantCacheManager } from '@/hooks/useTenantCacheManager';
 
@@ -267,9 +259,7 @@ export function InstitutionDashboard({
       className={`space-y-6 ${className}`}
       style={{ background: branding?.primaryColor ? `${branding.primaryColor}11` : undefined }}
     >
-      {/* Optimization Demo Panel - Only show when using optimized components */}
-      {useOptimizedComponents && <OptimizationDemoPanel />}
-
+     
       {/* Analytics Cards */}
       <div className="mb-8">
         {analyticsLoading ? (

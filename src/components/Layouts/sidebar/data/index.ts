@@ -35,7 +35,7 @@ export const NAV_DATA: SidebarNavSection[] = [
         items: [],
       },
       {
-        title: "Risk Management",
+        title: "Risk",
         icon: Icons.Shield,
         roles: ["SYSTEM_ADMIN", "MR", "Principal", "HOD", "HOD AUDITOR"],
         items: [
@@ -79,7 +79,7 @@ export const NAV_DATA: SidebarNavSection[] = [
         ],
       },
       {
-        title: "Manage Institution",
+        title: "Institution",
         icon: Icons.Table, // Or choose a more appropriate icon if you have one
         url: "/manage-institution",
         roles: ["SYSTEM_ADMIN",  "Principal", "HOD"],
