@@ -29,7 +29,7 @@ import { useAuditStore } from "@/store/auditStore";
 import { useAuditPrograms } from "@/hooks/useAuditPrograms";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
-import { generateAuditReport } from "@/api/auditReportService";
+
 import { hasDefaultRole } from "@/utils/roleUtils";
 
 interface AuditProgramTableProps {
@@ -162,28 +162,7 @@ export function AuditProgramTable({ className }: AuditProgramTableProps) {
     }
   };
 
-  const handleGenerateReport = async (audit: any) => {
-    const { accessToken } = useAuthStore.getState();
-    if (!accessToken) {
-      toast.error("You are not authenticated. Please log in again.");
-      return;
-    }
-    try {
-      const response = await generateAuditReport(audit.id, accessToken);
-      if (response.document) {
-        if (response.message && response.message.toLowerCase().includes('already exists')) {
-          toast.info('A report for this audit already exists. You can view it in the Documents section.');
-        } else {
-          toast.success('Audit report generated successfully!');
-        }
-        // Optionally redirect to the document
-        router.push(`/documents/${response.document.id}`);
-      }
-    } catch (error: any) {
-      console.error('Error generating audit report:', error);
-      toast.error(error.message || 'Failed to generate audit report');
-    }
-  };
+
 
   const getActionState = (programId: string, action: string) => {
     return actionStates.get(`${action}-program-${programId}`);
@@ -413,18 +392,7 @@ export function AuditProgramTable({ className }: AuditProgramTableProps) {
                             </Button>
                           )}
 
-                          {/* Generate Report Action */}
-                          {canGenerateReports && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => handleGenerateReport(program)}
-                              disabled={false} // No specific loading state for this action
-                            >
-                              <BarChart3 className="h-4 w-4" />
-                              Report
-                            </Button>
-                          )}
+                          {/* Report generation is audit-specific, not program-specific */}
                         </div>
                       </div>
                       

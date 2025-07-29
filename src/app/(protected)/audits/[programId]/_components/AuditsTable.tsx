@@ -65,12 +65,13 @@ export const AuditsTable: React.FC<AuditsTableProps> = ({
     // Only auditors and MR can generate reports
     const canGenerateReports = userRoles.includes('AUDITOR') || isMR;
     
-    // Debug logging for calculated permissions
-    console.log('[AuditsTable] Debug - canInteractWithAudits:', canInteractWithAudits);
-    console.log('[AuditsTable] Debug - canAddAudits:', canAddAudits);
-    console.log('[AuditsTable] Debug - canSendNotifications:', canSendNotifications);
-    console.log('[AuditsTable] Debug - canGenerateReports:', canGenerateReports);
-    console.log('[AuditsTable] Debug - userRoles.includes("AUDITOR"):', userRoles.includes('AUDITOR'));
+      // Debug logging for calculated permissions
+  console.log('[AuditsTable] Debug - canInteractWithAudits:', canInteractWithAudits);
+  console.log('[AuditsTable] Debug - canAddAudits:', canAddAudits);
+  console.log('[AuditsTable] Debug - canSendNotifications:', canSendNotifications);
+  console.log('[AuditsTable] Debug - canGenerateReports:', canGenerateReports);
+  console.log('[AuditsTable] Debug - userRoles.includes("AUDITOR"):', userRoles.includes('AUDITOR'));
+  console.log('[AuditsTable] Debug - user ID:', user?.id);
 
     // Validate and normalize audit data
     const validatedAudits = Array.isArray(audits)
@@ -131,6 +132,14 @@ export const AuditsTable: React.FC<AuditsTableProps> = ({
       console.error('Error generating audit report:', error);
       toast.error(error.message || 'Failed to generate audit report');
     }
+  };
+
+  // Helper function to check if current user is team leader for a specific audit
+  const isTeamLeaderForAudit = (audit: any) => {
+    if (!user?.id || !audit?.teamMembers) return false;
+    return audit.teamMembers.some((member: any) => 
+      member.user?.id === user.id && member.role === 'TEAM_LEADER'
+    );
   };
 
   // Validation function
@@ -334,8 +343,8 @@ export const AuditsTable: React.FC<AuditsTableProps> = ({
                         </div>
                       )}
                       
-                      {/* Report Generation Button for Auditors and MR */}
-                      {canGenerateReports && (
+                      {/* Report Generation Button for Team Leaders Only */}
+                      {canGenerateReports && isTeamLeaderForAudit(audit) && (
                         <TooltipProvider>
                           <Tooltip>
                             <TooltipTrigger asChild>
@@ -354,7 +363,7 @@ export const AuditsTable: React.FC<AuditsTableProps> = ({
                                 <span className="sr-only">Generate Report</span>
                               </Button>
                             </TooltipTrigger>
-                            <TooltipContent>Generate Audit Report</TooltipContent>
+                            <TooltipContent>Generate Audit Report (Team Leader Only)</TooltipContent>
                           </Tooltip>
                         </TooltipProvider>
                       )}
@@ -365,6 +374,15 @@ export const AuditsTable: React.FC<AuditsTableProps> = ({
                             Debug: canGenerateReports={canGenerateReports.toString()}, 
                             userRoles={userRoles.join(',')}, 
                             isMR={isMR.toString()}
+                          </div>
+                        </div>
+                      )}
+                      {canGenerateReports && !isTeamLeaderForAudit(audit) && (
+                        <div className="text-xs text-slate-400">
+                          {/* Debug info - remove in production */}
+                          <div className="hidden">
+                            Debug: Not team leader for this audit. User ID: {user?.id}, 
+                            Team Members: {audit?.teamMembers?.map((tm: any) => `${tm.user?.id}:${tm.role}`).join(', ')}
                           </div>
                         </div>
                       )}

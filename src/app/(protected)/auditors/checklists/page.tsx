@@ -131,6 +131,20 @@ export default function AuditorChecklistsPage() {
   // Helper: get member object by ID
   const getMember = (id: string) => teamMembers.find((m: any) => m.userId === id);
 
+  // Access control: Filter checklists to only show those the user can edit
+  const canEditChecklist = (checklist: any) => {
+    if (!user?.id) return false;
+    
+    // Creator can always edit
+    if (checklist.createdBy?.id === user.id) return true;
+    
+    // Check if user is an assignee
+    return checklist.assignees?.some((assignee: any) => assignee.user?.id === user.id);
+  };
+
+  // Filter checklists to only show those the user can access
+  const accessibleChecklists = checklists.filter(canEditChecklist);
+
   // Departments and assignees for table
   const departments = editingChecklist?.department
     ? editingChecklist.department.split(',').map((d: string) => d.trim())
@@ -404,7 +418,9 @@ export default function AuditorChecklistsPage() {
         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/60 dark:border-slate-800/60 shadow-sm overflow-hidden">
           <div className="p-6">
             <div className="flex items-center justify-between mb-6">
-              <h2 className="text-xl font-semibold text-slate-900 dark:text-slate-100">My Checklists</h2>
+              <h2 className="text-xl font-semibold text-slate-900 dark:text-slate-100">
+                My Checklists ({accessibleChecklists.length})
+              </h2>
               <Button 
                 size="sm" 
                 onClick={handleCreateChecklist}
@@ -426,7 +442,7 @@ export default function AuditorChecklistsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {checklists.map((checklist: any, idx: number) => {
+                  {accessibleChecklists.map((checklist: any, idx: number) => {
                     const departments = checklist.department
                       ? checklist.department.split(',').map((d: string) => d.trim())
                       : [];

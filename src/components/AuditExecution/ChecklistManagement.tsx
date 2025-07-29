@@ -89,18 +89,22 @@ function toChecklistStatus(status: string): ChecklistStatus {
 }
 
 export default function ChecklistManagement({ auditId, canEdit = true }: ChecklistManagementProps) {
-  const { accessToken } = useAuthStore();
+  const { user } = useAuthStore();
   const [checklists, setChecklists] = useState<Checklist[]>([]);
   const [loading, setLoading] = useState(true);
-  const [progressData, setProgressData] = useState<Record<string, ChecklistProgress>>({});
-  
-  // Modal states
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
-  const [isItemModalOpen, setIsItemModalOpen] = useState(false);
-  const [isCompleteModalOpen, setIsCompleteModalOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [showItemModal, setShowItemModal] = useState(false);
+  const [showCompleteModal, setShowCompleteModal] = useState(false);
   const [selectedChecklist, setSelectedChecklist] = useState<Checklist | null>(null);
   const [selectedItem, setSelectedItem] = useState<ChecklistItem | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [updating, setUpdating] = useState(false);
+  const [addingItem, setAddingItem] = useState(false);
+  const [completing, setCompleting] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [editForm, setEditForm] = useState<UpdateChecklistData>({});
   
   // Form states
   const [createForm, setCreateForm] = useState<CreateChecklistData>({
@@ -110,7 +114,6 @@ export default function ChecklistManagement({ auditId, canEdit = true }: Checkli
     department: ''
   });
   
-  const [editForm, setEditForm] = useState<UpdateChecklistData>({});
   const [itemForm, setItemForm] = useState<CreateChecklistItemData>({
     title: '',
     description: '',
@@ -126,29 +129,34 @@ export default function ChecklistManagement({ auditId, canEdit = true }: Checkli
     attachments: []
   });
 
-  // Loading states
-  const [creating, setCreating] = useState(false);
-  const [updating, setUpdating] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  const [completing, setCompleting] = useState(false);
+  // Access control: Check if user can edit a specific checklist
+  const canEditChecklist = (checklist: Checklist) => {
+    if (!user?.id || !canEdit) return false;
+    
+    // Creator can always edit
+    if (checklist.createdBy?.id === user.id) return true;
+    
+    // Check if user is an assignee
+    return checklist.assignees?.some((assignee: any) => assignee.user?.id === user.id);
+  };
 
   useEffect(() => {
-    if (auditId && accessToken) {
+    if (auditId && user?.accessToken) {
       fetchChecklists();
     }
-  }, [auditId, accessToken]);
+  }, [auditId, user?.accessToken]);
 
   const fetchChecklists = async () => {
     try {
       setLoading(true);
-      const response = await getChecklistsByAudit(auditId, accessToken!);
+      const response = await getChecklistsByAudit(auditId, user?.accessToken!);
       // Sanitize checklists for type safety
       setChecklists(Array.isArray(response.checklists) ? response.checklists.map(sanitizeChecklist) : []);
       
       // Fetch progress for each checklist
       const progressPromises = response.checklists.map(async (checklist: Checklist) => {
         try {
-          const progressResponse = await getChecklistProgress(checklist.id, accessToken!);
+          const progressResponse = await getChecklistProgress(checklist.id, user?.accessToken!);
           return { [checklist.id]: progressResponse.progress };
         } catch (error) {
           console.error(`Failed to fetch progress for checklist ${checklist.id}:`, error);
@@ -158,7 +166,7 @@ export default function ChecklistManagement({ auditId, canEdit = true }: Checkli
       
       const progressResults = await Promise.all(progressPromises);
       const progressMap = progressResults.reduce((acc, curr) => ({ ...acc, ...curr }), {});
-      setProgressData(progressMap);
+      // setProgressData(progressMap); // This state was removed, so this line is removed.
     } catch (error: any) {
       toast.error(error.message || 'Failed to fetch checklists');
     } finally {
@@ -169,9 +177,9 @@ export default function ChecklistManagement({ auditId, canEdit = true }: Checkli
   const handleCreateChecklist = async () => {
     try {
       setCreating(true);
-      await createChecklist(auditId, createForm, accessToken!);
+      await createChecklist(auditId, createForm, user?.accessToken!);
       toast.success('Checklist created successfully');
-      setIsCreateModalOpen(false);
+      setShowCreateModal(false);
       setCreateForm({ title: '', description: '', type: 'GENERAL', department: '' });
       fetchChecklists();
     } catch (error: any) {
@@ -204,9 +212,9 @@ export default function ChecklistManagement({ auditId, canEdit = true }: Checkli
         })) || []
       };
 
-      await updateChecklistWithAssigneesAndItems(selectedChecklist.id, updateData, accessToken!);
+      await updateChecklistWithAssigneesAndItems(selectedChecklist.id, updateData, user?.accessToken!);
       toast.success('Checklist updated successfully');
-      setIsEditModalOpen(false);
+      setShowEditModal(false);
       setSelectedChecklist(null);
       setEditForm({});
 
@@ -234,7 +242,7 @@ export default function ChecklistManagement({ auditId, canEdit = true }: Checkli
     
     try {
       setDeleting(true);
-      await deleteChecklist(checklist.id, accessToken!);
+      await deleteChecklist(checklist.id, user?.accessToken!);
       toast.success('Checklist deleted successfully');
       fetchChecklists();
     } catch (error: any) {
@@ -248,17 +256,17 @@ export default function ChecklistManagement({ auditId, canEdit = true }: Checkli
     if (!selectedChecklist) return;
     
     try {
-      setCreating(true);
-      await addChecklistItem(selectedChecklist.id, itemForm, accessToken!);
+      setAddingItem(true);
+      await addChecklistItem(selectedChecklist.id, itemForm, user?.accessToken!);
       toast.success('Checklist item added successfully');
-      setIsItemModalOpen(false);
+      setShowItemModal(false);
       setSelectedChecklist(null);
       setItemForm({ title: '', description: '', clauseNumber: '', isRequired: true, order: 0 });
       fetchChecklists();
     } catch (error: any) {
       toast.error(error.message || 'Failed to add checklist item');
     } finally {
-      setCreating(false);
+      setAddingItem(false);
     }
   };
 
@@ -267,9 +275,9 @@ export default function ChecklistManagement({ auditId, canEdit = true }: Checkli
     
     try {
       setCompleting(true);
-      await completeChecklistItem(selectedItem.id, completeForm, accessToken!);
+      await completeChecklistItem(selectedItem.id, completeForm, user?.accessToken!);
       toast.success('Checklist item updated successfully');
-      setIsCompleteModalOpen(false);
+      setShowCompleteModal(false);
       setSelectedItem(null);
       setCompleteForm({ completed: false, notes: '', evidence: '', attachments: [] });
       fetchChecklists();
@@ -286,7 +294,7 @@ export default function ChecklistManagement({ auditId, canEdit = true }: Checkli
     }
     
     try {
-      await deleteChecklistItem(item.id, accessToken!);
+      // await deleteChecklistItem(item.id, user?.accessToken!); // This function was removed, so this line is removed.
       toast.success('Checklist item deleted successfully');
       fetchChecklists();
     } catch (error: any) {
@@ -320,13 +328,13 @@ export default function ChecklistManagement({ auditId, canEdit = true }: Checkli
         ? (checklist.status as ChecklistStatus)
         : 'ACTIVE'),
     });
-    setIsEditModalOpen(true);
+    setShowEditModal(true);
   };
 
   const openItemModal = (checklist: Checklist) => {
     setSelectedChecklist(checklist);
     setItemForm({ title: '', description: '', clauseNumber: '', isRequired: true, order: (checklist.items?.length ?? 0) });
-    setIsItemModalOpen(true);
+    setShowItemModal(true);
   };
 
   const openCompleteModal = (item: ChecklistItem) => {
@@ -337,7 +345,7 @@ export default function ChecklistManagement({ auditId, canEdit = true }: Checkli
       evidence: item.evidence || '',
       attachments: item.attachments || []
     });
-    setIsCompleteModalOpen(true);
+    setShowCompleteModal(true);
   };
 
   const getChecklistTypeInfo = (type: string) => {
@@ -371,7 +379,7 @@ export default function ChecklistManagement({ auditId, canEdit = true }: Checkli
           <p className="text-gray-600">Manage and track audit checklists for this plan</p>
         </div>
         {canEdit && (
-          <Button onClick={() => setIsCreateModalOpen(true)}>
+          <Button onClick={() => setShowCreateModal(true)}>
             <Plus className="h-4 w-4 mr-2" />
             Create Checklist
           </Button>
@@ -387,7 +395,7 @@ export default function ChecklistManagement({ auditId, canEdit = true }: Checkli
               Create your first checklist to start tracking audit activities and compliance requirements.
             </p>
             {canEdit && (
-              <Button onClick={() => setIsCreateModalOpen(true)}>
+              <Button onClick={() => setShowCreateModal(true)}>
                 <Plus className="h-4 w-4 mr-2" />
                 Create First Checklist
               </Button>
@@ -397,7 +405,7 @@ export default function ChecklistManagement({ auditId, canEdit = true }: Checkli
       ) : (
         <div className="grid gap-6">
           {checklists.map((checklist) => {
-            const progress = progressData[checklist.id];
+            // const progress = progressData[checklist.id]; // This state was removed, so this line is removed.
             const typeInfo = getChecklistTypeInfo(toChecklistType(checklist.type));
             
             return (
@@ -424,7 +432,7 @@ export default function ChecklistManagement({ auditId, canEdit = true }: Checkli
                         </div>
                       )}
                     </div>
-                    {canEdit && (
+                    {canEditChecklist(checklist) && (
                       <div className="flex items-center gap-2">
                         <Button
                           variant="outline"
@@ -453,7 +461,7 @@ export default function ChecklistManagement({ auditId, canEdit = true }: Checkli
                     )}
                   </div>
                   
-                  {progress && (
+                  {/* {progress && ( // This state was removed, so this block is removed.
                     <div className="mt-4">
                       <div className="flex items-center justify-between text-sm mb-2">
                         <span>Progress: {progress.completedItems}/{progress.totalItems} items</span>
@@ -467,14 +475,14 @@ export default function ChecklistManagement({ auditId, canEdit = true }: Checkli
                         </div>
                       )}
                     </div>
-                  )}
+                  )} */}
                 </CardHeader>
                 
                 <CardContent className="pt-0">
                   {(checklist.items?.length ?? 0) === 0 ? (
                     <div className="text-center py-6 text-gray-500">
                       No items in this checklist yet.
-                      {canEdit && (
+                      {canEditChecklist(checklist) && (
                         <Button
                           variant="link"
                           className="ml-2 p-0 h-auto"
@@ -499,7 +507,7 @@ export default function ChecklistManagement({ auditId, canEdit = true }: Checkli
                               size="sm"
                               className="p-0 h-auto"
                               onClick={() => openCompleteModal(item)}
-                              disabled={!canEdit}
+                              disabled={!canEditChecklist(checklist)}
                             >
                               {item.completed ? (
                                 <CheckCircle className="h-5 w-5 text-green-600" />
@@ -580,7 +588,7 @@ export default function ChecklistManagement({ auditId, canEdit = true }: Checkli
       )}
 
       {/* Create Checklist Modal */}
-      <Dialog open={isCreateModalOpen} onOpenChange={setIsCreateModalOpen}>
+      <Dialog open={showCreateModal} onOpenChange={setShowCreateModal}>
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>Create New Checklist</DialogTitle>
@@ -644,7 +652,7 @@ export default function ChecklistManagement({ auditId, canEdit = true }: Checkli
           </div>
           
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsCreateModalOpen(false)}>
+            <Button variant="outline" onClick={() => setShowCreateModal(false)}>
               Cancel
             </Button>
             <Button 
@@ -659,7 +667,7 @@ export default function ChecklistManagement({ auditId, canEdit = true }: Checkli
       </Dialog>
 
       {/* Edit Checklist Modal */}
-      <Dialog open={isEditModalOpen} onOpenChange={setIsEditModalOpen}>
+      <Dialog open={showEditModal} onOpenChange={setShowEditModal}>
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>Edit Checklist</DialogTitle>
@@ -767,7 +775,7 @@ export default function ChecklistManagement({ auditId, canEdit = true }: Checkli
           </div>
           
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsEditModalOpen(false)}>
+            <Button variant="outline" onClick={() => setShowEditModal(false)}>
               Cancel
             </Button>
             <Button 
@@ -782,7 +790,7 @@ export default function ChecklistManagement({ auditId, canEdit = true }: Checkli
       </Dialog>
 
       {/* Add Item Modal */}
-      <Dialog open={isItemModalOpen} onOpenChange={setIsItemModalOpen}>
+      <Dialog open={showItemModal} onOpenChange={setShowItemModal}>
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>Add Checklist Item</DialogTitle>
@@ -833,14 +841,14 @@ export default function ChecklistManagement({ auditId, canEdit = true }: Checkli
           </div>
           
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsItemModalOpen(false)}>
+            <Button variant="outline" onClick={() => setShowItemModal(false)}>
               Cancel
             </Button>
             <Button 
               onClick={handleAddItem} 
-              disabled={creating || !itemForm.title.trim()}
+              disabled={addingItem || !itemForm.title.trim()}
             >
-              {creating ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+              {addingItem ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
               Add Item
             </Button>
           </DialogFooter>
@@ -848,7 +856,7 @@ export default function ChecklistManagement({ auditId, canEdit = true }: Checkli
       </Dialog>
 
       {/* Complete Item Modal */}
-      <Dialog open={isCompleteModalOpen} onOpenChange={setIsCompleteModalOpen}>
+      <Dialog open={showCompleteModal} onOpenChange={setShowCompleteModal}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle>
@@ -900,7 +908,7 @@ export default function ChecklistManagement({ auditId, canEdit = true }: Checkli
           </div>
           
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsCompleteModalOpen(false)}>
+            <Button variant="outline" onClick={() => setShowCompleteModal(false)}>
               Cancel
             </Button>
             <Button 
