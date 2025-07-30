@@ -92,6 +92,7 @@ export const getMeetingsByType = async (auditId: string, type: string, token: st
   }
 
   const data = await response.json();
+  // Backend returns { message, meetings } structure
   return data.meetings || [];
 };
 
@@ -111,7 +112,9 @@ export const createMeeting = async (auditId: string, meetingData: MeetingData, t
     throw new Error(errorData.message || `Failed to create meeting: ${response.statusText}`);
   }
 
-  return response.json();
+  const data = await response.json();
+  // Backend returns { message, meeting, action } structure
+  return data.meeting;
 };
 
 // Update meeting with batch updates (attendance, agenda, status, notes)
@@ -130,7 +133,9 @@ export const updateMeeting = async (meetingId: string, updates: MeetingUpdateDat
     throw new Error(errorData.message || `Failed to update meeting: ${response.statusText}`);
   }
 
-  return response.json();
+  const data = await response.json();
+  // Backend returns { message, result: { meeting } } structure for batch updates
+  return data.result?.meeting || data.meeting;
 };
 
 // Get specific meeting details
@@ -147,7 +152,9 @@ export const getMeetingById = async (meetingId: string, token: string): Promise<
     throw new Error(`Failed to fetch meeting: ${response.statusText}`);
   }
 
-  return response.json();
+  const data = await response.json();
+  // Backend returns { message, meeting } structure
+  return data.meeting;
 };
 
 // Start a meeting (change status to ACTIVE)
@@ -165,7 +172,9 @@ export const startMeeting = async (meetingId: string, token: string): Promise<Me
     throw new Error(errorData.message || `Failed to start meeting: ${response.statusText}`);
   }
 
-  return response.json();
+  const data = await response.json();
+  // Backend returns { message, meeting } structure
+  return data.meeting;
 };
 
 // Complete a meeting (change status to COMPLETED)
@@ -183,7 +192,9 @@ export const completeMeeting = async (meetingId: string, token: string): Promise
     throw new Error(errorData.message || `Failed to complete meeting: ${response.statusText}`);
   }
 
-  return response.json();
+  const data = await response.json();
+  // Backend returns { message, meeting } structure
+  return data.meeting;
 };
 
 export async function updateAgendaDiscussed(agendaId: string, discussed: boolean, token: string) {
