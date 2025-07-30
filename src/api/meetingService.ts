@@ -71,7 +71,7 @@ export async function getAuditMeetings(auditId: string, token: string): Promise<
   closing: Meeting[];
   management_review: Meeting[];
 }> {
-  const response = await fetch(`${API_BASE_URL}/audits/${auditId}/meetings`, {
+  const response = await fetch(`${API_BASE_URL}/meetings?auditId=${auditId}`, {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!response.ok) throw new Error('Failed to fetch audit meetings');
@@ -87,13 +87,13 @@ export async function createMeeting(
   data: CreateMeetingData,
   token: string
 ): Promise<Meeting> {
-  const response = await fetch(`${API_BASE_URL}/audits/${auditId}/meetings`, {
+  const response = await fetch(`${API_BASE_URL}/meetings`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
     },
-    body: JSON.stringify(data),
+    body: JSON.stringify({ auditId, ...data }),
   });
   if (!response.ok) {
     const error = await response.json().catch(() => ({}));
@@ -111,7 +111,7 @@ export async function getMeetingsByType(
   type: string,
   token: string
 ): Promise<Meeting[]> {
-  const response = await fetch(`${API_BASE_URL}/audits/${auditId}/meetings/${type}`, {
+  const response = await fetch(`${API_BASE_URL}/meetings/${type}?auditId=${auditId}`, {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!response.ok) throw new Error(`Failed to fetch ${type} meetings`);
@@ -123,7 +123,7 @@ export async function getMeetingsByType(
  * Get meeting by ID
  */
 export async function getMeetingById(meetingId: string, token: string): Promise<Meeting> {
-  const response = await fetch(`${API_BASE_URL}/audits/meetings/${meetingId}`, {
+  const response = await fetch(`${API_BASE_URL}/meetings/${meetingId}`, {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!response.ok) throw new Error('Failed to fetch meeting');
@@ -135,7 +135,7 @@ export async function getMeetingById(meetingId: string, token: string): Promise<
  * Start a meeting
  */
 export async function startMeeting(meetingId: string, token: string): Promise<Meeting> {
-  const response = await fetch(`${API_BASE_URL}/audits/meetings/${meetingId}/start`, {
+  const response = await fetch(`${API_BASE_URL}/meetings/${meetingId}/start`, {
     method: 'PATCH',
     headers: { Authorization: `Bearer ${token}` },
   });
@@ -151,7 +151,7 @@ export async function startMeeting(meetingId: string, token: string): Promise<Me
  * Complete a meeting
  */
 export async function completeMeeting(meetingId: string, token: string): Promise<Meeting> {
-  const response = await fetch(`${API_BASE_URL}/audits/meetings/${meetingId}/complete`, {
+  const response = await fetch(`${API_BASE_URL}/meetings/${meetingId}/complete`, {
     method: 'PATCH',
     headers: { Authorization: `Bearer ${token}` },
   });
@@ -171,7 +171,7 @@ export async function updateAttendance(
   data: { userId: string; present: boolean; remarks?: string },
   token: string
 ): Promise<any> {
-  const response = await fetch(`${API_BASE_URL}/audits/meetings/${meetingId}/attendance`, {
+  const response = await fetch(`${API_BASE_URL}/meetings/${meetingId}/attendance`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -195,7 +195,7 @@ export async function updateAgendaDiscussed(
   discussed: boolean,
   token: string
 ): Promise<MeetingAgenda> {
-  const response = await fetch(`${API_BASE_URL}/audits/meetings/agenda/${agendaId}`, {
+  const response = await fetch(`${API_BASE_URL}/meetings/agenda/${agendaId}`, {
     method: 'PUT',
     headers: {
       'Content-Type': 'application/json',
@@ -219,7 +219,7 @@ export async function updateMeetingNotes(
   notes: string,
   token: string
 ): Promise<Meeting> {
-  const response = await fetch(`${API_BASE_URL}/audits/meetings/${meetingId}/notes`, {
+  const response = await fetch(`${API_BASE_URL}/meetings/${meetingId}/notes`, {
     method: 'PUT',
     headers: {
       'Content-Type': 'application/json',
@@ -263,7 +263,7 @@ export async function batchUpdateMeeting(
   },
   token: string
 ): Promise<Meeting> {
-  const response = await fetch(`${API_BASE_URL}/audits/meetings/${meetingId}/batch`, {
+  const response = await fetch(`${API_BASE_URL}/meetings/${meetingId}/batch`, {
     method: 'PUT',
     headers: {
       'Content-Type': 'application/json',
