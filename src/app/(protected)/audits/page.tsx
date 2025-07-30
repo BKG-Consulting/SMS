@@ -91,6 +91,22 @@ export default function AuditsPage({ searchParams }: PropsType) {
   const isHodAuditorAlt = user ? roleCheck(user, 'HOD AUDITOR') : false;
   const canGenerateReports = isAuditor || isHodAuditor || isMR;
 
+  // More robust MR check that handles different user object structures
+  const isMRRobust = user ? (
+    // Check defaultRole first
+    (user.defaultRole?.name?.trim().toUpperCase() === 'MR') ||
+    // Check userRoles array
+    (Array.isArray(user.userRoles) && user.userRoles.some((r: any) => 
+      (r.name || r.role?.name)?.trim().toUpperCase() === 'MR'
+    )) ||
+    // Check roles array
+    (Array.isArray(user.roles) && user.roles.some((r: any) => 
+      (typeof r === 'string' ? r : r.name)?.trim().toUpperCase() === 'MR'
+    )) ||
+    // Check primaryRole
+    (user.primaryRole?.name?.trim().toUpperCase() === 'MR')
+  ) : false;
+
   // Debug logging for role checks
   console.log('[AuditsPage] Debug - user:', user);
   console.log('[AuditsPage] Debug - user.defaultRole:', user?.defaultRole);
@@ -98,6 +114,7 @@ export default function AuditsPage({ searchParams }: PropsType) {
   console.log('[AuditsPage] Debug - isHodAuditor:', isHodAuditor);
   console.log('[AuditsPage] Debug - isHodAuditorAlt:', isHodAuditorAlt);
   console.log('[AuditsPage] Debug - isMR:', isMR);
+  console.log('[AuditsPage] Debug - isMRRobust:', isMRRobust);
   console.log('[AuditsPage] Debug - canGenerateReports:', canGenerateReports);
 
   // Helper function to check if current user is team leader for a specific audit
@@ -281,7 +298,7 @@ export default function AuditsPage({ searchParams }: PropsType) {
                   Audit Plan
                 </Button>
               )}
-              {(isMR || isHodAuditor || isHodAuditorAlt) && (
+              {isMRRobust && (
                 <BrandedButton 
                   size="sm"
                   onClick={() => setIsCreateModalOpen(true)}
