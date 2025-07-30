@@ -269,7 +269,7 @@ export function DocumentActions({ document, documentId, token, onSuccess, change
           </h3>
           <p className="text-gray-600 dark:text-gray-400">
             {document?.status === "UNDER_REVIEW"
-              ? "This document is pending review by the Principal."
+              ? "This document is pending review by the MR."
               : document?.status === "APPROVED"
               ? "This document has been approved and is ready for publishing."
               : document?.status === "REJECTED"

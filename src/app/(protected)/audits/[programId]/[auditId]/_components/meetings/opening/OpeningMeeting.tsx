@@ -77,13 +77,13 @@ export const OpeningMeeting = ({
       if (!meeting) {
         const meetingData = {
           type: 'OPENING' as const,
-          scheduledAt: new Date().toISOString(),
           venue: 'Conference Room',
-          agendas: OPENING_MEETING_AGENDA,
+          notes: '',
           attendance: attendees.map(attendee => ({
             userId: attendee.id,
             present: false
-          }))
+          })),
+          customAgendas: OPENING_MEETING_AGENDA
         };
         
         meeting = await createMeeting(audit.id, meetingData, token);

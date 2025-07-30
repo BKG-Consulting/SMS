@@ -11,11 +11,11 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { addOrUpdateAttendance, addAgendaItem, getPlanningMeetingsByAudit, createPlanningMeeting } from "@/api/auditService";
+import { addOrUpdateAttendance, addAgendaItem, getPlanningMeetingsByAudit } from "@/api/auditService";
 import { toast } from "sonner";
 import { planningMeetingService } from '@/api/planningMeetingService';
 import { usePlanningMeetingStore } from '@/store/planningMeetingStore';
-import { updateAgendaDiscussed, updateAttendance } from '@/api/meetingService';
+import { updateAgendaDiscussed, updateAttendance, createMeeting, getMeetingsByType } from '@/api/meetingService';
 
 // --- Custom hook for optimized data fetching ---
 function useOpeningMeetingData({ auditId, programId, accessToken, setAudit, setProgram, setUsers, audit, program, users }: {
@@ -370,14 +370,27 @@ export default function OpeningMeetingPage() {
     if (!auditId || !accessToken) return;
     setCreating(true);
     try {
-      const now = new Date();
-      const scheduledAtLocal = now.toISOString().slice(0, 16);
-      const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
       const auditIdStr = String(auditId ?? '');
-      await createPlanningMeeting(auditIdStr, { scheduledAtLocal, timeZone, type: 'OPENING' }, accessToken);
-      // Refetch meetings
-      const res = await getPlanningMeetingsByAudit(auditIdStr, accessToken);
-      planningMeetingStore.setMeetings(res.meetings || res || []);
+      const currentUser = useAuthStore.getState().user;
+      
+      // Use the new unified API
+      const meetingData = {
+        type: 'OPENING' as const,
+        venue: 'Conference Room',
+        notes: '',
+        attendance: filteredAuditors.map((user: any) => ({
+          userId: user.id,
+          present: false
+        })),
+        customAgendas: PREDEFINED_AGENDAS
+      };
+      
+      await createMeeting(auditIdStr, meetingData, accessToken);
+      
+      // Refetch meetings using the new API
+      const meetings = await getMeetingsByType(auditIdStr, 'OPENING', accessToken);
+      // Update the store with the new meeting data
+      planningMeetingStore.setMeetings(meetings as any);
       toast.success('Opening meeting created');
     } catch (e: any) {
       toast.error(e?.message || 'Failed to create opening meeting');
