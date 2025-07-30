@@ -39,6 +39,7 @@ import { format } from "date-fns";
 // Import finding service
 import { commitFindings, finishCategorization, updateFindingCategory, updateNonConformityClassification } from "@/api/findingService";
 import { useAuthStore } from "@/store/authStore";
+import { hasDefaultRole } from "@/utils/roleUtils";
 import AddFindingModal from "./AddFindingModal";
 import { getChecklistsByAudit } from "@/api/auditService";
 
@@ -528,25 +529,31 @@ export default function AuditFindingsManagement({
     
     setClassificationLoading(true);
     try {
-      // Small delay to allow backend to create the non-conformity record
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      // First, ensure the finding is categorized as NON_CONFORMITY
+      if (selectedFindingForClassification.category !== 'NON_CONFORMITY') {
+        await handleUpdateFindingCategory(selectedFindingForClassification.id, 'NON_CONFORMITY');
+      }
+      
+      // Wait for backend to process and create non-conformity
+      await new Promise(resolve => setTimeout(resolve, 1500));
       
       // Fetch fresh findings to get the newly created non-conformity
       await onRefresh();
       
-      // Wait a bit more and try again if needed
-      await new Promise(resolve => setTimeout(resolve, 500));
-      
-      // Use a timeout to search for the non-conformity ID
+      // Use a more robust polling mechanism to find the non-conformity ID
       let attempts = 0;
       let nonConformityId = null;
+      const maxAttempts = 5;
       
-      while (attempts < 3 && !nonConformityId) {
+      while (attempts < maxAttempts && !nonConformityId) {
         const currentFindings = findings.find(f => f.id === selectedFindingForClassification.id);
         if (currentFindings?.nonConformities && currentFindings.nonConformities.length > 0) {
           nonConformityId = currentFindings.nonConformities[0].id;
+          console.log(`✅ Found non-conformity ID: ${nonConformityId} after ${attempts + 1} attempts`);
           break;
         }
+        
+        console.log(`⏳ Attempt ${attempts + 1}/${maxAttempts}: Waiting for non-conformity creation...`);
         await new Promise(resolve => setTimeout(resolve, 1000));
         await onRefresh();
         attempts++;
@@ -560,7 +567,8 @@ export default function AuditFindingsManagement({
         
         toast.success("Non-conformity classified successfully");
       } else {
-        toast.warning("Non-conformity will use default classification (MAJOR/MEDIUM)");
+        console.warn(`❌ Non-conformity ID not found after ${maxAttempts} attempts`);
+        toast.warning("Non-conformity will use default classification (MAJOR/MEDIUM). You can update it later.");
       }
       
       setClassificationModalOpen(false);
@@ -932,7 +940,7 @@ export default function AuditFindingsManagement({
             </Select>
           </div>
 
-          {isTeamLeader && findings.filter(f => f.status === "PENDING").length > 0 && (
+          {(isTeamLeader || hasDefaultRole(currentUser, 'AUDITOR') || hasDefaultRole(currentUser, 'HOD AUDITOR')) && findings.filter(f => f.status === "PENDING").length > 0 && (
             <div className="flex flex-wrap gap-2 pt-4 border-t border-slate-200/60 dark:border-slate-800/60">
               <Button
                 onClick={() => handleCommitFindings()}
@@ -962,7 +970,7 @@ export default function AuditFindingsManagement({
           )}
 
           {/* Debug Section */}
-          {isTeamLeader && (
+          {(isTeamLeader || hasDefaultRole(currentUser, 'AUDITOR') || hasDefaultRole(currentUser, 'HOD AUDITOR')) && (
             <div className="pt-4 border-t border-slate-200/60 dark:border-slate-800/60">
               <Button
                 onClick={() => setShowDebug(!showDebug)}
@@ -977,9 +985,18 @@ export default function AuditFindingsManagement({
                 <div className="mt-3 p-4 bg-purple-50/50 dark:bg-purple-950/20 rounded-lg border border-purple-200 dark:border-purple-800">
                   <h4 className="font-medium text-purple-700 dark:text-purple-300 mb-2">Debug Information</h4>
                   <div className="space-y-2 text-xs text-purple-600 dark:text-purple-400">
-                    <div>
-                      <strong>Is Team Leader:</strong> {isTeamLeader ? "✅ Yes" : "❌ No"}
-                    </div>
+                                      <div>
+                    <strong>Is Team Leader:</strong> {isTeamLeader ? "✅ Yes" : "❌ No"}
+                  </div>
+                  <div>
+                    <strong>Is Auditor:</strong> {hasDefaultRole(currentUser, 'AUDITOR') ? "✅ Yes" : "❌ No"}
+                  </div>
+                  <div>
+                    <strong>Is HOD Auditor:</strong> {hasDefaultRole(currentUser, 'HOD AUDITOR') ? "✅ Yes" : "❌ No"}
+                  </div>
+                  <div>
+                    <strong>Can Commit Findings:</strong> {(isTeamLeader || hasDefaultRole(currentUser, 'AUDITOR') || hasDefaultRole(currentUser, 'HOD AUDITOR')) ? "✅ Yes" : "❌ No"}
+                  </div>
                     <div>
                       <strong>Total Findings:</strong> {findings.length}
                     </div>
@@ -1005,7 +1022,7 @@ export default function AuditFindingsManagement({
                     </div>
                     <div>
                       <strong>Categorization Condition Met:</strong> {
-                        isTeamLeader && findings.filter(f => (f.status === "ACCEPTED" || f.status === "REFUSED")).length > 0 
+                        (isTeamLeader || hasDefaultRole(currentUser, 'AUDITOR') || hasDefaultRole(currentUser, 'HOD AUDITOR')) && findings.filter(f => (f.status === "ACCEPTED" || f.status === "REFUSED")).length > 0 
                           ? "✅ Yes - Should show categorization" 
                           : "❌ No - Categorization hidden"
                       }
@@ -1031,7 +1048,7 @@ export default function AuditFindingsManagement({
           )}
 
           {/* Categorization Section */}
-          {isTeamLeader && findings.filter(f => (f.status === "ACCEPTED" || f.status === "REFUSED")).length > 0 && (
+                      {(isTeamLeader || hasDefaultRole(currentUser, 'AUDITOR') || hasDefaultRole(currentUser, 'HOD AUDITOR')) && findings.filter(f => (f.status === "ACCEPTED" || f.status === "REFUSED")).length > 0 && (
             <div className="pt-4 border-t border-slate-200/60 dark:border-slate-800/60">
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-2">
@@ -1093,7 +1110,7 @@ export default function AuditFindingsManagement({
           )}
 
           {/* Audit Analysis Section */}
-          {isTeamLeader && findings.filter(f => f.category && (f.category === "COMPLIANCE" || f.category === "IMPROVEMENT" || f.category === "NON_CONFORMITY")).length > 0 && (
+                      {(isTeamLeader || hasDefaultRole(currentUser, 'AUDITOR') || hasDefaultRole(currentUser, 'HOD AUDITOR')) && findings.filter(f => f.category && (f.category === "COMPLIANCE" || f.category === "IMPROVEMENT" || f.category === "NON_CONFORMITY")).length > 0 && (
             <div className="pt-4 border-t border-slate-200/60 dark:border-slate-800/60">
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-2">
@@ -1355,7 +1372,7 @@ export default function AuditFindingsManagement({
                             )}
                             
                             {/* Categorization dropdown when in categorization mode */}
-                            {categorizationMode && isTeamLeader && (finding.status === "ACCEPTED" || finding.status === "REFUSED") && (
+                            {categorizationMode && (isTeamLeader || hasDefaultRole(currentUser, 'AUDITOR') || hasDefaultRole(currentUser, 'HOD AUDITOR')) && (finding.status === "ACCEPTED" || finding.status === "REFUSED") && (
                               <Select 
                                 value={finding.category || ""} 
                                 onValueChange={(value) => handleUpdateFindingCategory(finding.id, value)}
