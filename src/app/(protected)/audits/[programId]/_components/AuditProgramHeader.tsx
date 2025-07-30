@@ -67,8 +67,8 @@ export const AuditProgramHeader: React.FC<AuditProgramHeaderProps> = ({
         </div>
       </div>
       <div className="flex items-center gap-2">
-        {/* MR actions for DRAFT only */}
-        {isMR && program.status === 'DRAFT' && (
+        {/* MR and HOD AUDITOR actions for DRAFT only */}
+        {(isMR || userRoles.includes('HOD AUDITOR')) && program.status === 'DRAFT' && (
           <>
             <Button
               variant="outline"

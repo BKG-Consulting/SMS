@@ -80,12 +80,14 @@ export function AuditProgramTable({ className }: AuditProgramTableProps) {
   const isMR = user ? hasDefaultRole(user, 'MR') : false;
   const isPrincipal = user ? hasDefaultRole(user, 'PRINCIPAL') : false;
   const isAuditor = user ? hasDefaultRole(user, 'AUDITOR') : false;
+  const isHodAuditor = user ? hasDefaultRole(user, 'HOD AUDITOR') : false;
   
   // Debug logging for role checks
   console.log('[AuditProgramTable] Debug - isMR:', isMR);
   console.log('[AuditProgramTable] Debug - isAuditor:', isAuditor);
+  console.log('[AuditProgramTable] Debug - isHodAuditor:', isHodAuditor);
   
-  const canGenerateReports = isAuditor || isMR;
+  const canGenerateReports = isAuditor || isHodAuditor || isMR;
   
   // Debug logging for canGenerateReports
   console.log('[AuditProgramTable] Debug - canGenerateReports:', canGenerateReports);
@@ -307,7 +309,7 @@ export function AuditProgramTable({ className }: AuditProgramTableProps) {
                 <RefreshCw className="mr-2 h-4 w-4" />
                 Refresh
               </Button>
-              {isMR && (
+              {(isMR || isHodAuditor) && (
                 <Button size="sm" className="px-4">
                   <FileText className="mr-2 h-4 w-4" />
                   Create Program
@@ -329,12 +331,12 @@ export function AuditProgramTable({ className }: AuditProgramTableProps) {
                 </div>
                 <h3 className="text-lg font-semibold text-gray-900 mb-2">No Audit Programs</h3>
                 <p className="text-gray-600 mb-6 max-w-md mx-auto">
-                  {isMR 
+                  {(isMR || isHodAuditor)
                     ? "Create your first audit program to get started with audit management."
                     : "No audit programs have been created yet."
                   }
                 </p>
-                {isMR && (
+                {(isMR || isHodAuditor) && (
                   <Button onClick={() => router.push('/audits')} className="px-6">
                     <FileText className="mr-2 h-4 w-4" />
                     Create Program
@@ -415,7 +417,7 @@ export function AuditProgramTable({ className }: AuditProgramTableProps) {
                           {/* Role-specific Actions */}
                           <div className="flex items-center gap-1">
                             {/* MR Actions */}
-                            {isMR && program.status === 'DRAFT' && (
+                            {(isMR || isHodAuditor) && program.status === 'DRAFT' && (
                               <>
                                 <Button
                                   variant="default"

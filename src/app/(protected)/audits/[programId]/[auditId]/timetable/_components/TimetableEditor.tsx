@@ -1,19 +1,28 @@
-"use client";
-
-import { useState, useEffect, useRef } from "react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Plus, Trash2, Save, X, Info, Clock, Loader2, Calendar, Activity } from "lucide-react";
-import { Select, SelectContent, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Checkbox } from "@/components/ui/checkbox";
-import { toast } from "sonner";
-import NotesSection from "./NotesSection";
-import RequirementsSection from "./RequirementsSection";
-import { useAuthStore } from "@/store/authStore";
-import { submitAuditPlanForApproval, createAuditPlan, updateAuditPlan, approveAuditPlan, rejectAuditPlan } from "@/api/auditService";
-import { useParams } from "next/navigation";
+import React, { useState, useEffect, useRef } from 'react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { 
+  Plus, 
+  Trash2, 
+  Save, 
+  X, 
+  Info, 
+  Clock, 
+  Loader2, 
+  Calendar, 
+  Activity,
+  ChevronDown,
+  ChevronUp,
+  Check,
+  Search,
+  Users
+} from 'lucide-react';
+import { Checkbox } from '@/components/ui/checkbox';
+import { useAuthStore } from '@/store/authStore';
+import { submitAuditPlanForApproval, updateAuditPlan } from '@/api/auditService';
+import { toast } from 'sonner';
 
 interface TeamMember {
   user: { id: string; firstName: string; lastName: string; email: string };
@@ -26,45 +35,397 @@ interface TimetableSlot {
   to: string;
   activity: string;
   participants: string[];
-  isEditing?: boolean;
 }
 
-const STATIC_PARTICIPANT_OPTIONS = [
-  { value: "ALL", label: "All" },
-  { value: "AUDITORS", label: "Auditors" },
-  { value: "AUDITEE_MANAGEMENT", label: "Auditee Management" },
-  { value: "PROCESS_OWNER", label: "Process Owner" },
-  { value: "STAFF", label: "Staff" },
-];
-
-function getStaticLabel(value: string) {
-  const found = STATIC_PARTICIPANT_OPTIONS.find((opt) => opt.value === value);
-  return found ? found.label : value;
+interface TimePickerProps {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  error?: string;
+  className?: string;
 }
 
-function isStaticParticipant(value: string) {
-  return STATIC_PARTICIPANT_OPTIONS.some((opt) => opt.value === value);
+interface ParticipantsSelectorProps {
+  team: TeamMember[];
+  selected: string[];
+  onChange: (selected: string[]) => void;
+  error?: string;
 }
 
-// Helper function to get participant display name
-function getParticipantDisplayName(participantId: string, team: TeamMember[]) {
-  // Check if it's a static participant first
-  const staticOption = STATIC_PARTICIPANT_OPTIONS.find((opt) => opt.value === participantId);
-  if (staticOption) {
-    return staticOption.label;
+interface FloatingAddButtonProps {
+  onClick: () => void;
+  disabled?: boolean;
+}
+
+interface QuickAddFormProps {
+  onSave: (activity: TimetableSlot) => void;
+  onCancel: () => void;
+  team: TeamMember[];
+}
+
+// Time picker component with better UX
+const TimePicker: React.FC<TimePickerProps> = ({ value, onChange, placeholder, error, className = "" }) => {
+  const [isOpen, setIsOpen] = useState(false);
+  const [searchTime, setSearchTime] = useState('');
+  
+  // Generate time options (every 15 minutes)
+  const timeOptions: string[] = [];
+  for (let hour = 0; hour < 24; hour++) {
+    for (let minute = 0; minute < 60; minute += 15) {
+      const timeString = `${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}`;
+      timeOptions.push(timeString);
+    }
   }
   
-  // Otherwise, find the team member
-  const teamMember = team.find((tm) => tm.user.id === participantId);
-  if (teamMember) {
-    return `${teamMember.user.firstName} ${teamMember.user.lastName}`;
-  }
+  const filteredOptions = timeOptions.filter(time => 
+    time.includes(searchTime) || time.replace(':', '').includes(searchTime.replace(':', ''))
+  );
   
-  // Fallback to the original value if not found
-  return participantId;
-}
+  return (
+    <div className="relative">
+      <div 
+        className={`flex items-center justify-between px-3 py-2 border rounded-lg cursor-pointer bg-white hover:bg-gray-50 ${error ? 'border-red-500' : 'border-gray-300'} ${className}`}
+        onClick={() => setIsOpen(!isOpen)}
+      >
+        <span className={value ? 'text-gray-900' : 'text-gray-500'}>
+          {value || placeholder}
+        </span>
+        <Clock className="h-4 w-4 text-gray-400" />
+      </div>
+      
+      {isOpen && (
+        <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg">
+          <div className="p-2 border-b">
+            <Input
+              placeholder="Search time or type (e.g., 930, 14:30)"
+              value={searchTime}
+              onChange={(e) => setSearchTime(e.target.value)}
+              className="h-8"
+              autoFocus
+            />
+          </div>
+          <div className="max-h-48 overflow-y-auto">
+            {filteredOptions.slice(0, 20).map((time) => (
+              <button
+                key={time}
+                className="w-full px-3 py-2 text-left hover:bg-gray-100 flex items-center justify-between"
+                onClick={() => {
+                  onChange(time);
+                  setIsOpen(false);
+                  setSearchTime('');
+                }}
+              >
+                <span>{time}</span>
+                {value === time && <Check className="h-4 w-4 text-green-600" />}
+              </button>
+            ))}
+            {filteredOptions.length === 0 && (
+              <div className="px-3 py-2 text-gray-500">No matching times</div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
 
-interface TimetableEditorProps {
+// Improved participants selector
+const ParticipantsSelector: React.FC<ParticipantsSelectorProps> = ({ team = [], selected = [], onChange, error }) => {
+  const [isOpen, setIsOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  
+  const STATIC_PARTICIPANT_OPTIONS = [
+    { value: "ALL", label: "All" },
+    { value: "AUDITORS", label: "Auditors" },
+    { value: "AUDITEE_MANAGEMENT", label: "Auditee Management" },
+    { value: "PROCESS_OWNER", label: "Process Owner" },
+    { value: "STAFF", label: "Staff" },
+  ];
+  
+  const allOptions = [
+    ...STATIC_PARTICIPANT_OPTIONS,
+    ...team.map(tm => ({
+      value: tm.user.id,
+      label: `${tm.user.firstName} ${tm.user.lastName}`,
+      type: 'person'
+    }))
+  ];
+  
+  const filteredOptions = allOptions.filter(option =>
+    option.label.toLowerCase().includes(search.toLowerCase())
+  );
+  
+  const handleToggle = (value: string) => {
+    const newSelected = selected.includes(value)
+      ? selected.filter(v => v !== value)
+      : [...selected, value];
+    onChange(newSelected);
+  };
+  
+  const selectedLabels = selected.map(value => {
+    const option = allOptions.find(opt => opt.value === value);
+    return option ? option.label : value;
+  });
+  
+  return (
+    <div className="relative">
+      <div 
+        className={`flex items-center justify-between px-3 py-2 border rounded-lg cursor-pointer bg-white hover:bg-gray-50 min-h-[40px] ${error ? 'border-red-500' : 'border-gray-300'}`}
+        onClick={() => setIsOpen(!isOpen)}
+      >
+        <div className="flex-1 flex flex-wrap gap-1">
+          {selected.length === 0 ? (
+            <span className="text-gray-500">Select participants</span>
+          ) : selected.length <= 3 ? (
+            selectedLabels.map((label, index) => (
+              <Badge key={index} variant="secondary" className="text-xs">
+                {label}
+              </Badge>
+            ))
+          ) : (
+            <span className="text-gray-900">{selected.length} participants selected</span>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          <Users className="h-4 w-4 text-gray-400" />
+          {isOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+        </div>
+      </div>
+      
+      {isOpen && (
+        <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg">
+          <div className="p-3 border-b">
+            <div className="relative">
+              <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+              <Input
+                placeholder="Search participants..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="pl-8 h-8"
+                autoFocus
+              />
+            </div>
+          </div>
+          <div className="max-h-64 overflow-y-auto">
+            <div className="p-2">
+              <div className="text-xs font-medium text-gray-500 mb-2">ROLES & GROUPS</div>
+              {filteredOptions.filter(opt => !('type' in opt) || opt.type !== 'person').map((option) => (
+                <label
+                  key={option.value}
+                  className="flex items-center px-2 py-2 hover:bg-gray-50 rounded cursor-pointer"
+                >
+                  <Checkbox
+                    checked={selected.includes(option.value)}
+                    onCheckedChange={() => handleToggle(option.value)}
+                    className="mr-3"
+                  />
+                  <span className="text-sm">{option.label}</span>
+                </label>
+              ))}
+            </div>
+            {filteredOptions.some(opt => 'type' in opt && opt.type === 'person') && (
+              <div className="p-2 border-t">
+                <div className="text-xs font-medium text-gray-500 mb-2">TEAM MEMBERS</div>
+                {filteredOptions.filter(opt => 'type' in opt && opt.type === 'person').map((option) => (
+                  <label
+                    key={option.value}
+                    className="flex items-center px-2 py-2 hover:bg-gray-50 rounded cursor-pointer"
+                  >
+                    <Checkbox
+                      checked={selected.includes(option.value)}
+                      onCheckedChange={() => handleToggle(option.value)}
+                      className="mr-3"
+                    />
+                    <span className="text-sm">{option.label}</span>
+                  </label>
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="p-2 border-t bg-gray-50 flex justify-between items-center">
+            <span className="text-xs text-gray-500">{selected.length} selected</span>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setIsOpen(false)}
+              className="h-6 text-xs"
+            >
+              Done
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+// Floating Add Button
+const FloatingAddButton: React.FC<FloatingAddButtonProps> = ({ onClick, disabled }) => (
+  <div className="fixed bottom-8 right-8 z-40">
+    <Button
+      onClick={onClick}
+      disabled={disabled}
+      className="h-14 w-14 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white shadow-lg hover:shadow-xl transition-all duration-200 flex items-center justify-center"
+    >
+      <Plus className="h-6 w-6" />
+    </Button>
+  </div>
+);
+
+// Quick add form that appears inline
+const QuickAddForm: React.FC<QuickAddFormProps> = ({ onSave, onCancel, team = [] }) => {
+  const [formData, setFormData] = useState({
+    from: '',
+    to: '',
+    activity: '',
+    participants: [] as string[]
+  });
+  const [errors, setErrors] = useState<{ [key: string]: string }>({});
+  const formRef = useRef<HTMLDivElement>(null);
+  
+  useEffect(() => {
+    if (formRef.current) {
+      formRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, []);
+  
+  const validateForm = () => {
+    const newErrors: { [key: string]: string } = {};
+    if (!formData.from) newErrors.from = "Start time is required";
+    if (!formData.to) newErrors.to = "End time is required";
+    if (!formData.activity.trim()) newErrors.activity = "Activity is required";
+    if (formData.participants.length === 0) newErrors.participants = "At least one participant is required";
+    
+    // Validate time order
+    if (formData.from && formData.to && formData.from >= formData.to) {
+      newErrors.to = "End time must be after start time";
+    }
+    
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+  
+  const handleSubmit = () => {
+    if (validateForm()) {
+      onSave({
+        id: Math.random().toString(36).slice(2),
+        ...formData
+      });
+    }
+  };
+  
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      onCancel();
+    }
+  };
+  
+  return (
+    <div ref={formRef} className="mb-6 p-6 rounded-xl border-2 border-indigo-200 bg-gradient-to-r from-indigo-50 to-blue-50 animate-in slide-in-from-top duration-300" onKeyDown={handleKeyDown}>
+      <div className="mb-4">
+        <h3 className="text-lg font-semibold text-indigo-900 mb-1">Add New Activity</h3>
+        <p className="text-sm text-indigo-700">Define the activity details and participants</p>
+      </div>
+      
+      <div className="space-y-4">
+        {/* Time inputs in a row */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="space-y-2">
+            <label className="font-medium text-gray-700 text-sm">
+              Start Time <span className="text-red-500">*</span>
+            </label>
+            <TimePicker
+              value={formData.from}
+              onChange={(value) => {
+                setFormData(prev => ({ ...prev, from: value }));
+                if (errors.from) setErrors(prev => ({ ...prev, from: '' }));
+              }}
+              placeholder="Select start time"
+              error={errors.from}
+            />
+            {errors.from && <p className="text-red-500 text-xs">{errors.from}</p>}
+          </div>
+          
+          <div className="space-y-2">
+            <label className="font-medium text-gray-700 text-sm">
+              End Time <span className="text-red-500">*</span>
+            </label>
+            <TimePicker
+              value={formData.to}
+              onChange={(value) => {
+                setFormData(prev => ({ ...prev, to: value }));
+                if (errors.to) setErrors(prev => ({ ...prev, to: '' }));
+              }}
+              placeholder="Select end time"
+              error={errors.to}
+            />
+            {errors.to && <p className="text-red-500 text-xs">{errors.to}</p>}
+          </div>
+        </div>
+        
+        {/* Activity input */}
+        <div className="space-y-2">
+          <label className="font-medium text-gray-700 text-sm">
+            Activity Description <span className="text-red-500">*</span>
+          </label>
+          <Input
+            placeholder="e.g., Opening meeting, Document review, Process walkthrough"
+            value={formData.activity}
+            onChange={(e) => {
+              setFormData(prev => ({ ...prev, activity: e.target.value }));
+              if (errors.activity) setErrors(prev => ({ ...prev, activity: '' }));
+            }}
+            className={errors.activity ? 'border-red-500' : ''}
+            maxLength={200}
+          />
+          <div className="flex justify-between items-center">
+            {errors.activity && <p className="text-red-500 text-xs">{errors.activity}</p>}
+            <p className="text-xs text-gray-500 ml-auto">{formData.activity.length}/200</p>
+          </div>
+        </div>
+        
+        {/* Participants selector */}
+        <div className="space-y-2">
+          <label className="font-medium text-gray-700 text-sm">
+            Participants <span className="text-red-500">*</span>
+          </label>
+          <ParticipantsSelector
+            team={team}
+            selected={formData.participants}
+            onChange={(participants) => {
+              setFormData(prev => ({ ...prev, participants }));
+              if (errors.participants) setErrors(prev => ({ ...prev, participants: '' }));
+            }}
+            error={errors.participants}
+          />
+          {errors.participants && <p className="text-red-500 text-xs">{errors.participants}</p>}
+        </div>
+      </div>
+      
+      {/* Action buttons */}
+      <div className="flex gap-3 mt-6 justify-end">
+        <Button
+          variant="outline"
+          onClick={onCancel}
+          className="px-6"
+        >
+          <X className="h-4 w-4 mr-2" />
+          Cancel
+        </Button>
+        <Button
+          onClick={handleSubmit}
+          className="bg-indigo-600 hover:bg-indigo-700 text-white px-6"
+        >
+          <Save className="h-4 w-4 mr-2" />
+          Add Activity
+        </Button>
+      </div>
+    </div>
+  );
+};
+
+// Main component
+interface ImprovedTimetableEditorProps {
   team: TeamMember[];
   auditPlan?: any;
   planId?: string;
@@ -76,20 +437,26 @@ interface TimetableEditorProps {
   router?: any;
 }
 
-function TimetableEditor({ team, auditPlan, planId: initialPlanId, auditDates, notificationDate, isReview, isMR, userId, router }: TimetableEditorProps) {
-  // --- State for edit mode ---
+function ImprovedTimetableEditor({ 
+  team, 
+  auditPlan, 
+  planId: initialPlanId, 
+  auditDates, 
+  notificationDate, 
+  isReview, 
+  isMR, 
+  userId, 
+  router 
+}: ImprovedTimetableEditorProps) {
   const [slots, setSlots] = useState<TimetableSlot[]>([]);
-  const [notes, setNotes] = useState("");
-  const [requirements, setRequirements] = useState("");
   const [adding, setAdding] = useState(false);
-  const [newSlot, setNewSlot] = useState<Omit<TimetableSlot, "id">>({ from: "", to: "", activity: "", participants: [] });
-  const [errors, setErrors] = useState<{ [key: string]: string }>({});
-  const { accessToken } = useAuthStore();
+  const [notes, setNotes] = useState('');
+  const [requirements, setRequirements] = useState('');
   const [committing, setCommitting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [planId, setPlanId] = useState<string | undefined>(initialPlanId);
-  const params = useParams();
   const initialized = useRef(false);
+  const { accessToken } = useAuthStore();
 
   // --- Sync state from auditPlan only once in edit mode ---
   useEffect(() => {
@@ -101,112 +468,42 @@ function TimetableEditor({ team, auditPlan, planId: initialPlanId, auditDates, n
     }
   }, [auditPlan, isReview]);
 
-  // --- In review mode, always use auditPlan data directly ---
-  // Determine slots to display
-  let displaySlots;
-  if (isReview) {
-    displaySlots = Array.isArray(auditPlan?.timetable) ? auditPlan.timetable : [];
-  } else {
-    displaySlots = slots;
-  }
-  const displayNotes = isReview ? (auditPlan?.notes || "") : notes;
-  const displayRequirements = isReview ? (auditPlan?.requirements || "") : requirements;
-
-  // Determine if in review mode and can approve/decline
-  const canReview = isReview && isMR && auditPlan?.status === "SUBMITTED";
-  const isApproved = auditPlan?.status === 'APPROVED';
-
-  const validateNewSlot = () => {
-    const newErrors: { [key: string]: string } = {};
-    if (!newSlot.from) newErrors.from = "Start time is required";
-    if (!newSlot.to) newErrors.to = "End time is required";
-    if (!newSlot.activity.trim()) newErrors.activity = "Activity is required";
-    if (newSlot.participants.length === 0) newErrors.participants = "At least one participant is required";
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
-  };
-
-  const handleAddClick = () => {
-    setAdding(true);
-    setNewSlot({ from: "", to: "", activity: "", participants: [] });
-    setErrors({});
-  };
-
-  const handleSave = () => {
-    if (!validateNewSlot()) {
-      toast.error("Please fill in all required fields");
-      return;
+  // --- Sync state from auditPlan in review mode ---
+  useEffect(() => {
+    if (isReview && auditPlan) {
+      setSlots(Array.isArray(auditPlan.timetable) ? auditPlan.timetable : []);
+      setNotes(auditPlan.notes || "");
+      setRequirements(auditPlan.requirements || "");
     }
-    setSlots([
-      ...slots,
-      {
-        id: Math.random().toString(36).slice(2),
-        ...newSlot,
-      },
-    ]);
+  }, [auditPlan, isReview]);
+  
+  const handleAddActivity = (newActivity: TimetableSlot) => {
+    setSlots(prev => [...prev, newActivity]);
     setAdding(false);
-    setNewSlot({ from: "", to: "", activity: "", participants: [] });
-    setErrors({});
-    toast.success("Timetable slot added successfully");
+  };
+  
+  const handleDeleteActivity = (id: string) => {
+    setSlots(prev => prev.filter(slot => slot.id !== id));
   };
 
-  const handleDelete = (id: string) => {
-    setSlots(slots.filter((slot) => slot.id !== id));
-    toast.success("Timetable slot deleted successfully");
-  };
-
-  const handleCancel = () => {
-    setAdding(false);
-    setNewSlot({ from: "", to: "", activity: "", participants: [] });
-    setErrors({});
-  };
-
-  const handleParticipantChange = (value: string, checked: boolean) => {
-    const updated = checked
-      ? [...newSlot.participants, value]
-      : newSlot.participants.filter((v) => v !== value);
-    setNewSlot((s) => ({ ...s, participants: updated }));
-    if (errors.participants && updated.length > 0) {
-      setErrors((e) => ({ ...e, participants: "" }));
-    }
-  };
-
-  // Save Plan handler
   const handleSavePlan = async () => {
-    if (!accessToken) return;
-    const auditId = Array.isArray(params.auditId) ? params.auditId[0] : (params.auditId ?? "") || "";
+    if (!auditPlan?.id || !accessToken) return;
+    
     setSaving(true);
     try {
-      let plan;
-      if (planId) {
-        // Update existing plan
-        plan = await updateAuditPlan(
-          planId,
-          {
-            timetable: slots,
-            notes,
-            requirements,
-          },
-          accessToken
-        );
-      } else {
-        // Create new plan (should be rare)
-        plan = await createAuditPlan(
-          auditId,
-          {
-            title: auditPlan?.title || "Audit Plan", // or compute as needed
-            description: auditPlan?.description || "",
-            objectives: auditPlan?.objectives || [],
-            scope: auditPlan?.scope || [],
-            criteria: auditPlan?.criteria || [],
-            methods: auditPlan?.methods || [],
-            notes,
-            requirements,
-            timetable: slots,
-          },
-          accessToken
-        );
-      }
+      const plan = await updateAuditPlan(
+        auditPlan.id,
+        {
+          objectives: auditPlan?.objectives || [],
+          scope: auditPlan?.scope || [],
+          criteria: auditPlan?.criteria || [],
+          methods: auditPlan?.methods || [],
+          notes,
+          requirements,
+          timetable: slots,
+        },
+        accessToken
+      );
       setSlots(plan.auditPlan?.timetable || []);
       setNotes(plan.auditPlan?.notes || "");
       setRequirements(plan.auditPlan?.requirements || "");
@@ -219,10 +516,45 @@ function TimetableEditor({ team, auditPlan, planId: initialPlanId, auditDates, n
     }
   };
 
+  const handleSubmitForApproval = async () => {
+    if (!planId || !accessToken) return;
+    
+    setCommitting(true);
+    try {
+      await submitAuditPlanForApproval(planId, accessToken);
+      toast.success("Audit plan submitted for approval!");
+      if (router) {
+        router.refresh();
+      }
+    } catch (e: any) {
+      toast.error(e?.message || "Failed to submit audit plan");
+    } finally {
+      setCommitting(false);
+    }
+  };
+  
+  const getParticipantDisplayName = (participantId: string) => {
+    const STATIC_OPTIONS = [
+      { value: "ALL", label: "All" },
+      { value: "AUDITORS", label: "Auditors" },
+      { value: "AUDITEE_MANAGEMENT", label: "Auditee Management" },
+      { value: "PROCESS_OWNER", label: "Process Owner" },
+      { value: "STAFF", label: "Staff" },
+    ];
+    
+    const staticOption = STATIC_OPTIONS.find(opt => opt.value === participantId);
+    if (staticOption) return staticOption.label;
+    
+    const teamMember = team.find(tm => tm.user.id === participantId);
+    if (teamMember) return `${teamMember.user.firstName} ${teamMember.user.lastName}`;
+    
+    return participantId;
+  };
+  
   return (
-    <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+    <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden min-h-screen">
       {/* Header */}
-      <div className="bg-gradient-to-r from-indigo-50 to-blue-50 px-8 py-6 border-b border-gray-100">
+      <div className="bg-gradient-to-r from-indigo-50 to-blue-50 px-8 py-6 border-b border-gray-100 sticky top-0 z-30">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="p-2 bg-indigo-100 rounded-lg">
@@ -231,357 +563,280 @@ function TimetableEditor({ team, auditPlan, planId: initialPlanId, auditDates, n
             <div>
               <h2 className="text-2xl font-bold text-gray-900">Audit Timetable</h2>
               <p className="text-sm text-gray-600 mt-1">
-                {isReview ? "Review Mode" : "Plan and organize audit activities"}
+                Plan and organize audit activities
               </p>
             </div>
           </div>
-          {/* Hide Add Slot button in review mode or if not editable */}
-          {!canReview && (
-            <Button
-              onClick={handleAddClick}
-              disabled={adding}
-              className="bg-indigo-600 hover:bg-indigo-700 text-white flex items-center gap-2 transition-all duration-200 px-6 py-3 rounded-lg shadow-sm hover:shadow-md"
-            >
-              <Plus className="h-5 w-5" />
-              Add Activity
-            </Button>
+          {!isReview && (
+            <div className="hidden md:block flex items-center gap-3">
+              {auditPlan?.status && auditPlan?.status !== 'DRAFT' && (
+                <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
+                  <Check className="h-3 w-3 mr-1" />
+                  {auditPlan.status === 'SUBMITTED' ? 'Submitted' : 'Saved'}
+                </Badge>
+              )}
+              <Button
+                onClick={() => setAdding(true)}
+                disabled={adding || (auditPlan?.status && auditPlan?.status !== 'DRAFT')}
+                className="bg-indigo-600 hover:bg-indigo-700 text-white flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <Plus className="h-5 w-5" />
+                Add Activity
+              </Button>
+            </div>
           )}
         </div>
       </div>
-
-      <div className="p-8">
-        {/* Timetable slots - render as read-only in review mode */}
-        {displaySlots.length === 0 && !adding && (
+      
+      <div className="p-8 pb-24">
+        {/* Quick add form */}
+        {adding && !isReview && (
+          <QuickAddForm
+            onSave={handleAddActivity}
+            onCancel={() => setAdding(false)}
+            team={team}
+          />
+        )}
+        
+        {/* Empty state */}
+        {slots.length === 0 && !adding && (
           <div className="flex flex-col items-center justify-center py-16 text-gray-400 bg-gray-50 rounded-xl border-2 border-dashed border-gray-200">
             <div className="p-4 bg-gray-100 rounded-full mb-4">
               <Activity className="h-12 w-12 opacity-50" />
             </div>
             <div className="text-xl font-semibold mb-2">No Activities Scheduled</div>
-            <div className="text-sm text-center max-w-md">
+            <div className="text-sm text-center max-w-md mb-6">
               Start by adding the first activity to organize your audit timetable and ensure all participants are properly coordinated.
             </div>
+            {!isReview && (
+              <Button
+                onClick={() => setAdding(true)}
+                className="bg-indigo-600 hover:bg-indigo-700 text-white"
+              >
+                <Plus className="h-5 w-5 mr-2" />
+                Add First Activity
+              </Button>
+            )}
           </div>
         )}
-
-        {/* Render slots with improved UI */}
-        {displaySlots.map((slot: TimetableSlot, index: number) => (
-          <div key={slot.id} className="mb-4 p-6 rounded-xl border border-gray-200 bg-gradient-to-r from-gray-50 to-white hover:shadow-md transition-all duration-200">
-            <div className="flex items-start justify-between">
-              <div className="flex-1">
-                <div className="flex items-center gap-4 mb-3">
-                  <div className="flex items-center gap-2 px-3 py-1 bg-indigo-100 rounded-full">
-                    <Clock className="h-4 w-4 text-indigo-600" />
-                    <span className="font-semibold text-indigo-700 text-sm">
-                      {slot.from} - {slot.to}
-                    </span>
+        
+        {/* Activity slots - Tabular format */}
+        {slots.length > 0 && (
+          <div className="bg-white rounded-xl border border-gray-200 overflow-hidden print:border-0 print:shadow-none">
+            {/* Table Header */}
+            <div className="bg-gradient-to-r from-indigo-50 to-blue-50 border-b border-gray-200 print:bg-gray-100">
+              <div className="grid grid-cols-12 gap-4 px-6 py-4 font-semibold text-gray-700 text-sm">
+                <div className="col-span-1 text-center">#</div>
+                <div className="col-span-2">Time</div>
+                <div className="col-span-5">Activity</div>
+                <div className="col-span-3">Participants</div>
+                {!isReview && <div className="col-span-1 text-center">Actions</div>}
+              </div>
+            </div>
+            
+            {/* Table Body */}
+            <div className="divide-y divide-gray-100">
+              {slots.map((slot, index) => (
+                <div key={slot.id} className="hover:bg-gray-50 transition-colors duration-150 print:hover:bg-transparent">
+                  <div className="grid grid-cols-12 gap-4 px-6 py-4 items-center">
+                    {/* Activity Number */}
+                    <div className="col-span-1 text-center">
+                      <div className="w-8 h-8 bg-indigo-100 text-indigo-700 rounded-full flex items-center justify-center text-sm font-semibold print:bg-gray-200">
+                        {index + 1}
+                      </div>
+                    </div>
+                    
+                    {/* Time */}
+                    <div className="col-span-2">
+                      <div className="flex items-center gap-2">
+                        <Clock className="h-4 w-4 text-indigo-600 print:text-gray-600" />
+                        <div className="text-sm font-medium text-gray-900">
+                          <div className="font-semibold">{slot.from}</div>
+                          <div className="text-gray-500">to {slot.to}</div>
+                        </div>
+                      </div>
+                    </div>
+                    
+                    {/* Activity Description */}
+                    <div className="col-span-5">
+                      <div className="text-sm text-gray-900 font-medium leading-relaxed">
+                        {slot.activity}
+                      </div>
+                    </div>
+                    
+                    {/* Participants */}
+                    <div className="col-span-3">
+                      <div className="flex flex-wrap gap-1">
+                        {slot.participants.slice(0, 3).map((participant) => (
+                          <Badge 
+                            key={participant} 
+                            variant="outline" 
+                            className="text-xs bg-white border-gray-200 text-gray-700 print:bg-gray-100 print:border-gray-300"
+                          >
+                            {getParticipantDisplayName(participant)}
+                          </Badge>
+                        ))}
+                        {slot.participants.length > 3 && (
+                          <Badge 
+                            variant="outline" 
+                            className="text-xs bg-gray-100 border-gray-200 text-gray-600 print:bg-gray-200"
+                          >
+                            +{slot.participants.length - 3} more
+                          </Badge>
+                        )}
+                      </div>
+                    </div>
+                    
+                    {/* Actions */}
+                    {!isReview && auditPlan?.status === 'DRAFT' && (
+                      <div className="col-span-1 text-center">
+                        <Button 
+                          variant="ghost" 
+                          size="icon" 
+                          onClick={() => handleDeleteActivity(slot.id)}
+                          className="text-red-500 hover:text-red-700 hover:bg-red-50 rounded-full shrink-0 print:hidden"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    )}
+                    {!isReview && auditPlan?.status && auditPlan?.status !== 'DRAFT' && (
+                      <div className="col-span-1 text-center">
+                        <div className="w-6 h-6 bg-green-100 rounded-full flex items-center justify-center print:hidden">
+                          <Check className="h-3 w-3 text-green-600" />
+                        </div>
+                      </div>
+                    )}
                   </div>
-                  <Badge variant="secondary" className="bg-blue-100 text-blue-700 hover:bg-blue-200">
-                    Activity {index + 1}
-                  </Badge>
                 </div>
-                <div className="text-lg font-medium text-gray-800 mb-3">{slot.activity}</div>
-                <div className="flex flex-wrap gap-2">
-                  <span className="text-sm text-gray-500 font-medium">Participants:</span>
-                  {slot.participants.map((participant) => (
-                    <Badge key={participant} variant="outline" className="bg-white border-gray-200 text-gray-700">
-                      {getParticipantDisplayName(participant, team)}
-                    </Badge>
-                  ))}
-                </div>
+              ))}
+            </div>
+            
+            {/* Table Footer */}
+            <div className="bg-gray-50 border-t border-gray-200 px-6 py-3 print:bg-gray-100">
+              <div className="flex justify-between items-center text-sm text-gray-600">
+                <span>Total Activities: {slots.length}</span>
+                <span className="print:hidden">
+                  {slots.length > 0 && (
+                    <span className="text-indigo-600 font-medium">
+                      Schedule ready for review
+                    </span>
+                  )}
+                </span>
               </div>
-              {/* Hide delete button in review mode */}
-              {!isReview && (
-                <Button 
-                  variant="ghost" 
-                  size="icon" 
-                  onClick={() => handleDelete(slot.id)}
-                  className="text-red-500 hover:text-red-700 hover:bg-red-50 rounded-full"
+            </div>
+          </div>
+        )}
+        
+        {/* Notes and Requirements sections */}
+        {slots.length > 0 && (
+          <div className="mt-12 grid grid-cols-1 md:grid-cols-2 gap-8">
+            <div className="space-y-2">
+              <label className="font-medium text-gray-700">Notes</label>
+              <textarea
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Add any additional notes or special instructions..."
+                className="w-full p-4 border border-gray-300 rounded-lg min-h-32 resize-y"
+                maxLength={1000}
+                readOnly={isReview}
+              />
+              <p className="text-xs text-gray-500">{notes.length}/1000</p>
+            </div>
+            <div className="space-y-2">
+              <label className="font-medium text-gray-700">Requirements</label>
+              <textarea
+                value={requirements}
+                onChange={(e) => setRequirements(e.target.value)}
+                placeholder="List any specific requirements or preparations needed..."
+                className="w-full p-4 border border-gray-300 rounded-lg min-h-32 resize-y"
+                maxLength={1000}
+                readOnly={isReview}
+              />
+              <p className="text-xs text-gray-500">{requirements.length}/1000</p>
+            </div>
+          </div>
+        )}
+        
+        {/* Action buttons */}
+        {!isReview && slots.length > 0 && (
+          <div className="mt-8 pt-6 border-t border-gray-200">
+            {/* Show buttons only for DRAFT status */}
+            {auditPlan?.status === 'DRAFT' && (
+              <div className="flex justify-end gap-4">
+                <Button
+                  onClick={handleSavePlan}
+                  disabled={saving}
+                  className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 font-semibold"
                 >
-                  <Trash2 className="h-4 w-4" />
+                  {saving ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Saving...
+                    </>
+                  ) : (
+                    <>
+                      <Save className="mr-2 h-4 w-4" />
+                      Save Plan
+                    </>
+                  )}
                 </Button>
-              )}
-            </div>
-          </div>
-        ))}
-
-        {/* Hide add/edit UI in review mode */}
-        {!canReview && adding && (
-          <div className="mb-6 p-6 rounded-xl border-2 border-indigo-200 bg-gradient-to-r from-indigo-50 to-blue-50">
-            <div className="mb-4">
-              <h3 className="text-lg font-semibold text-indigo-900 mb-2">Add New Activity</h3>
-              <p className="text-sm text-indigo-700">Define the activity details and participants</p>
-            </div>
+                <Button
+                  onClick={handleSubmitForApproval}
+                  disabled={committing || slots.length === 0}
+                  className="bg-green-600 hover:bg-green-700 text-white px-8 py-3 font-semibold"
+                >
+                  {committing ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Submitting...
+                    </>
+                  ) : (
+                    <>
+                      <Calendar className="mr-2 h-4 w-4" />
+                      Commit for Approval
+                    </>
+                  )}
+                </Button>
+              </div>
+            )}
             
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-              <div className="space-y-2">
-                <label className="font-medium text-gray-700 flex items-center gap-2">
-                  Start Time <span className="text-red-500">*</span>
-                  <TooltipProvider>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Info className="h-4 w-4 text-gray-400 cursor-help" />
-                      </TooltipTrigger>
-                      <TooltipContent>Select the start time for this activity.</TooltipContent>
-                    </Tooltip>
-                  </TooltipProvider>
-                </label>
-                <Input
-                  type="time"
-                  value={newSlot.from}
-                  onChange={(e) => {
-                    setNewSlot((s) => ({ ...s, from: e.target.value }));
-                    if (errors.from) setErrors((e) => ({ ...e, from: "" }));
-                  }}
-                  className={`w-full ${errors.from ? "border-red-500 focus:border-red-500" : "border-gray-300 focus:border-indigo-500"}`}
-                  aria-invalid={!!errors.from}
-                  aria-describedby={errors.from ? "from-error" : undefined}
-                />
-                {errors.from && (
-                  <p id="from-error" className="text-red-500 text-sm">{errors.from}</p>
-                )}
+            {/* Show status message for non-DRAFT status */}
+            {auditPlan?.status && auditPlan?.status !== 'DRAFT' && (
+              <div className="flex justify-center">
+                <div className="bg-green-50 border border-green-200 rounded-lg px-6 py-4 flex items-center gap-3">
+                  <div className="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center">
+                    <Check className="h-5 w-5 text-green-600" />
+                  </div>
+                  <div>
+                    <h3 className="font-semibold text-green-900">
+                      {auditPlan.status === 'SUBMITTED' ? 'Plan Submitted for Approval' : 
+                       auditPlan.status === 'APPROVED' ? 'Plan Approved' : 
+                       auditPlan.status === 'REJECTED' ? 'Plan Rejected' : 'Plan Saved'}
+                    </h3>
+                    <p className="text-sm text-green-700">
+                      {auditPlan.status === 'SUBMITTED' ? 'Your audit plan has been submitted and is awaiting approval.' :
+                       auditPlan.status === 'APPROVED' ? 'Your audit plan has been approved and is ready for execution.' :
+                       auditPlan.status === 'REJECTED' ? 'Your audit plan was rejected. Please review and resubmit.' :
+                       'Your audit plan has been saved successfully.'}
+                    </p>
+                  </div>
+                </div>
               </div>
-
-              <div className="space-y-2">
-                <label className="font-medium text-gray-700 flex items-center gap-2">
-                  End Time <span className="text-red-500">*</span>
-                  <TooltipProvider>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Info className="h-4 w-4 text-gray-400 cursor-help" />
-                      </TooltipTrigger>
-                      <TooltipContent>Select the end time for this activity.</TooltipContent>
-                    </Tooltip>
-                  </TooltipProvider>
-                </label>
-                <Input
-                  type="time"
-                  value={newSlot.to}
-                  onChange={(e) => {
-                    setNewSlot((s) => ({ ...s, to: e.target.value }));
-                    if (errors.to) setErrors((e) => ({ ...e, to: "" }));
-                  }}
-                  className={`w-full ${errors.to ? "border-red-500 focus:border-red-500" : "border-gray-300 focus:border-indigo-500"}`}
-                  aria-invalid={!!errors.to}
-                  aria-describedby={errors.to ? "to-error" : undefined}
-                />
-                {errors.to && <p id="to-error" className="text-red-500 text-sm">{errors.to}</p>}
-              </div>
-
-              <div className="space-y-2">
-                <label className="font-medium text-gray-700 flex items-center gap-2">
-                  Activity <span className="text-red-500">*</span>
-                  <TooltipProvider>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Info className="h-4 w-4 text-gray-400 cursor-help" />
-                      </TooltipTrigger>
-                      <TooltipContent>Describe the activity for this time slot.</TooltipContent>
-                    </Tooltip>
-                  </TooltipProvider>
-                </label>
-                <Input
-                  placeholder="Enter activity description"
-                  value={newSlot.activity}
-                  onChange={(e) => {
-                    setNewSlot((s) => ({ ...s, activity: e.target.value }));
-                    if (errors.activity) setErrors((e) => ({ ...e, activity: "" }));
-                  }}
-                  className={`w-full ${errors.activity ? "border-red-500 focus:border-red-500" : "border-gray-300 focus:border-indigo-500"}`}
-                  maxLength={200}
-                  aria-invalid={!!errors.activity}
-                  aria-describedby={errors.activity ? "activity-error" : undefined}
-                />
-                <p className="text-sm text-gray-400">{newSlot.activity.length}/200 characters</p>
-                {errors.activity && (
-                  <p id="activity-error" className="text-red-500 text-sm">{errors.activity}</p>
-                )}
-              </div>
-
-              <div className="space-y-2">
-                <label className="font-medium text-gray-700 flex items-center gap-2">
-                  Participants <span className="text-red-500">*</span>
-                  <TooltipProvider>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Info className="h-4 w-4 text-gray-400 cursor-help" />
-                      </TooltipTrigger>
-                      <TooltipContent>Select participants or roles for this activity.</TooltipContent>
-                    </Tooltip>
-                  </TooltipProvider>
-                </label>
-                <Select>
-                  <SelectTrigger
-                    className={`w-full min-h-[40px] ${errors.participants ? "border-red-500 focus:border-red-500" : "border-gray-300 focus:border-indigo-500"}`}
-                    aria-invalid={!!errors.participants}
-                    aria-describedby={errors.participants ? "participants-error" : undefined}
-                  >
-                    <SelectValue
-                      placeholder={
-                        newSlot.participants.length === 0
-                          ? "Select participants"
-                          : `${newSlot.participants.length} selected`
-                      }
-                    />
-                  </SelectTrigger>
-                  <SelectContent className="max-h-64 overflow-y-auto">
-                    <div className="border-b border-gray-200 pb-2 mb-2">
-                      <div className="text-sm font-medium text-gray-600 px-3 py-1">Roles & Groups</div>
-                      {STATIC_PARTICIPANT_OPTIONS.map((opt) => (
-                        <button 
-                          key={opt.value} 
-                          type="button"
-                          className="flex items-center w-full px-3 py-2 hover:bg-gray-100 focus:bg-gray-100 rounded-md cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 text-left"
-                          onClick={() => {
-                            const isSelected = newSlot.participants.includes(opt.value);
-                            handleParticipantChange(opt.value, !isSelected);
-                          }}
-                          aria-pressed={newSlot.participants.includes(opt.value)}
-                          aria-label={`Toggle ${opt.label} participation`}
-                        >
-                          <Checkbox
-                            checked={newSlot.participants.includes(opt.value)}
-                            onChange={() => {}} // Handled by onClick
-                            className="mr-2 pointer-events-none"
-                          />
-                          <span className="text-sm text-gray-700">{opt.label}</span>
-                        </button>
-                      ))}
-                    </div>
-                    <div>
-                      <div className="text-sm font-medium text-gray-600 px-3 py-1">Team Members</div>
-                      {team.map((tm) => (
-                        <button 
-                          key={tm.user.id} 
-                          type="button"
-                          className="flex items-center w-full px-3 py-2 hover:bg-gray-100 focus:bg-gray-100 rounded-md cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 text-left"
-                          onClick={() => {
-                            const isSelected = newSlot.participants.includes(tm.user.id);
-                            handleParticipantChange(tm.user.id, !isSelected);
-                          }}
-                          aria-pressed={newSlot.participants.includes(tm.user.id)}
-                          aria-label={`Toggle ${tm.user.firstName} ${tm.user.lastName} participation`}
-                        >
-                          <Checkbox
-                            checked={newSlot.participants.includes(tm.user.id)}
-                            onChange={() => {}} // Handled by onClick
-                            className="mr-2 pointer-events-none"
-                          />
-                          <span className="text-sm text-gray-700">
-                            {tm.user.firstName} {tm.user.lastName}
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                  </SelectContent>
-                </Select>
-                <p className="text-sm text-gray-400 mt-1">
-                  Selected: {newSlot.participants.length} participant(s)
-                </p>
-                {errors.participants && (
-                  <p id="participants-error" className="text-red-500 text-sm">{errors.participants}</p>
-                )}
-              </div>
-            </div>
-            
-            <div className="flex gap-4 mt-8 justify-end">
-              <Button
-                variant="outline"
-                onClick={handleCancel}
-                className="border-gray-300 hover:bg-gray-100 px-6 py-2 rounded-lg"
-              >
-                <X className="h-5 w-5 mr-2" />
-                Cancel
-              </Button>
-              <Button
-                variant="default"
-                onClick={handleSave}
-                disabled={!(newSlot.from && newSlot.to && newSlot.activity && newSlot.participants.length)}
-                className="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-lg shadow-sm hover:shadow-md"
-              >
-                <Save className="h-5 w-5 mr-2" />
-                Save Activity
-              </Button>
-            </div>
-          </div>
-        )}
-
-        <div className="mt-12 grid grid-cols-1 md:grid-cols-2 gap-8">
-          <NotesSection value={displayNotes} onChange={setNotes} maxLength={1000} />
-          <RequirementsSection value={displayRequirements} onChange={setRequirements} maxLength={1000} />
-        </div>
-
-        {/* Render Save/Commit buttons only if not in review mode (not MR reviewing) and not approved */}
-        {!canReview && !isApproved && (
-          <div className="mt-8 flex justify-end gap-4 pt-6 border-t border-gray-200">
-            <Button
-              className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 font-semibold rounded-lg shadow-sm hover:shadow-md transition-all duration-200"
-              disabled={displaySlots.length === 0 || !displayNotes.trim() || !displayRequirements.trim() || saving}
-              onClick={handleSavePlan}
-            >
-              {saving ? <Loader2 className="h-5 w-5 animate-spin mr-2" /> : null}
-              Save Plan
-            </Button>
-            <Button
-              className="bg-green-600 hover:bg-green-700 text-white px-8 py-3 font-semibold rounded-lg shadow-sm hover:shadow-md transition-all duration-200"
-              disabled={displaySlots.length === 0 || !displayNotes.trim() || !displayRequirements.trim() || !planId || committing}
-              onClick={async () => {
-                if (!planId || !accessToken) return;
-                setCommitting(true);
-                try {
-                  await submitAuditPlanForApproval(planId, accessToken);
-                  toast.success("Timetable committed for approval!");
-                } catch (e: any) {
-                  toast.error(e?.message || "Failed to commit for approval");
-                } finally {
-                  setCommitting(false);
-                }
-              }}
-            >
-              {committing ? <Loader2 className="h-5 w-5 animate-spin mr-2" /> : null}
-              Commit for Approval
-            </Button>
-          </div>
-        )}
-
-        {/* Approve/Decline buttons for MR in review mode */}
-        {canReview && (
-          <div className="flex justify-end gap-4 mt-8 pt-6 border-t border-gray-200">
-            <Button
-              variant="outline"
-              onClick={async () => {
-                if (!planId || !accessToken) return;
-                try {
-                  await rejectAuditPlan(planId, accessToken, "");
-                  toast.success("Plan rejected");
-                  router.push("/mr");
-                } catch (e: any) {
-                  toast.error(e?.message || "Failed to reject plan");
-                }
-              }}
-              className="px-8 py-3 rounded-lg border-gray-300 hover:bg-gray-50"
-            >
-              Decline
-            </Button>
-            <Button
-              className="bg-green-600 hover:bg-green-700 text-white px-8 py-3 font-semibold rounded-lg shadow-sm hover:shadow-md transition-all duration-200"
-              onClick={async () => {
-                if (!planId || !accessToken) return;
-                try {
-                  await approveAuditPlan(planId, accessToken);
-                  toast.success("Plan approved");
-                  router.push("/mr");
-                } catch (e: any) {
-                  toast.error(e?.message || "Failed to approve plan");
-                }
-              }}
-            >
-              Approve
-            </Button>
+            )}
           </div>
         )}
       </div>
+      
+      {/* Floating add button for mobile/better accessibility */}
+      {!isReview && (
+        <FloatingAddButton 
+          onClick={() => setAdding(true)}
+          disabled={adding}
+        />
+      )}
     </div>
   );
 }
 
-export default TimetableEditor;
+export default ImprovedTimetableEditor;

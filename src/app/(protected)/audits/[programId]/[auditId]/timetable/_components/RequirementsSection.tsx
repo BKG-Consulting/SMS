@@ -12,11 +12,11 @@ const RequirementsSection: React.FC<RequirementsSectionProps> = ({ value, onChan
     <textarea
       className="w-full min-h-[80px] rounded-lg border border-gray-200 p-3 text-gray-700 focus:outline-none focus:ring-2 focus:ring-indigo-200"
       placeholder="List any requirements for the audit timetable..."
-      value={value}
+      value={value || ""}
       onChange={e => onChange(e.target.value)}
       maxLength={maxLength}
     />
-    <div className="text-xs text-gray-400 mt-1">{value.length}/{maxLength} characters</div>
+    <div className="text-xs text-gray-400 mt-1">{(value || "").length}/{maxLength} characters</div>
   </div>
 );
 

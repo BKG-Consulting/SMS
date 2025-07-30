@@ -5,13 +5,14 @@ import React from "react";
 
 interface QuickActionsCardProps {
   isMR: boolean;
+  userRoles?: string[];
   program: any;
   onAddAudit: () => void;
   onEditProgram: () => void;
   onViewHistory: () => void;
 }
 
-export const QuickActionsCard: React.FC<QuickActionsCardProps> = ({ isMR, program, onAddAudit, onEditProgram, onViewHistory }) => (
+export const QuickActionsCard: React.FC<QuickActionsCardProps> = ({ isMR, userRoles = [], program, onAddAudit, onEditProgram, onViewHistory }) => (
   <Card className="border border-slate-200/60 shadow-sm bg-white/80 dark:bg-slate-800/80 backdrop-blur-sm rounded-xl">
     <CardHeader>
       <CardTitle className="text-lg text-slate-900 dark:text-slate-100">Quick Actions</CardTitle>
@@ -22,7 +23,7 @@ export const QuickActionsCard: React.FC<QuickActionsCardProps> = ({ isMR, progra
         size="sm"
         className="w-full justify-start border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
         onClick={onAddAudit}
-        disabled={!(isMR && program.status === 'DRAFT')}
+        disabled={!((isMR || userRoles.includes('HOD AUDITOR')) && program.status === 'DRAFT')}
       >
         <Plus className="h-4 w-4 mr-2" />
         Add New Audit
@@ -32,7 +33,7 @@ export const QuickActionsCard: React.FC<QuickActionsCardProps> = ({ isMR, progra
         size="sm"
         className="w-full justify-start border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
         onClick={onEditProgram}
-        disabled={!(isMR && program.status === 'DRAFT')}
+        disabled={!((isMR || userRoles.includes('HOD AUDITOR')) && program.status === 'DRAFT')}
       >
         <Edit className="h-4 w-4 mr-2" />
         Edit Program

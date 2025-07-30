@@ -58,12 +58,12 @@ export const AuditsTable: React.FC<AuditsTableProps> = ({
     console.log('[AuditsTable] Debug - user:', user);
     
     // Determine if user can interact with audits
-    const canInteractWithAudits = isMR || userRoles.includes('AUDITOR') || isPrincipal;
-    // MR can only add audits if status is DRAFT (not APPROVED)
-    const canAddAudits = isMR && program?.status === 'DRAFT';
-    const canSendNotifications = isMR && program?.status === 'APPROVED';
-    // Only auditors and MR can generate reports
-    const canGenerateReports = userRoles.includes('AUDITOR') || isMR;
+    const canInteractWithAudits = isMR || userRoles.includes('AUDITOR') || userRoles.includes('HOD AUDITOR') || isPrincipal;
+    // MR and HOD AUDITOR can only add audits if status is DRAFT (not APPROVED)
+    const canAddAudits = (isMR || userRoles.includes('HOD AUDITOR')) && program?.status === 'DRAFT';
+    const canSendNotifications = (isMR || userRoles.includes('HOD AUDITOR')) && program?.status === 'APPROVED';
+    // Only auditors, HOD auditors, and MR can generate reports
+    const canGenerateReports = userRoles.includes('AUDITOR') || userRoles.includes('HOD AUDITOR') || isMR;
     
       // Debug logging for calculated permissions
   console.log('[AuditsTable] Debug - canInteractWithAudits:', canInteractWithAudits);

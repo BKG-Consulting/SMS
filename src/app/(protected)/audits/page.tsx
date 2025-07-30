@@ -20,7 +20,7 @@ import { Loader2 } from "lucide-react";
 import { useAuditPrograms } from "@/hooks/useAuditPrograms";
 import AuditAnalytics from "./_components/AuditAnalytics";
 import { RequireNotSuperAdmin } from '@/components/RequireNotSuperAdmin';
-import { hasDefaultRole } from "@/utils/roleUtils";
+import { hasDefaultRole, roleCheck } from "@/utils/roleUtils";
 import { generateAuditReport, getAuditReportStats } from "@/api/auditReportService";
 import { Badge } from "@/components/ui/badge";
 
@@ -82,10 +82,23 @@ export default function AuditsPage({ searchParams }: PropsType) {
   const audits = selectedProgram?.audits || [];
   const auditsLoading = programsLoading || (selectedProgramId && !selectedProgram);
 
-  // Only show to auditors and MR
+  // Only show to auditors, HOD auditors, and MR
   const isAuditor = user ? hasDefaultRole(user, 'AUDITOR') : false;
+  const isHodAuditor = user ? hasDefaultRole(user, 'HOD AUDITOR') : false;
   const isMR = user ? hasDefaultRole(user, 'MR') : false;
-  const canGenerateReports = isAuditor || isMR;
+  
+  // Alternative role check using roleCheck function
+  const isHodAuditorAlt = user ? roleCheck(user, 'HOD AUDITOR') : false;
+  const canGenerateReports = isAuditor || isHodAuditor || isMR;
+
+  // Debug logging for role checks
+  console.log('[AuditsPage] Debug - user:', user);
+  console.log('[AuditsPage] Debug - user.defaultRole:', user?.defaultRole);
+  console.log('[AuditsPage] Debug - isAuditor:', isAuditor);
+  console.log('[AuditsPage] Debug - isHodAuditor:', isHodAuditor);
+  console.log('[AuditsPage] Debug - isHodAuditorAlt:', isHodAuditorAlt);
+  console.log('[AuditsPage] Debug - isMR:', isMR);
+  console.log('[AuditsPage] Debug - canGenerateReports:', canGenerateReports);
 
   // Helper function to check if current user is team leader for a specific audit
   const isTeamLeaderForAudit = (auditId: string) => {
@@ -235,7 +248,7 @@ export default function AuditsPage({ searchParams }: PropsType) {
             includeTenantName={false}
           >
             <div className="flex gap-3">
-              {isAuditor && (
+              {(isAuditor || isHodAuditor || isHodAuditorAlt) && (
                 <Button 
                   variant="outline" 
                   size="sm" 
@@ -246,7 +259,7 @@ export default function AuditsPage({ searchParams }: PropsType) {
                   Audit Plan Meeting
                 </Button>
               )}
-              {canGenerateReports && (
+              {(canGenerateReports || isHodAuditorAlt) && (
                 <Button 
                   variant="outline" 
                   size="sm"
@@ -257,7 +270,7 @@ export default function AuditsPage({ searchParams }: PropsType) {
                   Audit Reports
                 </Button>
               )}
-              {canGenerateReports && (
+              {(canGenerateReports || isHodAuditorAlt) && (
                 <Button 
                   variant="outline" 
                   size="sm"
@@ -268,7 +281,7 @@ export default function AuditsPage({ searchParams }: PropsType) {
                   Audit Plan
                 </Button>
               )}
-              {isMR && (
+              {(isMR || isHodAuditor || isHodAuditorAlt) && (
                 <BrandedButton 
                   size="sm"
                   onClick={() => setIsCreateModalOpen(true)}
@@ -576,25 +589,6 @@ export default function AuditsPage({ searchParams }: PropsType) {
               <MrOverviewCardsClient />
             </Suspense>
           </div>
-
-            {/* Audit Analytics */}
-            <Suspense fallback={
-            <div className="mt-8">
-              <Card className="border border-slate-200/60 shadow-sm bg-white/80 dark:bg-slate-800/80 backdrop-blur-sm rounded-xl overflow-hidden">
-                <CardContent className="pt-6">
-                  <div className="h-64 flex items-center justify-center">
-                    <div className="flex items-center space-x-2">
-                      <div className="w-6 h-6 border-2 border-slate-300 border-t-[#00A79D] dark:border-slate-600 dark:border-t-[#00A79D] rounded-full animate-spin" />
-                      <span className="text-slate-600 dark:text-slate-400">Loading analytics...</span>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-          }>
-            <AuditAnalytics />
-          </Suspense>
-
           {/* Audit Programs Table */}
           <div className="mb-8">
             {programsError && (
@@ -626,6 +620,26 @@ export default function AuditsPage({ searchParams }: PropsType) {
             
             <AuditProgramTable />
           </div>
+
+            {/* Audit Analytics */}
+            <Suspense fallback={
+            <div className="mt-8">
+              <Card className="border border-slate-200/60 shadow-sm bg-white/80 dark:bg-slate-800/80 backdrop-blur-sm rounded-xl overflow-hidden">
+                <CardContent className="pt-6">
+                  <div className="h-64 flex items-center justify-center">
+                    <div className="flex items-center space-x-2">
+                      <div className="w-6 h-6 border-2 border-slate-300 border-t-[#00A79D] dark:border-slate-600 dark:border-t-[#00A79D] rounded-full animate-spin" />
+                      <span className="text-slate-600 dark:text-slate-400">Loading analytics...</span>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          }>
+            <AuditAnalytics />
+          </Suspense>
+
+          
 
         
 

@@ -18,7 +18,10 @@ import {
   Target,
   FileText,
   Settings,
-  Clock
+  Clock,
+  ChevronRight,
+  Building2,
+  ClipboardList
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuditPlanStore, AuditPlanFormData } from '@/store/auditPlanStore';
@@ -42,13 +45,13 @@ interface AuditPlanWizardProps {
 }
 
 const STEPS = [
-  { id: 1, title: 'Basic Information', icon: Info, component: AuditPlanBasicInfo },
-  { id: 2, title: 'Objectives', icon: Target, component: AuditPlanObjectives },
-  { id: 3, title: 'Scope', icon: FileText, component: AuditPlanScope },
-  { id: 4, title: 'Criteria', icon: Settings, component: AuditPlanCriteria },
-  { id: 5, title: 'Methods', icon: Target, component: AuditPlanMethods },
-  { id: 6, title: 'Schedule', icon: Calendar, component: AuditPlanSchedule },
-  { id: 7, title: 'Review & Submit', icon: CheckCircle, component: AuditPlanReview }
+  { id: 1, title: 'Basic Information', icon: Info, component: AuditPlanBasicInfo, description: 'Core audit details and context' },
+  { id: 2, title: 'Objectives', icon: Target, component: AuditPlanObjectives, description: 'What we aim to achieve' },
+  { id: 3, title: 'Scope', icon: FileText, component: AuditPlanScope, description: 'Areas and processes to audit' },
+  { id: 4, title: 'Criteria', icon: Settings, component: AuditPlanCriteria, description: 'Standards and benchmarks' },
+  { id: 5, title: 'Methods', icon: Target, component: AuditPlanMethods, description: 'How we will conduct the audit' },
+  { id: 6, title: 'Schedule', icon: Calendar, component: AuditPlanSchedule, description: 'Timeline and milestones' },
+  { id: 7, title: 'Review & Submit', icon: CheckCircle, component: AuditPlanReview, description: 'Final review and submission' }
 ];
 
 export const AuditPlanWizard: React.FC<AuditPlanWizardProps> = ({
@@ -99,7 +102,6 @@ export const AuditPlanWizard: React.FC<AuditPlanWizardProps> = ({
     return () => clearTimeout(timeoutId);
   }, [isDirty, context?.audit?.id, saveDraft]);
 
-  // Handle step navigation
   const handleNext = () => {
     if (currentStep < totalSteps) {
       markStepComplete(currentStep, true);
@@ -116,7 +118,6 @@ export const AuditPlanWizard: React.FC<AuditPlanWizardProps> = ({
   const handleSubmit = async () => {
     try {
       const plan = await submitPlan(auditId, accessToken);
-      clearDraft(auditId);
       toast.success('Audit plan created successfully!');
       onComplete(plan);
     } catch (error: any) {
@@ -128,33 +129,60 @@ export const AuditPlanWizard: React.FC<AuditPlanWizardProps> = ({
   const progress = (currentStep / totalSteps) * 100;
   const completedSteps = Object.values(stepCompletion).filter(Boolean).length;
 
+  // Get visible steps (current, completed, and next 2)
+  const getVisibleSteps = () => {
+    const steps = [];
+    for (let i = 1; i <= totalSteps; i++) {
+      if (i <= currentStep || stepCompletion[i] || i <= currentStep + 2) {
+        steps.push(STEPS[i - 1]);
+      }
+    }
+    return steps;
+  };
+
   if (contextLoading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 flex items-center justify-center">
-        <Card className="w-full max-w-2xl">
-          <CardContent className="flex flex-col items-center justify-center py-12">
-            <Loader2 className="h-12 w-12 animate-spin text-blue-600 mb-4" />
-            <h2 className="text-xl font-semibold text-gray-900 mb-2">Loading Audit Information</h2>
-            <p className="text-gray-600">Please wait while we load the audit details...</p>
+      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-50 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+          <Card className="w-full">
+            <CardContent className="flex flex-col items-center justify-center py-16">
+              <div className="relative">
+                <div className="w-16 h-16 border-4 border-slate-200 border-t-blue-600 rounded-full animate-spin"></div>
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <Building2 className="h-8 w-8 text-blue-600" />
+                </div>
+              </div>
+              <h2 className="text-xl font-semibold text-slate-900 dark:text-slate-100 mt-6 mb-2">Loading Audit Information</h2>
+              <p className="text-slate-600 dark:text-slate-400 text-center max-w-md">
+                Please wait while we load the audit details and prepare your workspace...
+              </p>
           </CardContent>
         </Card>
+        </div>
       </div>
     );
   }
 
   if (contextError) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 flex items-center justify-center">
-        <Card className="w-full max-w-2xl">
-          <CardContent className="flex flex-col items-center justify-center py-12">
-            <AlertCircle className="h-12 w-12 text-red-500 mb-4" />
-            <h2 className="text-xl font-semibold text-gray-900 mb-2">Error Loading Data</h2>
-            <p className="text-gray-600 mb-4">{contextError}</p>
-            <Button onClick={() => loadContext(auditId, programId, accessToken)}>
+      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-50 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+          <Card className="w-full">
+            <CardContent className="flex flex-col items-center justify-center py-16">
+              <div className="w-16 h-16 bg-red-100 dark:bg-red-900/20 rounded-full flex items-center justify-center mb-6">
+                <AlertCircle className="h-8 w-8 text-red-600 dark:text-red-400" />
+              </div>
+              <h2 className="text-xl font-semibold text-slate-900 dark:text-slate-100 mb-2">Error Loading Data</h2>
+              <p className="text-slate-600 dark:text-slate-400 mb-6 text-center max-w-md">{contextError}</p>
+              <Button 
+                onClick={() => loadContext(auditId, programId, accessToken)}
+                className="bg-blue-600 hover:bg-blue-700"
+              >
               Try Again
             </Button>
           </CardContent>
         </Card>
+        </div>
       </div>
     );
   }
@@ -164,109 +192,174 @@ export const AuditPlanWizard: React.FC<AuditPlanWizardProps> = ({
   }
 
   const CurrentStepComponent = STEPS[currentStep - 1]?.component;
+  const visibleSteps = getVisibleSteps();
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-50 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900">
       {/* Header */}
       <AuditPlanHeader context={context} />
       
       {/* Team Section */}
       <AuditPlanTeamSection context={context} />
 
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="grid grid-cols-1 xl:grid-cols-4 gap-8">
           {/* Sidebar - Progress */}
-          <div className="lg:col-span-1">
-            <Card className="sticky top-8">
-              <CardHeader>
-                <CardTitle className="text-lg font-semibold">Progress</CardTitle>
-                <div className="flex items-center gap-2 text-sm text-gray-600">
-                  <span>Step {currentStep} of {totalSteps}</span>
-                  <Badge variant="secondary">{completedSteps} completed</Badge>
+          <div className="xl:col-span-1">
+            <div className="sticky top-8 space-y-6">
+              {/* Progress Overview */}
+              <Card className="border border-slate-200/60 shadow-sm bg-white/80 dark:bg-slate-800/80 backdrop-blur-sm">
+                <CardHeader className="pb-4">
+                  <div className="flex items-center justify-between">
+                    <CardTitle className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+                      Audit Plan Progress
+                    </CardTitle>
+                    <Badge variant="outline" className="text-xs">
+                      {completedSteps}/{totalSteps}
+                    </Badge>
                 </div>
               </CardHeader>
               <CardContent className="space-y-4">
                 {/* Progress Bar */}
                 <div className="space-y-2">
+                    <div className="flex justify-between text-sm">
+                      <span className="text-slate-600 dark:text-slate-400">Progress</span>
+                      <span className="font-medium text-slate-900 dark:text-slate-100">{Math.round(progress)}%</span>
+                    </div>
                   <Progress value={progress} className="h-2" />
-                  <p className="text-xs text-gray-500">{Math.round(progress)}% complete</p>
                 </div>
 
-                {/* Steps List */}
-                <div className="space-y-3">
-                  {STEPS.map((step) => {
+                  {/* Current Step Info */}
+                  <div className="bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-lg p-4">
+                    <div className="flex items-center gap-3 mb-2">
+                      <div className="w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center">
+                        <span className="text-white text-sm font-medium">{currentStep}</span>
+                      </div>
+                      <div>
+                        <h4 className="font-semibold text-blue-900 dark:text-blue-100">
+                          {STEPS[currentStep - 1]?.title}
+                        </h4>
+                        <p className="text-xs text-blue-700 dark:text-blue-300">
+                          {STEPS[currentStep - 1]?.description}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Steps Navigation */}
+              <Card className="border border-slate-200/60 shadow-sm bg-white/80 dark:bg-slate-800/80 backdrop-blur-sm">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                    Plan Sections
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-2">
+                    {visibleSteps.map((step) => {
                     const isActive = step.id === currentStep;
                     const isCompleted = stepCompletion[step.id];
+                      const isAccessible = step.id <= currentStep || stepCompletion[step.id];
                     const Icon = step.icon;
 
                     return (
                       <div
                         key={step.id}
-                        className={`flex items-center gap-3 p-3 rounded-lg cursor-pointer transition-colors ${
+                          className={`group relative flex items-center gap-3 p-3 rounded-lg transition-all duration-200 ${
                           isActive
-                            ? 'bg-blue-50 border border-blue-200'
+                              ? 'bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800'
                             : isCompleted
-                            ? 'bg-green-50 border border-green-200'
-                            : 'bg-gray-50 border border-gray-200 hover:bg-gray-100'
-                        }`}
-                        onClick={() => setStep(step.id)}
+                              ? 'bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-800'
+                              : isAccessible
+                              ? 'bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700/50 cursor-pointer'
+                              : 'bg-slate-50/50 dark:bg-slate-800/30 border border-slate-200/50 dark:border-slate-700/50 opacity-60'
+                          }`}
+                          onClick={isAccessible ? () => setStep(step.id) : undefined}
                       >
                         <div className="flex-shrink-0">
                           {isCompleted ? (
-                            <CheckCircle className="h-5 w-5 text-green-600" />
+                              <div className="w-6 h-6 bg-green-600 rounded-full flex items-center justify-center">
+                                <CheckCircle className="h-4 w-4 text-white" />
+                              </div>
                           ) : isActive ? (
-                            <Icon className="h-5 w-5 text-blue-600" />
+                              <div className="w-6 h-6 bg-blue-600 rounded-full flex items-center justify-center">
+                                <Icon className="h-4 w-4 text-white" />
+                              </div>
                           ) : (
-                            <Circle className="h-5 w-5 text-gray-400" />
+                              <div className="w-6 h-6 bg-slate-300 dark:bg-slate-600 rounded-full flex items-center justify-center">
+                                <Icon className="h-4 w-4 text-slate-600 dark:text-slate-400" />
+                              </div>
                           )}
                         </div>
                         <div className="flex-1 min-w-0">
                           <p className={`text-sm font-medium ${
-                            isActive ? 'text-blue-900' : isCompleted ? 'text-green-900' : 'text-gray-700'
+                              isActive 
+                                ? 'text-blue-900 dark:text-blue-100' 
+                                : isCompleted 
+                                ? 'text-green-900 dark:text-green-100' 
+                                : isAccessible
+                                ? 'text-slate-700 dark:text-slate-300'
+                                : 'text-slate-500 dark:text-slate-500'
                           }`}>
                             {step.title}
                           </p>
+                            {isActive && (
+                              <p className="text-xs text-blue-700 dark:text-blue-300 mt-1">
+                                {step.description}
+                              </p>
+                            )}
                         </div>
+                          {isAccessible && !isActive && (
+                            <ChevronRight className="h-4 w-4 text-slate-400 group-hover:text-slate-600 dark:group-hover:text-slate-300" />
+                          )}
                       </div>
                     );
                   })}
                 </div>
+                </CardContent>
+              </Card>
 
                 {/* Auto-save Status */}
-                <div className="pt-4 border-t border-gray-200">
-                  <div className="flex items-center gap-2 text-xs text-gray-500">
-                    {autoSaveStatus === 'saving' && <Loader2 className="h-3 w-3 animate-spin" />}
+              <Card className="border border-slate-200/60 shadow-sm bg-white/80 dark:bg-slate-800/80 backdrop-blur-sm">
+                <CardContent className="py-3">
+                  <div className="flex items-center gap-2 text-xs">
+                    {autoSaveStatus === 'saving' && <Loader2 className="h-3 w-3 animate-spin text-blue-600" />}
                     {autoSaveStatus === 'saved' && <CheckCircle className="h-3 w-3 text-green-500" />}
                     {autoSaveStatus === 'error' && <AlertCircle className="h-3 w-3 text-red-500" />}
-                    <span>
-                      {autoSaveStatus === 'saving' && 'Saving...'}
-                      {autoSaveStatus === 'saved' && 'Auto-saved'}
+                    <span className="text-slate-600 dark:text-slate-400">
+                      {autoSaveStatus === 'saving' && 'Saving draft...'}
+                      {autoSaveStatus === 'saved' && 'Draft saved'}
                       {autoSaveStatus === 'error' && 'Save failed'}
                     </span>
-                  </div>
                 </div>
               </CardContent>
             </Card>
+            </div>
           </div>
 
           {/* Main Content */}
-          <div className="lg:col-span-3">
-            <Card>
-              <CardHeader>
-                <div className="flex items-center justify-between">
+          <div className="xl:col-span-3">
+            <Card className="border border-slate-200/60 shadow-sm bg-white/80 dark:bg-slate-800/80 backdrop-blur-sm">
+              <CardHeader className="pb-6">
+                <div className="flex items-start justify-between">
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 bg-blue-600 rounded-lg flex items-center justify-center">
+                        {(() => {
+                          const IconComponent = STEPS[currentStep - 1]?.icon;
+                          return IconComponent ? <IconComponent className="h-5 w-5 text-white" /> : null;
+                        })()}
+                      </div>
                   <div>
-                    <CardTitle className="text-2xl font-bold text-gray-900">
+                        <CardTitle className="text-2xl font-bold text-slate-900 dark:text-slate-100">
                       {STEPS[currentStep - 1]?.title}
                     </CardTitle>
-                    <p className="text-gray-600 mt-1">
-                      {currentStep === 1 && 'Provide basic information about the audit plan'}
-                      {currentStep === 2 && 'Define the objectives of this audit'}
-                      {currentStep === 3 && 'Specify the scope and areas to be audited'}
-                      {currentStep === 4 && 'Define the criteria and standards for evaluation'}
-                      {currentStep === 5 && 'Outline the methods and approaches to be used'}
-                      {currentStep === 6 && 'Set the schedule and timeline for the audit'}
-                      {currentStep === 7 && 'Review all information before submitting'}
-                    </p>
+                        <p className="text-slate-600 dark:text-slate-400">
+                          {STEPS[currentStep - 1]?.description}
+                        </p>
+                      </div>
+                    </div>
                   </div>
                   <div className="flex items-center gap-2">
                     <Badge variant="outline" className="text-xs">
@@ -275,18 +368,18 @@ export const AuditPlanWizard: React.FC<AuditPlanWizardProps> = ({
                   </div>
                 </div>
               </CardHeader>
-              <CardContent className="min-h-[500px]">
+              <CardContent className="min-h-[600px] pb-8">
                 {CurrentStepComponent && <CurrentStepComponent />}
               </CardContent>
             </Card>
 
             {/* Navigation Footer */}
-            <div className="mt-6 flex items-center justify-between">
+            <div className="mt-8 flex items-center justify-between">
               <Button
                 variant="outline"
                 onClick={onCancel}
                 disabled={isSubmitting}
-                className="flex items-center gap-2"
+                className="flex items-center gap-2 border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
               >
                 <ArrowLeft className="h-4 w-4" />
                 Cancel
@@ -298,7 +391,7 @@ export const AuditPlanWizard: React.FC<AuditPlanWizardProps> = ({
                     variant="outline"
                     onClick={handlePrevious}
                     disabled={isSubmitting}
-                    className="flex items-center gap-2"
+                    className="flex items-center gap-2 border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
                   >
                     <ArrowLeft className="h-4 w-4" />
                     Previous
@@ -309,7 +402,7 @@ export const AuditPlanWizard: React.FC<AuditPlanWizardProps> = ({
                   <Button
                     onClick={handleNext}
                     disabled={isSubmitting}
-                    className="flex items-center gap-2"
+                    className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white"
                   >
                     Next
                     <ArrowRight className="h-4 w-4" />
@@ -318,7 +411,7 @@ export const AuditPlanWizard: React.FC<AuditPlanWizardProps> = ({
                   <Button
                     onClick={handleSubmit}
                     disabled={isSubmitting}
-                    className="flex items-center gap-2 bg-green-600 hover:bg-green-700"
+                    className="flex items-center gap-2 bg-green-600 hover:bg-green-700 text-white"
                   >
                     {isSubmitting ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
