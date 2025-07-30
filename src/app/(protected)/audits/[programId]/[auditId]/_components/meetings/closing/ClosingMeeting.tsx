@@ -9,7 +9,7 @@ import { MeetingHeader } from "../shared/MeetingHeader";
 import { AttendeeList } from "../shared/AttendeeList";
 import { AgendaList } from "../shared/AgendaList";
 import { useAuth } from "@/context/auth-context";
-import { createMeeting, startMeeting, completeMeeting, updateMeeting, updateAttendancePresent, updateAgendaDiscussed } from "@/api/meetingService";
+import { createMeeting, startMeeting, completeMeeting, updateAttendance, updateAgendaDiscussed } from "@/api/meetingService";
 
 // Closing meeting specific agenda
 const CLOSING_MEETING_AGENDA = [
@@ -133,19 +133,11 @@ export const ClosingMeeting = ({
     // Backend update
     if (existingMeeting && token) {
       try {
-        const attendanceRecord = existingMeeting.attendances?.find((a: any) => a.userId === attendeeId);
-        
-        if (attendanceRecord && attendanceRecord.id) {
-          await updateAttendancePresent(attendanceRecord.id, newPresentState, token);
-        } else {
-          const attendanceUpdates: Record<string, { present: boolean; remarks: string }> = {};
-          attendanceUpdates[attendeeId] = {
-            present: newPresentState,
-            remarks: newPresentState ? 'Present' : 'Absent'
-          };
-          
-          await updateMeeting(existingMeeting.id, { attendanceUpdates }, token);
-        }
+        await updateAttendance(existingMeeting.id, {
+          userId: attendeeId,
+          present: newPresentState,
+          remarks: newPresentState ? 'Present' : 'Absent'
+        }, token);
       } catch (error) {
         console.error('Failed to update attendance:', error);
         // Revert UI state on error

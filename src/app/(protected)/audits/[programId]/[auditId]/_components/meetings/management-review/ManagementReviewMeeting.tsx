@@ -8,7 +8,7 @@ import { CheckCircle2, Clock, Play, FileText } from "lucide-react";
 import { toast } from "sonner";
 import { MeetingHeader } from "../shared/MeetingHeader";
 import { useAuth } from "@/context/auth-context";
-import { createMeeting, startMeeting, completeMeeting, updateMeeting } from "@/api/meetingService";
+import { createMeeting, startMeeting, completeMeeting, batchUpdateMeeting } from "@/api/meetingService";
 import { RichTextEditor } from "./RichTextEditor";
 
 // Management Review specific agenda structure
@@ -125,7 +125,7 @@ export const ManagementReviewMeeting = ({
         }))
       };
 
-      await updateMeeting(existingMeeting.id, { agendaUpdates }, token);
+      await batchUpdateMeeting(existingMeeting.id, { agendaUpdates }, token);
       await completeMeeting(existingMeeting.id, token);
       
       setMeetingSaved(true);

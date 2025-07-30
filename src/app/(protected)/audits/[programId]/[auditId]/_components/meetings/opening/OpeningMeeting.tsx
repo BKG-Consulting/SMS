@@ -10,7 +10,7 @@ import { MeetingHeader } from "../shared/MeetingHeader";
 import { AttendeeList } from "../shared/AttendeeList";
 import { AgendaList } from "../shared/AgendaList";
 import { useAuth } from "@/context/auth-context";
-import { createMeeting, startMeeting, completeMeeting, updateMeeting, updateAttendancePresent, updateAgendaDiscussed } from "@/api/meetingService";
+import { createMeeting, startMeeting, completeMeeting, updateAttendance, updateAgendaDiscussed } from "@/api/meetingService";
 import { buildApiUrl } from "@/config/api";
 import { format } from "date-fns";
 
@@ -139,19 +139,11 @@ export const OpeningMeeting = ({
     // Backend update
     if (existingMeeting && token) {
       try {
-        const attendanceRecord = existingMeeting.attendances?.find((a: any) => a.userId === attendeeId);
-        
-        if (attendanceRecord && attendanceRecord.id) {
-          await updateAttendancePresent(attendanceRecord.id, newPresentState, token);
-        } else {
-          const attendanceUpdates: Record<string, { present: boolean; remarks: string }> = {};
-          attendanceUpdates[attendeeId] = {
-            present: newPresentState,
-            remarks: newPresentState ? 'Present' : 'Absent'
-          };
-          
-          await updateMeeting(existingMeeting.id, { attendanceUpdates }, token);
-        }
+        await updateAttendance(existingMeeting.id, {
+          userId: attendeeId,
+          present: newPresentState,
+          remarks: newPresentState ? 'Present' : 'Absent'
+        }, token);
       } catch (error) {
         console.error('Failed to update attendance:', error);
         // Revert UI state on error
@@ -234,7 +226,7 @@ export const OpeningMeeting = ({
       </div>
 
       {/* Action Buttons */}
-      {!meetingSaved && existingMeeting && (
+      {!meetingSaved && (
         <div className="flex justify-end">
           <Button 
             onClick={handleStartMeeting}

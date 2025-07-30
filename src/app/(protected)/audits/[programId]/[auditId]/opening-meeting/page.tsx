@@ -15,7 +15,7 @@ import { addOrUpdateAttendance, addAgendaItem, getPlanningMeetingsByAudit, creat
 import { toast } from "sonner";
 import { planningMeetingService } from '@/api/planningMeetingService';
 import { usePlanningMeetingStore } from '@/store/planningMeetingStore';
-import { updateAgendaDiscussed, updateAttendancePresent } from '@/api/meetingService';
+import { updateAgendaDiscussed, updateAttendance } from '@/api/meetingService';
 
 // --- Custom hook for optimized data fetching ---
 function useOpeningMeetingData({ auditId, programId, accessToken, setAudit, setProgram, setUsers, audit, program, users }: {
@@ -250,7 +250,7 @@ export default function OpeningMeetingPage() {
     const attendance = (attendances || []).find((a: any) => a.userId === userId);
     if (attendance && attendance.id && accessToken) {
       try {
-        await updateAttendancePresent(attendance.id, present, accessToken);
+        await updateAttendance(meetingId, { userId, present }, accessToken);
       } catch (e) {
         setPendingAttendance((prev) => ({ ...prev, [userId]: !present }));
         toast.error('Failed to update attendance');
