@@ -124,7 +124,6 @@ export function OptimizedPermissionMatrixTab({
   } = useOptimizedInstitutionStore();
   
   // Local state for permission matrix
-  const [permissionMatrix, setPermissionMatrix] = useState<Record<string, string[]>>({});
   const [originalMatrix, setOriginalMatrix] = useState<Record<string, string[]>>({});
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('');
@@ -134,7 +133,9 @@ export function OptimizedPermissionMatrixTab({
   // Memoized data from store (declared before useEffect hooks)
   const roles = useMemo(() => {
     try {
-      return getAllRoles() || [];
+      const rolesData = getAllRoles() || [];
+      console.log('Roles loaded:', rolesData.length, 'roles');
+      return rolesData;
     } catch (error) {
       console.error('Error getting roles:', error);
       return [];
@@ -143,7 +144,9 @@ export function OptimizedPermissionMatrixTab({
   
   const rolePermissions = useMemo(() => {
     try {
-      return getAllRolePermissions() || {};
+      const permissionsData = getAllRolePermissions() || {};
+      console.log('Role permissions loaded:', Object.keys(permissionsData).length, 'roles with permissions');
+      return permissionsData;
     } catch (error) {
       console.error('Error getting role permissions:', error);
       return {};
@@ -187,30 +190,14 @@ export function OptimizedPermissionMatrixTab({
   
   // Initialize permission matrix from roles and role permissions
   useEffect(() => {
-    const matrix: Record<string, string[]> = {};
-    
-    // Initialize matrix with actual role permissions from store
-    roles.forEach(role => {
-      matrix[role.id] = rolePermissions[role.id] || [];
-    });
+    // Store the original role permissions for comparison
+    setOriginalMatrix(JSON.parse(JSON.stringify(rolePermissions)));
+    setHasChanges(false);
     
     console.log('Permission Matrix Debug:', {
       roles: roles.length,
       rolePermissions,
-      matrix,
       timestamp: new Date().toISOString()
-    });
-    
-    // Only update if the matrix has actually changed to avoid unnecessary renders
-    setPermissionMatrix(prevMatrix => {
-      const hasChanged = JSON.stringify(prevMatrix) !== JSON.stringify(matrix);
-      if (hasChanged) {
-        console.log('Permission matrix updated from store changes');
-        setOriginalMatrix(JSON.parse(JSON.stringify(matrix)));
-        setHasChanges(false);
-        return matrix;
-      }
-      return prevMatrix;
     });
   }, [roles, rolePermissions]);
   
@@ -312,8 +299,24 @@ export function OptimizedPermissionMatrixTab({
       console.warn('Permission ID not found for permission string:', permission);
       return false;
     }
-    return permissionMatrix[roleId]?.includes(permissionId) || false;
-  }, [permissionMatrix, permissionStringToId]);
+    
+    // Get current role permissions from store (which uses permission IDs)
+    const currentRolePermissions = getAllRolePermissions();
+    const rolePermissions = currentRolePermissions[roleId] || [];
+    
+    // Check if the permission ID is in the role's permissions
+    const hasPermission = rolePermissions.includes(permissionId);
+    
+    console.log('Permission check:', {
+      roleId,
+      permissionString: permission,
+      permissionId,
+      rolePermissions,
+      hasPermission
+    });
+    
+    return hasPermission;
+  }, [permissionStringToId, getAllRolePermissions]);
   
   // Toggle permission for role
   const togglePermission = useCallback(async (roleId: string, permission: string) => {
@@ -331,8 +334,34 @@ export function OptimizedPermissionMatrixTab({
         roleId 
       });
       
-      // Get current permission state from store using permission ID
+      // Debug: Check if role exists in store before proceeding
       const currentRolePermissions = getAllRolePermissions();
+      const allRoles = getAllRoles();
+      const roleExists = allRoles.some(role => role.id === roleId);
+      
+      console.log('Role validation:', {
+        roleId,
+        roleExists,
+        totalRolesInStore: allRoles.length,
+        roleIdsInStore: allRoles.map(r => r.id),
+        roleNamesInStore: allRoles.map(r => r.name)
+      });
+      
+      if (!roleExists) {
+        console.error('Role not found in store, attempting to refresh roles...');
+        // Try to refresh roles from the store
+        await fetchRoles({ force: true });
+        
+        // Check again after refresh
+        const refreshedRoles = getAllRoles();
+        const roleExistsAfterRefresh = refreshedRoles.some(role => role.id === roleId);
+        
+        if (!roleExistsAfterRefresh) {
+          throw new Error(`Role with ID ${roleId} not found in store even after refresh. Available roles: ${refreshedRoles.map(r => r.name).join(', ')}`);
+        }
+      }
+      
+      // Get current permission state from store using permission ID
       const hasPermissionNow = currentRolePermissions[roleId]?.includes(permissionId) || false;
       const newState = !hasPermissionNow;
       
@@ -349,24 +378,6 @@ export function OptimizedPermissionMatrixTab({
       
       console.log('Permission toggled successfully');
       
-      // Update local matrix to reflect changes (this should already be done by the store but ensures consistency)
-      setPermissionMatrix(prev => {
-        const newMatrix = { ...prev };
-        if (!newMatrix[roleId]) {
-          newMatrix[roleId] = [];
-        }
-        
-        if (newState) {
-          if (!newMatrix[roleId].includes(permission)) {
-            newMatrix[roleId] = [...newMatrix[roleId], permission];
-          }
-        } else {
-          newMatrix[roleId] = newMatrix[roleId].filter(p => p !== permission);
-        }
-        
-        return newMatrix;
-      });
-      
       // Mark as having changes for UI feedback (save button state)
       setHasChanges(true);
       
@@ -375,7 +386,7 @@ export function OptimizedPermissionMatrixTab({
       // The store should have already rolled back the change
       // We could show a toast notification here if needed
     }
-  }, [getAllRolePermissions, toggleRolePermission]);
+  }, [getAllRolePermissions, getAllRoles, fetchRoles, toggleRolePermission, permissionStringToId]);
   
   // Save changes (now mostly just resets the UI state since changes are persisted in real-time)
   const handleSave = useCallback(async () => {
@@ -387,7 +398,7 @@ export function OptimizedPermissionMatrixTab({
       console.log('Finalizing permission matrix changes...');
       
       // Update the original matrix to match current state
-      setOriginalMatrix(JSON.parse(JSON.stringify(permissionMatrix)));
+      setOriginalMatrix(JSON.parse(JSON.stringify(rolePermissions)));
       setHasChanges(false);
       
       console.log('Permission matrix changes finalized');
@@ -397,24 +408,27 @@ export function OptimizedPermissionMatrixTab({
     } finally {
       setSaving(false);
     }
-  }, [permissionMatrix]);
+  }, [rolePermissions]);
   
   // Reset changes
   const handleReset = useCallback(() => {
-    setPermissionMatrix(JSON.parse(JSON.stringify(originalMatrix)));
+    setOriginalMatrix(JSON.parse(JSON.stringify(rolePermissions)));
     setHasChanges(false);
-  }, [originalMatrix]);
+  }, [rolePermissions]);
   
   // Get role permission count
   const getRolePermissionCount = useCallback((roleId: string) => {
-    return permissionMatrix[roleId]?.length || 0;
-  }, [permissionMatrix]);
+    return rolePermissions[roleId]?.length || 0;
+  }, [rolePermissions]);
   
   // Get category permission count for role
   const getCategoryPermissionCount = useCallback((roleId: string, categoryPermissions: string[]) => {
-    const rolePermissions = permissionMatrix[roleId] || [];
-    return categoryPermissions.filter(permission => rolePermissions.includes(permission)).length;
-  }, [permissionMatrix]);
+    const currentRolePermissions = rolePermissions[roleId] || [];
+    return categoryPermissions.filter(permission => {
+      const permissionId = permissionStringToId[permission];
+      return permissionId ? currentRolePermissions.includes(permissionId) : false;
+    }).length;
+  }, [rolePermissions, permissionStringToId]);
   
   if (rolesLoading) {
     return (
@@ -424,6 +438,26 @@ export function OptimizedPermissionMatrixTab({
           <p className="text-gray-600">Loading permission matrix...</p>
         </div>
       </div>
+    );
+  }
+  
+  // Check if roles are actually loaded
+  if (roles.length === 0) {
+    return (
+      <Card>
+        <CardContent className="p-6">
+          <div className="text-center text-gray-600">
+            <p>No roles found. Please ensure roles are loaded.</p>
+            <Button 
+              onClick={() => fetchRoles({ force: true })} 
+              variant="outline" 
+              className="mt-4"
+            >
+              Load Roles
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
     );
   }
   
@@ -605,15 +639,35 @@ export function OptimizedPermissionMatrixTab({
                             </code>
                           </div>
                         </td>
-                        {filteredRoles.map(role => (
-                          <td key={role.id} className="px-3 py-3 text-center border-l">
-                            <Checkbox
-                              checked={hasPermission(role.id, permission)}
-                              onCheckedChange={() => togglePermission(role.id, permission)}
-                              className="h-4 w-4"
-                            />
-                          </td>
-                        ))}
+                        {filteredRoles.map(role => {
+                          // Check if role exists in store before rendering checkbox
+                          const roleExists = roles.some(r => r.id === role.id);
+                          
+                          return (
+                            <td key={role.id} className="px-3 py-3 text-center border-l">
+                              <div className="flex items-center justify-center">
+                                <Checkbox
+                                  checked={hasPermission(role.id, permission)}
+                                  onCheckedChange={() => {
+                                    if (roleExists) {
+                                      togglePermission(role.id, permission);
+                                    } else {
+                                      console.error(`Cannot toggle permission for role ${role.id} - role not found in store`);
+                                    }
+                                  }}
+                                  disabled={!roleExists}
+                                  className="h-4 w-4 data-[state=checked]:bg-blue-600 data-[state=checked]:border-blue-600 disabled:opacity-50"
+                                />
+                                {process.env.NODE_ENV === 'development' && (
+                                  <span className="ml-1 text-xs text-gray-400">
+                                    {hasPermission(role.id, permission) ? '✓' : '✗'}
+                                    {!roleExists && ' (NF)'}
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+                          );
+                        })}
                       </tr>
                     ))}
                   </React.Fragment>
@@ -662,6 +716,35 @@ export function OptimizedPermissionMatrixTab({
           </CardContent>
         </Card>
       </div>
+      
+      {/* Debug Information */}
+      {process.env.NODE_ENV === 'development' && (
+        <Card>
+          <CardContent className="p-4">
+            <h3 className="text-lg font-semibold mb-2">Debug Information</h3>
+            <div className="text-sm space-y-2">
+              <p><strong>Roles loaded:</strong> {roles.length}</p>
+              <p><strong>Permissions loaded:</strong> {Object.keys(permissions).length}</p>
+              <p><strong>Role permissions loaded:</strong> {Object.keys(rolePermissions).length}</p>
+              <p><strong>Permission string to ID mapping:</strong> {Object.keys(permissionStringToId).length} mappings</p>
+              <p><strong>Roles in store:</strong></p>
+              {roles.map(role => (
+                <div key={role.id} className="ml-4">
+                  <p className="font-medium">{role.name} (ID: {role.id}):</p>
+                  <p className="ml-4 text-xs">
+                    Permissions: {rolePermissions[role.id]?.length || 0}
+                    {rolePermissions[role.id]?.length > 0 && ` - ${rolePermissions[role.id].slice(0, 3).join(', ')}${rolePermissions[role.id].length > 3 ? '...' : ''}`}
+                  </p>
+                </div>
+              ))}
+              <p><strong>Store state:</strong></p>
+              <p className="ml-4 text-xs">Loading roles: {rolesLoading}</p>
+              <p className="ml-4 text-xs">Has error: {rolesError}</p>
+              <p className="ml-4 text-xs">Error message: {error}</p>
+            </div>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }
