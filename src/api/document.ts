@@ -1,13 +1,25 @@
 import { Document } from "@/store/documentsStore";
 
 export async function uploadDocument(
-  form: { title: string; description?: string; file: File },
+  form: { 
+    title: string; 
+    description?: string; 
+    file: File;
+    ownerId?: string;
+    version?: string;
+    revision?: string;
+    autoPublish?: boolean;
+  },
   token: string
 ): Promise<Document> {
   const formData = new FormData();
   formData.append("title", form.title);
   if (form.description) formData.append("description", form.description);
   formData.append("file", form.file);
+  if (form.ownerId) formData.append("ownerId", form.ownerId);
+  if (form.version) formData.append("version", form.version);
+  if (form.revision) formData.append("revision", form.revision);
+  if (form.autoPublish !== undefined) formData.append("autoPublish", form.autoPublish.toString());
 
   const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "https://dualdauth.onrender.com"}/api/documents`, {
     method: "POST",
@@ -21,6 +33,20 @@ export async function uploadDocument(
   }
   const data = await res.json();
   return data.document as Document;
+}
+
+// Function to fetch HODs for document ownership selection
+export async function fetchHODs(token: string): Promise<Array<{id: string, firstName: string, lastName: string, email: string, department?: {name: string} }>> {
+  const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "https://dualdauth.onrender.com"}/api/users/hods`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || "Failed to fetch HODs");
+  }
+  const data = await res.json();
+  return data.hods || [];
 }
 
 export async function fetchSecurePdfUrl(documentId: string, token: string): Promise<string> {

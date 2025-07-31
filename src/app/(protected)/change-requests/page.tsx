@@ -1,491 +1,333 @@
-"use client";
-import { useAuth } from "@/context/auth-context";
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import { CheckCircle, XCircle, Clock, FileText, Upload, Filter, Search } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Textarea } from "@/components/ui/textarea";
-import { toast } from "react-toastify";
-import { getChangeRequests, approveChangeRequest, rejectChangeRequest, applyChangeRequest, ChangeRequest } from "@/api/changeRequest";
+'use client';
 
-const getStatusBadge = (status: string) => {
-  switch (status) {
-    case 'UNDER_REVIEW':
-      return <Badge variant="secondary" className="bg-yellow-100 text-yellow-800"><Clock className="w-3 h-3 mr-1" />Under Review</Badge>;
-    case 'APPROVED':
-      return <Badge variant="default" className="bg-green-100 text-green-800"><CheckCircle className="w-3 h-3 mr-1" />Approved</Badge>;
-    case 'APPLIED':
-      return <Badge variant="default" className="bg-purple-100 text-purple-800"><FileText className="w-3 h-3 mr-1" />Applied</Badge>;
-    case 'REJECTED':
-      return <Badge variant="destructive" className="bg-red-100 text-red-800"><XCircle className="w-3 h-3 mr-1" />Rejected</Badge>;
-    default:
-      return <Badge variant="outline">{status}</Badge>;
-  }
-};
+import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { useAuth } from '@/context/auth-context';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { PageHeader } from '@/components/ui/page-header';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { 
+  Clock, 
+  CheckCircle, 
+  XCircle, 
+  Eye, 
+  MessageSquare,
+  Search
+} from 'lucide-react';
+import { toast } from 'sonner';
+import { fetchChangeRequests, ChangeRequest } from '@/api/changeRequest';
+import { useDocumentsStore } from '@/store/documentsStore';
 
-export default function ChangeRequestsManagementPage() {
-  const { token, user } = useAuth();
+export default function ChangeRequestsPage() {
   const router = useRouter();
+  const { token, user } = useAuth();
+  const { documents } = useDocumentsStore();
   const [changeRequests, setChangeRequests] = useState<ChangeRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedRequest, setSelectedRequest] = useState<ChangeRequest | null>(null);
-  const [approvalDialog, setApprovalDialog] = useState<{ open: boolean; action: 'approve' | 'reject' | null }>({ open: false, action: null });
-  const [applyDialog, setApplyDialog] = useState<{ open: boolean }>({ open: false });
-  const [comment, setComment] = useState('');
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [processing, setProcessing] = useState(false);
-
-  const userRoles = user?.roles?.map((role: any) => role.name) || [];
-  const isPrincipal = userRoles.includes('Principal');
-  const isHOD = userRoles.includes('HOD');
-  const isMR = userRoles.includes('MR');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [activeTab, setActiveTab] = useState('all');
 
   useEffect(() => {
     if (token) {
-      fetchChangeRequests();
+      loadChangeRequests();
     }
   }, [token]);
 
-  const fetchChangeRequests = async () => {
+  const loadChangeRequests = async () => {
+    setLoading(true);
     try {
-      setLoading(true);
-      const response = await getChangeRequests(token);
-      setChangeRequests(response.changeRequests);
-    } catch (error: any) {
-      toast.error(error.message || 'Failed to fetch change requests');
+      const requests = await fetchChangeRequests(token);
+      setChangeRequests(requests);
+    } catch (error) {
+      toast.error('Failed to load change requests');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleApproval = async () => {
-    if (!selectedRequest || !approvalDialog.action) return;
-
-    setProcessing(true);
-    try {
-      if (approvalDialog.action === 'approve') {
-        await approveChangeRequest(selectedRequest.id, comment, token);
-        toast.success(isPrincipal 
-          ? 'Change request approved! MR will be notified to implement changes.'
-          : 'Change request approved! Principal will be notified for final review.'
-        );
-      } else {
-        await rejectChangeRequest(selectedRequest.id, comment, token);
-        toast.success('Change request rejected');
-      }
-      
-      setApprovalDialog({ open: false, action: null });
-      setComment('');
-      setSelectedRequest(null);
-      fetchChangeRequests();
-    } catch (error: any) {
-      toast.error(error.message || 'Failed to process change request');
-    } finally {
-      setProcessing(false);
-    }
-  };
-
-  const handleApplyChange = async () => {
-    if (!selectedRequest || !selectedFile) {
-      toast.error('Please select a file to upload');
-      return;
-    }
-
-    if (!isMR) {
-      toast.error('Only MRs can apply changes');
-      return;
-    }
-
-    setProcessing(true);
-    try {
-      console.log('Applying change request:', {
-        changeRequestId: selectedRequest.id,
-        fileName: selectedFile.name,
-        fileSize: selectedFile.size,
-        fileType: selectedFile.type
-      });
-      
-      await applyChangeRequest(selectedRequest.id, selectedFile, token);
-      toast.success('Change request applied successfully');
-      setApplyDialog({ open: false });
-      setSelectedFile(null);
-      setSelectedRequest(null);
-      fetchChangeRequests();
-    } catch (error: any) {
-      console.error('Apply change request error:', error);
-      console.error('Error details:', {
-        message: error.message,
-        stack: error.stack,
-        response: error.response
-      });
-      toast.error(error.message || 'Failed to apply change request');
-    } finally {
-      setProcessing(false);
-    }
-  };
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      setSelectedFile(file);
-    }
-  };
-
-  const filteredRequests = changeRequests.filter(request => {
+  // Filter change requests based on search and filters
+  const filteredChangeRequests = changeRequests.filter(cr => {
     const matchesSearch = 
-      request.document?.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      request.requestedBy?.firstName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      request.requestedBy?.lastName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      request.clauseNumber.toLowerCase().includes(searchTerm.toLowerCase());
+      cr.document?.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      cr.clauseNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      cr.requestedBy?.firstName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      cr.requestedBy?.lastName.toLowerCase().includes(searchTerm.toLowerCase());
     
-    return matchesSearch;
+    const matchesStatus = statusFilter === 'all' || cr.status === statusFilter;
+    
+    let matchesTab = true;
+    if (activeTab === 'pending') {
+      matchesTab = cr.status === 'UNDER_REVIEW';
+    } else if (activeTab === 'approved') {
+      matchesTab = cr.status === 'APPROVED';
+    } else if (activeTab === 'rejected') {
+      matchesTab = cr.status === 'REJECTED';
+    } else if (activeTab === 'applied') {
+      matchesTab = cr.status === 'APPLIED';
+    }
+    
+    return matchesSearch && matchesStatus && matchesTab;
   });
 
-  const pendingRequests = filteredRequests.filter(r => r.status === 'UNDER_REVIEW');
-  const approvedRequests = filteredRequests.filter(r => r.status === 'APPROVED');
-  const appliedRequests = filteredRequests.filter(r => r.status === 'APPLIED');
-  const rejectedRequests = filteredRequests.filter(r => r.status === 'REJECTED');
+  const getStatusBadge = (status: string) => {
+    const variants = {
+      'UNDER_REVIEW': 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-400',
+      'APPROVED': 'bg-green-100 text-green-800 dark:bg-green-900/20 dark:text-green-400',
+      'REJECTED': 'bg-red-100 text-red-800 dark:bg-red-900/20 dark:text-red-400',
+      'APPLIED': 'bg-blue-100 text-blue-800 dark:bg-blue-900/20 dark:text-blue-400'
+    };
+    return variants[status as keyof typeof variants] || variants['UNDER_REVIEW'];
+  };
 
-  if (loading) {
-    return (
-      <div className="container mx-auto p-6">
-        <div className="flex items-center justify-center h-64">
-          <div className="text-center">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
-            <p className="text-gray-500">Loading change requests...</p>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  const getStatusIcon = (status: string) => {
+    switch (status) {
+      case 'APPROVED':
+        return <CheckCircle className="h-4 w-4 text-green-600" />;
+      case 'REJECTED':
+        return <XCircle className="h-4 w-4 text-red-600" />;
+      case 'APPLIED':
+        return <CheckCircle className="h-4 w-4 text-blue-600" />;
+      case 'UNDER_REVIEW':
+      default:
+        return <Clock className="h-4 w-4 text-yellow-600" />;
+    }
+  };
+
+  const statusOptions = [
+    { value: 'all', label: 'All Status' },
+    { value: 'UNDER_REVIEW', label: 'Under Review' },
+    { value: 'APPROVED', label: 'Approved' },
+    { value: 'REJECTED', label: 'Rejected' },
+    { value: 'APPLIED', label: 'Applied' }
+  ];
+
+  const tabOptions = [
+    { value: 'all', label: 'All Requests', count: changeRequests.length },
+    { value: 'pending', label: 'Pending', count: changeRequests.filter(cr => cr.status === 'UNDER_REVIEW').length },
+    { value: 'approved', label: 'Approved', count: changeRequests.filter(cr => cr.status === 'APPROVED').length },
+    { value: 'rejected', label: 'Rejected', count: changeRequests.filter(cr => cr.status === 'REJECTED').length },
+    { value: 'applied', label: 'Applied', count: changeRequests.filter(cr => cr.status === 'APPLIED').length }
+  ];
 
   return (
-    <div className="container mx-auto p-6 space-y-6">
-      {/* Header */}
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Change Requests</h1>
-          <p className="text-gray-600 dark:text-gray-400 mt-1">
-            Manage document change requests
-          </p>
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-50 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900">
+      <div className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
+        {/* Header */}
+        <PageHeader
+          title="Change Requests"
+          description="Track and manage document change requests"
+          includeTenantName={false}
+        />
+
+        {/* Quick Stats */}
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+          <Card className="bg-gradient-to-r from-blue-50 to-blue-100 dark:from-blue-900/20 dark:to-blue-800/20">
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-blue-600 dark:text-blue-400">Total Requests</p>
+                  <p className="text-2xl font-bold text-blue-900 dark:text-blue-100">{changeRequests.length}</p>
+                </div>
+                <MessageSquare className="h-8 w-8 text-blue-600" />
+              </div>
+            </CardContent>
+          </Card>
+          
+          <Card className="bg-gradient-to-r from-yellow-50 to-yellow-100 dark:from-yellow-900/20 dark:to-yellow-800/20">
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-yellow-600 dark:text-yellow-400">Pending Review</p>
+                  <p className="text-2xl font-bold text-yellow-900 dark:text-yellow-100">
+                    {changeRequests.filter(cr => cr.status === 'UNDER_REVIEW').length}
+                  </p>
+                </div>
+                <Clock className="h-8 w-8 text-yellow-600" />
+              </div>
+            </CardContent>
+          </Card>
+          
+          <Card className="bg-gradient-to-r from-green-50 to-green-100 dark:from-green-900/20 dark:to-green-800/20">
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-green-600 dark:text-green-400">Approved</p>
+                  <p className="text-2xl font-bold text-green-900 dark:text-green-100">
+                    {changeRequests.filter(cr => cr.status === 'APPROVED').length}
+                  </p>
+                </div>
+                <CheckCircle className="h-8 w-8 text-green-600" />
+              </div>
+            </CardContent>
+          </Card>
+          
+          <Card className="bg-gradient-to-r from-purple-50 to-purple-100 dark:from-purple-900/20 dark:to-purple-800/20">
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-purple-600 dark:text-purple-400">Applied</p>
+                  <p className="text-2xl font-bold text-purple-900 dark:text-purple-100">
+                    {changeRequests.filter(cr => cr.status === 'APPLIED').length}
+                  </p>
+                </div>
+                <CheckCircle className="h-8 w-8 text-purple-600" />
+              </div>
+            </CardContent>
+          </Card>
         </div>
-        <div className="flex items-center gap-2">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
-            <Input
-              placeholder="Search requests..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-10 w-64"
-            />
-          </div>
-        </div>
-      </div>
 
-      {/* Tabs */}
-      <Tabs defaultValue="pending" className="space-y-4">
-        <TabsList className="grid w-full grid-cols-4">
-          <TabsTrigger value="pending" className="flex items-center gap-2">
-            <Clock className="h-4 w-4" />
-            Pending ({pendingRequests.length})
-          </TabsTrigger>
-          <TabsTrigger value="approved" className="flex items-center gap-2">
-            <CheckCircle className="h-4 w-4" />
-            Approved ({approvedRequests.length})
-          </TabsTrigger>
-          <TabsTrigger value="applied" className="flex items-center gap-2">
-            <FileText className="h-4 w-4" />
-            Applied ({appliedRequests.length})
-          </TabsTrigger>
-          <TabsTrigger value="rejected" className="flex items-center gap-2">
-            <XCircle className="h-4 w-4" />
-            Rejected ({rejectedRequests.length})
-          </TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="pending" className="space-y-4">
-          {pendingRequests.length === 0 ? (
-            <Card>
-              <CardContent className="text-center py-8">
-                <Clock className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-                <p className="text-gray-500">No pending change requests</p>
-              </CardContent>
-            </Card>
-          ) : (
-            <div className="grid gap-4">
-              {pendingRequests.map((request) => (
-                <ChangeRequestCard
-                  key={request.id}
-                  request={request}
-                  onViewDocument={() => router.push(`/documents/${request.documentId}`)}
-                  onApprove={() => {
-                    setSelectedRequest(request);
-                    setApprovalDialog({ open: true, action: 'approve' });
-                  }}
-                  onReject={() => {
-                    setSelectedRequest(request);
-                    setApprovalDialog({ open: true, action: 'reject' });
-                  }}
-                  canApprove={isPrincipal || (isHOD && user?.department?.id === request.requestedBy?.department?.id)}
-                />
-              ))}
-            </div>
-          )}
-        </TabsContent>
-
-        <TabsContent value="approved" className="space-y-4">
-          {approvedRequests.length === 0 ? (
-            <Card>
-              <CardContent className="text-center py-8">
-                <CheckCircle className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-                <p className="text-gray-500">No approved change requests</p>
-              </CardContent>
-            </Card>
-          ) : (
-            <div className="grid gap-4">
-              {approvedRequests.map((request) => (
-                <ChangeRequestCard
-                  key={request.id}
-                  request={request}
-                  onViewDocument={() => router.push(`/documents/${request.documentId}`)}
-                  onApply={() => {
-                    setSelectedRequest(request);
-                    setApplyDialog({ open: true });
-                  }}
-                  canApply={isMR && request.document?.ownerId === user?.id}
-                />
-              ))}
-            </div>
-          )}
-        </TabsContent>
-
-        <TabsContent value="applied" className="space-y-4">
-          {appliedRequests.length === 0 ? (
-            <Card>
-              <CardContent className="text-center py-8">
-                <FileText className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-                <p className="text-gray-500">No applied change requests</p>
-              </CardContent>
-            </Card>
-          ) : (
-            <div className="grid gap-4">
-              {appliedRequests.map((request) => (
-                <ChangeRequestCard
-                  key={request.id}
-                  request={request}
-                  onViewDocument={() => router.push(`/documents/${request.documentId}`)}
-                />
-              ))}
-            </div>
-          )}
-        </TabsContent>
-
-        <TabsContent value="rejected" className="space-y-4">
-          {rejectedRequests.length === 0 ? (
-            <Card>
-              <CardContent className="text-center py-8">
-                <XCircle className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-                <p className="text-gray-500">No rejected change requests</p>
-              </CardContent>
-            </Card>
-          ) : (
-            <div className="grid gap-4">
-              {rejectedRequests.map((request) => (
-                <ChangeRequestCard
-                  key={request.id}
-                  request={request}
-                  onViewDocument={() => router.push(`/documents/${request.documentId}`)}
-                />
-              ))}
-            </div>
-          )}
-        </TabsContent>
-      </Tabs>
-
-      {/* Approval Dialog */}
-      <Dialog open={approvalDialog.open} onOpenChange={(open) => setApprovalDialog({ open, action: null })}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
-              {approvalDialog.action === 'approve' ? 'Approve' : 'Reject'} Change Request
-            </DialogTitle>
-            <DialogDescription>
-              {approvalDialog.action === 'approve' 
-                ? 'Are you sure you want to approve this change request?' 
-                : 'Are you sure you want to reject this change request?'
-              }
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div>
-              <label className="text-sm font-medium">Comment (optional)</label>
-              <Textarea
-                value={comment}
-                onChange={(e) => setComment(e.target.value)}
-                placeholder="Add a comment..."
-                rows={3}
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setApprovalDialog({ open: false, action: null })}>
-              Cancel
-            </Button>
-            <Button 
-              onClick={handleApproval}
-              disabled={processing}
-              variant={approvalDialog.action === 'approve' ? 'default' : 'destructive'}
-            >
-              {processing ? 'Processing...' : (approvalDialog.action === 'approve' ? 'Approve' : 'Reject')}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Apply Dialog */}
-      <Dialog open={applyDialog.open} onOpenChange={(open) => setApplyDialog({ open })}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Apply Change Request</DialogTitle>
-            <DialogDescription>
-              Upload the updated document version to apply the approved changes.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div>
-              <label className="text-sm font-medium">Updated Document</label>
-              <div className="mt-1 flex items-center gap-2">
+        {/* Filters */}
+        <Card className="mb-6">
+          <CardContent className="p-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
                 <Input
-                  type="file"
-                  accept=".pdf,.doc,.docx"
-                  onChange={handleFileChange}
-                  className="flex-1"
+                  placeholder="Search by document, clause, or requester..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="pl-10"
                 />
-                <Upload className="h-4 w-4 text-gray-400" />
               </div>
-              {selectedFile && (
-                <p className="text-sm text-green-600 mt-1">✓ {selectedFile.name}</p>
-              )}
+              
+              <Select value={statusFilter} onValueChange={setStatusFilter}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Filter by status" />
+                </SelectTrigger>
+                <SelectContent>
+                  {statusOptions.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setApplyDialog({ open: false })}>
-              Cancel
-            </Button>
-            <Button 
-              onClick={handleApplyChange}
-              disabled={processing || !selectedFile}
-            >
-              {processing ? 'Applying...' : 'Apply Changes'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </div>
-  );
-}
+          </CardContent>
+        </Card>
 
-interface ChangeRequestCardProps {
-  request: ChangeRequest;
-  onViewDocument: () => void;
-  onApprove?: () => void;
-  onReject?: () => void;
-  onApply?: () => void;
-  canApprove?: boolean;
-  canApply?: boolean;
-}
+        {/* Change Requests List */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <MessageSquare className="h-5 w-5 text-blue-600" />
+              Change Requests
+            </CardTitle>
+            <CardDescription>
+              Track the status of all document change requests
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
+              <TabsList className="grid w-full grid-cols-5">
+                {tabOptions.map((tab) => (
+                  <TabsTrigger key={tab.value} value={tab.value} className="flex items-center gap-2">
+                    {tab.label}
+                    <Badge variant="secondary" className="ml-1">
+                      {tab.count}
+                    </Badge>
+                  </TabsTrigger>
+                ))}
+              </TabsList>
 
-function ChangeRequestCard({ 
-  request, 
-  onViewDocument, 
-  onApprove, 
-  onReject, 
-  onApply, 
-  canApprove = false,
-  canApply = false 
-}: ChangeRequestCardProps) {
-  return (
-    <Card className="border-0 shadow-sm hover:shadow-md transition-shadow">
-      <CardContent className="p-6">
-        <div className="flex items-start justify-between">
-          <div className="flex-1 space-y-3">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
-                <FileText className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-              </div>
-              <div>
-                <h3 className="font-semibold text-gray-900 dark:text-white">
-                  {request.document?.title || 'Unknown Document'}
-                </h3>
-                <p className="text-sm text-gray-600 dark:text-gray-400">
-                  Clause {request.clauseNumber}
-                </p>
-              </div>
-            </div>
-            
-            <div className="space-y-2">
-              <div className="flex items-center gap-4 text-sm">
-                <span className="text-gray-600 dark:text-gray-400">
-                  <strong>Requested by:</strong> {request.requestedBy?.firstName} {request.requestedBy?.lastName}
-                </span>
-                {request.requestedBy?.department && (
-                  <span className="text-gray-600 dark:text-gray-400">
-                    <strong>Department:</strong> {request.requestedBy.department.name}
-                  </span>
+              <TabsContent value={activeTab} className="space-y-4">
+                {loading ? (
+                  <div className="text-center py-12">
+                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
+                    <p className="mt-2 text-gray-500">Loading change requests...</p>
+                  </div>
+                ) : filteredChangeRequests.length === 0 ? (
+                  <div className="text-center py-12">
+                    <MessageSquare className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+                    <h3 className="text-lg font-semibold mb-2">No change requests found</h3>
+                    <p className="text-gray-500">
+                      {searchTerm || statusFilter !== 'all' 
+                        ? 'Try adjusting your search or filters'
+                        : 'No change requests have been submitted yet'
+                      }
+                    </p>
+                  </div>
+                ) : (
+                  <div className="grid gap-4">
+                    {filteredChangeRequests.map((cr) => (
+                      <Card key={cr.id} className="hover:shadow-md transition-shadow">
+                        <CardContent className="p-6">
+                          <div className="flex items-start justify-between">
+                            <div className="flex-1">
+                              <div className="flex items-center gap-3 mb-2">
+                                {getStatusIcon(cr.status)}
+                                <h3 className="text-lg font-semibold">
+                                  Change Request for {cr.document?.title}
+                                </h3>
+                                <Badge className={getStatusBadge(cr.status)}>
+                                  {cr.status}
+                                </Badge>
+                              </div>
+                              
+                              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm text-gray-600 dark:text-gray-400 mb-3">
+                                <div>
+                                  <span className="font-medium">Clause:</span> {cr.clauseNumber}
+                                </div>
+                                <div>
+                                  <span className="font-medium">Requester:</span> {cr.requestedBy?.firstName} {cr.requestedBy?.lastName}
+                                </div>
+                                <div>
+                                  <span className="font-medium">Department:</span> {cr.requestedBy?.department?.name || 'N/A'}
+                                </div>
+                              </div>
+                              
+                              <div className="space-y-2 text-sm">
+                                <div>
+                                  <span className="font-medium">Current Clause:</span>
+                                  <p className="text-gray-600 dark:text-gray-400 mt-1 bg-gray-50 dark:bg-gray-800 p-2 rounded line-clamp-2">
+                                    {cr.currentClause}
+                                  </p>
+                                </div>
+                                <div>
+                                  <span className="font-medium">Proposed Change:</span>
+                                  <p className="text-gray-600 dark:text-gray-400 mt-1 bg-blue-50 dark:bg-blue-900/20 p-2 rounded line-clamp-2">
+                                    {cr.proposedChange}
+                                  </p>
+                                </div>
+                                <div>
+                                  <span className="font-medium">Justification:</span>
+                                  <p className="text-gray-600 dark:text-gray-400 mt-1 bg-green-50 dark:bg-green-900/20 p-2 rounded line-clamp-2">
+                                    {cr.justification}
+                                  </p>
+                                </div>
+                              </div>
+                              
+                              <div className="mt-3 text-xs text-gray-500">
+                                Submitted on {new Date(cr.createdAt).toLocaleDateString()}
+                              </div>
+                            </div>
+                            
+                            <div className="flex items-center gap-2 ml-4">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => router.push(`/documents/${cr.documentId}?tab=changeRequests&cr=${cr.id}`)}
+                              >
+                                <Eye className="h-4 w-4 mr-1" />
+                                View Details
+                              </Button>
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </div>
                 )}
-              </div>
-              
-              <div className="text-sm text-gray-600 dark:text-gray-400">
-                <strong>Proposed Change:</strong> {request.proposedChange}
-              </div>
-              
-              <div className="text-sm text-gray-600 dark:text-gray-400">
-                <strong>Justification:</strong> {request.justification}
-              </div>
-            </div>
-          </div>
-          
-          <div className="flex flex-col items-end gap-3">
-            {getStatusBadge(request.status)}
-            <div className="text-xs text-gray-500">
-              {new Date(request.createdAt).toLocaleDateString()}
-            </div>
-          </div>
-        </div>
-        
-        <div className="flex items-center gap-2 pt-4 border-t mt-4">
-          <Button variant="outline" size="sm" onClick={onViewDocument}>
-            <FileText className="w-4 h-4 mr-2" />
-            View Document
-          </Button>
-          
-          {request.status === 'UNDER_REVIEW' && canApprove && (
-            <>
-              <Button variant="default" size="sm" onClick={onApprove}>
-                <CheckCircle className="w-4 h-4 mr-2" />
-                Approve
-              </Button>
-              <Button variant="destructive" size="sm" onClick={onReject}>
-                <XCircle className="w-4 h-4 mr-2" />
-                Reject
-              </Button>
-            </>
-          )}
-          
-          {request.status === 'APPROVED' && canApply && (
-            <Button variant="default" size="sm" onClick={onApply}>
-              <Upload className="w-4 h-4 mr-2" />
-              Apply Changes
-            </Button>
-          )}
-        </div>
-      </CardContent>
-    </Card>
+              </TabsContent>
+            </Tabs>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
   );
 } 

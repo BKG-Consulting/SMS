@@ -20,11 +20,42 @@ export const NAV_DATA: SidebarNavSection[] = [
         items: [],
       },
       {
-        title: "Document",
+        title: "Documents",
         icon: Icons.Folder,
         roles: ["SYSTEM_ADMIN", "MR", "Principal", "AUDITOR", "HOD", "HOD AUDITOR"],
         url: "/documents",
-        items: [],
+        items: [
+          {
+            title: "Document Library",
+            url: "/documents",
+            roles: ["SYSTEM_ADMIN", "MR", "Principal", "AUDITOR", "HOD", "HOD AUDITOR"],
+          },
+          {
+            title: "Upload Document",
+            url: "/documents/upload",
+            roles: ["MR"],
+          },
+          {
+            title: "Change Requests",
+            url: "/change-requests",
+            roles: ["SYSTEM_ADMIN", "MR", "Principal", "AUDITOR", "HOD", "HOD AUDITOR"],
+          },
+          {
+            title: "Pending Approvals",
+            url: "/documents/pending",
+            roles: ["MR", "Principal", "HOD"],
+          },
+          {
+            title: "Document Templates",
+            url: "/documents/templates",
+            roles: ["MR"],
+          },
+          {
+            title: "Document Analytics",
+            url: "/documents/analytics",
+            roles: ["MR", "Principal"],
+          },
+        ],
       },
  
       {

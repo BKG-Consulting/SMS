@@ -37,6 +37,7 @@ interface VersionWithDetails extends DocumentVersion {
     };
   };
   createdBy?: {
+    id: string;
     firstName: string;
     lastName: string;
     email: string;

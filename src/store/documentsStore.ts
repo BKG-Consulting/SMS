@@ -9,6 +9,12 @@ export type DocumentVersion = {
   createdAt: string;
   changeRequestId?: string | null;
   status?: string;
+  createdBy?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
 };
 
 export type DocumentOwner = {
