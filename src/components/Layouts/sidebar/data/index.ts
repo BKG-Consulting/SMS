@@ -74,8 +74,8 @@ export const NAV_DATA: SidebarNavSection[] = [
             roles: ["MR"],
           },
           {
-            title: "Planning Meetings",
-            url: "/audit-management/audits/planning-meetings",
+            title: "Audit Plan",
+            url: "/audit-management/audits/create-plan",
             roles: ["MR", "AUDITOR", "HOD AUDITOR"],
           },
           {
@@ -102,6 +102,11 @@ export const NAV_DATA: SidebarNavSection[] = [
             title: "Audit Analytics",
             url: "/audit-management/audits/analytics",
             roles: ["MR", "Principal"],
+          },
+          {
+            title: "Checklist",
+            url: "/audit-management/audits/checklist",
+            roles: ["MR", "AUDITOR", "HOD AUDITOR"],
           },
         ],
       },

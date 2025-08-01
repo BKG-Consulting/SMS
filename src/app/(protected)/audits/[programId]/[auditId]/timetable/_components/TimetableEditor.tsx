@@ -216,7 +216,7 @@ const ParticipantsSelector: React.FC<ParticipantsSelectorProps> = ({ team = [], 
                 >
                   <Checkbox
                     checked={selected.includes(option.value)}
-                    onCheckedChange={() => handleToggle(option.value)}
+                    onChange={() => handleToggle(option.value)}
                     className="mr-3"
                   />
                   <span className="text-sm">{option.label}</span>
@@ -233,7 +233,7 @@ const ParticipantsSelector: React.FC<ParticipantsSelectorProps> = ({ team = [], 
                   >
                     <Checkbox
                       checked={selected.includes(option.value)}
-                      onCheckedChange={() => handleToggle(option.value)}
+                      onChange={() => handleToggle(option.value)}
                       className="mr-3"
                     />
                     <span className="text-sm">{option.label}</span>
