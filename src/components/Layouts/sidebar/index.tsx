@@ -1,7 +1,7 @@
 "use client";
 
 import { SidebarSkeleton } from "./SidebarSkeleton";
-import { Logo } from "@/components/logo";
+
 import { cn } from "@/lib/utils";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -99,7 +99,7 @@ export function Sidebar() {
               className="px-0 py-2.5 min-[850px]:py-0 flex items-center"
             >
               {/* Use tenant context for branding */}
-              <Logo logoUrl={branding.logoUrl} tenantName={branding.name} />
+             
               <span className="ml-2 text-xl font-bold" style={{ color: branding.primaryColor }}>
                 {branding.name}
               </span>

@@ -535,6 +535,38 @@ export async function sendGeneralAuditNotification(auditId: string, token: strin
   return res.json();
 }
 
+// Check if a general audit notification can be sent
+export async function checkNotificationEligibility(auditId: string, token: string) {
+  const res = await fetch(`${API_BASE_URL}/audits/${auditId}/notification-eligibility`, {
+    method: 'GET',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || 'Failed to check notification eligibility');
+  }
+  return res.json();
+}
+
+// Get notification status for an audit
+export async function getNotificationStatus(auditId: string, token: string) {
+  const res = await fetch(`${API_BASE_URL}/audits/${auditId}/notification-status`, {
+    method: 'GET',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || 'Failed to get notification status');
+  }
+  return res.json();
+}
+
 // Submit audit plan for approval
 export async function submitAuditPlanForApproval(planId: string, token: string) {
   const res = await fetch(`${API_BASE_URL}/audits/plans/${planId}/submit`, {

@@ -1,32 +1,56 @@
 "use client"
 
 import * as React from "react"
-import * as CheckboxPrimitive from "@radix-ui/react-checkbox"
-import { CheckIcon } from "lucide-react"
+import { Check } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
-function Checkbox({
-  className,
-  ...props
-}: React.ComponentProps<typeof CheckboxPrimitive.Root>) {
+export interface CheckboxProps
+  extends React.InputHTMLAttributes<HTMLInputElement> {
+  indeterminate?: boolean;
+}
+
+const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
+  ({ className, indeterminate = false, ...props }, ref) => {
+    const inputRef = React.useRef<HTMLInputElement>(null);
+
+    React.useEffect(() => {
+      if (inputRef.current) {
+        inputRef.current.indeterminate = indeterminate;
+      }
+    }, [indeterminate]);
+
   return (
-    <CheckboxPrimitive.Root
-      data-slot="checkbox"
+      <div className="relative">
+        <input
+          type="checkbox"
+          className="peer sr-only"
+          ref={(node) => {
+            // Handle both refs
+            if (typeof ref === 'function') {
+              ref(node);
+            } else if (ref) {
+              ref.current = node;
+            }
+            inputRef.current = node;
+          }}
+          {...props}
+        />
+        <div
       className={cn(
-        "peer border-input dark:bg-input/30 data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground dark:data-[state=checked]:bg-primary data-[state=checked]:border-primary focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive size-4 shrink-0 rounded-[4px] border shadow-xs transition-shadow outline-none focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50",
+            "h-4 w-4 rounded border border-gray-300 bg-white transition-all",
+            "peer-checked:border-blue-600 peer-checked:bg-blue-600",
+            "peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-blue-500 peer-focus:ring-offset-2",
+            "peer-disabled:cursor-not-allowed peer-disabled:opacity-50",
         className
       )}
-      {...props}
-    >
-      <CheckboxPrimitive.Indicator
-        data-slot="checkbox-indicator"
-        className="flex items-center justify-center text-current transition-none"
-      >
-        <CheckIcon className="size-3.5" />
-      </CheckboxPrimitive.Indicator>
-    </CheckboxPrimitive.Root>
-  )
-}
+        >
+          <Check className="h-3 w-3 text-white opacity-0 transition-opacity peer-checked:opacity-100" />
+        </div>
+      </div>
+    )
+  }
+)
+Checkbox.displayName = "Checkbox"
 
 export { Checkbox }

@@ -40,17 +40,16 @@ export function UserInfo() {
     logout();
   };
 
-
   return (
     <>
       <Dropdown isOpen={isOpen} setIsOpen={setIsOpen}>
-        <DropdownTrigger className="rounded align-middle outline-none ring-primary ring-offset-2 focus-visible:ring-1 dark:ring-offset-gray-dark px-2 py-1 font-medium text-dark dark:text-dark-6">
+        <DropdownTrigger className="rounded align-middle outline-none ring-primary ring-offset-2 focus-visible:ring-1 dark:ring-offset-gray-dark px-2 py-1 font-medium text-dark dark:text-dark-6 max-w-full">
           <span className="sr-only">My Account</span>
-          <span>{name}</span>
+          <span className="truncate max-w-[120px] sm:max-w-[160px]">{name}</span>
           <ChevronUpIcon
             aria-hidden
             className={cn(
-              "rotate-180 transition-transform ml-1",
+              "rotate-180 transition-transform ml-1 flex-shrink-0",
               isOpen && "rotate-0",
             )}
             strokeWidth={1.5}
@@ -58,16 +57,16 @@ export function UserInfo() {
         </DropdownTrigger>
 
         <DropdownContent
-          className="border border-stroke bg-white shadow-md dark:border-dark-3 dark:bg-gray-dark min-[230px]:min-w-[17.5rem]"
+          className="border border-stroke bg-white shadow-md dark:border-dark-3 dark:bg-gray-dark w-72 max-w-[calc(100vw-2rem)] mr-2 mt-1"
           align="end"
         >
           <h2 className="sr-only">User information</h2>
 
           <div className="px-5 py-3.5">
-            <div className="mb-2 text-base font-medium leading-none text-dark dark:text-white">
+            <div className="mb-2 text-base font-medium leading-none text-dark dark:text-white truncate">
               {name}
             </div>
-            <div className="leading-none text-gray-6">{email}</div>
+            <div className="leading-none text-gray-6 truncate text-sm">{email}</div>
           </div>
 
           <hr className="border-[#E8E8E8] dark:border-dark-3" />
@@ -78,8 +77,8 @@ export function UserInfo() {
               onClick={() => setIsOpen(false)}
               className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-[9px] hover:bg-gray-200 hover:text-dark dark:hover:bg-dark-3 dark:hover:text-white"
             >
-              <DashboardIcon />
-              <span className="mr-auto text-base font-medium">Dashboard</span>
+              <DashboardIcon className="flex-shrink-0" />
+              <span className="mr-auto text-base font-medium truncate">Dashboard</span>
             </Link>
 
             <Link
@@ -87,8 +86,8 @@ export function UserInfo() {
               onClick={() => setIsOpen(false)}
               className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-[9px] hover:bg-gray-200 hover:text-dark dark:hover:bg-dark-3 dark:hover:text-white"
             >
-              <UserIcon />
-              <span className="mr-auto text-base font-medium">View profile</span>
+              <UserIcon className="flex-shrink-0" />
+              <span className="mr-auto text-base font-medium truncate">View profile</span>
             </Link>
 
             <Link
@@ -96,8 +95,8 @@ export function UserInfo() {
               onClick={() => setIsOpen(false)}
               className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-[9px] hover:bg-gray-200 hover:text-dark dark:hover:bg-dark-3 dark:hover:text-white"
             >
-              <SettingsIcon />
-              <span className="mr-auto text-base font-medium">
+              <SettingsIcon className="flex-shrink-0" />
+              <span className="mr-auto text-base font-medium truncate">
                 Account Settings
               </span>
             </Link>
@@ -110,7 +109,7 @@ export function UserInfo() {
               className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-[9px] hover:bg-gray-200 hover:text-dark dark:hover:bg-dark-3 dark:hover:text-white"
               onClick={handleLogoutClick}
             >
-              <LogOutIcon />
+              <LogOutIcon className="flex-shrink-0" />
               <span className="text-base font-medium">Log out</span>
             </button>
           </div>

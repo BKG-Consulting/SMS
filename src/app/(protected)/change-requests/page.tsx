@@ -117,7 +117,7 @@ export default function ChangeRequestsPage() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-50 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900">
       <div className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
-        {/* Header */}
+      {/* Header */}
         <PageHeader
           title="Change Requests"
           description="Track and manage document change requests"
@@ -129,14 +129,14 @@ export default function ChangeRequestsPage() {
           <Card className="bg-gradient-to-r from-blue-50 to-blue-100 dark:from-blue-900/20 dark:to-blue-800/20">
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
-                <div>
+        <div>
                   <p className="text-sm font-medium text-blue-600 dark:text-blue-400">Total Requests</p>
                   <p className="text-2xl font-bold text-blue-900 dark:text-blue-100">{changeRequests.length}</p>
-                </div>
+        </div>
                 <MessageSquare className="h-8 w-8 text-blue-600" />
-              </div>
-            </CardContent>
-          </Card>
+      </div>
+              </CardContent>
+            </Card>
           
           <Card className="bg-gradient-to-r from-yellow-50 to-yellow-100 dark:from-yellow-900/20 dark:to-yellow-800/20">
             <CardContent className="p-4">
@@ -148,9 +148,9 @@ export default function ChangeRequestsPage() {
                   </p>
                 </div>
                 <Clock className="h-8 w-8 text-yellow-600" />
-              </div>
-            </CardContent>
-          </Card>
+            </div>
+              </CardContent>
+            </Card>
           
           <Card className="bg-gradient-to-r from-green-50 to-green-100 dark:from-green-900/20 dark:to-green-800/20">
             <CardContent className="p-4">
@@ -162,9 +162,9 @@ export default function ChangeRequestsPage() {
                   </p>
                 </div>
                 <CheckCircle className="h-8 w-8 text-green-600" />
-              </div>
-            </CardContent>
-          </Card>
+            </div>
+              </CardContent>
+            </Card>
           
           <Card className="bg-gradient-to-r from-purple-50 to-purple-100 dark:from-purple-900/20 dark:to-purple-800/20">
             <CardContent className="p-4">
@@ -176,10 +176,10 @@ export default function ChangeRequestsPage() {
                   </p>
                 </div>
                 <CheckCircle className="h-8 w-8 text-purple-600" />
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+            </div>
+              </CardContent>
+            </Card>
+            </div>
 
         {/* Filters */}
         <Card className="mb-6">
@@ -240,7 +240,7 @@ export default function ChangeRequestsPage() {
                   <div className="text-center py-12">
                     <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
                     <p className="mt-2 text-gray-500">Loading change requests...</p>
-                  </div>
+          </div>
                 ) : filteredChangeRequests.length === 0 ? (
                   <div className="text-center py-12">
                     <MessageSquare className="h-12 w-12 text-gray-400 mx-auto mb-4" />
@@ -251,13 +251,13 @@ export default function ChangeRequestsPage() {
                         : 'No change requests have been submitted yet'
                       }
                     </p>
-                  </div>
+    </div>
                 ) : (
                   <div className="grid gap-4">
                     {filteredChangeRequests.map((cr) => (
                       <Card key={cr.id} className="hover:shadow-md transition-shadow">
-                        <CardContent className="p-6">
-                          <div className="flex items-start justify-between">
+      <CardContent className="p-6">
+        <div className="flex items-start justify-between">
                             <div className="flex-1">
                               <div className="flex items-center gap-3 mb-2">
                                 {getStatusIcon(cr.status)}
@@ -275,38 +275,38 @@ export default function ChangeRequestsPage() {
                                 </div>
                                 <div>
                                   <span className="font-medium">Requester:</span> {cr.requestedBy?.firstName} {cr.requestedBy?.lastName}
-                                </div>
-                                <div>
+              </div>
+              <div>
                                   <span className="font-medium">Department:</span> {cr.requestedBy?.department?.name || 'N/A'}
-                                </div>
-                              </div>
-                              
+              </div>
+            </div>
+            
                               <div className="space-y-2 text-sm">
                                 <div>
                                   <span className="font-medium">Current Clause:</span>
                                   <p className="text-gray-600 dark:text-gray-400 mt-1 bg-gray-50 dark:bg-gray-800 p-2 rounded line-clamp-2">
                                     {cr.currentClause}
                                   </p>
-                                </div>
+              </div>
                                 <div>
                                   <span className="font-medium">Proposed Change:</span>
                                   <p className="text-gray-600 dark:text-gray-400 mt-1 bg-blue-50 dark:bg-blue-900/20 p-2 rounded line-clamp-2">
                                     {cr.proposedChange}
                                   </p>
-                                </div>
+              </div>
                                 <div>
                                   <span className="font-medium">Justification:</span>
                                   <p className="text-gray-600 dark:text-gray-400 mt-1 bg-green-50 dark:bg-green-900/20 p-2 rounded line-clamp-2">
                                     {cr.justification}
                                   </p>
-                                </div>
-                              </div>
-                              
+            </div>
+          </div>
+          
                               <div className="mt-3 text-xs text-gray-500">
                                 Submitted on {new Date(cr.createdAt).toLocaleDateString()}
-                              </div>
-                            </div>
-                            
+          </div>
+        </div>
+        
                             <div className="flex items-center gap-2 ml-4">
                               <Button
                                 variant="outline"
@@ -315,11 +315,11 @@ export default function ChangeRequestsPage() {
                               >
                                 <Eye className="h-4 w-4 mr-1" />
                                 View Details
-                              </Button>
+          </Button>
                             </div>
-                          </div>
-                        </CardContent>
-                      </Card>
+        </div>
+      </CardContent>
+    </Card>
                     ))}
                   </div>
                 )}

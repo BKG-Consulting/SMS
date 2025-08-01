@@ -11,7 +11,7 @@ import { useEffect, useState } from "react";
 import { getDashboardRoute } from "@/utils/institutionUtils";
 import { NAV_DATA } from "../sidebar/data";
 import { isSuperAdmin } from "@/utils/roleUtils";
-import { Logo } from "@/components/logo";
+
 
 export function Header() {
   const { user } = useAuth();
@@ -54,9 +54,7 @@ export function Header() {
             
             <div className="flex items-center min-w-0 flex-1 lg:flex-none">
               <Link href="/" className="flex items-center space-x-3 mr-4 lg:mr-8 min-w-0 group transition-all duration-300">
-                <div className="flex-shrink-0 transform transition-transform duration-300 group-hover:scale-105">
-                  <Logo logoUrl={branding.logoUrl} tenantName={branding.name} />
-                </div>
+                
                 <div className="hidden sm:block min-w-0">
                   <span 
                     className="text-lg font-bold tracking-tight truncate transition-colors duration-300" 

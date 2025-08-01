@@ -117,11 +117,11 @@ export default function DocumentsPage() {
     <RequireNotSuperAdmin>
       <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-50 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900">
         <div className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
-          {/* Header */}
-          <PageHeader
+      {/* Header */}
+      <PageHeader
             title="Document Library"
             description="Browse and access all documents in your institution"
-            includeTenantName={false}
+        includeTenantName={false}
           />
 
           {/* Quick Stats */}
@@ -162,7 +162,7 @@ export default function DocumentsPage() {
                     </p>
                   </div>
                   <Clock className="h-8 w-8 text-yellow-600" />
-                </div>
+        </div>
               </CardContent>
             </Card>
             
@@ -193,8 +193,8 @@ export default function DocumentsPage() {
                     onChange={(e) => setSearchTerm(e.target.value)}
                     className="pl-10"
                   />
-                </div>
-                
+      </div>
+
                 <Select value={statusFilter} onValueChange={setStatusFilter}>
                   <SelectTrigger>
                     <SelectValue placeholder="Filter by status" />
@@ -225,17 +225,17 @@ export default function DocumentsPage() {
           </Card>
 
           {/* Documents Table */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
                 <Table className="h-5 w-5 text-blue-600" />
                 Documents ({filteredDocuments.length})
-              </CardTitle>
-              <CardDescription>
+            </CardTitle>
+            <CardDescription>
                 Browse and access your institution's document library
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
               {loading ? (
                 <div className="text-center py-12">
                   <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
@@ -336,9 +336,9 @@ export default function DocumentsPage() {
                   </table>
                 </div>
               )}
-            </CardContent>
-          </Card>
-        </div>
+          </CardContent>
+        </Card>
+      </div>
 
         {/* Document Viewer Modal */}
         {viewingDocument && pdfUrl && (

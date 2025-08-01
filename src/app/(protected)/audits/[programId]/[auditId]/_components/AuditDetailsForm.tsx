@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { RichTextEditor } from "@/components/ui/RichTextEditor";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { auditProgramService, UpdateAuditData } from "@/api/auditProgramService";
@@ -118,35 +118,30 @@ export default function AuditDetailsForm({ audit, onSave, canEdit }: AuditDetail
           </div>
         </div>
         <div className="space-y-2">
-          <Label htmlFor="objectives" className="flex items-center gap-2"><Target className="h-4 w-4" />Audit Objectives</Label>
-          <Textarea
-            id="objectives"
-            placeholder="Define the specific goals for this audit..."
+          <RichTextEditor
             value={formData.objectives}
-            onChange={(e) => handleInputChange("objectives", e.target.value)}
-            className="min-h-[100px]"
-            disabled={!canEdit}
+            onChange={(value) => handleInputChange("objectives", value)}
+            placeholder="Define the specific goals for this audit..."
+            label="Audit Objectives"
+            className={!canEdit ? "opacity-50 pointer-events-none" : ""}
           />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="criteria" className="flex items-center gap-2"><Gavel className="h-4 w-4" />Audit Criteria</Label>
-          <Textarea
-            id="criteria"
-            placeholder="e.g., ISO 9001:2015 Clauses 4-10, Company Quality Manual"
+          <RichTextEditor
             value={formData.criteria}
-            onChange={(e) => handleInputChange("criteria", e.target.value)}
-            className="min-h-[80px]"
-            disabled={!canEdit}
+            onChange={(value) => handleInputChange("criteria", value)}
+            placeholder="e.g., ISO 9001:2015 Clauses 4-10, Company Quality Manual"
+            label="Audit Criteria"
+            className={!canEdit ? "opacity-50 pointer-events-none" : ""}
           />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="methods" className="flex items-center gap-2"><Settings className="h-4 w-4" />Audit Methods</Label>
-          <Input
-            id="methods"
-            placeholder="e.g., Interviews, Document Review, Observation"
+          <RichTextEditor
             value={formData.methods}
-            onChange={(e) => handleInputChange("methods", e.target.value)}
-            disabled={!canEdit}
+            onChange={(value) => handleInputChange("methods", value)}
+            placeholder="e.g., Interviews, Document Review, Observation"
+            label="Audit Methods"
+            className={!canEdit ? "opacity-50 pointer-events-none" : ""}
           />
         </div>
         

@@ -15,6 +15,8 @@ export interface CreateAuditData {
   auditDateTo?: string;
   teamLeaderAppointmentDate?: string;
   teamMemberAppointmentDate?: string;
+  followUpDateFrom?: string;
+  followUpDateTo?: string;
   managementReviewDateFrom?: string;
   managementReviewDateTo?: string;
 }
@@ -54,6 +56,8 @@ export interface RawAudit {
   followUpDateTo?: string;
   managementReviewDateFrom?: string;
   managementReviewDateTo?: string;
+  generalNotificationSentAt?: string;
+  generalNotificationSentBy?: string;
   auditProgramId: string;
   tenantId: string;
   createdAt: string;
@@ -138,6 +142,12 @@ export const convertRawAudit = (raw: RawAudit): Audit => {
     auditDateTo: raw.auditDateTo ?? '',
     teamLeaderAppointmentDate: raw.teamLeaderAppointmentDate ?? '',
     teamMemberAppointmentDate: raw.teamMemberAppointmentDate ?? '',
+    followUpDateFrom: raw.followUpDateFrom ?? '',
+    followUpDateTo: raw.followUpDateTo ?? '',
+    managementReviewDateFrom: raw.managementReviewDateFrom ?? '',
+    managementReviewDateTo: raw.managementReviewDateTo ?? '',
+    generalNotificationSentAt: raw.generalNotificationSentAt ?? '',
+    generalNotificationSentBy: raw.generalNotificationSentBy ?? '',
     auditProgramId: raw.auditProgramId,
     createdAt: raw.createdAt ?? '',
     updatedAt: raw.updatedAt ?? '',
@@ -662,5 +672,14 @@ export const auditProgramService = {
     });
     const result = await handleApiResponse<{ audit: RawAudit }>(response);
     return { audit: convertRawAudit(result.audit) };
+  },
+
+  async getAuditProgramStats(): Promise<{ stats: any }> {
+    const { baseURL, headers } = createApiClient();
+    const response = await fetch(`${baseURL}/audit-programs/stats`, {
+      method: 'GET',
+      headers,
+    });
+    return handleApiResponse<{ stats: any }>(response);
   },
 };

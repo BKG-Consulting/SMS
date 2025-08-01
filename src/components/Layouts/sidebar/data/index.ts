@@ -13,10 +13,103 @@ export const NAV_DATA: SidebarNavSection[] = [
         items: [],
       },
       {
-        title: "Audit",
+        title: "Audit Management",
         icon: Icons.PieChart,
         roles: ["SYSTEM_ADMIN", "MR", "Principal", "AUDITOR", "HOD", "HOD AUDITOR"],
-        url: "/audits",
+        url: "/audit-management",
+        items: [],
+      },
+      {
+        title: "Audit Programs",
+        icon: Icons.ClipboardList,
+        roles: ["MR", "Principal"],
+        url: "/audit-management/audit-programs",
+        items: [
+          {
+            title: "My Programs",
+            url: "/audit-management/audit-programs",
+            roles: ["MR", "Principal"],
+          },
+          {
+            title: "Create New Program",
+            url: "/audit-management/audit-programs/create",
+            roles: ["MR"],
+          },
+          {
+            title: "Pending Approvals",
+            url: "/audit-management/audit-programs/pending",
+            roles: ["Principal"],
+          },
+          {
+            title: "Program Analytics",
+            url: "/audit-management/audit-programs/analytics",
+            roles: ["MR", "Principal"],
+          },
+        ],
+      },
+      {
+        title: "Audits",
+        icon: Icons.PieChart,
+        roles: ["SYSTEM_ADMIN", "MR", "Principal", "AUDITOR", "HOD", "HOD AUDITOR"],
+        url: "/audit-management/audits",
+        items: [
+          {
+            title: "All Audits",
+            url: "/audit-management/audits",
+            roles: ["SYSTEM_ADMIN", "MR", "Principal"],
+          },
+          {
+            title: "My Team Audits",
+            url: "/audit-management/audits/my-team",
+            roles: ["MR"],
+          },
+          {
+            title: "My Assignments",
+            url: "/audit-management/audits/my-assignments",
+            roles: ["AUDITOR", "HOD AUDITOR"],
+          },
+          {
+            title: "Team Management",
+            url: "/audit-management/audits/team-management",
+            roles: ["MR"],
+          },
+          {
+            title: "Planning Meetings",
+            url: "/audit-management/audits/planning-meetings",
+            roles: ["MR", "AUDITOR", "HOD AUDITOR"],
+          },
+          {
+            title: "Execution",
+            url: "/audit-management/audits/execution",
+            roles: ["AUDITOR", "HOD AUDITOR"],
+          },
+          {
+            title: "Findings",
+            url: "/audit-management/audits/findings",
+            roles: ["AUDITOR", "HOD AUDITOR", "HOD"],
+          },
+          {
+            title: "Analysis",
+            url: "/audit-management/audits/analysis",
+            roles: ["AUDITOR", "HOD AUDITOR"],
+          },
+          {
+            title: "Reports",
+            url: "/audit-management/audits/reports",
+            roles: ["AUDITOR", "HOD AUDITOR", "MR"],
+          },
+          {
+            title: "Audit Analytics",
+            url: "/audit-management/audits/analytics",
+            roles: ["MR", "Principal"],
+          },
+        ],
+      },
+      {
+        title: "Meetings",
+        icon: Icons.Calendar,
+        roles: ["SYSTEM_ADMIN", "MR", "Principal", "AUDITOR", "HOD", "HOD AUDITOR"],
+        url: "/audit-management/meetings",
         items: [],
       },
       {

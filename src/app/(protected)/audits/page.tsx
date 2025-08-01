@@ -141,7 +141,8 @@ export default function AuditsPage({ searchParams }: PropsType) {
 
   const handleSchedule = () => {
     if (selectedProgramId && selectedAuditId) {
-      router.push(`/audits/${selectedProgramId}/${selectedAuditId}/planning-meeting`);
+      // Navigate to the meetings page with context for creating a planning meeting
+      router.push(`/audit-management/meetings?create=PLANNING&programId=${selectedProgramId}&auditId=${selectedAuditId}`);
       setIsScheduleModalOpen(false);
     }
   };
@@ -748,7 +749,8 @@ export default function AuditsPage({ searchParams }: PropsType) {
                 <Button
                   onClick={() => {
                     if (selectedProgramId && selectedAuditId && canGenerateReportForSelectedAudit) {
-                      router.push(`/audits/${selectedProgramId}/${selectedAuditId}/create-plan`);
+                      // Navigate to the meetings page with context for creating a planning meeting
+                      router.push(`/audit-management/meetings?create=PLANNING&programId=${selectedProgramId}&auditId=${selectedAuditId}`);
                       setIsPlanModalOpen(false);
                     }
                   }}

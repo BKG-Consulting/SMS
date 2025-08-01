@@ -3,11 +3,11 @@ import { auditProgramService, CreateAuditData } from "@/api/auditProgramService"
 import { sendGeneralAuditNotification } from "@/api/auditService";
 import { useAuditStore } from "@/store/auditStore";
 import { toast } from "sonner";
-import { useAuthStore } from "@/store/authStore";
+import { useAuth } from "@/context/auth-context";
 
 export function useAuditProgramActions(program: any) {
   const { setCurrentProgram } = useAuditStore();
-  const accessToken = useAuthStore(state => state.accessToken);
+  const { token: accessToken } = useAuth();
   const [isCommitting, setIsCommitting] = useState(false);
   const [isApproving, setIsApproving] = useState(false);
   const [isDeclining, setIsDeclining] = useState(false);
@@ -121,7 +121,7 @@ export function useAuditProgramActions(program: any) {
 
   const handleGeneralAuditNotification = async (audit: any, onSuccess: () => void) => {
     if (!accessToken) {
-      toast.error('Authentication required');
+      toast.error('Authentication required. Please log in again.');
       return;
     }
     setIsNotifying(true);
@@ -130,7 +130,12 @@ export function useAuditProgramActions(program: any) {
       toast.success('General Audit Notification sent!');
       onSuccess();
     } catch (error: any) {
-      toast.error(error.message || 'Failed to send notification');
+      // Check if it's the idempotency error and show a more specific message
+      if (error.message?.includes('already sent recently')) {
+        toast.error('Notification already sent recently. Please wait before sending again.');
+      } else {
+        toast.error(error.message || 'Failed to send notification');
+      }
     } finally {
       setIsNotifying(false);
     }

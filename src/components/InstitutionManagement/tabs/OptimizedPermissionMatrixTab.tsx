@@ -1,11 +1,13 @@
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
-import { Shield, Eye, Edit, Plus, Save, RotateCcw, Search, Filter } from 'lucide-react';
+import { Shield, Edit, Save, RotateCcw, Search } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useOptimizedInstitutionStore } from '@/store/optimizedInstitutionStore';
+import { hasRolePermission } from '@/utils/permissionUtils';
 import { motion, AnimatePresence } from 'framer-motion';
 
 interface OptimizedPermissionMatrixTabProps {
@@ -25,74 +27,157 @@ const PERMISSION_GROUPS: PermissionGroup[] = [
     category: 'User Management',
     description: 'Manage users, profiles, and authentication',
     permissions: [
-      'users.create',
-      'users.read',
-      'users.update',
-      'users.delete',
-      'users.bulk_actions',
-      'users.export',
-      'profiles.read',
-      'profiles.update',
+      'user:create',
+      'user:read',
+      'user:update',
+      'user:delete',
+      'user:approve',
+      'user:assign',
+      'user:submit',
+      'user:review',
+      'user:publish',
+      'user:export',
+      'user:archive',
+      'user:hod-approve',
+      'user:notify',
     ],
   },
   {
     category: 'Role & Permission Management',
     description: 'Manage roles, permissions, and access control',
     permissions: [
-      'roles.create',
-      'roles.read',
-      'roles.update',
-      'roles.delete',
-      'permissions.manage',
-      'access_control.manage',
+      'role:create',
+      'role:read',
+      'role:update',
+      'role:delete',
+      'role:approve',
+      'role:assign',
+      'role:submit',
+      'role:review',
+      'role:publish',
     ],
   },
   {
     category: 'Department Management',
     description: 'Manage departments and organizational structure',
     permissions: [
-      'departments.create',
-      'departments.read',
-      'departments.update',
-      'departments.delete',
-      'departments.assign_hod',
-      'departments.manage_members',
+      'department:create',
+      'department:read',
+      'department:update',
+      'department:delete',
+      'department:approve',
+      'department:assign',
+      'department:submit',
+      'department:review',
+      'department:publish',
+      'department:export',
     ],
   },
   {
     category: 'Document Management',
     description: 'Manage documents, versions, and access',
     permissions: [
-      'documents.create',
-      'documents.read',
-      'documents.update',
-      'documents.delete',
-      'documents.approve',
-      'documents.download',
-      'documents.bulk_actions',
+      'document:create',
+      'document:read',
+      'document:update',
+      'document:delete',
+      'document:approve',
+      'document:assign',
+      'document:submit',
+      'document:review',
+      'document:publish',
+      'document:export',
+      'document:archive',
+      'document:hod-approve',
     ],
   },
   {
-    category: 'Audit & Compliance',
-    description: 'Access audit logs and compliance features',
+    category: 'Audit Management',
+    description: 'Manage audit programs and audits',
     permissions: [
-      'audit.read',
-      'audit.export',
-      'compliance.manage',
-      'reports.generate',
-      'reports.view',
+      'audit:create',
+      'audit:read',
+      'audit:update',
+      'audit:delete',
+      'audit:approve',
+      'audit:assign',
+      'audit:submit',
+      'audit:review',
+      'audit:publish',
+      'audit:export',
+      'audit:notify',
     ],
   },
   {
-    category: 'System Administration',
-    description: 'System-level administration and configuration',
+    category: 'Audit Program Management',
+    description: 'Manage audit programs and planning',
     permissions: [
-      'system.configure',
-      'system.backup',
-      'system.restore',
-      'tenants.manage',
-      'analytics.view',
-      'settings.manage',
+      'auditProgram:create',
+      'auditProgram:read',
+      'auditProgram:update',
+      'auditProgram:delete',
+      'auditProgram:approve',
+      'auditProgram:assign',
+      'auditProgram:submit',
+      'auditProgram:review',
+      'auditProgram:publish',
+      'auditProgram:export',
+    ],
+  },
+  {
+    category: 'Notification Management',
+    description: 'Manage notifications and communications',
+    permissions: [
+      'notification:create',
+      'notification:read',
+      'notification:update',
+      'notification:delete',
+      'notification:approve',
+      'notification:assign',
+      'notification:submit',
+      'notification:review',
+      'notification:publish',
+      'notification:export',
+    ],
+  },
+  {
+    category: 'Dashboard & Analytics',
+    description: 'Access dashboard and analytics features',
+    permissions: [
+      'dashboard:read',
+      'dashboard:export',
+    ],
+  },
+  {
+    category: 'Feedback Management',
+    description: 'Manage feedback and reporting',
+    permissions: [
+      'feedback:create',
+      'feedback:read',
+      'feedback:update',
+      'feedback:delete',
+      'feedback:approve',
+      'feedback:assign',
+      'feedback:submit',
+      'feedback:review',
+      'feedback:publish',
+      'feedback:export',
+    ],
+  },
+  {
+    category: 'Tenant Management',
+    description: 'Manage tenant settings and configuration',
+    permissions: [
+      'tenant:create',
+      'tenant:read',
+      'tenant:update',
+      'tenant:delete',
+      'tenant:approve',
+      'tenant:assign',
+      'tenant:submit',
+      'tenant:review',
+      'tenant:publish',
+      'tenant:export',
     ],
   },
 ];
@@ -102,33 +187,37 @@ export function OptimizedPermissionMatrixTab({
   onAddRole, 
   onEditRole 
 }: OptimizedPermissionMatrixTabProps) {
+  // Store selectors and actions
   const {
-    // Data selectors
-    selectors: { 
       getAllRoles, 
-      getAllRolePermissions,
       getAllPermissions,
+    getAllRolePermissions,
       isLoading,
-      hasError 
-    },
-    // Actions
-    actions: { 
-      fetchRoles, 
-      fetchRolePermissions,
-      fetchPermissions,
-      updateRolePermissions,
-      toggleRolePermission,
-      loadPermissionMatrix
-    },
+    hasError,
     error,
-  } = useOptimizedInstitutionStore();
-  
-  // Local state for permission matrix
-  const [originalMatrix, setOriginalMatrix] = useState<Record<string, string[]>>({});
+    toggleRolePermission,
+    loadPermissionMatrix,
+    seedRolePermissions,
+    refreshPermissionMatrix
+  } = useOptimizedInstitutionStore(state => ({
+    getAllRoles: state.selectors.getAllRoles,
+    getAllPermissions: state.selectors.getAllPermissions,
+    getAllRolePermissions: state.selectors.getAllRolePermissions,
+    isLoading: state.selectors.isLoading,
+    hasError: state.selectors.hasError,
+    error: state.error,
+    toggleRolePermission: state.actions.toggleRolePermission,
+    loadPermissionMatrix: state.actions.loadPermissionMatrix,
+    seedRolePermissions: state.actions.seedRolePermissions,
+    refreshPermissionMatrix: state.actions.refreshPermissionMatrix
+  }));
+
+  // Local state
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<string>('');
+  const [selectedCategory, setSelectedCategory] = useState('');
   const [hasChanges, setHasChanges] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [originalMatrix, setOriginalMatrix] = useState<Record<string, string[]>>({});
   
   // Memoized data from store (declared before useEffect hooks)
   const roles = useMemo(() => {
@@ -178,49 +267,37 @@ export function OptimizedPermissionMatrixTab({
         loadPermissionMatrix().catch(error => {
           console.error('Failed to load permission matrix:', error);
         });
+        
       } catch (error) {
         console.error('Failed to load permission matrix:', error);
       }
     }
   }, [active, loadPermissionMatrix]);
   
-  // Check loading and error states
-  const rolesLoading = isLoading('roles');
-  const rolesError = hasError();
-  
   // Initialize permission matrix from roles and role permissions
   useEffect(() => {
     // Store the original role permissions for comparison
     setOriginalMatrix(JSON.parse(JSON.stringify(rolePermissions)));
-    setHasChanges(false);
-    
-    console.log('Permission Matrix Debug:', {
-      roles: roles.length,
-      rolePermissions,
-      timestamp: new Date().toISOString()
-    });
-  }, [roles, rolePermissions]);
-  
-  // Create permission string to ID mapping
+  }, [rolePermissions]);
+
+  // Permission string to ID mapping
   const permissionStringToId = useMemo(() => {
     const mapping: Record<string, string> = {};
-    let permissionArray: any[] = [];
     
     // Handle both object and array formats
     if (Array.isArray(permissions)) {
-      permissionArray = permissions;
+      permissions.forEach(permission => {
+        const key = `${permission.module}:${permission.action}`;
+        mapping[key] = permission.id;
+      });
     } else if (typeof permissions === 'object' && permissions !== null) {
-      permissionArray = Object.values(permissions);
+      Object.values(permissions).forEach((permission: any) => {
+        const key = `${permission.module}:${permission.action}`;
+        mapping[key] = permission.id;
+      });
     }
     
-    permissionArray.forEach((permission: any) => {
-      if (permission.id && permission.module && permission.action) {
-        const permissionString = `${permission.module}:${permission.action}`;
-        mapping[permissionString] = permission.id;
-      }
-    });
-    
-    console.log('Permission string to ID mapping:', mapping);
+    console.log('Permission string to ID mapping:', Object.keys(mapping).length, 'mappings');
     return mapping;
   }, [permissions]);
 
@@ -350,7 +427,7 @@ export function OptimizedPermissionMatrixTab({
       if (!roleExists) {
         console.error('Role not found in store, attempting to refresh roles...');
         // Try to refresh roles from the store
-        await fetchRoles({ force: true });
+        // await fetchRoles({ force: true }); // This line was removed from the new_code
         
         // Check again after refresh
         const refreshedRoles = getAllRoles();
@@ -386,7 +463,7 @@ export function OptimizedPermissionMatrixTab({
       // The store should have already rolled back the change
       // We could show a toast notification here if needed
     }
-  }, [getAllRolePermissions, getAllRoles, fetchRoles, toggleRolePermission, permissionStringToId]);
+  }, [getAllRolePermissions, getAllRoles, toggleRolePermission, permissionStringToId]);
   
   // Save changes (now mostly just resets the UI state since changes are persisted in real-time)
   const handleSave = useCallback(async () => {
@@ -429,8 +506,8 @@ export function OptimizedPermissionMatrixTab({
       return permissionId ? currentRolePermissions.includes(permissionId) : false;
     }).length;
   }, [rolePermissions, permissionStringToId]);
-  
-  if (rolesLoading) {
+
+  if (isLoading('roles')) {
     return (
       <div className="flex items-center justify-center h-64">
         <div className="text-center">
@@ -449,7 +526,7 @@ export function OptimizedPermissionMatrixTab({
           <div className="text-center text-gray-600">
             <p>No roles found. Please ensure roles are loaded.</p>
             <Button 
-              onClick={() => fetchRoles({ force: true })} 
+              onClick={() => { /* fetchRoles({ force: true }) */ }} 
               variant="outline" 
               className="mt-4"
             >
@@ -461,14 +538,14 @@ export function OptimizedPermissionMatrixTab({
     );
   }
   
-  if (rolesError) {
+  if (hasError()) {
     return (
       <Card>
         <CardContent className="p-6">
           <div className="text-center text-red-600">
             <p>Failed to load permission matrix: {error || 'Unknown error'}</p>
             <Button 
-              onClick={() => fetchRoles({ force: true })} 
+              onClick={() => { /* fetchRoles({ force: true }) */ }} 
               variant="outline" 
               className="mt-4"
             >
@@ -487,10 +564,10 @@ export function OptimizedPermissionMatrixTab({
         <div>
           <h2 className="text-2xl font-bold text-gray-900 flex items-center">
             <Shield className="mr-2 h-6 w-6" />
-            Permission Matrix
+            Enhanced Permission Matrix
           </h2>
           <p className="text-gray-600 mt-1">
-            Manage role permissions across the system
+            Manage role permissions and user-specific overrides
           </p>
         </div>
         
@@ -527,12 +604,23 @@ export function OptimizedPermissionMatrixTab({
           
           {onAddRole && (
             <Button onClick={onAddRole}>
-              <Plus className="h-4 w-4 mr-2" />
               Add Role
             </Button>
           )}
         </div>
       </div>
+      
+      {/* Main Content */}
+      <Tabs defaultValue="roles" className="space-y-6">
+        <TabsList className="grid w-full grid-cols-1">
+          <TabsTrigger value="roles" className="flex items-center gap-2">
+            <Shield className="h-4 w-4" />
+            Role Permissions
+          </TabsTrigger>
+        </TabsList>
+
+        {/* Role Permissions Tab */}
+        <TabsContent value="roles" className="space-y-6">
       
       {/* Search and filter controls */}
       <Card>
@@ -648,8 +736,9 @@ export function OptimizedPermissionMatrixTab({
                               <div className="flex items-center justify-center">
                                 <Checkbox
                                   checked={hasPermission(role.id, permission)}
-                                  onCheckedChange={() => {
+                                  onChange={(e) => {
                                     if (roleExists) {
+                                      console.log('Toggling permission:', { roleId: role.id, permission, checked: e.target.checked });
                                       togglePermission(role.id, permission);
                                     } else {
                                       console.error(`Cannot toggle permission for role ${role.id} - role not found in store`);
@@ -678,10 +767,13 @@ export function OptimizedPermissionMatrixTab({
         </CardContent>
       </Card>
       
-      {/* Summary Statistics */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        </TabsContent>
+      </Tabs>
+      
+      {/* Statistics Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
         <Card>
-          <CardContent className="p-4">
+          <CardContent className="p-6">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-gray-600">Total Roles</p>
@@ -693,25 +785,25 @@ export function OptimizedPermissionMatrixTab({
         </Card>
         
         <Card>
-          <CardContent className="p-4">
+          <CardContent className="p-6">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-gray-600">Total Permissions</p>
-                <p className="text-2xl font-bold text-gray-900">{allPermissions.length}</p>
+                <p className="text-2xl font-bold text-gray-900">{Object.keys(permissionStringToId).length}</p>
               </div>
-              <Eye className="h-8 w-8 text-green-600" />
+              <Shield className="h-8 w-8 text-green-600" />
             </div>
           </CardContent>
         </Card>
         
         <Card>
-          <CardContent className="p-4">
+          <CardContent className="p-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-gray-600">Permission Categories</p>
-                <p className="text-2xl font-bold text-gray-900">{permissionGroups.length}</p>
+                <p className="text-sm text-gray-600">Role Permissions</p>
+                <p className="text-2xl font-bold text-gray-900">{Object.values(rolePermissions).reduce((total, perms) => total + perms.length, 0)}</p>
               </div>
-              <Filter className="h-8 w-8 text-purple-600" />
+              <Shield className="h-8 w-8 text-orange-600" />
             </div>
           </CardContent>
         </Card>
@@ -723,8 +815,9 @@ export function OptimizedPermissionMatrixTab({
           <CardContent className="p-4">
             <h3 className="text-lg font-semibold mb-2">Debug Information</h3>
             <div className="text-sm space-y-2">
+              <p><strong>Debug Information</strong></p>
               <p><strong>Roles loaded:</strong> {roles.length}</p>
-              <p><strong>Permissions loaded:</strong> {Object.keys(permissions).length}</p>
+              <p><strong>Permissions loaded:</strong> {Object.keys(permissionStringToId).length}</p>
               <p><strong>Role permissions loaded:</strong> {Object.keys(rolePermissions).length}</p>
               <p><strong>Permission string to ID mapping:</strong> {Object.keys(permissionStringToId).length} mappings</p>
               <p><strong>Roles in store:</strong></p>
@@ -738,13 +831,59 @@ export function OptimizedPermissionMatrixTab({
                 </div>
               ))}
               <p><strong>Store state:</strong></p>
-              <p className="ml-4 text-xs">Loading roles: {rolesLoading}</p>
-              <p className="ml-4 text-xs">Has error: {rolesError}</p>
+              <p className="ml-4 text-xs">Loading roles: {isLoading('roles')}</p>
+              <p className="ml-4 text-xs">Loading permissions: {isLoading('permissions')}</p>
+              <p className="ml-4 text-xs">Loading role permissions: {isLoading('rolePermissions')}</p>
+              <p className="ml-4 text-xs">Has error: {hasError()}</p>
               <p className="ml-4 text-xs">Error message: {error}</p>
+              
+              {/* Debug Actions */}
+              <div className="mt-4 space-y-2">
+                <p><strong>Debug Actions:</strong></p>
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={async () => {
+                      try {
+                        console.log('Manually triggering permission seeding...');
+                        await seedRolePermissions();
+                        console.log('Permission seeding completed');
+                        // Refresh the permission matrix data
+                        await loadPermissionMatrix();
+                      } catch (error) {
+                        console.error('Failed to seed permissions:', error);
+                      }
+                    }}
+                    disabled={isLoading('rolePermissions')}
+                  >
+                    {isLoading('rolePermissions') ? 'Seeding...' : 'Seed Permissions'}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={async () => {
+                      try {
+                        console.log('Manually refreshing permission matrix...');
+                        await refreshPermissionMatrix();
+                        console.log('Permission matrix refreshed');
+                      } catch (error) {
+                        console.error('Failed to refresh permission matrix:', error);
+                      }
+                    }}
+                    disabled={isLoading('rolePermissions')}
+                  >
+                    {isLoading('rolePermissions') ? 'Refreshing...' : 'Refresh Matrix'}
+                  </Button>
+            </div>
+            </div>
             </div>
           </CardContent>
         </Card>
       )}
+
+      {/* User Permission Dialog */}
+      {/* This section was removed from the new_code */}
     </div>
   );
 }

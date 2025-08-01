@@ -153,6 +153,7 @@ interface OptimizedInstitutionStore {
     // Permission matrix specific functions
     loadPermissionMatrix: () => Promise<void>;
     refreshPermissionMatrix: () => Promise<void>;
+    seedRolePermissions: () => Promise<void>;
   };
   
   // Computed selectors (memoized)
@@ -1404,14 +1405,124 @@ export const useOptimizedInstitutionStore = create<OptimizedInstitutionStore>()(
                   throw new Error('No tenant context available. Please ensure you are logged in.');
                 }
                 
+                console.log('Making API call to /roles/role-permissions with tenantId:', tenantId);
                 const response = await api.get(`/roles/role-permissions?tenantId=${tenantId}`);
+                
+                console.log('Raw API response:', response);
+                console.log('Response data:', response.data);
+                console.log('Response data keys:', Object.keys(response.data || {}));
+                
                 const { roles, permissions, rolePermissions } = response.data;
+                
+                console.log('Destructured data:', {
+                  roles: roles,
+                  permissions: permissions,
+                  rolePermissions: rolePermissions,
+                  rolesType: typeof roles,
+                  permissionsType: typeof permissions,
+                  rolePermissionsType: typeof rolePermissions,
+                  rolesIsArray: Array.isArray(roles),
+                  permissionsIsArray: Array.isArray(permissions),
+                  rolePermissionsIsArray: Array.isArray(rolePermissions)
+                });
                 
                 console.log('fetchRolePermissions API response:', {
                   rolesCount: roles?.length || 0,
                   permissionsCount: permissions?.length || 0,
                   rolePermissionsCount: rolePermissions?.length || 0
                 });
+                
+                // If rolePermissions is empty or undefined, try alternative approach
+                if (!rolePermissions || rolePermissions.length === 0) {
+                  console.warn('No role permissions returned from API, attempting to seed permissions...');
+                  
+                  try {
+                    // Try to seed role permissions for this tenant
+                    await state.actions.seedRolePermissions();
+                    
+                    // After seeding, try to fetch role permissions again
+                    const retryResponse = await api.get(`/roles/role-permissions?tenantId=${tenantId}`);
+                    const retryData = retryResponse.data;
+                    
+                    if (retryData.rolePermissions && retryData.rolePermissions.length > 0) {
+                      console.log('Successfully seeded and retrieved role permissions:', retryData.rolePermissions.length);
+                      
+                      set(draft => {
+                        // Build role permissions mapping from retry data
+                        const rolePermissionsMap: Record<string, string[]> = {};
+                        
+                        retryData.roles.forEach((role: any) => {
+                          rolePermissionsMap[role.id] = [];
+                        });
+                        
+                        retryData.rolePermissions.forEach((rp: any) => {
+                          if (rp.allowed && rolePermissionsMap[rp.roleId]) {
+                            rolePermissionsMap[rp.roleId].push(rp.permissionId);
+                          }
+                        });
+                        
+                        draft.normalizedData.rolePermissions = rolePermissionsMap;
+                        
+                        // Also update permissions if we got them
+                        if (retryData.permissions) {
+                          const normalizedPermissions: Record<string, any> = {};
+                          retryData.permissions.forEach((permission: any) => {
+                            normalizedPermissions[permission.id] = permission;
+                          });
+                          draft.normalizedData.permissions = normalizedPermissions;
+                        }
+                        
+                        draft.cache.rolePermissions = {
+                          lastFetched: now,
+                          isStale: false,
+                          version: (state.cache?.rolePermissions?.version || 0) + 1,
+                        };
+                        draft.loading.rolePermissions = false;
+                      });
+                      
+                      return;
+                    } else {
+                      console.warn('Still no role permissions after seeding attempt');
+                    }
+                  } catch (seedError) {
+                    console.error('Failed to seed role permissions:', seedError);
+                  }
+                  
+                  // If seeding failed, try to get role permissions from individual role endpoints
+                  console.warn('Trying alternative approach - fetching permissions per role...');
+                  
+                  // Try to get role permissions from individual role endpoints
+                  const allRoles = state.normalizedData.roles;
+                  const rolePermissionsMap: Record<string, string[]> = {};
+                  
+                  for (const role of Object.values(allRoles)) {
+                    try {
+                      console.log(`Fetching permissions for role: ${role.name} (${role.id})`);
+                      const roleResponse = await api.get(`/roles/roles/${role.id}/permissions`);
+                      console.log(`Role ${role.name} permissions response:`, roleResponse.data);
+                      
+                      const rolePerms = roleResponse.data.permissions || roleResponse.data || [];
+                      rolePermissionsMap[role.id] = rolePerms.map((p: any) => p.id || p);
+                      
+                      console.log(`Role ${role.name} has ${rolePermissionsMap[role.id].length} permissions`);
+                    } catch (roleError) {
+                      console.error(`Failed to fetch permissions for role ${role.name}:`, roleError);
+                      rolePermissionsMap[role.id] = [];
+                    }
+                  }
+                  
+                  set(draft => {
+                    draft.normalizedData.rolePermissions = rolePermissionsMap;
+                    draft.cache.rolePermissions = {
+                      lastFetched: now,
+                      isStale: false,
+                      version: (state.cache?.rolePermissions?.version || 0) + 1,
+                    };
+                    draft.loading.rolePermissions = false;
+                  });
+                  
+                  return;
+                }
                 
                 set(draft => {
                   // Build role permissions mapping
@@ -1746,6 +1857,152 @@ export const useOptimizedInstitutionStore = create<OptimizedInstitutionStore>()(
                 console.log('Permission matrix data refreshed successfully');
               } catch (error) {
                 console.error('Failed to refresh permission matrix data:', error);
+                throw error;
+              }
+            },
+            
+            // Seed role permissions for the current tenant
+            seedRolePermissions: async () => {
+              const state = get();
+              const tenantId = state.institution?.id || getTenantId();
+              
+              if (!tenantId) {
+                throw new Error('No tenant context available. Please ensure you are logged in.');
+              }
+              
+              console.log('Seeding role permissions for tenant:', tenantId);
+              
+              try {
+                // Get all roles for this tenant
+                const roles = Object.values(state.normalizedData.roles);
+                const permissions = Object.values(state.normalizedData.permissions);
+                
+                if (roles.length === 0) {
+                  console.warn('No roles found for seeding permissions');
+                  return;
+                }
+                
+                if (permissions.length === 0) {
+                  console.warn('No permissions found for seeding');
+                  return;
+                }
+                
+                console.log(`Found ${roles.length} roles and ${permissions.length} permissions for seeding`);
+                
+                // Create a mapping of permission strings to permission IDs
+                const permissionMap: Record<string, string> = {};
+                permissions.forEach(permission => {
+                  const key = `${permission.module}:${permission.action}`;
+                  permissionMap[key] = permission.id;
+                });
+                
+                console.log('Permission mapping created:', Object.keys(permissionMap).length, 'permissions');
+                
+                // Define role permissions based on role names
+                const rolePermissionMap: Record<string, string[]> = {
+                  'SYSTEM_ADMIN': [
+                    'user:create', 'user:read', 'user:update', 'user:delete', 'user:assign', 'user:approve',
+                    'role:create', 'role:read', 'role:update', 'role:delete', 'role:assign',
+                    'department:create', 'department:read', 'department:update', 'department:delete', 'department:assign',
+                    'auditProgram:create', 'auditProgram:read', 'auditProgram:update', 'auditProgram:delete', 'auditProgram:approve', 'auditProgram:assign', 'auditProgram:submit', 'auditProgram:review', 'auditProgram:publish', 'auditProgram:export',
+                    'audit:create', 'audit:read', 'audit:update', 'audit:delete', 'audit:approve', 'audit:assign', 'audit:submit', 'audit:review', 'audit:publish', 'audit:export',
+                    'document:create', 'document:read', 'document:update', 'document:delete', 'document:approve', 'document:assign', 'document:submit', 'document:review', 'document:publish', 'document:archive',
+                    'notification:create', 'notification:read', 'notification:update', 'notification:delete', 'notification:assign', 'notification:submit',
+                    'dashboard:read', 'dashboard:export',
+                    'feedback:create', 'feedback:read', 'feedback:update', 'feedback:delete', 'feedback:assign', 'feedback:submit', 'feedback:review',
+                    'tenant:read', 'tenant:update'
+                  ],
+                  'ADMIN': [
+                    'user:create', 'user:read', 'user:update', 'user:delete', 'user:assign',
+                    'role:read', 'role:update',
+                    'department:create', 'department:read', 'department:update', 'department:delete',
+                    'auditProgram:read', 'auditProgram:update', 'auditProgram:assign',
+                    'audit:read', 'audit:update', 'audit:assign',
+                    'document:read', 'document:update', 'document:assign',
+                    'dashboard:read'
+                  ],
+                  'MR': [
+                    'audit:create', 'audit:read', 'audit:update', 'audit:delete', 'audit:assign', 'audit:submit', 'audit:review', 'audit:publish',
+                    'auditProgram:create', 'auditProgram:read', 'auditProgram:update', 'auditProgram:delete', 'auditProgram:assign', 'auditProgram:submit', 'auditProgram:review', 'auditProgram:publish',
+                    'user:read', 'user:assign',
+                    'document:create', 'document:read', 'document:update', 'document:delete', 'document:assign', 'document:submit', 'document:review', 'document:publish', 'document:archive',
+                    'notification:create', 'notification:read', 'notification:update', 'notification:delete', 'notification:assign', 'notification:submit',
+                    'dashboard:read', 'dashboard:export',
+                    'feedback:create', 'feedback:read', 'feedback:update', 'feedback:delete', 'feedback:assign', 'feedback:submit', 'feedback:review'
+                  ],
+                  'PRINCIPAL': [
+                    'audit:read', 'audit:approve', 'audit:review', 'audit:publish',
+                    'auditProgram:read', 'auditProgram:approve', 'auditProgram:review', 'auditProgram:publish',
+                    'document:read', 'document:approve', 'document:review',
+                    'dashboard:read', 'dashboard:export'
+                  ],
+                  'AUDITOR': [
+                    'audit:read', 'audit:update', 'audit:submit',
+                    'auditProgram:read',
+                    'document:read', 'document:update', 'document:submit',
+                    'dashboard:read'
+                  ],
+                  'HOD': [
+                    'user:read', 'user:assign',
+                    'department:read', 'department:update',
+                    'audit:read', 'audit:update', 'audit:assign',
+                    'document:read', 'document:update', 'document:assign',
+                    'dashboard:read'
+                  ],
+                  'STAFF': [
+                    'document:read', 'document:update',
+                    'dashboard:read'
+                  ],
+                  'HOD AUDITOR': [
+                    'audit:read', 'audit:update',
+                    'document:read', 'document:update',
+                    'dashboard:read'
+                  ]
+                };
+                
+                // Create changes array for batch update
+                const changes: Array<{ roleId: string; permissionId: string; allowed: boolean }> = [];
+                
+                for (const role of roles) {
+                  const rolePermissions = rolePermissionMap[role.name] || [];
+                  console.log(`Seeding ${rolePermissions.length} permissions for role: ${role.name}`);
+                  
+                  for (const permissionString of rolePermissions) {
+                    // Find the permission ID using the permission map
+                    const permissionId = permissionMap[permissionString];
+                    
+                    if (permissionId) {
+                      changes.push({
+                        roleId: role.id,
+                        permissionId: permissionId,
+                        allowed: true
+                      });
+                      console.log(`  - ${role.name} granted: ${permissionString} (ID: ${permissionId})`);
+                    } else {
+                      console.warn(`Permission not found in database: ${permissionString}`);
+                    }
+                  }
+                }
+                
+                if (changes.length > 0) {
+                  console.log(`Seeding ${changes.length} role permissions...`);
+                  
+                  // Use the batch endpoint to create all role permissions
+                  const response = await api.post('/roles/role-permissions/batch', {
+                    changes
+                  });
+                  
+                  console.log('Role permissions seeded successfully:', response.data);
+                  
+                  // Refresh the role permissions data
+                  state.actions.invalidateCache('rolePermissions');
+                  await state.actions.fetchRolePermissions();
+                } else {
+                  console.warn('No role permissions to seed');
+                }
+                
+              } catch (error: any) {
+                console.error('Failed to seed role permissions:', error);
                 throw error;
               }
             },

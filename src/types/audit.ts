@@ -29,6 +29,12 @@ export interface Audit {
   auditDateTo?: string;
   teamLeaderAppointmentDate?: string;
   teamMemberAppointmentDate?: string;
+  followUpDateFrom?: string;
+  followUpDateTo?: string;
+  managementReviewDateFrom?: string;
+  managementReviewDateTo?: string;
+  generalNotificationSentAt?: string;
+  generalNotificationSentBy?: string;
   auditProgramId: string;
   createdAt: string;
   updatedAt: string;
