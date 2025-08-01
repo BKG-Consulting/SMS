@@ -294,6 +294,11 @@ export default function AuditReportsPage() {
                             </CardTitle>
                             <CardDescription className="text-sm text-gray-500 dark:text-gray-400">
                               {report.auditNo} • {report.generatedBy}
+                              {report.document?.title?.includes('Version') && (
+                                <span className="ml-2 inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200">
+                                  {report.document.title.match(/Version (\d+)/)?.[1] || 'Updated'}
+                                </span>
+                              )}
                             </CardDescription>
                           </div>
                           {getStatusBadge(report.status)}
@@ -503,6 +508,11 @@ export default function AuditReportsPage() {
 
               <div className="bg-blue-50 dark:bg-blue-900/20 p-3 rounded-lg">
                 <p className="text-sm text-blue-800 dark:text-blue-200">
+                  <strong>Progressive Generation:</strong> You can generate multiple reports for the same audit as findings come in. Each new report will be versioned and show all scopes with pending findings clearly marked.
+                </p>
+              </div>
+              <div className="bg-green-50 dark:bg-green-900/20 p-3 rounded-lg">
+                <p className="text-sm text-green-800 dark:text-green-200">
                   <strong>Note:</strong> After generating the report, you'll be redirected to the document management page where you can submit it for approval and manage the workflow.
                 </p>
               </div>
