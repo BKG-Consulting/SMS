@@ -43,6 +43,18 @@ export interface AuditReportDocument {
   };
 }
 
+export interface AuditReport {
+  id: string;
+  auditId: string;
+  auditTitle: string;
+  auditNo: string;
+  status: string;
+  generatedAt: string;
+  generatedBy: string;
+  stats: AuditReportStats;
+  document?: AuditReportDocument;
+}
+
 export async function generateAuditReport(auditId: string, token: string): Promise<{ message: string; document: AuditReportDocument }> {
   if (!token) throw new Error("No access token provided");
   const res = await fetch(buildApiUrl(`/api/audit-reports/${auditId}`), {
@@ -58,6 +70,16 @@ export async function getAuditReportStats(auditId: string, token: string): Promi
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!res.ok) throw new Error((await res.json()).message || 'Failed to fetch audit report statistics');
+  return res.json();
+}
+
+// Fetch all audit reports for the current tenant
+export async function getAllAuditReports(token: string): Promise<{ message: string; reports: AuditReport[] }> {
+  if (!token) throw new Error("No access token provided");
+  const res = await fetch(buildApiUrl('/api/audit-reports'), {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) throw new Error((await res.json()).message || 'Failed to fetch audit reports');
   return res.json();
 }
 

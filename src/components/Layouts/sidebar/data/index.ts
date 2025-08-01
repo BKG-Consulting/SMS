@@ -131,7 +131,7 @@ export const NAV_DATA: SidebarNavSection[] = [
           {
             title: "Upload Document",
             url: "/documents/upload",
-            roles: ["MR"],
+            roles: ["MR", "Principal"],
           },
           {
             title: "Change Requests",
@@ -141,7 +141,7 @@ export const NAV_DATA: SidebarNavSection[] = [
           {
             title: "Pending Approvals",
             url: "/documents/pending",
-            roles: ["MR", "Principal", "HOD"],
+            roles: ["MR", "Principal", "HOD", "HOD AUDITOR"],
           },
           {
             title: "Document Templates",
