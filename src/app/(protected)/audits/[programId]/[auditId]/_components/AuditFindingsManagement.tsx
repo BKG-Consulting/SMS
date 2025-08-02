@@ -327,25 +327,32 @@ export default function AuditFindingsManagement({
     return scope;
   }, [audit?.scope]);
 
-  // Filter findings based on search and filters
+  // Get user's assigned departments (memoized)
+  const assignedDepartments = useMemo(() => {
+    if (isTeamLeader) return departments;
+    return getUserAssignedDepartments();
+  }, [isTeamLeader, departments, checklists, currentUser]);
+
+  // Filter findings based on user access, search, and filters
   const filteredFindings = useMemo(() => {
     return findings.filter(finding => {
+      // Only show findings for assigned departments (unless team leader)
+      if (!isTeamLeader && assignedDepartments.length > 0 && !assignedDepartments.includes(finding.department)) {
+        return false;
+      }
       const matchesSearch = finding.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                           finding.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                           finding.department.toLowerCase().includes(searchTerm.toLowerCase());
-      
+        finding.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        finding.department.toLowerCase().includes(searchTerm.toLowerCase());
       const matchesDepartment = selectedDepartment === "all" || finding.department === selectedDepartment;
       const matchesStatus = selectedStatus === "all" || finding.status === selectedStatus;
       const matchesCategory = selectedCategory === "all" || finding.category === selectedCategory;
-      
       return matchesSearch && matchesDepartment && matchesStatus && matchesCategory;
     });
-  }, [findings, searchTerm, selectedDepartment, selectedStatus, selectedCategory]);
+  }, [findings, searchTerm, selectedDepartment, selectedStatus, selectedCategory, assignedDepartments, isTeamLeader]);
 
-  // Calculate statistics
+  // Calculate statistics (only for visible findings)
   const stats: FindingStats = useMemo(() => {
-    const filtered = selectedDepartment === "all" ? findings : findings.filter(f => f.department === selectedDepartment);
-    
+    const filtered = filteredFindings;
     return {
       total: filtered.length,
       pending: filtered.filter(f => f.status === "PENDING").length,
@@ -356,7 +363,7 @@ export default function AuditFindingsManagement({
       improvement: filtered.filter(f => f.category === "IMPROVEMENT").length,
       nonConformity: filtered.filter(f => f.category === "NON_CONFORMITY").length,
     };
-  }, [findings, selectedDepartment]);
+  }, [filteredFindings]);
 
   // Check if audit analysis is available for a department
   const isAnalysisAvailable = (department?: string) => {
@@ -906,7 +913,7 @@ export default function AuditFindingsManagement({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Departments</SelectItem>
-                {departments.map((dept: string) => (
+                {(isTeamLeader ? departments : assignedDepartments).map((dept: string) => (
                   <SelectItem key={dept} value={dept}>
                     {dept}
                   </SelectItem>
@@ -940,20 +947,21 @@ export default function AuditFindingsManagement({
             </Select>
           </div>
 
-          {(isTeamLeader || hasDefaultRole(currentUser, 'AUDITOR') || hasDefaultRole(currentUser, 'HOD AUDITOR')) && findings.filter(f => f.status === "PENDING").length > 0 && (
+          {(isTeamLeader || assignedDepartments.length > 0) && filteredFindings.filter(f => f.status === "PENDING").length > 0 && (
             <div className="flex flex-wrap gap-2 pt-4 border-t border-slate-200/60 dark:border-slate-800/60">
-              <Button
-                onClick={() => handleCommitFindings()}
-                variant="outline"
-                size="sm"
-                className="text-[#00A79D] border-[#00A79D]/20 hover:bg-[#00A79D]/10"
-              >
-                Commit All Pending Findings
-              </Button>
-              {departments.map((dept: string) => {
-                const deptPendingCount = findings.filter(f => f.department === dept && f.status === "PENDING").length;
+              {isTeamLeader && (
+                <Button
+                  onClick={() => handleCommitFindings()}
+                  variant="outline"
+                  size="sm"
+                  className="text-[#00A79D] border-[#00A79D]/20 hover:bg-[#00A79D]/10"
+                >
+                  Commit All Pending Findings
+                </Button>
+              )}
+              {(isTeamLeader ? departments : assignedDepartments).map((dept: string) => {
+                const deptPendingCount = filteredFindings.filter(f => f.department === dept && f.status === "PENDING").length;
                 if (deptPendingCount === 0) return null;
-                
                 return (
                   <Button
                     key={dept}

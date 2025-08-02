@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { useSearchParams } from "next/navigation";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/store/authStore";
 import { useAuditPrograms } from "@/hooks/useAuditPrograms";
@@ -13,8 +14,17 @@ export default function FindingsStandalonePage() {
   const router = useRouter();
   const { isAuthenticated, user, accessToken } = useAuthStore();
   const { programs, loading: programsLoading } = useAuditPrograms();
+  const searchParams = useSearchParams();
   const [selectedProgramId, setSelectedProgramId] = useState<string>("");
   const [selectedAuditId, setSelectedAuditId] = useState<string>("");
+
+  // On mount, check for query params and auto-select if present
+  useEffect(() => {
+    const qpProgramId = searchParams?.get("programId") || "";
+    const qpAuditId = searchParams?.get("auditId") || "";
+    if (qpProgramId) setSelectedProgramId(qpProgramId);
+    if (qpAuditId) setSelectedAuditId(qpAuditId);
+  }, [searchParams]);
 
   // Findings state
   const [findings, setFindings] = useState<any[]>([]);
