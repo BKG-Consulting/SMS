@@ -55,6 +55,20 @@ interface Finding {
   hodReviewedAt?: string;
 }
 
+// Add type definitions for user roles and departments
+interface Department {
+  name: string;
+}
+
+interface Role {
+  name: string;
+}
+
+interface DepartmentRole {
+  role: Role;
+  department: Department;
+}
+
 export default function HODFindingsReviewPage() {
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -90,14 +104,14 @@ export default function HODFindingsReviewPage() {
       const userDepartmentNames = new Set<string>();
       
       // Add departments from departmentRoles (where user has HOD or HOD_AUDITOR role)
-      user.departmentRoles?.forEach(deptRole => {
+      user.departmentRoles?.forEach((deptRole: DepartmentRole) => {
         if (deptRole.role.name === 'HOD' || deptRole.role.name === 'HOD_AUDITOR') {
           userDepartmentNames.add(deptRole.department.name);
         }
       });
       
       // Add departments from headedDepartments (where user is HOD)
-      user.headedDepartments?.forEach(dept => {
+      user.headedDepartments?.forEach((dept: Department) => {
         userDepartmentNames.add(dept.name);
       });
       
@@ -351,8 +365,8 @@ export default function HODFindingsReviewPage() {
                   <p className="text-sm text-green-700 dark:text-green-300">
                     You can review findings for: {
                       Array.from(new Set([
-                        ...(user.departmentRoles?.filter(dr => dr.role.name === 'HOD' || dr.role.name === 'HOD_AUDITOR').map(dr => dr.department.name) || []),
-                        ...(user.headedDepartments?.map(dept => dept.name) || [])
+                        ...(user.departmentRoles?.filter((dr: DepartmentRole) => dr.role.name === 'HOD' || dr.role.name === 'HOD_AUDITOR').map((dr: DepartmentRole) => dr.department.name) || []),
+                        ...(user.headedDepartments?.map((dept: Department) => dept.name) || [])
                       ])).join(', ')
                     }
                   </p>
