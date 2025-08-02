@@ -5,7 +5,7 @@ import { Label } from '@/components/ui/label';
 import { X, Plus, Users } from 'lucide-react';
 
 interface MeetingInviteSchedulerProps {
-  allUsers: { id: string; label: string; email?: string; firstName?: string; lastName?: string; roles?: string[]; department?: { name: string } }[];
+  allUsers: { id: string; label: string; email?: string; firstName?: string; lastName?: string; roles?: string[]; department?: { name: string }; primaryDepartment?: { name: string } }[];
   usersLoading: boolean;
   inviteeIds: string[];
   setInviteeIds: (ids: string[]) => void;

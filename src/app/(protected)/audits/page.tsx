@@ -64,14 +64,52 @@ export default function AuditsPage({ searchParams }: PropsType) {
 
   const handleCreateAuditProgram = async (data: { title: string; objectives: string }) => {
     try {
+      // Show loading toast
+      const loadingToastId = toast.loading('Creating audit program...', {
+        description: 'Please wait while we set up your program'
+      });
+
       const newProgram = await createProgram(data);
+      
+      // Dismiss loading toast and show success
+      toast.dismiss(loadingToastId);
+      toast.success('Audit Program Created Successfully!', {
+        description: 'Redirecting to program details to add audits...',
+        duration: 4000
+      });
+
       setIsCreateModalOpen(false);
       
       // Navigate to the new audit program for audit creation
-      router.push(`/audits/${newProgram.id}`);
+      setTimeout(() => {
+        router.push(`/audits/${newProgram.id}`);
+      }, 1000);
     } catch (error: any) {
       console.error('Error creating audit program:', error);
-      // Error is already handled in the hook
+      
+      // Show specific error message based on backend response
+      let errorMessage = 'Failed to create audit program';
+      let errorDescription = 'Please check your input and try again';
+      
+      if (error.message) {
+        if (error.message.includes('title')) {
+          errorMessage = 'Invalid program title';
+          errorDescription = 'Please provide a valid title (5-100 characters)';
+        } else if (error.message.includes('objectives')) {
+          errorMessage = 'Invalid program objectives';
+          errorDescription = 'Please provide detailed objectives (20-1000 characters)';
+        } else if (error.message.includes('tenant')) {
+          errorMessage = 'Organization context error';
+          errorDescription = 'Please refresh the page and try again';
+        } else {
+          errorMessage = error.message;
+        }
+      }
+      
+      toast.error(errorMessage, {
+        description: errorDescription,
+        duration: 6000
+      });
     }
   };
 
