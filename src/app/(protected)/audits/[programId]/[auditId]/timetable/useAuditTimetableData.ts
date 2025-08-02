@@ -105,10 +105,14 @@ export default function useAuditTimetableData() {
     if (!auditPlan?.id || !accessToken) return;
     setSubmitting(true);
     try {
-      await approveAuditPlan(auditPlan.id, accessToken);
+      const result = await approveAuditPlan(auditPlan.id, accessToken);
       toast.success("Audit plan approved successfully.");
       setAuditPlan({ ...auditPlan, status: "APPROVED" });
       setReviewing(false);
+      // Redirect to document view page if document info is returned
+      if (result && result.document && result.document.id) {
+        router.push(`/documents/${result.document.id}/view`);
+      }
     } catch (e: any) {
       toast.error(e?.message || "Failed to approve audit plan");
     } finally {

@@ -1,60 +1,14 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { 
-  Plus, 
-  Trash2, 
-  Save, 
-  X, 
-  Info, 
-  Clock, 
-  Loader2, 
-  Calendar, 
-  Activity,
-  ChevronDown,
-  ChevronUp,
-  Check,
-  Search,
-  Users
-} from 'lucide-react';
-import { Checkbox } from '@/components/ui/checkbox';
-import { useAuthStore } from '@/store/authStore';
-import { submitAuditPlanForApproval, updateAuditPlan } from '@/api/auditService';
-import { toast } from 'sonner';
+  // Handler for resubmitting a rejected plan
 
-interface TeamMember {
-  user: { id: string; firstName: string; lastName: string; email: string };
-  role: string;
-}
-
-interface TimetableSlot {
-  id: string;
-  from: string;
-  to: string;
-  activity: string;
-  participants: string[];
-}
-
+  // Handler for resubmitting a rejected plan
+// (Move this inside ImprovedTimetableEditor below, after other handlers)
+// Add missing interfaces and TimePicker component
 interface TimePickerProps {
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
   error?: string;
   className?: string;
-}
-
-interface ParticipantsSelectorProps {
-  team: TeamMember[];
-  selected: string[];
-  onChange: (selected: string[]) => void;
-  error?: string;
-}
-
-interface FloatingAddButtonProps {
-  onClick: () => void;
-  disabled?: boolean;
 }
 
 interface QuickAddFormProps {
@@ -67,7 +21,6 @@ interface QuickAddFormProps {
 const TimePicker: React.FC<TimePickerProps> = ({ value, onChange, placeholder, error, className = "" }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [searchTime, setSearchTime] = useState('');
-  
   // Generate time options (every 15 minutes)
   const timeOptions: string[] = [];
   for (let hour = 0; hour < 24; hour++) {
@@ -76,11 +29,9 @@ const TimePicker: React.FC<TimePickerProps> = ({ value, onChange, placeholder, e
       timeOptions.push(timeString);
     }
   }
-  
   const filteredOptions = timeOptions.filter(time => 
     time.includes(searchTime) || time.replace(':', '').includes(searchTime.replace(':', ''))
   );
-  
   return (
     <div className="relative">
       <div 
@@ -92,7 +43,6 @@ const TimePicker: React.FC<TimePickerProps> = ({ value, onChange, placeholder, e
         </span>
         <Clock className="h-4 w-4 text-gray-400" />
       </div>
-      
       {isOpen && (
         <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg">
           <div className="p-2 border-b">
@@ -128,6 +78,67 @@ const TimePicker: React.FC<TimePickerProps> = ({ value, onChange, placeholder, e
     </div>
   );
 };
+import React, { useState, useEffect, useRef } from 'react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { 
+  Plus, 
+  Trash2, 
+  Save, 
+  X, 
+  Info, 
+  Clock, 
+  Loader2, 
+  Calendar, 
+  Activity,
+  ChevronDown,
+  ChevronUp,
+  Check,
+  Search,
+  Users
+} from 'lucide-react';
+import { Checkbox } from '@/components/ui/checkbox';
+import { useAuthStore } from '@/store/authStore';
+import { submitAuditPlanForApproval, updateAuditPlan } from '@/api/auditService';
+import { toast } from 'react-hot-toast';
+
+// Type/interface declarations (restore if missing)
+interface TeamMember {
+  user: { id: string; firstName: string; lastName: string; email: string };
+  role: string;
+}
+
+interface TimetableSlot {
+  id: string;
+  from: string;
+  to: string;
+  activity: string;
+  participants: string[];
+}
+
+interface TimePickerProps {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  error?: string;
+  className?: string;
+}
+
+interface ParticipantsSelectorProps {
+  team: TeamMember[];
+  selected: string[];
+  onChange: (selected: string[]) => void;
+  error?: string;
+}
+
+interface FloatingAddButtonProps {
+  onClick: () => void;
+  disabled?: boolean;
+}
+
+
 
 // Improved participants selector
 const ParticipantsSelector: React.FC<ParticipantsSelectorProps> = ({ team = [], selected = [], onChange, error }) => {
@@ -518,7 +529,6 @@ function ImprovedTimetableEditor({
 
   const handleSubmitForApproval = async () => {
     if (!planId || !accessToken) return;
-    
     setCommitting(true);
     try {
       await submitAuditPlanForApproval(planId, accessToken);
@@ -541,14 +551,43 @@ function ImprovedTimetableEditor({
       { value: "PROCESS_OWNER", label: "Process Owner" },
       { value: "STAFF", label: "Staff" },
     ];
-    
     const staticOption = STATIC_OPTIONS.find(opt => opt.value === participantId);
     if (staticOption) return staticOption.label;
-    
     const teamMember = team.find(tm => tm.user.id === participantId);
     if (teamMember) return `${teamMember.user.firstName} ${teamMember.user.lastName}`;
-    
     return participantId;
+  };
+
+  // Handler for resubmitting a rejected plan
+  const handleResubmit = async () => {
+    if (!auditPlan?.id || !accessToken) return;
+    setSaving(true);
+    try {
+      // Save changes first
+      await updateAuditPlan(
+        auditPlan.id,
+        {
+          objectives: auditPlan?.objectives || [],
+          scope: auditPlan?.scope || [],
+          criteria: auditPlan?.criteria || [],
+          methods: auditPlan?.methods || [],
+          notes,
+          requirements,
+          timetable: slots,
+        },
+        accessToken
+      );
+      // Then resubmit
+      await submitAuditPlanForApproval(auditPlan.id, accessToken);
+      toast.success("Audit plan resubmitted for approval!");
+      if (router) {
+        router.refresh();
+      }
+    } catch (e: any) {
+      toast.error(e?.message || "Failed to resubmit audit plan");
+    } finally {
+      setSaving(false);
+    }
   };
   
   return (
@@ -568,7 +607,7 @@ function ImprovedTimetableEditor({
             </div>
           </div>
           {!isReview && (
-            <div className="hidden md:block flex items-center gap-3">
+            <div className="md:flex items-center gap-3">
               {auditPlan?.status && auditPlan?.status !== 'DRAFT' && (
                 <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
                   <Check className="h-3 w-3 mr-1" />
@@ -758,11 +797,11 @@ function ImprovedTimetableEditor({
           </div>
         )}
         
-        {/* Action buttons */}
+        {/* Action buttons and status banners */}
         {!isReview && slots.length > 0 && (
           <div className="mt-8 pt-6 border-t border-gray-200">
-            {/* Show buttons only for DRAFT status */}
-            {auditPlan?.status === 'DRAFT' && (
+            {/* Show Save/Submit for DRAFT, Save/Resubmit for REJECTED */}
+            {(auditPlan?.status === 'DRAFT' || auditPlan?.status === 'REJECTED') && (
               <div className="flex justify-end gap-4">
                 <Button
                   onClick={handleSavePlan}
@@ -781,28 +820,48 @@ function ImprovedTimetableEditor({
                     </>
                   )}
                 </Button>
-                <Button
-                  onClick={handleSubmitForApproval}
-                  disabled={committing || slots.length === 0}
-                  className="bg-green-600 hover:bg-green-700 text-white px-8 py-3 font-semibold"
-                >
-                  {committing ? (
-                    <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      Submitting...
-                    </>
-                  ) : (
-                    <>
-                      <Calendar className="mr-2 h-4 w-4" />
-                      Commit for Approval
-                    </>
-                  )}
-                </Button>
+                {auditPlan?.status === 'DRAFT' && (
+                  <Button
+                    onClick={handleSubmitForApproval}
+                    disabled={committing || slots.length === 0}
+                    className="bg-green-600 hover:bg-green-700 text-white px-8 py-3 font-semibold"
+                  >
+                    {committing ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Submitting...
+                      </>
+                    ) : (
+                      <>
+                        <Calendar className="mr-2 h-4 w-4" />
+                        Commit for Approval
+                      </>
+                    )}
+                  </Button>
+                )}
+                {auditPlan?.status === 'REJECTED' && (
+                  <Button
+                    onClick={handleResubmit}
+                    disabled={saving || committing || slots.length === 0}
+                    className="bg-green-600 hover:bg-green-700 text-white px-8 py-3 font-semibold"
+                  >
+                    {saving || committing ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Resubmitting...
+                      </>
+                    ) : (
+                      <>
+                        <Calendar className="mr-2 h-4 w-4" />
+                        Resubmit for Approval
+                      </>
+                    )}
+                  </Button>
+                )}
               </div>
             )}
-            
-            {/* Show status message for non-DRAFT status */}
-            {auditPlan?.status && auditPlan?.status !== 'DRAFT' && (
+            {/* Show status banner only for SUBMITTED or APPROVED */}
+            {(auditPlan?.status === 'SUBMITTED' || auditPlan?.status === 'APPROVED') && (
               <div className="flex justify-center">
                 <div className="bg-green-50 border border-green-200 rounded-lg px-6 py-4 flex items-center gap-3">
                   <div className="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center">
@@ -810,15 +869,11 @@ function ImprovedTimetableEditor({
                   </div>
                   <div>
                     <h3 className="font-semibold text-green-900">
-                      {auditPlan.status === 'SUBMITTED' ? 'Plan Submitted for Approval' : 
-                       auditPlan.status === 'APPROVED' ? 'Plan Approved' : 
-                       auditPlan.status === 'REJECTED' ? 'Plan Rejected' : 'Plan Saved'}
+                      {auditPlan.status === 'SUBMITTED' ? 'Plan Submitted for Approval' : 'Plan Approved'}
                     </h3>
                     <p className="text-sm text-green-700">
                       {auditPlan.status === 'SUBMITTED' ? 'Your audit plan has been submitted and is awaiting approval.' :
-                       auditPlan.status === 'APPROVED' ? 'Your audit plan has been approved and is ready for execution.' :
-                       auditPlan.status === 'REJECTED' ? 'Your audit plan was rejected. Please review and resubmit.' :
-                       'Your audit plan has been saved successfully.'}
+                       'Your audit plan has been approved and is ready for execution.'}
                     </p>
                   </div>
                 </div>
