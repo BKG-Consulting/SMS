@@ -319,7 +319,7 @@ export default function AuditProgramsPage() {
               
               <CardContent>
                 <CardDescription className="mb-4 line-clamp-3">
-                  {program.objectives}
+                  <div dangerouslySetInnerHTML={{ __html: program.objectives }} />
                 </CardDescription>
                 
                 <div className="space-y-3">
