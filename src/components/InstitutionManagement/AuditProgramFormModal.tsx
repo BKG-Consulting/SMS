@@ -182,7 +182,22 @@ export function AuditProgramFormModal({ isOpen, onClose, onSubmit, loading = fal
 
   const progress = (currentStep / STEPS.length) * 100;
   const isLastStep = currentStep === STEPS.length;
-  const canProceed = currentStep < STEPS.length && formData.title.trim() && formData.objectives.trim();
+  
+  // Separate validation for Next button (current step only) and Create button (all steps)
+  const canProceedToNext = () => {
+    switch (currentStep) {
+      case 1:
+        return formData.title.trim().length >= 5 && formData.title.trim().length <= 100;
+      case 2:
+        return formData.objectives.trim().length >= 20 && formData.objectives.trim().length <= 1000;
+      default:
+        return false;
+    }
+  };
+  
+  const canCreateProgram = formData.title.trim() && formData.objectives.trim() && 
+    formData.title.trim().length >= 5 && formData.title.trim().length <= 100 &&
+    formData.objectives.trim().length >= 20 && formData.objectives.trim().length <= 1000;
 
   const renderStepContent = () => {
     switch (currentStep) {
@@ -448,7 +463,7 @@ export function AuditProgramFormModal({ isOpen, onClose, onSubmit, loading = fal
               <Button
                 type="button"
                 onClick={handleNext}
-                disabled={!canProceed || isSubmitting}
+                disabled={!canProceedToNext() || isSubmitting}
                 className="flex items-center gap-2"
               >
                 Next
@@ -458,7 +473,7 @@ export function AuditProgramFormModal({ isOpen, onClose, onSubmit, loading = fal
               <Button
                 type="button"
                 onClick={handleSubmit}
-                disabled={isSubmitting || !canProceed}
+                disabled={isSubmitting || !canCreateProgram}
                 className="flex items-center gap-2 bg-green-600 hover:bg-green-700"
               >
                 {isSubmitting ? (
