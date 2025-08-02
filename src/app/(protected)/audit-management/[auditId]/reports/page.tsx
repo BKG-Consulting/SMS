@@ -51,7 +51,7 @@ interface Audit {
   scope?: string[];
 }
 
-export default function AuditReportsPage({ params }: { params: { auditId: string } }) {
+export default function AuditReportsPage({ params }: { params: Promise<{ auditId: string }> }) {
   const router = useRouter();
   const { user } = useAuth();
   const [audit, setAudit] = useState<Audit | null>(null);
@@ -59,6 +59,7 @@ export default function AuditReportsPage({ params }: { params: { auditId: string
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [generatingReport, setGeneratingReport] = useState(false);
+  const [auditId, setAuditId] = useState<string>('');
 
   // Role checks
   const isMR = user?.roles?.some((r: any) => r.name === 'MR') || 
@@ -69,64 +70,77 @@ export default function AuditReportsPage({ params }: { params: { auditId: string
                        user?.defaultRole?.name === 'HOD AUDITOR';
 
   useEffect(() => {
-    // TODO: Fetch audit and reports data from API
-    // For now, simulate loading with sample data
-    setTimeout(() => {
-      setAudit({
-        id: params.auditId,
-        auditNo: 'AUD-2024-001',
-        type: 'Internal',
-        status: 'IN_PROGRESS',
-        auditProgramId: '1',
-        auditProgram: { title: 'QMS Audit Program 2024' },
-        createdAt: new Date().toISOString(),
-        scope: ['Quality Assurance', 'Operations', 'Human Resources', 'Finance']
-      });
+    const loadData = async () => {
+      try {
+        const resolvedParams = await params;
+        const currentAuditId = resolvedParams.auditId;
+        setAuditId(currentAuditId);
+        
+        // TODO: Fetch audit and reports data from API
+        // For now, simulate loading with sample data
+        setTimeout(() => {
+          setAudit({
+            id: currentAuditId,
+            auditNo: 'AUD-2024-001',
+            type: 'Internal',
+            status: 'IN_PROGRESS',
+            auditProgramId: '1',
+            auditProgram: { title: 'QMS Audit Program 2024' },
+            createdAt: new Date().toISOString(),
+            scope: ['Quality Assurance', 'Operations', 'Human Resources', 'Finance']
+          });
 
-      setReports([
-        {
-          id: '1',
-          title: 'QMS Audit Report - Full',
-          type: 'FULL',
-          status: 'COMPLETED',
-          findingsCount: 26,
-          complianceCount: 12,
-          improvementCount: 5,
-          nonConformityCount: 3,
-          createdAt: new Date().toISOString(),
-          completedAt: new Date().toISOString(),
-          downloadUrl: '/reports/audit-2024-001-full.pdf',
-          fileSize: '2.4 MB'
-        },
-        {
-          id: '2',
-          title: 'QMS Audit Report - Executive Summary',
-          type: 'EXECUTIVE_SUMMARY',
-          status: 'COMPLETED',
-          findingsCount: 26,
-          complianceCount: 12,
-          improvementCount: 5,
-          nonConformityCount: 3,
-          createdAt: new Date().toISOString(),
-          completedAt: new Date().toISOString(),
-          downloadUrl: '/reports/audit-2024-001-executive.pdf',
-          fileSize: '856 KB'
-        },
-        {
-          id: '3',
-          title: 'QMS Audit Report - Partial (In Progress)',
-          type: 'PARTIAL',
-          status: 'GENERATING',
-          findingsCount: 15,
-          complianceCount: 8,
-          improvementCount: 3,
-          nonConformityCount: 2,
-          createdAt: new Date().toISOString()
-        }
-      ]);
-      setLoading(false);
-    }, 1000);
-  }, [params.auditId]);
+          setReports([
+            {
+              id: '1',
+              title: 'QMS Audit Report - Full',
+              type: 'FULL',
+              status: 'COMPLETED',
+              findingsCount: 26,
+              complianceCount: 12,
+              improvementCount: 5,
+              nonConformityCount: 3,
+              createdAt: new Date().toISOString(),
+              completedAt: new Date().toISOString(),
+              downloadUrl: '/reports/audit-2024-001-full.pdf',
+              fileSize: '2.4 MB'
+            },
+            {
+              id: '2',
+              title: 'QMS Audit Report - Executive Summary',
+              type: 'EXECUTIVE_SUMMARY',
+              status: 'COMPLETED',
+              findingsCount: 26,
+              complianceCount: 12,
+              improvementCount: 5,
+              nonConformityCount: 3,
+              createdAt: new Date().toISOString(),
+              completedAt: new Date().toISOString(),
+              downloadUrl: '/reports/audit-2024-001-executive.pdf',
+              fileSize: '856 KB'
+            },
+            {
+              id: '3',
+              title: 'QMS Audit Report - Partial (In Progress)',
+              type: 'PARTIAL',
+              status: 'GENERATING',
+              findingsCount: 15,
+              complianceCount: 8,
+              improvementCount: 3,
+              nonConformityCount: 2,
+              createdAt: new Date().toISOString()
+            }
+          ]);
+          setLoading(false);
+        }, 1000);
+      } catch (error) {
+        setError('Failed to load audit data');
+        setLoading(false);
+      }
+    };
+
+    loadData();
+  }, [params]);
 
   const getStatusBadge = (status: string) => {
     const variants = {

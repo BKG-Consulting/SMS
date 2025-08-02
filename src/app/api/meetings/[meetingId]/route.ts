@@ -4,7 +4,7 @@ const API_BASE_URL = "https://dualdauth.onrender.com/api";
 
 export async function GET(
   req: NextRequest,
-  { params }: { params: { meetingId: string } }
+  { params }: { params: Promise<{ meetingId: string }> }
 ) {
   const authHeader = req.headers.get('authorization');
   const token = authHeader?.replace('Bearer ', '');
@@ -14,7 +14,8 @@ export async function GET(
   }
 
   try {
-    const { meetingId } = params;
+    const resolvedParams = await params;
+    const { meetingId } = resolvedParams;
 
     const response = await fetch(`${API_BASE_URL}/meetings/${meetingId}`, {
       headers: { 

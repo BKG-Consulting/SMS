@@ -370,7 +370,7 @@ export function EnhancedPermissionMatrixTab({
   }, [hasUserPermission, hasRolePermission]);
   
   // Toggle role permission
-  const toggleRolePermission = useCallback(async (roleId: string, permission: string) => {
+  const handleToggleRolePermission = useCallback(async (roleId: string, permission: string) => {
     try {
       const permissionId = permissionStringToId[permission];
       if (!permissionId) {
@@ -684,7 +684,7 @@ export function EnhancedPermissionMatrixTab({
                                 <div className="flex items-center justify-center">
                                   <Checkbox
                                     checked={hasRolePermission(role.id, permission)}
-                                    onCheckedChange={() => toggleRolePermission(role.id, permission)}
+                                    onChange={() => handleToggleRolePermission(role.id, permission)}
                                     className="h-4 w-4 data-[state=checked]:bg-blue-600 data-[state=checked]:border-blue-600"
                                   />
                                 </div>
@@ -806,7 +806,7 @@ export function EnhancedPermissionMatrixTab({
                                   <div className="flex items-center justify-center space-x-1">
                                     <Checkbox
                                       checked={hasPermission}
-                                      onCheckedChange={() => {
+                                      onChange={() => {
                                         if (hasPermission) {
                                           openPermissionDialog(user.id, permission, 'revoke');
                                         } else {

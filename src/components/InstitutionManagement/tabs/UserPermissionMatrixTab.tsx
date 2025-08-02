@@ -175,14 +175,14 @@ export function UserPermissionMatrixTab({ active }: UserPermissionMatrixTabProps
   };
 
   // Group permissions by module
-  const permissionGroups = permissions.reduce((groups, permission) => {
+  const permissionGroups: Record<string, any[]> = permissions.reduce((groups, permission) => {
     const module = permission.module;
     if (!groups[module]) {
       groups[module] = [];
     }
     groups[module].push(permission);
     return groups;
-  }, {} as Record<string, any[]>);
+  }, {});
 
   return (
     <div className="space-y-6">
@@ -283,7 +283,7 @@ export function UserPermissionMatrixTab({ active }: UserPermissionMatrixTabProps
                               <div className="flex items-center justify-center space-x-1">
                                 <Checkbox
                                   checked={hasPermission}
-                                  onCheckedChange={() => {
+                                  onChange={() => {
                                     if (hasPermission) {
                                       openPermissionDialog(user.id, permission.id, 'revoke');
                                     } else {

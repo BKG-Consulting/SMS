@@ -853,7 +853,7 @@ export default function ChecklistManagement({ auditId, canEdit = true }: Checkli
               <Checkbox
                 id="item-required"
                 checked={itemForm.isRequired}
-                onCheckedChange={(checked) => setItemForm(prev => ({ ...prev, isRequired: checked as boolean }))}
+                onChange={(e) => setItemForm(prev => ({ ...prev, isRequired: e.target.checked }))}
               />
               <Label htmlFor="item-required">Required item</Label>
             </div>
@@ -894,7 +894,7 @@ export default function ChecklistManagement({ auditId, canEdit = true }: Checkli
               <Checkbox
                 id="complete-checkbox"
                 checked={completeForm.completed}
-                onCheckedChange={(checked) => setCompleteForm(prev => ({ ...prev, completed: checked as boolean }))}
+                onChange={(e) => setCompleteForm(prev => ({ ...prev, completed: e.target.checked }))}
               />
               <Label htmlFor="complete-checkbox">
                 Mark as {completeForm.completed ? 'completed' : 'incomplete'}

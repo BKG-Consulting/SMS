@@ -56,7 +56,7 @@ interface Audit {
   plannedEndDate?: string;
 }
 
-export default function AuditPlanningPage({ params }: { params: { auditId: string } }) {
+export default function AuditPlanningPage({ params }: { params: Promise<{ auditId: string }> }) {
   const router = useRouter();
   const { user } = useAuth();
   const [audit, setAudit] = useState<Audit | null>(null);
@@ -64,6 +64,7 @@ export default function AuditPlanningPage({ params }: { params: { auditId: strin
   const [auditPlans, setAuditPlans] = useState<AuditPlan[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [auditId, setAuditId] = useState<string>('');
 
   // Role checks
   const isMR = user?.roles?.some((r: any) => r.name === 'MR') || 
@@ -74,55 +75,68 @@ export default function AuditPlanningPage({ params }: { params: { auditId: strin
                        user?.defaultRole?.name === 'HOD AUDITOR';
 
   useEffect(() => {
-    // TODO: Fetch audit, meetings, and plans data from API
-    // For now, simulate loading with sample data
-    setTimeout(() => {
-      setAudit({
-        id: params.auditId,
-        auditNo: 'AUD-2024-001',
-        type: 'Internal',
-        status: 'IN_PROGRESS',
-        auditProgramId: '1',
-        auditProgram: { title: 'QMS Audit Program 2024' },
-        createdAt: new Date().toISOString(),
-        plannedStartDate: '2024-03-01',
-        plannedEndDate: '2024-03-15'
-      });
+    const loadData = async () => {
+      try {
+        const resolvedParams = await params;
+        const currentAuditId = resolvedParams.auditId;
+        setAuditId(currentAuditId);
+        
+        // TODO: Fetch audit, meetings, and plans data from API
+        // For now, simulate loading with sample data
+        setTimeout(() => {
+          setAudit({
+            id: currentAuditId,
+            auditNo: 'AUD-2024-001',
+            type: 'Internal',
+            status: 'IN_PROGRESS',
+            auditProgramId: '1',
+            auditProgram: { title: 'QMS Audit Program 2024' },
+            createdAt: new Date().toISOString(),
+            plannedStartDate: '2024-03-01',
+            plannedEndDate: '2024-03-15'
+          });
 
-      setMeetings([
-        {
-          id: '1',
-          type: 'OPENING',
-          status: 'COMPLETED',
-          scheduledAt: '2024-02-28T10:00:00Z',
-          venue: 'Conference Room A',
-          attendees: 8,
-          totalInvited: 10
-        },
-        {
-          id: '2',
-          type: 'PLANNING',
-          status: 'SCHEDULED',
-          scheduledAt: '2024-03-01T14:00:00Z',
-          venue: 'Meeting Room B',
-          attendees: 0,
-          totalInvited: 6
-        }
-      ]);
+          setMeetings([
+            {
+              id: '1',
+              type: 'OPENING',
+              status: 'COMPLETED',
+              scheduledAt: '2024-02-28T10:00:00Z',
+              venue: 'Conference Room A',
+              attendees: 8,
+              totalInvited: 10
+            },
+            {
+              id: '2',
+              type: 'PLANNING',
+              status: 'SCHEDULED',
+              scheduledAt: '2024-03-01T14:00:00Z',
+              venue: 'Meeting Room B',
+              attendees: 0,
+              totalInvited: 6
+            }
+          ]);
 
-      setAuditPlans([
-        {
-          id: '1',
-          title: 'QMS Audit Plan 2024',
-          status: 'DRAFT',
-          createdAt: new Date().toISOString(),
-          objectives: 'Assess compliance with ISO 9001:2015 requirements',
-          scope: 'Quality Management System, including all departments'
-        }
-      ]);
-      setLoading(false);
-    }, 1000);
-  }, [params.auditId]);
+          setAuditPlans([
+            {
+              id: '1',
+              title: 'QMS Audit Plan 2024',
+              status: 'DRAFT',
+              createdAt: new Date().toISOString(),
+              objectives: 'Assess compliance with ISO 9001:2015 requirements',
+              scope: 'Quality Management System, including all departments'
+            }
+          ]);
+          setLoading(false);
+        }, 1000);
+      } catch (error) {
+        setError('Failed to load audit data');
+        setLoading(false);
+      }
+    };
+
+    loadData();
+  }, [params]);
 
   const getMeetingStatusBadge = (status: string) => {
     const variants = {

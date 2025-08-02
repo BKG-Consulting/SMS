@@ -54,13 +54,14 @@ interface Audit {
   scope?: string[];
 }
 
-export default function AuditExecutionPage({ params }: { params: { auditId: string } }) {
+export default function AuditExecutionPage({ params }: { params: Promise<{ auditId: string }> }) {
   const router = useRouter();
   const { user } = useAuth();
   const [audit, setAudit] = useState<Audit | null>(null);
   const [checklists, setChecklists] = useState<Checklist[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [auditId, setAuditId] = useState<string>('');
 
   // Role checks
   const isMR = user?.roles?.some((r: any) => r.name === 'MR') || 
@@ -71,70 +72,83 @@ export default function AuditExecutionPage({ params }: { params: { auditId: stri
                        user?.defaultRole?.name === 'HOD AUDITOR';
 
   useEffect(() => {
-    // TODO: Fetch audit and checklists data from API
-    // For now, simulate loading with sample data
-    setTimeout(() => {
-      setAudit({
-        id: params.auditId,
-        auditNo: 'AUD-2024-001',
-        type: 'Internal',
-        status: 'IN_PROGRESS',
-        auditProgramId: '1',
-        auditProgram: { title: 'QMS Audit Program 2024' },
-        createdAt: new Date().toISOString(),
-        scope: ['Quality Assurance', 'Operations', 'Human Resources', 'Finance']
-      });
+    const loadData = async () => {
+      try {
+        const resolvedParams = await params;
+        const currentAuditId = resolvedParams.auditId;
+        setAuditId(currentAuditId);
+        
+        // TODO: Fetch audit and checklists data from API
+        // For now, simulate loading with sample data
+        setTimeout(() => {
+          setAudit({
+            id: currentAuditId,
+            auditNo: 'AUD-2024-001',
+            type: 'Internal',
+            status: 'IN_PROGRESS',
+            auditProgramId: '1',
+            auditProgram: { title: 'QMS Audit Program 2024' },
+            createdAt: new Date().toISOString(),
+            scope: ['Quality Assurance', 'Operations', 'Human Resources', 'Finance']
+          });
 
-      setChecklists([
-        {
-          id: '1',
-          title: 'Document Control Checklist',
-          description: 'Checklist for document control procedures',
-          type: 'DEPARTMENT',
-          department: 'Quality Assurance',
-          status: 'IN_PROGRESS',
-          progress: 60,
-          totalItems: 15,
-          completedItems: 9,
-          assignees: [
-            { firstName: 'John', lastName: 'Doe', email: 'john.doe@example.com' }
-          ],
-          createdAt: new Date().toISOString()
-        },
-        {
-          id: '2',
-          title: 'Training Records Checklist',
-          description: 'Checklist for training records management',
-          type: 'DEPARTMENT',
-          department: 'Human Resources',
-          status: 'PENDING',
-          progress: 0,
-          totalItems: 12,
-          completedItems: 0,
-          assignees: [
-            { firstName: 'Jane', lastName: 'Smith', email: 'jane.smith@example.com' }
-          ],
-          createdAt: new Date().toISOString()
-        },
-        {
-          id: '3',
-          title: 'Process Control Checklist',
-          description: 'Checklist for process control procedures',
-          type: 'DEPARTMENT',
-          department: 'Operations',
-          status: 'COMPLETED',
-          progress: 100,
-          totalItems: 20,
-          completedItems: 20,
-          assignees: [
-            { firstName: 'Bob', lastName: 'Johnson', email: 'bob.johnson@example.com' }
-          ],
-          createdAt: new Date().toISOString()
-        }
-      ]);
-      setLoading(false);
-    }, 1000);
-  }, [params.auditId]);
+          setChecklists([
+            {
+              id: '1',
+              title: 'Document Control Checklist',
+              description: 'Checklist for document control procedures',
+              type: 'DEPARTMENT',
+              department: 'Quality Assurance',
+              status: 'IN_PROGRESS',
+              progress: 60,
+              totalItems: 15,
+              completedItems: 9,
+              assignees: [
+                { firstName: 'John', lastName: 'Doe', email: 'john.doe@example.com' }
+              ],
+              createdAt: new Date().toISOString()
+            },
+            {
+              id: '2',
+              title: 'Training Records Checklist',
+              description: 'Checklist for training records management',
+              type: 'DEPARTMENT',
+              department: 'Human Resources',
+              status: 'PENDING',
+              progress: 0,
+              totalItems: 12,
+              completedItems: 0,
+              assignees: [
+                { firstName: 'Jane', lastName: 'Smith', email: 'jane.smith@example.com' }
+              ],
+              createdAt: new Date().toISOString()
+            },
+            {
+              id: '3',
+              title: 'Process Control Checklist',
+              description: 'Checklist for process control procedures',
+              type: 'DEPARTMENT',
+              department: 'Operations',
+              status: 'COMPLETED',
+              progress: 100,
+              totalItems: 20,
+              completedItems: 20,
+              assignees: [
+                { firstName: 'Bob', lastName: 'Johnson', email: 'bob.johnson@example.com' }
+              ],
+              createdAt: new Date().toISOString()
+            }
+          ]);
+          setLoading(false);
+        }, 1000);
+      } catch (error) {
+        setError('Failed to load audit data');
+        setLoading(false);
+      }
+    };
+
+    loadData();
+  }, [params]);
 
   const getStatusBadge = (status: string) => {
     const variants = {

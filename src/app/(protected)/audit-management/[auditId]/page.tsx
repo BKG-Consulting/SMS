@@ -46,12 +46,13 @@ interface Audit {
   scope?: string;
 }
 
-export default function AuditDetailsPage({ params }: { params: { auditId: string } }) {
+export default function AuditDetailsPage({ params }: { params: Promise<{ auditId: string }> }) {
   const router = useRouter();
   const { user } = useAuth();
   const [audit, setAudit] = useState<Audit | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [auditId, setAuditId] = useState<string>('');
 
   // Role checks
   const isMR = user?.roles?.some((r: any) => r.name === 'MR') || 
@@ -62,42 +63,55 @@ export default function AuditDetailsPage({ params }: { params: { auditId: string
                        user?.defaultRole?.name === 'HOD AUDITOR';
 
   useEffect(() => {
-    // TODO: Fetch audit details from API
-    // For now, simulate loading with sample data
-    setTimeout(() => {
-      setAudit({
-        id: params.auditId,
-        auditNo: 'AUD-2024-001',
-        type: 'Internal',
-        status: 'IN_PROGRESS',
-        auditProgramId: '1',
-        auditProgram: { title: 'QMS Audit Program 2024' },
-        createdAt: new Date().toISOString(),
-        teamLeader: { 
-          firstName: 'John', 
-          lastName: 'Doe',
-          email: 'john.doe@example.com'
-        },
-        teamMembers: [
-          { 
-            firstName: 'Jane', 
-            lastName: 'Smith',
-            email: 'jane.smith@example.com',
-            role: 'Auditor'
-          },
-          { 
-            firstName: 'Bob', 
-            lastName: 'Johnson',
-            email: 'bob.johnson@example.com',
-            role: 'Auditor'
-          }
-        ],
-        objectives: 'To assess compliance with ISO 9001:2015 requirements and identify areas for improvement.',
-        scope: 'Quality Management System, including all departments and processes.'
-      });
-      setLoading(false);
-    }, 1000);
-  }, [params.auditId]);
+    const loadData = async () => {
+      try {
+        const resolvedParams = await params;
+        const currentAuditId = resolvedParams.auditId;
+        setAuditId(currentAuditId);
+        
+        // TODO: Fetch audit details from API
+        // For now, simulate loading with sample data
+        setTimeout(() => {
+          setAudit({
+            id: currentAuditId,
+            auditNo: 'AUD-2024-001',
+            type: 'Internal',
+            status: 'IN_PROGRESS',
+            auditProgramId: '1',
+            auditProgram: { title: 'QMS Audit Program 2024' },
+            createdAt: new Date().toISOString(),
+            teamLeader: { 
+              firstName: 'John', 
+              lastName: 'Doe',
+              email: 'john.doe@example.com'
+            },
+            teamMembers: [
+              { 
+                firstName: 'Jane', 
+                lastName: 'Smith',
+                email: 'jane.smith@example.com',
+                role: 'Auditor'
+              },
+              { 
+                firstName: 'Bob', 
+                lastName: 'Johnson',
+                email: 'bob.johnson@example.com',
+                role: 'Auditor'
+              }
+            ],
+            objectives: 'To assess compliance with ISO 9001:2015 requirements and identify areas for improvement.',
+            scope: 'Quality Management System, including all departments and processes.'
+          });
+          setLoading(false);
+        }, 1000);
+      } catch (error) {
+        setError('Failed to load audit data');
+        setLoading(false);
+      }
+    };
+
+    loadData();
+  }, [params]);
 
   const getStatusBadge = (status: string) => {
     const variants = {

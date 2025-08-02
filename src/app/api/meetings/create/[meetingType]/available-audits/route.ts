@@ -4,7 +4,7 @@ const API_BASE_URL = "https://dualdauth.onrender.com/api";
 
 export async function GET(
   req: NextRequest,
-  { params }: { params: { meetingType: string } }
+  { params }: { params: Promise<{ meetingType: string }> }
 ) {
   const authHeader = req.headers.get('authorization');
   const token = authHeader?.replace('Bearer ', '');
@@ -14,7 +14,8 @@ export async function GET(
   }
 
   try {
-    const { meetingType } = params;
+    const resolvedParams = await params;
+    const { meetingType } = resolvedParams;
     console.log('API: Fetching available audits for meeting type:', meetingType);
 
     // Validate meeting type

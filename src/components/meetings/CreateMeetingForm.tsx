@@ -366,7 +366,7 @@ export default function CreateMeetingForm({ auditId, programId, onCancel, onSucc
                       <Checkbox
                         id={user.id}
                         checked={selectedAttendees.includes(user.id)}
-                        onCheckedChange={() => handleAttendeeToggle(user.id)}
+                        onChange={(e) => handleAttendeeToggle(user.id)}
                       />
                       <Label htmlFor={user.id} className="flex-1 cursor-pointer">
                         <div className="font-medium">{user.firstName} {user.lastName}</div>

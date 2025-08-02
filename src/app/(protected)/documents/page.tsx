@@ -31,7 +31,7 @@ import { toast } from 'sonner';
 export default function DocumentsPage() {
   const router = useRouter();
   const { user } = useAuth();
-  const { documents, loading, refresh } = useDocumentsStore();
+  const { documents, loading, fetchDocuments } = useDocumentsStore();
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [typeFilter, setTypeFilter] = useState('all');
@@ -70,7 +70,7 @@ export default function DocumentsPage() {
   const handleRefresh = async () => {
     setRefreshing(true);
     try {
-      await refresh();
+      await fetchDocuments(user?.token || '', true);
       toast.success('Documents refreshed');
     } catch (error) {
       toast.error('Failed to refresh documents');

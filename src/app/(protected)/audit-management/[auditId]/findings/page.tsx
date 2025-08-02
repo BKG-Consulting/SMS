@@ -52,13 +52,14 @@ interface Audit {
   scope?: string[];
 }
 
-export default function AuditFindingsPage({ params }: { params: { auditId: string } }) {
+export default function AuditFindingsPage({ params }: { params: Promise<{ auditId: string }> }) {
   const router = useRouter();
   const { user } = useAuth();
   const [audit, setAudit] = useState<Audit | null>(null);
   const [findings, setFindings] = useState<Finding[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [auditId, setAuditId] = useState<string>('');
 
   // Role checks
   const isMR = user?.roles?.some((r: any) => r.name === 'MR') || 
@@ -71,51 +72,64 @@ export default function AuditFindingsPage({ params }: { params: { auditId: strin
                 user?.defaultRole?.name === 'HOD';
 
   useEffect(() => {
-    // TODO: Fetch audit and findings data from API
-    // For now, simulate loading with sample data
-    setTimeout(() => {
-      setAudit({
-        id: params.auditId,
-        auditNo: 'AUD-2024-001',
-        type: 'Internal',
-        status: 'IN_PROGRESS',
-        auditProgramId: '1',
-        auditProgram: { title: 'QMS Audit Program 2024' },
-        createdAt: new Date().toISOString(),
-        scope: ['Quality Assurance', 'Operations', 'Human Resources', 'Finance']
-      });
+    const loadData = async () => {
+      try {
+        const resolvedParams = await params;
+        const currentAuditId = resolvedParams.auditId;
+        setAuditId(currentAuditId);
+        
+        // TODO: Fetch audit and findings data from API
+        // For now, simulate loading with sample data
+        setTimeout(() => {
+          setAudit({
+            id: currentAuditId,
+            auditNo: 'AUD-2024-001',
+            type: 'Internal',
+            status: 'IN_PROGRESS',
+            auditProgramId: '1',
+            auditProgram: { title: 'QMS Audit Program 2024' },
+            createdAt: new Date().toISOString(),
+            scope: ['Quality Assurance', 'Operations', 'Human Resources', 'Finance']
+          });
 
-      setFindings([
-        {
-          id: '1',
-          title: 'Document Control Process',
-          description: 'Document control procedures are well established and followed consistently.',
-          criteria: 'ISO 9001:2015 Clause 7.5',
-          status: 'ACCEPTED',
-          category: 'COMPLIANCE',
-          department: 'Quality Assurance',
-          reviewed: true,
-          categorizationFinished: true,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString()
-        },
-        {
-          id: '2',
-          title: 'Training Records Management',
-          description: 'Training records need better organization and accessibility.',
-          criteria: 'ISO 9001:2015 Clause 7.2',
-          status: 'UNDER_REVIEW',
-          category: 'IMPROVEMENT',
-          department: 'Human Resources',
-          reviewed: false,
-          categorizationFinished: false,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString()
-        }
-      ]);
-      setLoading(false);
-    }, 1000);
-  }, [params.auditId]);
+          setFindings([
+            {
+              id: '1',
+              title: 'Document Control Process',
+              description: 'Document control procedures are well established and followed consistently.',
+              criteria: 'ISO 9001:2015 Clause 7.5',
+              status: 'ACCEPTED',
+              category: 'COMPLIANCE',
+              department: 'Quality Assurance',
+              reviewed: true,
+              categorizationFinished: true,
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString()
+            },
+            {
+              id: '2',
+              title: 'Training Records Management',
+              description: 'Training records need better organization and accessibility.',
+              criteria: 'ISO 9001:2015 Clause 7.2',
+              status: 'UNDER_REVIEW',
+              category: 'IMPROVEMENT',
+              department: 'Human Resources',
+              reviewed: false,
+              categorizationFinished: false,
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString()
+            }
+          ]);
+          setLoading(false);
+        }, 1000);
+      } catch (error) {
+        setError('Failed to load audit data');
+        setLoading(false);
+      }
+    };
+
+    loadData();
+  }, [params]);
 
   const getStatusBadge = (status: string) => {
     const variants = {

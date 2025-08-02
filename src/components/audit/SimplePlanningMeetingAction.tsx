@@ -387,8 +387,8 @@ export default function SimplePlanningMeetingAction({
                           <Checkbox
                             id={`attendance-${member.user.id}`}
                             checked={attendance[member.user.id] || false}
-                            onCheckedChange={(checked) => 
-                              handleAttendanceChange(member.user.id, checked as boolean)
+                            onChange={(e) => 
+                              handleAttendanceChange(member.user.id, e.target.checked)
                             }
                           />
                           <Label 
@@ -536,8 +536,8 @@ export default function SimplePlanningMeetingAction({
                           <Checkbox
                             id={`attendance-${member.user.id}`}
                             checked={attendance[member.user.id] || false}
-                            onCheckedChange={(checked) => 
-                              handleAttendanceChange(member.user.id, checked as boolean)
+                            onChange={(e) => 
+                              handleAttendanceChange(member.user.id, e.target.checked)
                             }
                           />
                           <Label 

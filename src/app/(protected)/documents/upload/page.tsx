@@ -228,7 +228,7 @@ export default function DocumentUploadPage() {
                 <Checkbox
                   id="autoPublish"
                   checked={form.autoPublish}
-                  onCheckedChange={(checked: boolean) => setForm(prev => ({ ...prev, autoPublish: checked }))}
+                  onChange={(e) => setForm(prev => ({ ...prev, autoPublish: e.target.checked }))}
                 />
                 <Label htmlFor="autoPublish" className="text-sm">
                   Publish immediately (skip approval workflow)

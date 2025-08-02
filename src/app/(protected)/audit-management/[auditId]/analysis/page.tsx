@@ -54,13 +54,14 @@ interface Audit {
   scope?: string[];
 }
 
-export default function Page({ params }: { params: { auditId: string } }) {
+export default function Page({ params }: { params: Promise<{ auditId: string }> }) {
   const router = useRouter();
   const { user } = useAuth();
   const [audit, setAudit] = useState<Audit | null>(null);
   const [analyses, setAnalyses] = useState<Analysis[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [auditId, setAuditId] = useState<string>('');
 
   const isMR =
     user?.roles?.some((r: any) => r.name === 'MR') ||
@@ -73,68 +74,81 @@ export default function Page({ params }: { params: { auditId: string } }) {
     user?.defaultRole?.name === 'HOD AUDITOR';
 
   useEffect(() => {
-    setTimeout(() => {
-      setAudit({
-        id: params.auditId,
-        auditNo: 'AUD-2024-001',
-        type: 'Internal',
-        status: 'IN_PROGRESS',
-        auditProgramId: '1',
-        auditProgram: { title: 'QMS Audit Program 2024' },
-        createdAt: new Date().toISOString(),
-        scope: ['Quality Assurance', 'Operations', 'Human Resources', 'Finance'],
-      });
+    const loadData = async () => {
+      try {
+        const resolvedParams = await params;
+        const currentAuditId = resolvedParams.auditId;
+        setAuditId(currentAuditId);
+        
+        setTimeout(() => {
+          setAudit({
+            id: currentAuditId,
+            auditNo: 'AUD-2024-001',
+            type: 'Internal',
+            status: 'IN_PROGRESS',
+            auditProgramId: '1',
+            auditProgram: { title: 'QMS Audit Program 2024' },
+            createdAt: new Date().toISOString(),
+            scope: ['Quality Assurance', 'Operations', 'Human Resources', 'Finance'],
+          });
 
-      setAnalyses([
-        {
-          id: '1',
-          type: 'DEPARTMENT',
-          department: 'Quality Assurance',
-          status: 'COMPLETED',
-          findingsCount: 8,
-          complianceCount: 5,
-          improvementCount: 2,
-          nonConformityCount: 1,
-          createdAt: new Date().toISOString(),
-          completedAt: new Date().toISOString(),
-        },
-        {
-          id: '2',
-          type: 'DEPARTMENT',
-          department: 'Operations',
-          status: 'IN_PROGRESS',
-          findingsCount: 12,
-          complianceCount: 7,
-          improvementCount: 3,
-          nonConformityCount: 2,
-          createdAt: new Date().toISOString(),
-        },
-        {
-          id: '3',
-          type: 'DEPARTMENT',
-          department: 'Human Resources',
-          status: 'PENDING',
-          findingsCount: 6,
-          complianceCount: 0,
-          improvementCount: 0,
-          nonConformityCount: 0,
-          createdAt: new Date().toISOString(),
-        },
-        {
-          id: '4',
-          type: 'AUDIT_LEVEL',
-          status: 'PENDING',
-          findingsCount: 26,
-          complianceCount: 12,
-          improvementCount: 5,
-          nonConformityCount: 3,
-          createdAt: new Date().toISOString(),
-        },
-      ]);
+          setAnalyses([
+            {
+              id: '1',
+              type: 'DEPARTMENT',
+              department: 'Quality Assurance',
+              status: 'COMPLETED',
+              findingsCount: 8,
+              complianceCount: 5,
+              improvementCount: 2,
+              nonConformityCount: 1,
+              createdAt: new Date().toISOString(),
+              completedAt: new Date().toISOString(),
+            },
+            {
+              id: '2',
+              type: 'DEPARTMENT',
+              department: 'Operations',
+              status: 'IN_PROGRESS',
+              findingsCount: 12,
+              complianceCount: 7,
+              improvementCount: 3,
+              nonConformityCount: 2,
+              createdAt: new Date().toISOString(),
+            },
+            {
+              id: '3',
+              type: 'DEPARTMENT',
+              department: 'Human Resources',
+              status: 'PENDING',
+              findingsCount: 6,
+              complianceCount: 0,
+              improvementCount: 0,
+              nonConformityCount: 0,
+              createdAt: new Date().toISOString(),
+            },
+            {
+              id: '4',
+              type: 'AUDIT_LEVEL',
+              status: 'PENDING',
+              findingsCount: 26,
+              complianceCount: 12,
+              improvementCount: 5,
+              nonConformityCount: 3,
+              createdAt: new Date().toISOString(),
+            },
+          ]);
 
-      setLoading(false);
-    }, 1000);
-  }, [params.auditId]);
+          setLoading(false);
+        }, 1000);
+      } catch (error) {
+        setError('Failed to load audit data');
+        setLoading(false);
+      }
+    };
+
+    loadData();
+  }, [params]);
 
   const getStatusBadge = (status: string) => {
     const variants = {
