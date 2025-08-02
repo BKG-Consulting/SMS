@@ -20,7 +20,7 @@ export function MrDocumentTable() {
   useEffect(() => {
     const fetchPrograms = async () => {
       try {
-        const res = await fetch("https://auth-mfby.onrender.com/api/audit-programs", {
+        const res = await fetch("https://dualdauth.onrender.com/api/audit-programs", {
           headers: { Authorization: `Bearer ${token}` },
         });
         if (!res.ok) throw new Error("Failed to fetch audit programs");

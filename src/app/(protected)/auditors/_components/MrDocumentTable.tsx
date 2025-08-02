@@ -41,7 +41,7 @@ export function MrDocumentTable() {
   useEffect(() => {
     const fetchDocuments = async () => {
       try {
-        const res = await fetch("https://auth-mfby.onrender.com/api/documents", {
+        const res = await fetch("https://dualdauth.onrender.com/api/documents", {
           headers: { Authorization: `Bearer ${token}` },
         });
         if (!res.ok) throw new Error("Failed to fetch documents");
@@ -72,7 +72,7 @@ export function MrDocumentTable() {
 
   const handleSubmitForApproval = async (id: string) => {
     try {
-      const res = await fetch(`https://auth-mfby.onrender.com/api/documents/${id}/submit-for-approval`, {
+      const res = await fetch(`https://dualdauth.onrender.com/api/documents/${id}/submit-for-approval`, {
         method: 'PATCH',
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -115,7 +115,7 @@ export function MrDocumentTable() {
       formData.append("title", form.title);
       if (form.description) formData.append("description", form.description);
       formData.append("file", form.file);
-      const res = await fetch("https://auth-mfby.onrender.com/api/documents", {
+      const res = await fetch("https://dualdauth.onrender.com/api/documents", {
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
         body: formData,

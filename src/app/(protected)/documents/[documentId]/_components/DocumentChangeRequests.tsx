@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
-import { toast } from "react-toastify";
+import { toast } from "sonner";
 import { useAuth } from "@/context/auth-context";
 import { 
   CheckCircle, 
@@ -159,14 +159,14 @@ export function DocumentChangeRequests({ changeRequests, loading, highlightId, o
     if (!isHOD) return false;
     if (request.status !== 'UNDER_REVIEW') return false;
     // HOD can only approve requests from their department
-    return user?.department?.id && user.department.id === request.requestedBy?.department?.id;
+    return user?.primaryDepartment?.id && user.primaryDepartment.id === request.requestedBy?.department?.id;
   };
 
   const canReject = (request: ChangeRequest) => {
     if (!isHOD) return false;
     if (request.status !== 'UNDER_REVIEW') return false;
     // HOD can only reject requests from their department
-    return user?.department?.id && user.department.id === request.requestedBy?.department?.id;
+    return user?.primaryDepartment?.id && user.primaryDepartment.id === request.requestedBy?.department?.id;
   };
 
   const canVerify = (request: ChangeRequest) => {
@@ -201,8 +201,7 @@ export function DocumentChangeRequests({ changeRequests, loading, highlightId, o
         
         // Enhanced feedback for MR applying change request
         toast.info('🔄 Applying change request... This may take a moment.', {
-          autoClose: false,
-          toastId: 'applying-change-request'
+          id: 'applying-change-request'
         });
         
         try {
@@ -210,28 +209,26 @@ export function DocumentChangeRequests({ changeRequests, loading, highlightId, o
           
           // Dismiss the loading toast and show success
           toast.dismiss('applying-change-request');
-                      toast.success(
-              `✅ Change request applied successfully! 
-              
+          toast.success(
+            `✅ Change request applied successfully! 
+            
 📄 Document has been updated with the new version.
 🔄 Previous version has been archived.
 📢 All users have been notified about the update.
             
 The document is now live and available to all users.`,
-              {
-                autoClose: 8000,
-                closeButton: true,
-                pauseOnHover: true
-              }
-            );
-            
-            // Additional success feedback
-            console.log('🎉 Change request applied successfully:', {
-              changeRequestId: selectedRequest.id,
-              fileName: selectedFile.name,
-              fileSize: `${(selectedFile.size / 1024 / 1024).toFixed(2)} MB`
-            });
+            {
+              duration: 8000,
+            }
+          );
           
+          // Additional success feedback
+          console.log('🎉 Change request applied successfully:', {
+            changeRequestId: selectedRequest.id,
+            fileName: selectedFile.name,
+            fileSize: `${(selectedFile.size / 1024 / 1024).toFixed(2)} MB`
+          });
+        
         } catch (applyError: any) {
           // Dismiss the loading toast
           toast.dismiss('applying-change-request');
@@ -254,8 +251,7 @@ The document is now live and available to all users.`,
           }
           
           toast.error(`❌ ${errorMessage}`, {
-            autoClose: 6000,
-            closeButton: true
+            duration: 6000,
           });
           
           console.error('❌ Failed to apply change request:', applyError);

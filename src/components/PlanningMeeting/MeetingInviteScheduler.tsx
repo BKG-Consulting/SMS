@@ -143,8 +143,8 @@ const MeetingInviteScheduler: React.FC<MeetingInviteSchedulerProps> = ({
                             ))}
                           </span>
                         )}
-                        {user.department && user.department.name && (
-                          <span className="ml-1 text-[#EF8201]">{user.department.name}</span>
+                        {user.primaryDepartment && user.primaryDepartment.name && (
+                          <span className="ml-1 text-[#EF8201]">{user.primaryDepartment.name}</span>
                         )}
                       </span>
                     </div>
@@ -166,8 +166,8 @@ const MeetingInviteScheduler: React.FC<MeetingInviteSchedulerProps> = ({
             return (
               <span key={id} className="inline-flex items-center bg-[#00A79D]/10 text-[#00A79D] rounded-full px-2 py-0.5 text-xs mr-1 mb-1 max-w-[180px] truncate" title={user.firstName && user.lastName ? `${user.firstName} ${user.lastName}` : user.label}>
                 {user.firstName && user.lastName ? `${user.firstName} ${user.lastName}` : user.label}
-                {user.department && user.department.name && (
-                  <span className="ml-1 text-[#EF8201]">({user.department.name})</span>
+                {user.primaryDepartment && user.primaryDepartment.name && (
+                  <span className="ml-1 text-[#EF8201]">({user.primaryDepartment.name})</span>
                 )}
                 <button
                   type="button"

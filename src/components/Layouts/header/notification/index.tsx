@@ -309,8 +309,9 @@ export function Notification() {
         <DropdownContent
           className={cn(
             'z-50 max-w-md w-full min-w-[340px] rounded-xl shadow-2xl bg-white dark:bg-dark-2 p-4',
-            'absolute right-0 mt-2'
+            'absolute right-0 mt-2 max-h-[calc(100vh-120px)] overflow-y-auto'
           )}
+          align="end"
         >
           <div className="mb-3 flex items-center justify-between">
             <span className="text-lg font-semibold">Notifications</span>

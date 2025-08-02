@@ -19,7 +19,7 @@ const ProgramHistoryModal = ({ open, onOpenChange, programId }: ProgramHistoryMo
     if (!open) return;
     setLoading(true);
     setError(null);
-    fetch(`https://auth-mfby.onrender.com/api/audit-programs/${programId}/history`, {
+    fetch(`https://dualdauth.onrender.com/api/audit-programs/${programId}/history`, {
       credentials: 'include',
       headers: {
         'Accept': 'application/json',

@@ -29,7 +29,7 @@ export function SecurePdfViewerModal({
 
   useEffect(() => {
     if (!open || !documentId) return;
-    fetch(`https://auth-mfby.onrender.com/api/documents/${documentId}/secure-view`, {
+    fetch(`https://dualdauth.onrender.com/api/documents/${documentId}/secure-view`, {
       headers: { Authorization: `Bearer ${token}` },
     })
       .then((res) => res.json())

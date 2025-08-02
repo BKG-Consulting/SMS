@@ -121,7 +121,10 @@ export function MessageDropdown() {
         </span>
         <span className="sr-only">View Messages</span>
       </DropdownTrigger>
-      <DropdownContent className="w-80 max-w-xs p-0 rounded-xl shadow-lg bg-white dark:bg-dark-2 border border-gray-100 dark:border-dark-4">
+      <DropdownContent 
+        className="w-80 max-w-xs p-0 rounded-xl shadow-lg bg-white dark:bg-dark-2 border border-gray-100 dark:border-dark-4 max-h-[calc(100vh-120px)]"
+        align="end"
+      >
         <div className="flex items-center gap-2 p-4 border-b bg-gray-50 dark:bg-dark-3 dark:border-dark-4 rounded-t-xl">
           <MessageIcon className="text-blue-600" width={22} height={22} />
           <span className="font-bold text-lg text-gray-900 dark:text-white">Messages</span>

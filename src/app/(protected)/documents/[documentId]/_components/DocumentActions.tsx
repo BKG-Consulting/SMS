@@ -84,7 +84,8 @@ export function DocumentActions({ document, documentId, token, onSuccess }: Docu
   // MR can review (approve/reject) AUDIT_REPORT documents that are UNDER_REVIEW
   const canReview = isMR && isAuditReport && document?.status === "UNDER_REVIEW";
   // For AUDIT_REPORT documents, MR approval automatically publishes them, so no separate publish action needed
-  const canPublish = isMR && !isAuditReport && document?.status === "APPROVED";
+  // For other documents, MR can publish directly from DRAFT status
+  const canPublish = isMR && !isAuditReport && (document?.status === "DRAFT" || document?.status === "APPROVED");
 
   const handleReviewAction = async (action: "approve" | "reject") => {
     setReviewAction(action);
@@ -234,7 +235,7 @@ export function DocumentActions({ document, documentId, token, onSuccess }: Docu
             </span>
           </div>
           <p className="text-xs text-gray-500 dark:text-gray-400">
-            Make this document available to all users.
+            Make this document available to all users. {document?.status === "DRAFT" && "This will publish the document directly from draft status."}
           </p>
           <Button
             onClick={handlePublish}

@@ -22,7 +22,8 @@ import {
   Search,
   Settings,
   Eye,
-  EyeOff
+  EyeOff,
+  FileText
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -247,6 +248,10 @@ export default function SecurePdfViewerPage() {
     router.back();
   };
 
+  const handleBackToDocuments = () => {
+    router.push('/documents');
+  };
+
   // Loading states
   if (loading) {
     return (
@@ -317,6 +322,15 @@ export default function SecurePdfViewerPage() {
                 {documentInfo?.status?.replace(/_/g, " ")}
               </Badge>
               <Separator orientation="vertical" className="h-6" />
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleBackToDocuments}
+                className="text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100"
+              >
+                <FileText className="mr-2 h-4 w-4" />
+                Documents
+              </Button>
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button

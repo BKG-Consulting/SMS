@@ -134,28 +134,40 @@ export const NAV_DATA: SidebarNavSection[] = [
             roles: ["MR", "Principal"],
           },
           {
-            title: "Change Requests",
-            url: "/change-requests",
-            roles: ["SYSTEM_ADMIN", "MR", "Principal", "AUDITOR", "HOD", "HOD AUDITOR"],
-          },
-          {
             title: "Pending Approvals",
             url: "/documents/pending",
             roles: ["MR", "Principal", "HOD", "HOD AUDITOR"],
           },
+        ],
+      },
+      {
+        title: "Change Requests",
+        icon: Icons.Message,
+        roles: ["SYSTEM_ADMIN", "MR", "Principal", "AUDITOR", "HOD", "HOD AUDITOR"],
+        url: "/change-requests",
+        items: [
           {
-            title: "Document Templates",
-            url: "/documents/templates",
-            roles: ["MR"],
+            title: "All Change Requests",
+            url: "/change-requests",
+            roles: ["SYSTEM_ADMIN", "MR", "Principal", "AUDITOR", "HOD", "HOD AUDITOR"],
           },
           {
-            title: "Document Analytics",
-            url: "/documents/analytics",
-            roles: ["MR", "Principal"],
+            title: "Submit New Request",
+            url: "/change-request",
+            roles: ["SYSTEM_ADMIN", "MR", "Principal", "AUDITOR", "HOD", "HOD AUDITOR"],
+          },
+          {
+            title: "My Requests",
+            url: "/change-requests?filter=my-requests",
+            roles: ["SYSTEM_ADMIN", "MR", "Principal", "AUDITOR", "HOD", "HOD AUDITOR"],
+          },
+          {
+            title: "Pending Review",
+            url: "/change-requests?filter=pending",
+            roles: ["HOD", "MR"],
           },
         ],
       },
- 
       {
         title: "Feedback",
         icon: Icons.Message,

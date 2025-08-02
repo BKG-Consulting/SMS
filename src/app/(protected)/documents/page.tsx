@@ -22,15 +22,18 @@ import {
   Table,
   Plus,
   RefreshCw,
-  Loader2
+  Loader2,
+  Upload,
+  Edit
 } from 'lucide-react';
 import { useDocumentsStore } from '@/store/documentsStore';
 import { RequireNotSuperAdmin } from '@/components/RequireNotSuperAdmin';
 import { toast } from 'sonner';
+import { hasDefaultRole } from '@/utils/roleUtils';
 
 export default function DocumentsPage() {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, token } = useAuth();
   const { documents, loading, fetchDocuments } = useDocumentsStore();
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -70,7 +73,7 @@ export default function DocumentsPage() {
   const handleRefresh = async () => {
     setRefreshing(true);
     try {
-      await fetchDocuments(user?.token || '', true);
+      await fetchDocuments(token || '', true);
       toast.success('Documents refreshed');
     } catch (error) {
       toast.error('Failed to refresh documents');
@@ -80,7 +83,33 @@ export default function DocumentsPage() {
   };
 
   const handleViewDocument = (documentId: string) => {
-    router.push(`/documents/${documentId}`);
+    // Navigate directly to the secure PDF viewer
+    router.push(`/documents/${documentId}/view`);
+  };
+
+  // Check if user is MR
+  const isMR = user ? hasDefaultRole(user, 'MR') : false;
+
+  const handlePublishDocument = async (documentId: string) => {
+    try {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "https://dualdauth.onrender.com"}/api/documents/${documentId}/publish`, {
+        method: 'PATCH',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || 'Failed to publish document');
+      }
+
+      toast.success('Document published successfully!');
+      await fetchDocuments(token || '', true);
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to publish document');
+    }
   };
 
   const documentTypes = [
@@ -299,14 +328,45 @@ export default function DocumentsPage() {
                             </div>
                           </td>
                           <td className="py-4 px-4">
-                            <Button
-                              onClick={() => handleViewDocument(doc.id)}
-                              variant="outline"
-                              size="sm"
-                            >
-                              <Eye className="mr-2 h-4 w-4" />
-                              View
-                            </Button>
+                            <div className="flex gap-2">
+                              <Button
+                                onClick={() => handleViewDocument(doc.id)}
+                                size="sm"
+                                className="bg-[#00A79D] hover:bg-[#00A79D]/90 text-white"
+                              >
+                                <Eye className="mr-2 h-4 w-4" />
+                                View Document
+                              </Button>
+                              <Button
+                                onClick={() => router.push(`/documents/${doc.id}`)}
+                                variant="outline"
+                                size="sm"
+                              >
+                                <FileText className="mr-2 h-4 w-4" />
+                                Details
+                              </Button>
+                              {isMR && doc.type !== 'AUDIT_REPORT' && doc.status === 'DRAFT' && (
+                                <Button
+                                  onClick={() => handlePublishDocument(doc.id)}
+                                  size="sm"
+                                  className="bg-green-600 hover:bg-green-700 text-white"
+                                >
+                                  <Upload className="mr-2 h-4 w-4" />
+                                  Publish
+                                </Button>
+                              )}
+                              {doc.status === 'PUBLISHED' && (
+                                <Button
+                                  onClick={() => router.push(`/change-request?documentId=${doc.id}`)}
+                                  size="sm"
+                                  variant="outline"
+                                  className="border-blue-200 text-blue-700 hover:bg-blue-50"
+                                >
+                                  <Edit className="mr-2 h-4 w-4" />
+                                  Request Changes
+                                </Button>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       ))}

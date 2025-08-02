@@ -15,12 +15,23 @@ import { Upload, FileText, AlertCircle, CheckCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { uploadDocument } from '@/api/document';
 import { useDocumentsStore } from '@/store/documentsStore';
-import { hasDefaultRole } from '@/utils/roleUtils';
+import { useAuthStore } from '@/store/authStore';
+import { hasDefaultRole, hasRole } from '@/utils/roleUtils';
 
 export default function DocumentUploadPage() {
   const router = useRouter();
   const { token, user } = useAuth();
   const { addDocument } = useDocumentsStore();
+  const { accessToken } = useAuthStore();
+  
+  // Use Zustand store token as fallback if context token is not available
+  const authToken = (token || accessToken)?.trim();
+  
+  console.log('Upload Page Loading - User:', user);
+  console.log('Upload Page Loading - Context Token:', token ? 'Present' : 'Missing');
+  console.log('Upload Page Loading - Zustand Token:', accessToken ? 'Present' : 'Missing');
+  console.log('Upload Page Loading - Final Token:', authToken ? 'Present' : 'Missing');
+  console.log('Upload Page Loading - Token length:', authToken?.length || 0);
   const [uploading, setUploading] = useState(false);
   const [form, setForm] = useState({
     title: '',
@@ -39,10 +50,21 @@ export default function DocumentUploadPage() {
     { value: 'OTHER', label: 'Other Document' }
   ];
 
-  // Check user permissions
-  const isMR = user ? hasDefaultRole(user, 'MR') : false;
-  const isPrincipal = user ? hasDefaultRole(user, 'Principal') : false;
+  // Check user permissions - use comprehensive role checking
+  const isMR = user ? (hasDefaultRole(user, 'MR') || hasRole(user, 'MR')) : false;
+  const isPrincipal = user ? (hasDefaultRole(user, 'Principal') || hasRole(user, 'Principal')) : false;
   const canUpload = isMR || isPrincipal;
+
+  // Debug logging
+  console.log('Upload Page Debug:', {
+    user,
+    isMR,
+    isPrincipal,
+    canUpload,
+    userRoles: user?.roles,
+    defaultRole: user?.defaultRole,
+    primaryRole: user?.primaryRole
+  });
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -69,14 +91,40 @@ export default function DocumentUploadPage() {
       return;
     }
 
+    if (!authToken) {
+      toast.error('Authentication token not available. Please log in again.');
+      return;
+    }
+
+    // Validate token format (should start with eyJ and be reasonably long)
+    if (!authToken.startsWith('eyJ') || authToken.length < 100) {
+      toast.error('Invalid authentication token format. Please log in again.');
+      console.error('Invalid token format:', authToken.substring(0, 50) + '...');
+      return;
+    }
+
+    // Check if token might be expired (basic check)
+    try {
+      const payload = JSON.parse(atob(authToken.split('.')[1]));
+      const now = Math.floor(Date.now() / 1000);
+      if (payload.exp && payload.exp < now) {
+        toast.error('Authentication token has expired. Please log in again.');
+        console.error('Token expired at:', new Date(payload.exp * 1000));
+        return;
+      }
+    } catch (error) {
+      console.warn('Could not decode token payload:', error);
+    }
+
     setUploading(true);
     try {
+      console.log('Uploading document with token length:', authToken.length);
       const document = await uploadDocument({
         title: form.title,
         description: form.description,
         file: form.file,
         autoPublish: form.autoPublish
-      }, token || '');
+      }, authToken);
 
       addDocument(document);
       toast.success('Document uploaded successfully!');

@@ -8,8 +8,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { toast } from "react-toastify";
-import { ArrowLeft, FileText, User, Building, Users } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { toast } from "sonner";
+import { ArrowLeft, FileText, User, Building, AlertTriangle, Loader2, Send } from "lucide-react";
 import { useDocumentsStore, Document } from "@/store/documentsStore";
 
 interface ChangeRequestForm {
@@ -104,8 +105,17 @@ export default function ChangeRequestPage() {
     setSubmitting(true);
     setError(null);
 
+    // Show loading toast
+    const loadingToastId = toast.loading('Submitting change request...');
+
     try {
-      const res = await fetch(`https://auth-mfby.onrender.com/api/documents/${documentId}/change-request`, {
+      console.log('Submitting change request:', {
+        documentId,
+        form,
+        token: token ? 'Present' : 'Missing'
+      });
+
+      const res = await fetch(`https://dualdauth.onrender.com/api/documents/${documentId}/change-request`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -114,17 +124,75 @@ export default function ChangeRequestPage() {
         body: JSON.stringify(form),
       });
 
+      console.log('Change request response status:', res.status);
+
       if (!res.ok) {
-        const errorData = await res.json();
-        throw new Error(errorData.message || 'Failed to submit change request');
+        const errorData = await res.json().catch(() => ({}));
+        console.error('Change request error:', errorData);
+        
+        // Dismiss loading toast
+        toast.dismiss(loadingToastId);
+        
+        let errorMessage = 'Failed to submit change request';
+        
+        if (errorData.message) {
+          errorMessage = errorData.message;
+        } else if (res.status === 401) {
+          errorMessage = 'Authentication failed. Please log in again.';
+        } else if (res.status === 403) {
+          errorMessage = 'You do not have permission to submit change requests for this document.';
+        } else if (res.status === 404) {
+          errorMessage = 'Document not found. Please check the document ID.';
+        } else if (res.status === 422) {
+          errorMessage = 'Invalid request data. Please check your input.';
+        } else if (res.status >= 500) {
+          errorMessage = 'Server error. Please try again later.';
+        }
+        
+        setError(errorMessage);
+        toast.error(errorMessage);
+        return;
       }
 
       const result = await res.json();
-      toast.success('Change request submitted successfully!');
-      router.push(`/documents/${documentId}?tab=changeRequests&cr=${result.changeRequest.id}`);
+      console.log('Change request success:', result);
+      
+      // Dismiss loading toast
+      toast.dismiss(loadingToastId);
+      
+      // Show success toast with details
+      toast.success(
+        `Change Request Submitted Successfully! Your request for clause ${form.clauseNumber} has been submitted and will be reviewed by HOD.`,
+        {
+          duration: 6000,
+        }
+      );
+
+      // Navigate to document page with change requests tab
+      setTimeout(() => {
+        router.push(`/documents/${documentId}?tab=changeRequests&cr=${result.changeRequest?.id || 'new'}`);
+      }, 1000);
+
     } catch (error: any) {
-      setError(error.message || 'Failed to submit change request');
-      toast.error(error.message || 'Failed to submit change request');
+      console.error('Change request submission error:', error);
+      
+      // Dismiss loading toast
+      toast.dismiss(loadingToastId);
+      
+      let errorMessage = 'Failed to submit change request';
+      
+      if (error.message) {
+        if (error.message.includes('fetch')) {
+          errorMessage = 'Network error. Please check your connection and try again.';
+        } else if (error.message.includes('timeout')) {
+          errorMessage = 'Request timed out. Please try again.';
+        } else {
+          errorMessage = error.message;
+        }
+      }
+      
+      setError(errorMessage);
+      toast.error(errorMessage);
     } finally {
       setSubmitting(false);
     }
@@ -161,9 +229,9 @@ export default function ChangeRequestPage() {
   }
 
   return (
-    <div className="container mx-auto px-4 py-8">
+    <div className="container mx-auto px-4 py-8 max-w-4xl">
       {/* Header */}
-      <div className="mb-8">
+      <div className="mb-6">
         <Button
           variant="ghost"
           onClick={() => router.push('/documents')}
@@ -173,178 +241,49 @@ export default function ChangeRequestPage() {
           Back to Documents
         </Button>
         
-        <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
           Submit Change Request
         </h1>
-        <p className="text-gray-600 dark:text-gray-400 mt-2">
+        <p className="text-gray-600 dark:text-gray-400 mt-1">
           Request changes to document clauses and sections
         </p>
       </div>
 
-      <div className="grid gap-8 lg:grid-cols-2">
-        {/* Document Information */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <FileText className="h-5 w-5" />
-              Document Information
-            </CardTitle>
-            <CardDescription>
-              Details of the document you're requesting changes for
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
+      {/* Compact Document Info */}
+      <div className="mb-6 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <FileText className="h-5 w-5 text-blue-600" />
             <div>
-              <Label className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                Document Title
-              </Label>
-              <p className="text-lg font-semibold text-gray-900 dark:text-white mt-1">
-                {document.title}
+              <h3 className="font-semibold text-gray-900 dark:text-white">{document.title}</h3>
+              <p className="text-sm text-gray-600 dark:text-gray-400">
+                {document.type} • {document.owner?.firstName} {document.owner?.lastName}
               </p>
             </div>
-
-            {document.description && (
-              <div>
-                <Label className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                  Description
-                </Label>
-                <p className="text-gray-600 dark:text-gray-400 mt-1">
-                  {document.description}
-                </p>
               </div>
-            )}
-
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <Label className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                  Document Type
-                </Label>
-                <p className="text-gray-600 dark:text-gray-400 mt-1">
-                  {document.type}
-                </p>
-              </div>
-              <div>
-                <Label className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                  Status
-                </Label>
-                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium mt-1 ${
-                  document.status === "APPROVED"
-                    ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
-                    : document.status === "DRAFT"
-                    ? "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200"
-                    : document.status === "UNDER_REVIEW"
-                    ? "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200"
-                    : "bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200"
-                }`}>
+          <Badge variant={document.status === "PUBLISHED" ? "default" : "secondary"}>
                   {document.status}
-                </span>
+          </Badge>
               </div>
             </div>
 
-            {document.owner && (
-              <div>
-                <Label className="text-sm font-medium text-gray-700 dark:text-gray-300 flex items-center gap-1">
-                  <User className="h-4 w-4" />
-                  Document Owner
-                </Label>
-                <p className="text-gray-600 dark:text-gray-400 mt-1">
-                  {document.owner.firstName} {document.owner.lastName}
-                </p>
-                <p className="text-sm text-gray-500 dark:text-gray-500">
-                  {document.owner.email}
-                </p>
-              </div>
-            )}
-
-            {document.currentVersion && (
-              <div>
-                <Label className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                  Current Version
-                </Label>
-                <p className="text-gray-600 dark:text-gray-400 mt-1">
-                  Version {document.currentVersion.version}
-                </p>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Requesting Officer Information */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Users className="h-5 w-5" />
-              Requesting Officer
-            </CardTitle>
-            <CardDescription>
-              Your information and department details
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
+      {/* Department Warning */}
+      {!user.primaryDepartment && (
+        <div className="mb-6 p-4 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg">
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="h-5 w-5 text-yellow-600 mt-0.5" />
             <div>
-              <Label className="text-sm font-medium text-gray-700 dark:text-gray-300 flex items-center gap-1">
-                <User className="h-4 w-4" />
-                Requesting Officer
-              </Label>
-              <p className="text-gray-600 dark:text-gray-400 mt-1">
-                {user.firstName} {user.lastName}
-              </p>
-              <p className="text-sm text-gray-500 dark:text-gray-500">
-                {user.email}
+              <h4 className="font-medium text-yellow-800 dark:text-yellow-200">Department Assignment Required</h4>
+              <p className="text-sm text-yellow-700 dark:text-yellow-300 mt-1">
+                You are not assigned to any department. System administrators will review your change request.
               </p>
             </div>
-
-            {user.department ? (
-              <div>
-                <Label className="text-sm font-medium text-gray-700 dark:text-gray-300 flex items-center gap-1">
-                  <Building className="h-4 w-4" />
-                  Department
-                </Label>
-                <p className="text-gray-600 dark:text-gray-400 mt-1">
-                  {user.department.name}
-                  {user.department.code && (
-                    <span className="text-sm text-gray-500 ml-2">
-                      ({user.department.code})
-                    </span>
-                  )}
-                </p>
-                
-                {user.department.hod ? (
-                  <div className="mt-2 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
-                    <Label className="text-sm font-medium text-blue-700 dark:text-blue-300">
-                      Head of Department
-                    </Label>
-                    <p className="text-blue-600 dark:text-blue-400 mt-1">
-                      {user.department.hod.firstName} {user.department.hod.lastName}
-                    </p>
-                    <p className="text-sm text-blue-500 dark:text-blue-500">
-                      {user.department.hod.email}
-                    </p>
-                    <p className="text-xs text-blue-600 dark:text-blue-400 mt-1">
-                      Your HOD will be notified for approval of this change request.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="mt-2 p-3 bg-yellow-50 dark:bg-yellow-900/20 rounded-lg">
-                    <p className="text-yellow-700 dark:text-yellow-300 text-sm">
-                      ⚠️ Your department does not have an assigned HOD. System administrators will review your change request.
-                    </p>
-                  </div>
-                )}
               </div>
-            ) : (
-              <div className="p-3 bg-yellow-50 dark:bg-yellow-900/20 rounded-lg">
-                <p className="text-yellow-700 dark:text-yellow-300 text-sm">
-                  ⚠️ You are not assigned to any department. System administrators will review your change request.
-                </p>
               </div>
             )}
-          </CardContent>
-        </Card>
-      </div>
 
       {/* Change Request Form */}
-      <Card className="mt-8">
+      <Card>
         <CardHeader>
           <CardTitle>Change Request Details</CardTitle>
           <CardDescription>
@@ -353,6 +292,7 @@ export default function ChangeRequestPage() {
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
               <Label htmlFor="clauseNumber" className="text-sm font-medium">
                 Clause Number <span className="text-red-500">*</span>
@@ -367,6 +307,7 @@ export default function ChangeRequestPage() {
               <p className="text-xs text-gray-500 mt-1">
                 Enter the specific clause number you want to change
               </p>
+              </div>
             </div>
 
             <div>
@@ -378,7 +319,7 @@ export default function ChangeRequestPage() {
                 placeholder="Copy the current text of the clause as it appears in the document..."
                 value={form.currentClause}
                 onChange={(e) => setForm(prev => ({ ...prev, currentClause: e.target.value }))}
-                rows={4}
+                rows={3}
                 required
               />
             </div>
@@ -392,7 +333,7 @@ export default function ChangeRequestPage() {
                 placeholder="Enter the new text you propose for this clause..."
                 value={form.proposedChange}
                 onChange={(e) => setForm(prev => ({ ...prev, proposedChange: e.target.value }))}
-                rows={4}
+                rows={3}
                 required
               />
             </div>
@@ -406,10 +347,25 @@ export default function ChangeRequestPage() {
                 placeholder="Explain why this change is necessary and what benefits it will provide..."
                 value={form.justification}
                 onChange={(e) => setForm(prev => ({ ...prev, justification: e.target.value }))}
-                rows={4}
+                rows={3}
                 required
               />
             </div>
+
+            {/* Error Display */}
+            {error && (
+              <div className="p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg">
+                <div className="flex items-start gap-3">
+                  <AlertTriangle className="h-5 w-5 text-red-600 mt-0.5 flex-shrink-0" />
+                  <div>
+                    <h4 className="font-medium text-red-800 dark:text-red-200">Submission Error</h4>
+                    <p className="text-sm text-red-700 dark:text-red-300 mt-1">
+                      {error}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
 
             <div className="flex gap-4 pt-4">
               <Button
@@ -424,9 +380,19 @@ export default function ChangeRequestPage() {
               <Button
                 type="submit"
                 disabled={submitting}
-                className="flex-1"
+                className="flex-1 bg-blue-600 hover:bg-blue-700 text-white"
               >
-                {submitting ? 'Submitting...' : 'Submit Change Request'}
+                {submitting ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Submitting...
+                  </>
+                ) : (
+                  <>
+                    <Send className="mr-2 h-4 w-4" />
+                    Submit Change Request
+                  </>
+                )}
               </Button>
             </div>
           </form>

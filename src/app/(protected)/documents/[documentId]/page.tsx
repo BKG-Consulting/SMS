@@ -1,12 +1,13 @@
 'use client';
 import React from "react";
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/context/auth-context";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { 
   ArrowLeft, 
   FileText, 
@@ -18,11 +19,13 @@ import {
   CheckCircle,
   AlertTriangle,
   RefreshCw,
-  Loader2
+  Loader2,
+  MessageSquare
 } from "lucide-react";
 import { useDocumentDetails } from "./useDocumentDetails";
 import { DocumentActions } from "./_components/DocumentActions";
-import { fetchSecurePdfUrl } from "@/api/document";
+import { DocumentChangeRequests } from "./_components/DocumentChangeRequests";
+
 import { toast } from "sonner";
 
 export default function DocumentDetailsPage({ params }: { params: any }) {
@@ -30,34 +33,70 @@ export default function DocumentDetailsPage({ params }: { params: any }) {
   const actualParams = typeof (params as any).then === "function" ? React.use(params) : params;
   const { documentId } = actualParams;
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { document, loading, error, refresh } = useDocumentDetails(documentId, token);
   
-  // PDF viewing state
-  const [pdfUrl, setPdfUrl] = useState<string | null>(null);
-  const [viewingPdf, setViewingPdf] = useState(false);
-  const [loadingPdf, setLoadingPdf] = useState(false);
+  // Tab and change request state
+  const [activeTab, setActiveTab] = useState('overview');
+  const [changeRequests, setChangeRequests] = useState<any[]>([]);
+  const [changeRequestsLoading, setChangeRequestsLoading] = useState(false);
+  const [highlightedChangeRequest, setHighlightedChangeRequest] = useState<string | null>(null);
+
+  // Handle URL parameters for tab and change request highlighting
+  useEffect(() => {
+    const tab = searchParams.get('tab');
+    const crId = searchParams.get('cr');
+    
+    if (tab === 'changeRequests') {
+      setActiveTab('changeRequests');
+      if (crId) {
+        setHighlightedChangeRequest(crId);
+      }
+    }
+  }, [searchParams]);
+
+  // Fetch change requests when tab is active
+  useEffect(() => {
+    if (activeTab === 'changeRequests' && documentId && token) {
+      fetchChangeRequests();
+    }
+  }, [activeTab, documentId, token]);
+
+  const fetchChangeRequests = async () => {
+    setChangeRequestsLoading(true);
+    try {
+      const response = await fetch(`https://dualdauth.onrender.com/api/documents/${documentId}/change-requests`, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+        },
+      });
+      
+      if (response.ok) {
+        const data = await response.json();
+        setChangeRequests(data.changeRequests || []);
+      } else {
+        console.error('Failed to fetch change requests');
+        setChangeRequests([]);
+      }
+    } catch (error) {
+      console.error('Error fetching change requests:', error);
+      setChangeRequests([]);
+    } finally {
+      setChangeRequestsLoading(false);
+    }
+  };
+
 
   const handleSuccess = () => {
     refresh();
+    if (activeTab === 'changeRequests') {
+      fetchChangeRequests();
+    }
   };
 
   const handleViewDocument = async () => {
-    if (!document?.currentVersion?.fileUrl) {
-      toast.error('Document file not available');
-      return;
-    }
-
-    setLoadingPdf(true);
-    try {
-      const url = await fetchSecurePdfUrl(documentId, token || '');
-      setPdfUrl(url);
-      setViewingPdf(true);
-    } catch (error) {
-      console.error('Failed to load document:', error);
-      toast.error('Failed to load document');
-    } finally {
-      setLoadingPdf(false);
-    }
+    // Navigate to the secure PDF viewer page
+    router.push(`/documents/${documentId}/view`);
   };
 
   const handleDownloadDocument = async () => {
@@ -205,14 +244,23 @@ export default function DocumentDetailsPage({ params }: { params: any }) {
                 </span>
               </div>
             </div>
-            <Button
-              onClick={refresh}
-              variant="outline"
-              size="sm"
-              className="ml-4"
-            >
-              <RefreshCw className="h-4 w-4" />
-            </Button>
+            <div className="flex gap-2">
+              <Button
+                onClick={handleViewDocument}
+                disabled={!document.currentVersion?.fileUrl}
+                className="bg-[#00A79D] hover:bg-[#00A79D]/90 text-white"
+              >
+                <Eye className="mr-2 h-4 w-4" />
+                View Document
+              </Button>
+              <Button
+                onClick={refresh}
+                variant="outline"
+                size="sm"
+              >
+                <RefreshCw className="h-4 w-4" />
+              </Button>
+            </div>
           </div>
           
           {/* Status Description */}
@@ -223,40 +271,36 @@ export default function DocumentDetailsPage({ params }: { params: any }) {
           </div>
         </div>
 
-        {/* Document Actions */}
+        {/* Primary Document Action */}
         <Card className="mb-8">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Eye className="h-5 w-5" />
-              Document Actions
+              View Document
             </CardTitle>
+            <CardDescription>
+              Open the document in the secure PDF viewer
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <div className="flex flex-wrap gap-4">
               <Button
                 onClick={handleViewDocument}
-                disabled={loadingPdf || !document.currentVersion?.fileUrl}
+                disabled={!document.currentVersion?.fileUrl}
+                size="lg"
                 className="bg-[#00A79D] hover:bg-[#00A79D]/90 text-white"
               >
-                {loadingPdf ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Loading...
-                  </>
-                ) : (
-                  <>
-                    <Eye className="mr-2 h-4 w-4" />
-                    View Document
-                  </>
-                )}
+                <Eye className="mr-2 h-5 w-5" />
+                Open Document Viewer
               </Button>
               
               {document.currentVersion?.fileUrl && (
                 <Button
                   onClick={handleDownloadDocument}
                   variant="outline"
+                  size="lg"
                 >
-                  <Download className="mr-2 h-4 w-4" />
+                  <Download className="mr-2 h-5 w-5" />
                   Download
                 </Button>
               )}
@@ -264,119 +308,138 @@ export default function DocumentDetailsPage({ params }: { params: any }) {
           </CardContent>
         </Card>
 
-        {/* Document Information */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          {/* Document Details */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <FileText className="h-5 w-5" />
-                Document Details
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
-                <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Owner</span>
-                <span className="text-sm text-gray-600 dark:text-gray-400">
-                  {document.owner?.firstName} {document.owner?.lastName}
-                </span>
-              </div>
-              
-              <div className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
-                <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Created</span>
-                <span className="text-sm text-gray-600 dark:text-gray-400">
-                  {new Date(document.createdAt).toLocaleDateString()}
-                </span>
-              </div>
-              
-              <div className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
-                <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Last Updated</span>
-                <span className="text-sm text-gray-600 dark:text-gray-400">
-                  {new Date(document.updatedAt).toLocaleDateString()}
-                </span>
-              </div>
-              
-              {document.currentVersion && (
-                <div className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
-                  <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Version</span>
-                  <span className="text-sm text-gray-600 dark:text-gray-400">
-                    {document.currentVersion.version}
-                  </span>
-                </div>
+        {/* Tab System */}
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+          <TabsList className="grid w-full grid-cols-2">
+            <TabsTrigger value="overview" className="flex items-center gap-2">
+              <FileText className="h-4 w-4" />
+              Overview
+            </TabsTrigger>
+            <TabsTrigger value="changeRequests" className="flex items-center gap-2">
+              <MessageSquare className="h-4 w-4" />
+              Change Requests
+              {changeRequests.length > 0 && (
+                <Badge variant="secondary" className="ml-1 text-xs">
+                  {changeRequests.length}
+                </Badge>
               )}
-            </CardContent>
-          </Card>
+            </TabsTrigger>
+          </TabsList>
 
-          {/* Workflow Actions */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Clock className="h-5 w-5" />
-                Workflow Management
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <DocumentActions
-                document={document}
-                documentId={documentId}
-                token={token || ''}
-                onSuccess={handleSuccess}
-                changeRequests={[]}
-              />
-              
-              {/* Change Request Section for Published Documents */}
-              {document.status === 'PUBLISHED' && (
-                <div className="mt-6 pt-6 border-t border-gray-200 dark:border-gray-700">
-                  <div className="flex items-center gap-2 mb-4">
-                    <FileText className="h-4 w-4 text-blue-600" />
-                    <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                      Request Changes
+          {/* Overview Tab */}
+          <TabsContent value="overview" className="mt-6">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+              {/* Document Details */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <FileText className="h-5 w-5" />
+                    Document Details
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
+                    <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Owner</span>
+                    <span className="text-sm text-gray-600 dark:text-gray-400">
+                      {document.owner?.firstName} {document.owner?.lastName}
                     </span>
                   </div>
-                  <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
-                    Found an issue or need changes to this document? Submit a change request for review.
-                  </p>
-                  <Button
-                    onClick={() => router.push(`/change-request?documentId=${documentId}`)}
-                    variant="outline"
-                    size="sm"
-                    className="w-full"
-                  >
-                    <FileText className="mr-2 h-4 w-4" />
-                    Submit Change Request
-                  </Button>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </div>
+                  
+                  <div className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
+                    <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Created</span>
+                    <span className="text-sm text-gray-600 dark:text-gray-400">
+                      {new Date(document.createdAt).toLocaleDateString()}
+                    </span>
+                  </div>
+                  
+                  <div className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
+                    <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Last Updated</span>
+                    <span className="text-sm text-gray-600 dark:text-gray-400">
+                      {new Date(document.updatedAt).toLocaleDateString()}
+                    </span>
+                  </div>
+                  
+                  {document.currentVersion && (
+                    <div className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
+                      <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Version</span>
+                      <span className="text-sm text-gray-600 dark:text-gray-400">
+                        {document.currentVersion.version}
+                      </span>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
 
-        {/* PDF Viewer Modal */}
-        {viewingPdf && pdfUrl && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-            <div className="bg-white dark:bg-gray-900 rounded-lg w-full max-w-6xl h-full max-h-[90vh] flex flex-col">
-              <div className="flex items-center justify-between p-4 border-b dark:border-gray-700">
-                <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
-                  {document.title}
-                </h3>
-                <Button
-                  onClick={() => setViewingPdf(false)}
-                  variant="ghost"
-                  size="sm"
-                >
-                  ×
-                </Button>
-              </div>
-              <div className="flex-1 p-4">
-                <iframe
-                  src={pdfUrl}
-                  className="w-full h-full border-0 rounded"
-                  title={document.title}
-                />
-              </div>
+              {/* Workflow Actions */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Clock className="h-5 w-5" />
+                    Workflow Management
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <DocumentActions
+                    document={document}
+                    documentId={documentId}
+                    token={token || ''}
+                    onSuccess={handleSuccess}
+                    changeRequests={changeRequests}
+                  />
+                  
+                  {/* Change Request Section for Published Documents */}
+                  {document.status === 'PUBLISHED' && (
+                    <div className="mt-6 pt-6 border-t border-gray-200 dark:border-gray-700">
+                      <div className="flex items-center gap-2 mb-4">
+                        <FileText className="h-4 w-4 text-blue-600" />
+                        <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                          Request Changes
+                        </span>
+                      </div>
+                      <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
+                        Found an issue or need changes to this document? Submit a change request for review by HOD and MR.
+                      </p>
+                      <Button
+                        onClick={() => router.push(`/change-request?documentId=${documentId}`)}
+                        variant="outline"
+                        size="sm"
+                        className="w-full bg-blue-50 hover:bg-blue-100 border-blue-200 text-blue-700"
+                      >
+                        <FileText className="mr-2 h-4 w-4" />
+                        Submit Change Request
+                      </Button>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
             </div>
-          </div>
-        )}
+          </TabsContent>
+
+          {/* Change Requests Tab */}
+          <TabsContent value="changeRequests" className="mt-6">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <MessageSquare className="h-5 w-5" />
+                  Change Requests
+                </CardTitle>
+                <CardDescription>
+                  Review and manage change requests for this document
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <DocumentChangeRequests
+                  changeRequests={changeRequests}
+                  loading={changeRequestsLoading}
+                  highlightId={highlightedChangeRequest}
+                  onSuccess={handleSuccess}
+                />
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
+
+
       </div>
     </div>
   );

@@ -12,6 +12,9 @@ export async function uploadDocument(
   },
   token: string
 ): Promise<Document> {
+  console.log('API: uploadDocument called with token length:', token?.length || 0);
+  console.log('API: uploadDocument token preview:', token?.substring(0, 20) + '...');
+  
   const formData = new FormData();
   formData.append("title", form.title);
   if (form.description) formData.append("description", form.description);
@@ -29,6 +32,7 @@ export async function uploadDocument(
 
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
+    console.error('API: uploadDocument error response:', err);
     throw new Error(err.message || "Failed to upload document");
   }
   const data = await res.json();
@@ -106,6 +110,9 @@ export async function archiveDocument(documentId: string, token: string) {
 }
 
 export async function publishDocument(documentId: string, token: string) {
+  console.log('API: publishDocument called with token length:', token?.length || 0);
+  console.log('API: publishDocument token preview:', token?.substring(0, 20) + '...');
+  
   const res = await fetch(
     `${process.env.NEXT_PUBLIC_API_URL || "https://dualdauth.onrender.com"}/api/documents/${documentId}/publish`,
     {
@@ -113,7 +120,12 @@ export async function publishDocument(documentId: string, token: string) {
       headers: { Authorization: `Bearer ${token}` },
     }
   );
-  if (!res.ok) throw new Error((await res.json()).message || "Failed to publish document");
+  
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    console.error('API: publishDocument error response:', err);
+    throw new Error(err.message || "Failed to publish document");
+  }
 }
 
 export async function deleteDocument(documentId: string, token: string) {
