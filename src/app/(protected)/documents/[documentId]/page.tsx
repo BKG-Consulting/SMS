@@ -40,7 +40,7 @@ export default function DocumentDetailsPage({ params }: { params: any }) {
   const [activeTab, setActiveTab] = useState('overview');
   const [changeRequests, setChangeRequests] = useState<any[]>([]);
   const [changeRequestsLoading, setChangeRequestsLoading] = useState(false);
-  const [highlightedChangeRequest, setHighlightedChangeRequest] = useState<string | null>(null);
+  const [highlightedChangeRequest, setHighlightedChangeRequest] = useState<string | undefined>(undefined);
 
   // Handle URL parameters for tab and change request highlighting
   useEffect(() => {
