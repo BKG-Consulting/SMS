@@ -58,7 +58,7 @@ interface Finding {
 export default function HODFindingsReviewPage() {
   const searchParams = useSearchParams();
   const router = useRouter();
-  const { accessToken } = useAuthStore();
+  const { accessToken, user } = useAuthStore();
   
   const auditId = searchParams.get("auditId");
   const department = searchParams.get("department");
@@ -79,12 +79,47 @@ export default function HODFindingsReviewPage() {
     
     setLoading(true);
     try {
+      if (!user) {
+        toast.error("User information not available");
+        setFindings([]);
+        setLoading(false);
+        return;
+      }
+
+      // Extract user's department names from both departmentRoles and headedDepartments
+      const userDepartmentNames = new Set<string>();
+      
+      // Add departments from departmentRoles (where user has HOD or HOD_AUDITOR role)
+      user.departmentRoles?.forEach(deptRole => {
+        if (deptRole.role.name === 'HOD' || deptRole.role.name === 'HOD_AUDITOR') {
+          userDepartmentNames.add(deptRole.department.name);
+        }
+      });
+      
+      // Add departments from headedDepartments (where user is HOD)
+      user.headedDepartments?.forEach(dept => {
+        userDepartmentNames.add(dept.name);
+      });
+      
+      const userDeptNamesArray = Array.from(userDepartmentNames);
+      
+      if (userDeptNamesArray.length === 0) {
+        toast.error("You are not assigned to any departments as HOD or HOD Auditor");
+        setFindings([]);
+        setLoading(false);
+        return;
+      }
+
+      // Fetch all findings for the audit
       const response = await getFindingsByAudit(auditId, accessToken);
       
       // Filter findings for HOD - include both pending review and categorized findings
       const hodFindings = response.findings.filter((finding: Finding) => {
-        // Match department filter
-        const matchesDept = !department || finding.department === department;
+        // CRITICAL: Only show findings from user's own departments
+        const isUserDepartment = userDeptNamesArray.includes(finding.department);
+        
+        // Match specific department filter if provided (but still within user's departments)
+        const matchesDeptFilter = !department || finding.department === department;
         
         // Include findings that are either:
         // 1. Under review (pending HOD action)
@@ -93,7 +128,7 @@ export default function HODFindingsReviewPage() {
                                 finding.status === 'ACCEPTED' || 
                                 finding.status === 'REFUSED';
         
-        return matchesDept && isRelevantStatus;
+        return isUserDepartment && matchesDeptFilter && isRelevantStatus;
       });
       
       setFindings(hodFindings);
@@ -294,6 +329,32 @@ export default function HODFindingsReviewPage() {
                   </h3>
                   <p className="text-sm text-blue-700 dark:text-blue-300">
                     Reviewing findings specifically for this department
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* User Departments Info - Show which departments the user can review */}
+        {user && (
+          <Card className="border-green-200/60 dark:border-green-800/60 bg-green-50/50 dark:bg-green-900/20">
+            <CardContent className="p-4">
+              <div className="flex items-center gap-3">
+                <div className="bg-green-100 dark:bg-green-900/30 p-2 rounded-lg">
+                  <Shield className="h-5 w-5 text-green-600 dark:text-green-400" />
+                </div>
+                <div>
+                  <h3 className="font-medium text-green-900 dark:text-green-100">
+                    Your Departments
+                  </h3>
+                  <p className="text-sm text-green-700 dark:text-green-300">
+                    You can review findings for: {
+                      Array.from(new Set([
+                        ...(user.departmentRoles?.filter(dr => dr.role.name === 'HOD' || dr.role.name === 'HOD_AUDITOR').map(dr => dr.department.name) || []),
+                        ...(user.headedDepartments?.map(dept => dept.name) || [])
+                      ])).join(', ')
+                    }
                   </p>
                 </div>
               </div>
