@@ -41,13 +41,19 @@ export default function ChangeRequestDetailsPage() {
 
   // Check if user is HOD
   const isHOD = (
-    user?.roles?.some((role: any) => {
-      if (typeof role === 'string') return role.toUpperCase() === 'HOD';
-      if (typeof role === 'object' && role.name) return role.name.toUpperCase() === 'HOD';
-      return false;
-    }) ||
-    (user?.defaultRole?.name?.toUpperCase() === 'HOD')
-  ) || false;
+  user?.roles?.some((role: any) => {
+    if (typeof role === 'string') {
+      const roleName = role.toUpperCase();
+      return roleName === 'HOD' || roleName === 'HOD AUDITOR';
+    }
+    if (typeof role === 'object' && role.name) {
+      const roleName = role.name.toUpperCase();
+      return roleName === 'HOD' || roleName === 'HOD AUDITOR';
+    }
+    return false;
+  }) ||
+  ['HOD', 'HOD AUDITOR'].includes(user?.defaultRole?.name?.toUpperCase())
+) || false;
 
   // Check if user is Principal
   const isPrincipal = (
