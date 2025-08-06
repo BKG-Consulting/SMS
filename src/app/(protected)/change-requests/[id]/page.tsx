@@ -1,6 +1,7 @@
 "use client";
-import { getChangeRequest, approveChangeRequest, rejectChangeRequest, verifyChangeRequest } from '@/api/changeRequest';
+import { getChangeRequest, approveChangeRequest, rejectChangeRequest, verifyChangeRequest, applyChangeRequest } from '@/api/changeRequest';
 import { useAuth } from '@/context/auth-context';
+import { usePermissions } from '@/context/permission-context';
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
@@ -21,12 +22,14 @@ import {
   AlertTriangle,
   Clock,
   MessageSquare,
-  ExternalLink
+  ExternalLink,
+  Upload
 } from 'lucide-react';
 import type { ChangeRequest } from '@/api/changeRequest';
 
 export default function ChangeRequestDetailsPage() {
   const { token, user } = useAuth();
+  const { hasPermission } = usePermissions();
   const router = useRouter();
   const params = useParams();
   const id = typeof params.id === 'string' ? params.id : Array.isArray(params.id) ? params.id[0] : '';
@@ -37,48 +40,40 @@ export default function ChangeRequestDetailsPage() {
   const [comment, setComment] = useState('');
   const [showApprovalDialog, setShowApprovalDialog] = useState(false);
   const [showRejectionDialog, setShowRejectionDialog] = useState(false);
+  const [showApplyDialog, setShowApplyDialog] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
+  const [updatedFile, setUpdatedFile] = useState<File | null>(null);
 
-  // Check if user is HOD
-  const isHOD = (
-  user?.roles?.some((role: any) => {
-    if (typeof role === 'string') {
-      const roleName = role.toUpperCase();
-      return roleName === 'HOD' || roleName === 'HOD AUDITOR';
+  // Permission-based access control
+  const canApproveChangeRequests = hasPermission('documentChangeRequest:approve');
+  const canRejectChangeRequests = hasPermission('documentChangeRequest:reject');
+  // Check for documentChangeRequest:apply permission (this is what the backend expects)
+  const canApplyChangeRequests = hasPermission('documentChangeRequest:apply');
+
+  // Check if user can approve this specific change request
+  // User can approve if they have the permission and the change request is under review
+  const canApprove = canApproveChangeRequests && changeRequest?.status === 'UNDER_REVIEW';
+  // If user can approve, they should also be able to reject (UX improvement)
+  const canReject = (canApproveChangeRequests || canRejectChangeRequests) && changeRequest?.status === 'UNDER_REVIEW';
+  // User can apply changes if they have the permission and the change request is approved
+  const canApply = canApplyChangeRequests && changeRequest?.status === 'APPROVED';
+
+  // Debug logging
+  console.log('🔍 Change Request Details Debug:', {
+    changeRequestId: id,
+    changeRequestStatus: changeRequest?.status,
+    canApproveChangeRequests,
+    canRejectChangeRequests,
+    canApplyChangeRequests,
+    canApprove,
+    canReject,
+    canApply,
+    userPermissions: {
+      'documentChangeRequest:approve': hasPermission('documentChangeRequest:approve'),
+      'documentChangeRequest:reject': hasPermission('documentChangeRequest:reject'),
+      'documentChangeRequest:apply': hasPermission('documentChangeRequest:apply')
     }
-    if (typeof role === 'object' && role.name) {
-      const roleName = role.name.toUpperCase();
-      return roleName === 'HOD' || roleName === 'HOD AUDITOR';
-    }
-    return false;
-  }) ||
-  ['HOD', 'HOD AUDITOR'].includes(user?.defaultRole?.name?.toUpperCase())
-) || false;
-
-  // Check if user is Principal
-  const isPrincipal = (
-    user?.roles?.some((role: any) => {
-      if (typeof role === 'string') return role.toUpperCase() === 'PRINCIPAL';
-      if (typeof role === 'object' && role.name) return role.name.toUpperCase() === 'PRINCIPAL';
-      return false;
-    }) ||
-    (user?.defaultRole?.name?.toUpperCase() === 'PRINCIPAL')
-  ) || false;
-
-  // Get user department id from multiple possible sources
-  const userDepartmentId =
-    user?.department?.id ||
-    user?.primaryDepartment?.id ||
-    (user?.headedDepartments?.length ? user.headedDepartments[0].id : undefined);
-
-  // Check if user can approve this change request
-  // HOD can approve if: they are HOD, same department, and status is UNDER_REVIEW
-  // Principal can approve if: they are Principal and status is UNDER_REVIEW (after HOD approval)
-  const canApprove = (isHOD && 
-    changeRequest?.requestedBy?.department?.id && 
-    userDepartmentId === changeRequest.requestedBy.department.id &&
-    changeRequest?.status === 'UNDER_REVIEW') ||
-    (isPrincipal && changeRequest?.status === 'UNDER_REVIEW');
+  });
 
 
 
@@ -102,16 +97,9 @@ export default function ChangeRequestDetailsPage() {
 
     setActionLoading(true);
     try {
-      let updatedRequest;
-      if (isPrincipal) {
-        // Principal uses verifyChangeRequest
-        updatedRequest = await verifyChangeRequest(id, true, comment, token);
-        toast.success('Change request verified successfully! MR will be notified to implement changes.');
-      } else {
-        // HOD uses approveChangeRequest
-        updatedRequest = await approveChangeRequest(id, comment, token);
-        toast.success('Change request approved successfully! Principal will be notified for verification.');
-      }
+      // Use approveChangeRequest for all approvals (permission-based)
+      const updatedRequest = await approveChangeRequest(id, comment, token);
+      toast.success('Change request approved successfully!');
       
       setChangeRequest(updatedRequest);
       setShowApprovalDialog(false);
@@ -131,22 +119,55 @@ export default function ChangeRequestDetailsPage() {
 
     setActionLoading(true);
     try {
-      let updatedRequest;
-      if (isPrincipal) {
-        // Principal uses verifyChangeRequest with verified: false
-        updatedRequest = await verifyChangeRequest(id, false, comment, token);
-        toast.success('HOD approval declined. Change request will be returned for revision.');
-      } else {
-        // HOD uses rejectChangeRequest
-        updatedRequest = await rejectChangeRequest(id, comment, token);
-        toast.success('Change request rejected successfully! Requester will be notified.');
-      }
+      // Use rejectChangeRequest for all rejections (permission-based)
+      const updatedRequest = await rejectChangeRequest(id, comment, token);
+      toast.success('Change request rejected successfully!');
       
       setChangeRequest(updatedRequest);
       setShowRejectionDialog(false);
       setComment('');
     } catch (err: any) {
       toast.error(err.message || 'Failed to reject change request');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      // Validate file type
+      if (!file.type.includes('pdf')) {
+        toast.error('Please upload a PDF file');
+        return;
+      }
+      // Validate file size (10MB limit)
+      if (file.size > 10 * 1024 * 1024) {
+        toast.error('File size must be less than 10MB');
+        return;
+      }
+      setUpdatedFile(file);
+    }
+  };
+
+  const handleApply = async () => {
+    if (!updatedFile) {
+      toast.error('Please upload the updated document');
+      return;
+    }
+
+    setActionLoading(true);
+    try {
+      // Use the correct API function that matches the backend
+      const updatedRequest = await applyChangeRequest(id, updatedFile, token);
+      setChangeRequest(updatedRequest);
+      toast.success('Changes applied successfully! Document has been updated with the new version.');
+      
+      setShowApplyDialog(false);
+      setComment('');
+      setUpdatedFile(null);
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to apply changes');
     } finally {
       setActionLoading(false);
     }
@@ -365,36 +386,76 @@ export default function ChangeRequestDetailsPage() {
           </CardContent>
         </Card>
 
+        {/* Debug Info */}
+        <Card className="border-gray-200 dark:border-gray-700">
+          <CardContent className="pt-6">
+            <div className="text-xs text-gray-500">
+              Debug: Status={changeRequest?.status}, CanApprove={canApprove.toString()}, CanReject={canReject.toString()}, CanApply={canApply.toString()},
+              <br />
+              ApprovePermission={canApproveChangeRequests.toString()}, RejectPermission={canRejectChangeRequests.toString()}, ApplyPermission={canApplyChangeRequests.toString()}
+              <br />
+              Note: Reject option shows if user has approve permission (UX improvement). Apply uses documentChangeRequest:apply permission.
+            </div>
+          </CardContent>
+        </Card>
+
         {/* Approval Actions */}
-        {canApprove && (
+        {(canApprove || canReject) && (
           <Card className="border-yellow-200 dark:border-yellow-800 bg-gradient-to-r from-yellow-50 to-orange-50 dark:from-yellow-900/20 dark:to-orange-900/20">
             <CardHeader>
               <CardTitle className="text-yellow-800 dark:text-yellow-200 flex items-center gap-2">
                 <AlertTriangle className="h-5 w-5" />
-                {isHOD ? 'HOD Review Required' : 'Principal Review Required'}
+                Change Request Review Required
               </CardTitle>
               <CardDescription className="text-yellow-700 dark:text-yellow-300">
-                {isHOD 
-                  ? `As the HOD of ${changeRequest.requestedBy?.department?.name}, you need to review and approve or reject this change request.`
-                  : 'As the Principal, you need to review and approve or reject this change request that has been approved by the HOD.'
-                }
+                You have permission to review and approve or reject this change request.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex gap-3">
+                {canApprove && (
+                  <Button
+                    onClick={() => setShowApprovalDialog(true)}
+                    className="bg-green-600 hover:bg-green-700 text-white"
+                  >
+                    <CheckCircle className="mr-2 h-4 w-4" />
+                    Approve
+                  </Button>
+                )}
+                {canReject && (
+                  <Button
+                    onClick={() => setShowRejectionDialog(true)}
+                    variant="destructive"
+                  >
+                    <XCircle className="mr-2 h-4 w-4" />
+                    Reject
+                  </Button>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Apply Changes Actions */}
+        {canApply && (
+          <Card className="border-green-200 dark:border-green-800 bg-gradient-to-r from-green-50 to-emerald-50 dark:from-green-900/20 dark:to-emerald-900/20">
+            <CardHeader>
+              <CardTitle className="text-green-800 dark:text-green-200 flex items-center gap-2">
+                <CheckCircle className="h-5 w-5" />
+                Apply Changes to Document
+              </CardTitle>
+              <CardDescription className="text-green-700 dark:text-green-300">
+                This change request has been approved. You can now apply the changes to the document.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="flex gap-3">
                 <Button
-                  onClick={() => setShowApprovalDialog(true)}
+                  onClick={() => setShowApplyDialog(true)}
                   className="bg-green-600 hover:bg-green-700 text-white"
                 >
                   <CheckCircle className="mr-2 h-4 w-4" />
-                  Approve
-                </Button>
-                <Button
-                  onClick={() => setShowRejectionDialog(true)}
-                  variant="destructive"
-                >
-                  <XCircle className="mr-2 h-4 w-4" />
-                  Reject
+                  Apply Changes
                 </Button>
               </div>
             </CardContent>
@@ -507,6 +568,81 @@ export default function ChangeRequestDetailsPage() {
             </Button>
             <Button variant="destructive" onClick={handleReject} disabled={actionLoading || !comment.trim()}>
               {actionLoading ? 'Rejecting...' : 'Reject'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Apply Changes Dialog */}
+      <Dialog open={showApplyDialog} onOpenChange={setShowApplyDialog}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Apply Changes to Document</DialogTitle>
+            <DialogDescription>
+              Upload the updated document with the approved changes applied. This will create a new version of the document.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            {/* File Upload */}
+            <div>
+              <Label htmlFor="updated-file">Updated Document (PDF) <span className="text-red-500">*</span></Label>
+              <div className="mt-2 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg p-4 text-center">
+                <input
+                  id="updated-file"
+                  type="file"
+                  accept="application/pdf"
+                  onChange={handleFileChange}
+                  className="hidden"
+                  required
+                />
+                <label htmlFor="updated-file" className="cursor-pointer">
+                  <Upload className="h-8 w-8 text-gray-400 mx-auto mb-2" />
+                  <div className="text-sm text-gray-600 dark:text-gray-400">
+                    {updatedFile ? (
+                      <div>
+                        <p className="font-medium text-green-600">{updatedFile.name}</p>
+                        <p className="text-xs">{(updatedFile.size / 1024 / 1024).toFixed(2)} MB</p>
+                      </div>
+                    ) : (
+                      <div>
+                        <p className="font-medium">Click to select updated PDF file</p>
+                        <p className="text-xs">Maximum size: 10MB</p>
+                      </div>
+                    )}
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            {/* Optional Comment */}
+            <div>
+              <Label htmlFor="apply-comment">Comment (Optional)</Label>
+              <Textarea
+                id="apply-comment"
+                value={comment}
+                onChange={(e) => setComment(e.target.value)}
+                placeholder="Enter a comment explaining the changes applied (optional)..."
+                rows={3}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button 
+              variant="outline" 
+              onClick={() => {
+                setShowApplyDialog(false);
+                setUpdatedFile(null);
+                setComment('');
+              }} 
+              disabled={actionLoading}
+            >
+              Cancel
+            </Button>
+            <Button 
+              onClick={handleApply} 
+              disabled={actionLoading || !updatedFile}
+            >
+              {actionLoading ? 'Applying...' : 'Apply Changes'}
             </Button>
           </DialogFooter>
         </DialogContent>

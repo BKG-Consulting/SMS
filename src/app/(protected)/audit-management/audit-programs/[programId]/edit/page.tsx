@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { useAuth } from '@/context/auth-context';
+import { usePermissions } from '@/context/permission-context';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -30,6 +31,7 @@ export default function EditAuditProgramPage() {
   const router = useRouter();
   const params = useParams();
   const { token, user } = useAuth();
+  const { hasPermission } = usePermissions();
   const programId = params?.programId as string;
 
   const [loading, setLoading] = useState(true);
@@ -211,27 +213,8 @@ export default function EditAuditProgramPage() {
     );
   }
 
-  // Check if user can edit (only MR can edit DRAFT programs)
-  const canEdit = user && (
-    // Check various ways the MR role might be stored
-    user.roles?.includes('MR') || 
-    user.primaryRole?.name === 'MR' ||
-    user.defaultRole?.name === 'MR' ||
-    user.userRoles?.some((role: any) => role.name === 'MR') ||
-    user.userRoles?.some((role: any) => role.name === 'MR' && role.isDefault === true)
-  ) && program.status === 'DRAFT';
-
-  // Debug logging
-  console.log('User role check:', {
-    user: user ? {
-      roles: user.roles,
-      primaryRole: user.primaryRole,
-      defaultRole: user.defaultRole,
-      userRoles: user.userRoles
-    } : null,
-    programStatus: program?.status,
-    canEdit
-  });
+  // Check if user can edit (users with auditProgram:update permission can edit DRAFT programs)
+  const canEdit = hasPermission('auditProgram:update') && program.status === 'DRAFT';
 
   if (!canEdit) {
     return (
@@ -243,7 +226,7 @@ export default function EditAuditProgramPage() {
               Cannot Edit Program
             </h3>
             <p className="text-gray-500 dark:text-gray-400 mb-4">
-              Only Management Representatives can edit programs in DRAFT status.
+              You need audit program update permission to edit programs in DRAFT status.
             </p>
             <Button onClick={() => router.push(`/audit-management/audit-programs/${programId}`)} variant="outline">
               <ArrowLeft className="mr-2 h-4 w-4" />

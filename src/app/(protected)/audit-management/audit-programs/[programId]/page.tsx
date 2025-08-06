@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useAuthStore } from '@/store/authStore';
 import { auditProgramService } from '@/api/auditProgramService';
-import { roleCheck } from '@/utils/roleUtils';
+import { usePermissions } from '@/context/permission-context';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
@@ -25,8 +25,11 @@ export default function AuditProgramDetails() {
   const [selectedAudit, setSelectedAudit] = useState<Audit | null>(null);
   const [showAuditDetails, setShowAuditDetails] = useState(false);
 
-  const isMR = roleCheck(user, 'MR');
-  const isPrincipal = roleCheck(user, 'Principal');
+  const { hasPermission } = usePermissions();
+  const canCreateAudits = hasPermission('audit:create');
+  const canApprovePrograms = hasPermission('auditProgram:approve');
+  const canUpdatePrograms = hasPermission('auditProgram:update');
+  const canManageTeams = hasPermission('audit:assign');
 
   useEffect(() => {
     if (programId && accessToken) {
@@ -155,8 +158,8 @@ export default function AuditProgramDetails() {
           </div>
         </div>
         
-        {/* Principal Approval Button */}
-        {isPrincipal && program.status === 'UNDER_REVIEW' && (
+        {/* Approval Button */}
+        {canApprovePrograms && program.status === 'UNDER_REVIEW' && (
           <Button 
             onClick={() => setShowApprovalModal(true)}
             className="bg-orange-600 hover:bg-orange-700"
@@ -167,8 +170,8 @@ export default function AuditProgramDetails() {
         )}
       </div>
 
-      {/* Principal Review Banner */}
-      {isPrincipal && program.status === 'UNDER_REVIEW' && (
+      {/* Review Banner */}
+      {canApprovePrograms && program.status === 'UNDER_REVIEW' && (
         <Card className="bg-orange-50 border-orange-200 mb-6">
           <CardContent className="pt-6">
             <div className="flex items-center gap-3">
@@ -227,12 +230,12 @@ export default function AuditProgramDetails() {
               <CardTitle className="flex items-center gap-2">
                 <Users className="h-5 w-5" />
                 Individual Audits
-                {isPrincipal && program.status === 'UNDER_REVIEW' && (
+                {canApprovePrograms && program.status === 'UNDER_REVIEW' && (
                   <Badge className="bg-orange-100 text-orange-800">Review Required</Badge>
                 )}
               </CardTitle>
                   <CardDescription>
-                {isPrincipal 
+                {canApprovePrograms 
                   ? "Review each audit's details before approval"
                   : `${program.audits?.length || 0} audits in this program`
                 }
@@ -240,13 +243,13 @@ export default function AuditProgramDetails() {
                 </div>
             
             <div className="flex items-center gap-2">
-            {isMR && program.status === 'DRAFT' && (
+            {canUpdatePrograms && program.status === 'DRAFT' && (
                 <Button onClick={() => router.push(`/audit-management/audit-programs/${programId}/add-audit`)}>
                   <Plus className="h-4 w-4 mr-2" />
                 Add Audit
               </Button>
             )}
-              {isMR && program.status === 'APPROVED' && program.audits && program.audits.length > 0 && (
+              {canManageTeams && program.status === 'APPROVED' && program.audits && program.audits.length > 0 && (
                 <Button 
                   onClick={() => router.push('/audit-management/audits/team-management')}
                   className="bg-purple-600 hover:bg-purple-700"
@@ -277,7 +280,7 @@ export default function AuditProgramDetails() {
                   {program.audits.map((audit) => (
                     <TableRow 
                       key={audit.id}
-                      className={isPrincipal && program.status === 'UNDER_REVIEW' 
+                      className={canApprovePrograms && program.status === 'UNDER_REVIEW' 
                         ? 'hover:bg-orange-50 border-orange-200 bg-orange-50/50' 
                         : ''
                       }
@@ -287,7 +290,7 @@ export default function AuditProgramDetails() {
                           <div className="w-8 h-8 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-sm font-bold">
                             {audit.auditNo}
                           </div>
-                          {isPrincipal && program.status === 'UNDER_REVIEW' && (
+                          {canApprovePrograms && program.status === 'UNDER_REVIEW' && (
                             <span className="text-xs text-orange-600">⚠️ Review required</span>
                           )}
                         </div>
@@ -334,7 +337,7 @@ export default function AuditProgramDetails() {
                               onClick={() => setSelectedAudit(audit)}
                         >
                           <Eye className="h-4 w-4 mr-1" />
-                              {isPrincipal ? 'Review' : 'View'}
+                              {canApprovePrograms ? 'Review' : 'View'}
                         </Button>
                           </DialogTrigger>
                           <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
@@ -433,7 +436,7 @@ export default function AuditProgramDetails() {
               <p className="text-gray-600 mb-4">
                 This program doesn't have any audits yet.
               </p>
-              {isMR && program.status === 'DRAFT' && (
+              {canUpdatePrograms && program.status === 'DRAFT' && (
                 <Button onClick={() => router.push(`/audit-management/audit-programs/${programId}/add-audit`)}>
                   <Plus className="h-4 w-4 mr-2" />
                   Add First Audit
@@ -444,8 +447,8 @@ export default function AuditProgramDetails() {
         </CardContent>
       </Card>
 
-      {/* MR Actions */}
-      {isMR && program.status === 'DRAFT' && (
+      {/* Program Actions */}
+      {canUpdatePrograms && program.status === 'DRAFT' && (
         <Card className="mt-6">
           <CardHeader>
             <CardTitle>Actions</CardTitle>

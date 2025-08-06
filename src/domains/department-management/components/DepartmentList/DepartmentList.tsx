@@ -1,0 +1,100 @@
+import { Department } from '../../types/department.types';
+import { Card, CardContent } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Building, Crown, Users, Edit, Trash2, Settings } from 'lucide-react';
+
+interface DepartmentListProps {
+  departments: Department[];
+  loading?: boolean;
+  onEditDepartment?: (department: Department) => void;
+  onDeleteDepartment?: (departmentId: string) => void;
+  onManageUsers?: (departmentId: string) => void;
+}
+
+export function DepartmentList({ 
+  departments, 
+  loading = false,
+  onEditDepartment,
+  onDeleteDepartment,
+  onManageUsers
+}: DepartmentListProps) {
+  if (loading) {
+    return <div>Loading departments...</div>;
+  }
+
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      {departments.map((department) => (
+        <Card key={department.id} className="hover:shadow-md transition-shadow">
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-3">
+                <Building className="h-5 w-5 text-blue-600" />
+                <h3 className="font-semibold text-gray-900">{department.name}</h3>
+                {department.hodId && (
+                  <Badge variant="destructive" className="text-xs">
+                    <Crown className="h-3 w-3 mr-1" />
+                    Has HOD
+                  </Badge>
+                )}
+              </div>
+              
+              {/* Action Buttons */}
+              <div className="flex items-center gap-1">
+                {onEditDepartment && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => onEditDepartment(department)}
+                  >
+                    <Edit className="h-3 w-3" />
+                  </Button>
+                )}
+                {onDeleteDepartment && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => onDeleteDepartment(department.id)}
+                    className="text-red-600 hover:text-red-700"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </Button>
+                )}
+              </div>
+            </div>
+            
+            {department.description && (
+              <p className="text-sm text-gray-600 mb-3">{department.description}</p>
+            )}
+            
+            <div className="flex items-center justify-between text-sm text-gray-500">
+              <div className="flex items-center gap-1">
+                <Users className="h-3 w-3" />
+                <span>{department.userCount || 0} users</span>
+              </div>
+              {department.hod && (
+                <span>HOD: {department.hod.firstName} {department.hod.lastName}</span>
+              )}
+            </div>
+            
+            {/* Manage Users Button */}
+            {onManageUsers && (
+              <div className="mt-3 pt-3 border-t">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="w-full"
+                  onClick={() => onManageUsers(department.id)}
+                >
+                  <Settings className="h-3 w-3 mr-1" />
+                  Manage Users
+                </Button>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      ))}
+    </div>
+  );
+} 

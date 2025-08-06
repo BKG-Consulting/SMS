@@ -11,16 +11,16 @@ import { ArrowLeftIcon, ChevronUp } from "./icons";
 import { MenuItem } from "./menu-item";
 import { useSidebarContext } from "./sidebar-context";
 import { useAuth } from "@/context/auth-context";
+import { usePermissions } from "@/context/permission-context";
 import { useTenant } from "@/context/tenant-context";
 import { getDashboardRoute } from "@/utils/institutionUtils";
 import { MessageCircle } from "lucide-react";
 import { isSuperAdmin } from '@/utils/roleUtils';
 
-
-
 export function Sidebar() {
   // Only use auth for user-specific parts
-  const { user, loading } = useAuth();
+  const { user, loading, hasAnyRole } = useAuth();
+  const { hasPermission } = usePermissions();
   const { branding } = useTenant();
   // Sidebar structure is always rendered
   const userRoles = user?.roles?.map((r: { name: string }) => (typeof r === "string" ? r : r.name)?.trim().toUpperCase()) || [];
@@ -32,6 +32,25 @@ export function Sidebar() {
   useEffect(() => {
     console.log('Sidebar branding:', { logoUrl: branding.logoUrl, branding });
   }, [branding.logoUrl, branding]);
+
+  // Permission-based access control function
+  const canAccess = (roles?: string[], permissions?: string[]) => {
+    // If no roles or permissions specified, allow access
+    if ((!roles || roles.length === 0) && (!permissions || permissions.length === 0)) return true;
+    
+    // Check roles first (backward compatibility)
+    if (roles && roles.length > 0) {
+      if (hasAnyRole(roles)) return true;
+    }
+    
+    // Check permissions
+    if (permissions && permissions.length > 0) {
+      // User needs to have ALL specified permissions (AND logic)
+      return permissions.every(permission => hasPermission(permission));
+    }
+    
+    return false;
+  };
 
   // --- Robust scroll lock for mobile sidebar ---
   useEffect(() => {
@@ -124,6 +143,7 @@ export function Sidebar() {
                 <nav role="navigation" aria-label={section.label}>
                   <ul className="space-y-2">
                     {section.items
+                      .filter(item => canAccess(item.roles, item.permissions)) // Filter items based on permissions
                       .map((item) => (
                         <li key={item.title}>
                           {item.items && item.items.length > 0 ? (
@@ -155,7 +175,9 @@ export function Sidebar() {
                                   className="ml-9 mr-0 space-y-1.5 pb-[15px] pr-0 pt-2"
                                   role="menu"
                                 >
-                                  {item.items.map((subItem) => (
+                                  {item.items
+                                    .filter(subItem => canAccess(subItem.roles, subItem.permissions)) // Filter sub-items based on permissions
+                                    .map((subItem) => (
                                         <li key={subItem.title} role="none">
                                           <MenuItem
                                             as="link"

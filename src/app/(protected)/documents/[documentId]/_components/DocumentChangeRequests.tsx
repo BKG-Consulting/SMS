@@ -29,7 +29,8 @@ import {
   X
 } from "lucide-react";
 import { approveChangeRequest, rejectChangeRequest, verifyChangeRequest, applyChangeRequest } from "@/api/changeRequest";
-import { roleCheck } from "@/utils/roleUtils";
+import { createRoleManager } from "@/utils/roleUtils";
+import { usePermissions } from "@/context/permission-context";
 
 interface ChangeRequest {
   id: string;
@@ -69,6 +70,7 @@ interface DocumentChangeRequestsProps {
 
 export function DocumentChangeRequests({ changeRequests, loading, highlightId, onSuccess }: DocumentChangeRequestsProps) {
   const { token, user } = useAuth();
+  const { hasPermission } = usePermissions();
   const [selectedRequest, setSelectedRequest] = useState<ChangeRequest | null>(null);
   const [actionDialog, setActionDialog] = useState<'approve' | 'reject' | 'verify' | 'apply' | null>(null);
   const [comment, setComment] = useState('');
@@ -83,10 +85,17 @@ export function DocumentChangeRequests({ changeRequests, loading, highlightId, o
     }
   }, [highlightId, changeRequests]);
 
-  // Get user roles
-  const isHOD = roleCheck(user, 'HOD');
-  const isPrincipal = roleCheck(user, 'Principal');
-  const isMR = roleCheck(user, 'MR');
+  // Get user roles and permissions using the new system
+  const roleManager = createRoleManager(user);
+  const isHOD = roleManager.isHOD() || roleManager.hasRole('HOD AUDITOR');
+  const isPrincipal = roleManager.isPrincipal();
+  const isMR = roleManager.isMR();
+  
+  // Permission-based checks for change request actions
+  const canApproveChangeRequest = hasPermission('documentChangeRequest:approve');
+  const canRejectChangeRequest = hasPermission('documentChangeRequest:reject');
+  const canVerifyChangeRequest = hasPermission('documentChangeRequest:verify');
+  const canApplyChangeRequest = hasPermission('document:publish'); // MRs can apply changes
 
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -156,27 +165,45 @@ export function DocumentChangeRequests({ changeRequests, loading, highlightId, o
   };
 
   const canApprove = (request: ChangeRequest) => {
-    if (!isHOD) return false;
+    // Check if user has permission to approve change requests
+    if (!canApproveChangeRequest) return false;
     if (request.status !== 'UNDER_REVIEW') return false;
-    // HOD can only approve requests from their department
-    return user?.primaryDepartment?.id && user.primaryDepartment.id === request.requestedBy?.department?.id;
+    
+    // HOD can only approve requests from their department (if they have the role)
+    if (isHOD) {
+      const primaryDept = roleManager.getPrimaryDepartment();
+      return primaryDept?.id && primaryDept.id === request.requestedBy?.department?.id;
+    }
+    
+    return false;
   };
 
   const canReject = (request: ChangeRequest) => {
-    if (!isHOD) return false;
+    // Check if user has permission to reject change requests
+    if (!canRejectChangeRequest) return false;
     if (request.status !== 'UNDER_REVIEW') return false;
-    // HOD can only reject requests from their department
-    return user?.primaryDepartment?.id && user.primaryDepartment.id === request.requestedBy?.department?.id;
+    
+    // HOD can only reject requests from their department (if they have the role)
+    if (isHOD) {
+      const primaryDept = roleManager.getPrimaryDepartment();
+      return primaryDept?.id && primaryDept.id === request.requestedBy?.department?.id;
+    }
+    
+    return false;
   };
 
   const canVerify = (request: ChangeRequest) => {
-    if (!isPrincipal) return false;
-    return request.status === 'HOD_APPROVED';
+    // Check if user has permission to verify change requests
+    if (!canVerifyChangeRequest) return false;
+    // Principal can verify HOD-approved requests
+    return isPrincipal && request.status === 'HOD_APPROVED';
   };
 
   const canApply = (request: ChangeRequest) => {
-    if (!isMR) return false;
-    return request.status === 'APPROVED';
+    // Check if user has permission to apply change requests (publish documents)
+    if (!canApplyChangeRequest) return false;
+    // MR can apply approved requests
+    return isMR && request.status === 'APPROVED';
   };
 
   const handleAction = async () => {

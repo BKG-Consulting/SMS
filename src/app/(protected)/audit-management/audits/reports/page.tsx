@@ -28,7 +28,7 @@ import { useAuditPrograms } from "@/hooks/useAuditPrograms";
 import { useAuditReports } from "@/hooks/useAuditReports";
 import { toast } from "sonner";
 import { AuditReportStats, AuditReportDocument, AuditReport } from "@/api/auditReportService";
-import { hasDefaultRole } from "@/utils/roleUtils";
+import { usePermissions } from "@/context/permission-context";
 import { useRouter } from "next/navigation";
 
 export default function AuditReportsPage() {
@@ -45,11 +45,11 @@ export default function AuditReportsPage() {
   const [isGenerateModalOpen, setIsGenerateModalOpen] = useState(false);
   const [generatingReport, setGeneratingReport] = useState(false);
 
-  // Role checks
-  const isMR = user ? hasDefaultRole(user, 'MR') : false;
-  const isAuditor = user ? hasDefaultRole(user, 'AUDITOR') : false;
-  const isHodAuditor = user ? hasDefaultRole(user, 'HOD AUDITOR') : false;
-  const canGenerateReports = isAuditor || isHodAuditor || isMR;
+  const { hasPermission } = usePermissions();
+
+  // Permission checks
+  const canGenerateReports = hasPermission('audit:read'); // Users who can read audits can generate reports
+  const canDeleteReports = hasPermission('audit:delete');
 
   // Get all audits from programs
   const allAudits = programs.flatMap((program: any) => 

@@ -1,8 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/auth-context';
+import { usePermissions } from '@/context/permission-context';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -11,16 +12,17 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
 import { PageHeader } from '@/components/ui/page-header';
-import { Upload, FileText, AlertCircle, CheckCircle } from 'lucide-react';
+import { Upload, FileText, AlertCircle, CheckCircle, User, Building } from 'lucide-react';
 import { toast } from 'sonner';
 import { uploadDocument } from '@/api/document';
+import { userService, DepartmentHead } from '@/api/userService';
 import { useDocumentsStore } from '@/store/documentsStore';
 import { useAuthStore } from '@/store/authStore';
-import { hasDefaultRole, hasRole } from '@/utils/roleUtils';
 
 export default function DocumentUploadPage() {
   const router = useRouter();
   const { token, user } = useAuth();
+  const { hasPermission } = usePermissions();
   const { addDocument } = useDocumentsStore();
   const { accessToken } = useAuthStore();
   
@@ -32,13 +34,18 @@ export default function DocumentUploadPage() {
   console.log('Upload Page Loading - Zustand Token:', accessToken ? 'Present' : 'Missing');
   console.log('Upload Page Loading - Final Token:', authToken ? 'Present' : 'Missing');
   console.log('Upload Page Loading - Token length:', authToken?.length || 0);
+  
   const [uploading, setUploading] = useState(false);
+  const [loadingDepartmentHeads, setLoadingDepartmentHeads] = useState(true);
+  const [departmentHeads, setDepartmentHeads] = useState<DepartmentHead[]>([]);
   const [form, setForm] = useState({
     title: '',
     description: '',
     type: 'POLICY',
     file: null as File | null,
-    autoPublish: false // Default to false for approval workflow
+    ownerId: '', // New field for document owner
+    autoPublish: false, // Default to false for approval workflow
+    customType: '' // New field for custom document type
   });
 
   const documentTypes = [
@@ -50,20 +57,41 @@ export default function DocumentUploadPage() {
     { value: 'OTHER', label: 'Other Document' }
   ];
 
-  // Check user permissions - use comprehensive role checking
-  const isMR = user ? (hasDefaultRole(user, 'MR') || hasRole(user, 'MR')) : false;
-  const isPrincipal = user ? (hasDefaultRole(user, 'Principal') || hasRole(user, 'Principal')) : false;
-  const canUpload = isMR || isPrincipal;
+  // Check user permissions using permission-based access control
+  const canUpload = hasPermission('document:create');
+  const canPublish = hasPermission('document:publish');
+
+  // Load department heads on component mount
+  useEffect(() => {
+    if (canUpload) {
+      loadDepartmentHeads();
+    }
+  }, [canUpload]);
+
+  const loadDepartmentHeads = async () => {
+    try {
+      setLoadingDepartmentHeads(true);
+      const response = await userService.getDepartmentHeads();
+      setDepartmentHeads(response.departmentHeads);
+      console.log('Loaded department heads:', response.departmentHeads);
+    } catch (error) {
+      console.error('Error loading department heads:', error);
+      toast.error('Failed to load department heads. Please try again.');
+    } finally {
+      setLoadingDepartmentHeads(false);
+    }
+  };
 
   // Debug logging
   console.log('Upload Page Debug:', {
     user,
-    isMR,
-    isPrincipal,
     canUpload,
-    userRoles: user?.roles,
-    defaultRole: user?.defaultRole,
-    primaryRole: user?.primaryRole
+    canPublish,
+    departmentHeadsCount: departmentHeads.length,
+    permissions: {
+      'document:create': hasPermission('document:create'),
+      'document:publish': hasPermission('document:publish')
+    }
   });
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -86,8 +114,20 @@ export default function DocumentUploadPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (!form.file || !form.title || !form.type) {
+    if (!form.file || !form.title || !form.ownerId) {
       toast.error('Please fill in all required fields and select a file');
+      return;
+    }
+
+    // Validate document type
+    if (!form.type) {
+      toast.error('Please select a document type');
+      return;
+    }
+
+    // If custom type is selected, validate that custom type text is provided
+    if (form.type === 'CUSTOM' && !form.customType?.trim()) {
+      toast.error('Please enter a custom document type');
       return;
     }
 
@@ -123,7 +163,10 @@ export default function DocumentUploadPage() {
         title: form.title,
         description: form.description,
         file: form.file,
-        autoPublish: form.autoPublish
+        ownerId: form.ownerId, // Include the selected owner
+        autoPublish: form.autoPublish,
+        type: form.type, // Include the selected type
+        customType: form.customType // Include the custom type if applicable
       }, authToken);
 
       addDocument(document);
@@ -135,7 +178,9 @@ export default function DocumentUploadPage() {
         description: '',
         type: 'POLICY',
         file: null,
-        autoPublish: false
+        ownerId: '',
+        autoPublish: false,
+        customType: ''
       });
 
       // Redirect to documents page
@@ -158,7 +203,7 @@ export default function DocumentUploadPage() {
               Access Denied
             </h3>
             <p className="text-gray-500 dark:text-gray-400 mb-4">
-              Only MR and Principal users can upload documents.
+              You don't have permission to upload documents. Contact your administrator for access.
             </p>
             <Button onClick={() => router.push('/documents')} variant="outline">
               Back to Documents
@@ -214,18 +259,71 @@ export default function DocumentUploadPage() {
               {/* Document Type */}
               <div className="space-y-2">
                 <Label htmlFor="type">Document Type <span className="text-red-500">*</span></Label>
-                <Select value={form.type} onValueChange={(value) => setForm(prev => ({ ...prev, type: value }))}>
+                <div className="flex gap-2">
+                  <Select 
+                    value={form.type} 
+                    onValueChange={(value) => setForm(prev => ({ ...prev, type: value }))}
+                  >
+                    <SelectTrigger className="flex-1">
+                      <SelectValue placeholder="Select document type" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {documentTypes.map(type => (
+                        <SelectItem key={type.value} value={type.value}>
+                          {type.label}
+                        </SelectItem>
+                      ))}
+                      <SelectItem value="CUSTOM">
+                        Custom Type...
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                  {form.type === 'CUSTOM' && (
+                    <Input
+                      placeholder="Enter custom document type"
+                      value={form.customType || ''}
+                      onChange={(e) => setForm(prev => ({ ...prev, customType: e.target.value }))}
+                      className="flex-1"
+                    />
+                  )}
+                </div>
+                {form.type === 'CUSTOM' && (
+                  <p className="text-xs text-gray-500">
+                    Enter a custom document type that best describes your document
+                  </p>
+                )}
+              </div>
+
+              {/* Document Owner Selection */}
+              <div className="space-y-2">
+                <Label htmlFor="ownerId">Document Owner <span className="text-red-500">*</span></Label>
+                <Select 
+                  value={form.ownerId} 
+                  onValueChange={(value) => setForm(prev => ({ ...prev, ownerId: value }))}
+                  disabled={loadingDepartmentHeads}
+                >
                   <SelectTrigger>
-                    <SelectValue placeholder="Select document type" />
+                    <SelectValue placeholder={loadingDepartmentHeads ? "Loading department heads..." : "Select document owner"} />
                   </SelectTrigger>
                   <SelectContent>
-                    {documentTypes.map(type => (
-                      <SelectItem key={type.value} value={type.value}>
-                        {type.label}
+                    {departmentHeads.map(head => (
+                      <SelectItem key={head.id} value={head.id}>
+                        <div className="flex items-center gap-2">
+                          <User className="h-4 w-4" />
+                          <div className="flex flex-col">
+                            <span className="font-medium">{head.displayName}</span>
+                            <span className="text-xs text-gray-500">
+                              {head.roleNames} - {head.departmentNames}
+                            </span>
+                          </div>
+                        </div>
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
+                <p className="text-xs text-gray-500">
+                  Select a department head (HOD or HOD AUDITOR) who will be responsible for this document
+                </p>
               </div>
 
               {/* Description */}
@@ -271,23 +369,33 @@ export default function DocumentUploadPage() {
                 </div>
               </div>
 
-              {/* Auto Publish Option */}
-              <div className="flex items-center space-x-2">
-                <Checkbox
-                  id="autoPublish"
-                  checked={form.autoPublish}
-                  onChange={(e) => setForm(prev => ({ ...prev, autoPublish: e.target.checked }))}
-                />
-                <Label htmlFor="autoPublish" className="text-sm">
-                  Publish immediately (skip approval workflow)
-                </Label>
-              </div>
+              {/* Auto Publish Option - Only show if user has publish permission */}
+              {canPublish && (
+                <div className="flex items-center space-x-2">
+                  <Checkbox
+                    id="autoPublish"
+                    checked={form.autoPublish}
+                    onChange={(e) => setForm(prev => ({ ...prev, autoPublish: e.target.checked }))}
+                  />
+                  <Label htmlFor="autoPublish" className="text-sm">
+                    Publish immediately (skip approval workflow)
+                  </Label>
+                </div>
+              )}
 
               {/* Upload Button */}
               <div className="flex gap-4">
                 <Button
                   type="submit"
-                  disabled={uploading || !form.file || !form.title}
+                  disabled={
+                    uploading || 
+                    !form.file || 
+                    !form.title || 
+                    !form.ownerId || 
+                    !form.type ||
+                    (form.type === 'CUSTOM' && !form.customType?.trim()) ||
+                    loadingDepartmentHeads
+                  }
                   className="bg-[#00A79D] hover:bg-[#00A79D]/90 text-white"
                 >
                   {uploading ? (
@@ -330,13 +438,20 @@ export default function DocumentUploadPage() {
                 <p>Only PDF files are accepted (maximum 10MB)</p>
               </div>
               <div className="flex items-start gap-2">
-                <div className="w-2 h-2 bg-green-500 rounded-full mt-2 flex-shrink-0"></div>
-                <p>Documents will be automatically published if "Publish immediately" is checked</p>
+                <div className="w-2 h-2 bg-blue-500 rounded-full mt-2 flex-shrink-0"></div>
+                <p>Document owners must be department heads (HODs or HOD AUDITORs)</p>
               </div>
-              <div className="flex items-start gap-2">
-                <div className="w-2 h-2 bg-green-500 rounded-full mt-2 flex-shrink-0"></div>
-                <p>If approval workflow is enabled, documents will be reviewed before publication</p>
-              </div>
+              {canPublish ? (
+                <div className="flex items-start gap-2">
+                  <div className="w-2 h-2 bg-green-500 rounded-full mt-2 flex-shrink-0"></div>
+                  <p>Documents will be automatically published if "Publish immediately" is checked</p>
+                </div>
+              ) : (
+                <div className="flex items-start gap-2">
+                  <div className="w-2 h-2 bg-blue-500 rounded-full mt-2 flex-shrink-0"></div>
+                  <p>Documents will go through the approval workflow before publication</p>
+                </div>
+              )}
               <div className="flex items-start gap-2">
                 <div className="w-2 h-2 bg-green-500 rounded-full mt-2 flex-shrink-0"></div>
                 <p>You can track the status of your uploaded documents in the Documents library</p>

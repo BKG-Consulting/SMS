@@ -24,8 +24,7 @@ import {
 import { toast } from "sonner";
 import { auditProgramService } from "@/api/auditProgramService";
 import { useAuthStore } from "@/store/authStore";
-import { roleCheck } from "@/utils/roleUtils";
-import { canCreateAuditProgram, hasRolePermission } from "@/utils/permissionUtils";
+import { usePermissions } from "@/context/permission-context";
 import Link from "next/link";
 
 interface AuditProgram {
@@ -51,6 +50,7 @@ interface AuditProgram {
 export default function AuditProgramsPage() {
   const router = useRouter();
   const { user } = useAuthStore();
+  const { hasPermission } = usePermissions();
   const [programs, setPrograms] = useState<AuditProgram[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
@@ -63,23 +63,15 @@ export default function AuditProgramsPage() {
     rejected: 0
   });
 
-  const isMR = roleCheck(user, 'MR');
-  const isPrincipal = roleCheck(user, 'Principal');
-  const [canCreate, setCanCreate] = useState(false);
+  // Permission-based checks
+  const canCreateProgram = hasPermission('auditProgram:create');
+  const canUpdateProgram = hasPermission('auditProgram:update');
+  const canApproveProgram = hasPermission('auditProgram:approve');
 
   useEffect(() => {
     fetchPrograms();
     fetchStats();
-    checkCreatePermission();
   }, []);
-
-  const checkCreatePermission = () => {
-    if (user) {
-      const hasPermission = hasRolePermission(user, { module: 'auditProgram', action: 'create' });
-      console.log('Can create audit program:', hasPermission, 'for user:', user.email);
-      setCanCreate(hasPermission);
-    }
-  };
 
   const fetchPrograms = async () => {
     try {
@@ -183,7 +175,7 @@ export default function AuditProgramsPage() {
               Manage and track all audit programs
             </p>
           </div>
-          {canCreate && (
+          {canCreateProgram && (
             <Link href="/audit-management/audit-programs/create">
               <Button className="flex items-center gap-2">
                 <Plus className="h-4 w-4" />
@@ -306,7 +298,7 @@ export default function AuditProgramsPage() {
                         <Eye className="h-4 w-4" />
                       </Button>
                     </Link>
-                    {isMR && program.status === 'DRAFT' && (
+                    {canUpdateProgram && program.status === 'DRAFT' && (
                       <Link href={`/audit-management/audit-programs/${program.id}/edit`}>
                         <Button variant="ghost" size="sm">
                           <Edit className="h-4 w-4" />
@@ -365,7 +357,7 @@ export default function AuditProgramsPage() {
                 : "Get started by creating your first audit program."
               }
             </p>
-            {isMR && !searchTerm && statusFilter === "all" && (
+            {canCreateProgram && !searchTerm && statusFilter === "all" && (
               <Link href="/audit-management/audit-programs/create">
                 <Button className="flex items-center gap-2">
                   <Plus className="h-4 w-4" />

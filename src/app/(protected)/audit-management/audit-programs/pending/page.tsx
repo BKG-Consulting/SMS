@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/store/authStore';
 import { auditProgramService } from '@/api/auditProgramService';
-import { roleCheck } from '@/utils/roleUtils';
+import { usePermissions } from '@/context/permission-context';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Eye, Search, Clock, Users, Target, ArrowLeft } from 'lucide-react';
@@ -17,14 +17,15 @@ import { AuditProgram } from '@/types/audit';
 export default function PendingApprovalPrograms() {
   const router = useRouter();
   const { user, accessToken } = useAuthStore();
+  const { hasPermission } = usePermissions();
   const [programs, setPrograms] = useState<AuditProgram[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
 
-  const isPrincipal = roleCheck(user, 'Principal');
+  const canApprovePrograms = hasPermission('auditProgram:approve');
 
   useEffect(() => {
-    if (!isPrincipal) {
+    if (!canApprovePrograms) {
       router.push('/audit-management/audit-programs');
       return;
     }
@@ -32,7 +33,7 @@ export default function PendingApprovalPrograms() {
     if (accessToken) {
       fetchPendingPrograms();
     }
-  }, [accessToken, isPrincipal]);
+  }, [accessToken, canApprovePrograms]);
 
   const fetchPendingPrograms = async () => {
     try {
@@ -60,9 +61,7 @@ export default function PendingApprovalPrograms() {
     });
   };
 
-  if (!isPrincipal) {
-    return null;
-  }
+
 
   if (loading) {
     return (

@@ -11,12 +11,13 @@ import { ArrowLeft, Save, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { auditProgramService } from "@/api/auditProgramService";
 import { useAuthStore } from "@/store/authStore";
-import { hasRolePermission } from "@/utils/permissionUtils";
+import { usePermissions } from "@/context/permission-context";
 import Link from "next/link";
 
 export default function CreateAuditProgramPage() {
   const router = useRouter();
   const { user } = useAuthStore();
+  const { hasPermission } = usePermissions();
   const [loading, setLoading] = useState(false);
   const [canCreate, setCanCreate] = useState(false);
   const [formData, setFormData] = useState({
@@ -24,20 +25,17 @@ export default function CreateAuditProgramPage() {
     objectives: ""
   });
 
+  const canCreateProgram = hasPermission('auditProgram:create');
+
   // Check if user has permission to create audit programs
   useEffect(() => {
-    if (user) {
-      const hasPermission = hasRolePermission(user, { module: 'auditProgram', action: 'create' });
-      console.log('Can create audit program:', hasPermission, 'for user:', user.email);
-      setCanCreate(hasPermission);
-      
-      // Redirect if user doesn't have permission
-      if (!hasPermission) {
-        toast.error("You don't have permission to create audit programs");
-        router.push("/audit-management/audit-programs");
-      }
+    if (user && !canCreateProgram) {
+      toast.error("You don't have permission to create audit programs");
+      router.push("/audit-management/audit-programs");
+    } else if (canCreateProgram) {
+      setCanCreate(true);
     }
-  }, [user, router]);
+  }, [user, canCreateProgram, router]);
 
   // Show loading or redirect if no permission
   if (!canCreate) {

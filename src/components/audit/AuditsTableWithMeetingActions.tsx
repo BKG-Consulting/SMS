@@ -5,7 +5,7 @@ import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { DataTable } from "@/components/InstitutionManagement/DataTable";
+// DataTable component removed - using simple table instead
 import { 
   Calendar, 
   Search, 
@@ -363,14 +363,30 @@ export default function AuditsTableWithMeetingActions({
           </div>
 
           {/* Data Table */}
-          <DataTable
-            columns={columns}
-            data={filteredAudits}
-            searchable={true}
-            filterable={true}
-            sortable={true}
-            emptyMessage="No audits found matching your criteria"
-          />
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse border border-gray-200">
+              <thead>
+                <tr className="bg-gray-50">
+                  {columns.map((column) => (
+                    <th key={column.key} className="border border-gray-200 px-4 py-2 text-left text-sm font-medium text-gray-700">
+                      {column.label}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {filteredAudits.map((audit) => (
+                  <tr key={audit.id} className="hover:bg-gray-50">
+                    {columns.map((column) => (
+                      <td key={column.key} className="border border-gray-200 px-4 py-2">
+                        {column.render(audit)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
 
           {filteredAudits.length === 0 && (
             <div className="text-center py-8 text-gray-500">

@@ -9,6 +9,8 @@ export async function uploadDocument(
     version?: string;
     revision?: string;
     autoPublish?: boolean;
+    type?: string;
+    customType?: string;
   },
   token: string
 ): Promise<Document> {
@@ -23,6 +25,10 @@ export async function uploadDocument(
   if (form.version) formData.append("version", form.version);
   if (form.revision) formData.append("revision", form.revision);
   if (form.autoPublish !== undefined) formData.append("autoPublish", form.autoPublish.toString());
+  
+  // Handle document type - use custom type if provided, otherwise use selected type
+  const documentType = form.customType || form.type;
+  if (documentType) formData.append("type", documentType);
 
   const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "https://dualdauth.onrender.com"}/api/documents`, {
     method: "POST",

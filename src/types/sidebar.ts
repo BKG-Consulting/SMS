@@ -5,6 +5,7 @@ export type SidebarNavSubItem = {
   title: string;
   url: string;
   roles?: string[];
+  permissions?: string[]; // Array of permission strings (e.g., ["document:read", "document:create"])
 };
 
 export type SidebarNavItem = {
@@ -12,6 +13,7 @@ export type SidebarNavItem = {
   icon: (props: IconProps) => ReactNode;
   url?: string;
   roles?: string[];
+  permissions?: string[]; // Array of permission strings (e.g., ["document:read", "document:create"])
   items: SidebarNavSubItem[];
 };
 

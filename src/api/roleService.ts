@@ -9,7 +9,7 @@ export async function fetchRolePermissions(tenantId: string, token: string) {
 }
 
 export async function fetchPermissions(token: string) {
-  const res = await fetch(`${API_BASE_URL}/roles/permissions`, {
+  const res = await fetch(`${API_BASE_URL}/roles/roles/permissions`, {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!res.ok) throw new Error('Failed to fetch permissions');

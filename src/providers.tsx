@@ -6,6 +6,7 @@ import { AuthProvider } from "@/context/auth-context";
 import { SessionProvider } from "@/context/session-context";
 import { SocketProvider } from "@/context/SocketContext";
 import { TenantProvider } from "@/context/tenant-context";
+import { PermissionProvider } from "@/context/permission-context";
 import { useAuthStore } from "@/store/authStore";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
@@ -27,7 +28,9 @@ export function Providers({ children }: { readonly children: React.ReactNode }) 
       <TenantProvider>
         <AuthProvider>
           <SessionProvider>
-            <InnerProviders>{children}</InnerProviders>
+            <PermissionProvider>
+              <InnerProviders>{children}</InnerProviders>
+            </PermissionProvider>
           </SessionProvider>
         </AuthProvider>
       </TenantProvider>

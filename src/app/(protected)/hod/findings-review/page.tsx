@@ -103,9 +103,9 @@ export default function HODFindingsReviewPage() {
       // Extract user's department names from both departmentRoles and headedDepartments
       const userDepartmentNames = new Set<string>();
       
-      // Add departments from departmentRoles (where user has HOD or HOD_AUDITOR role)
+      // Add departments from departmentRoles (where user has HOD, HOD_AUDITOR, or HOD AUDITOR role)
       user.departmentRoles?.forEach((deptRole: DepartmentRole) => {
-        if (deptRole.role.name === 'HOD' || deptRole.role.name === 'HOD_AUDITOR') {
+        if (deptRole.role.name === 'HOD' || deptRole.role.name === 'HOD_AUDITOR' || deptRole.role.name === 'HOD AUDITOR') {
           userDepartmentNames.add(deptRole.department.name);
         }
       });
@@ -365,7 +365,7 @@ export default function HODFindingsReviewPage() {
                   <p className="text-sm text-green-700 dark:text-green-300">
                     You can review findings for: {
                       Array.from(new Set([
-                        ...(user.departmentRoles?.filter((dr: DepartmentRole) => dr.role.name === 'HOD' || dr.role.name === 'HOD_AUDITOR').map((dr: DepartmentRole) => dr.department.name) || []),
+                        ...(user.departmentRoles?.filter((dr: DepartmentRole) => dr.role.name === 'HOD' || dr.role.name === 'HOD_AUDITOR' || dr.role.name === 'HOD AUDITOR').map((dr: DepartmentRole) => dr.department.name) || []),
                         ...(user.headedDepartments?.map((dept: Department) => dept.name) || [])
                       ])).join(', ')
                     }

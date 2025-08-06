@@ -11,7 +11,6 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ClipboardList, Plus, Calendar, BarChart3, RefreshCw, AlertCircle, ArrowLeft, FileText, Download, Eye } from "lucide-react";
 import { AuditProgramTable } from "./_components/AuditProgramTable";
-import { AuditProgramFormModal } from "@/components/InstitutionManagement/AuditProgramFormModal";
 import { useAuthStore } from "@/store/authStore";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
@@ -23,6 +22,9 @@ import { RequireNotSuperAdmin } from '@/components/RequireNotSuperAdmin';
 import { hasDefaultRole, roleCheck } from "@/utils/roleUtils";
 import { generateAuditReport, getAuditReportStats } from "@/api/auditReportService";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 
 type PropsType = {
   searchParams: Promise<{
@@ -42,6 +44,8 @@ export default function AuditsPage({ searchParams }: PropsType) {
   const [reportLoading, setReportLoading] = useState(false);
   const [reportStats, setReportStats] = useState<any>(null);
   const [existingReport, setExistingReport] = useState<any>(null);
+  const [title, setTitle] = useState("");
+  const [objectives, setObjectives] = useState("");
   
   const { user } = useAuthStore();
   const router = useRouter();
@@ -700,12 +704,65 @@ export default function AuditsPage({ searchParams }: PropsType) {
         
 
           {/* Audit Program Creation Modal */}
-          <AuditProgramFormModal
-            isOpen={isCreateModalOpen}
-            onClose={() => setIsCreateModalOpen(false)}
-            onSubmit={handleCreateAuditProgram}
-            loading={false} // Loading state is handled in the hook
-          />
+          <Dialog open={isCreateModalOpen} onOpenChange={setIsCreateModalOpen}>
+            <DialogContent className="max-w-md border border-slate-200/60 shadow-lg bg-white/95 dark:bg-slate-800/95 backdrop-blur-sm rounded-xl">
+              <DialogHeader className="pb-4 border-b border-slate-200/60">
+                <DialogTitle className="text-lg font-semibold text-slate-900 dark:text-white">
+                  Create New Audit Program
+                </DialogTitle>
+              </DialogHeader>
+              <div className="space-y-4">
+                <div>
+                  <Label htmlFor="title" className="block text-xs text-slate-500 dark:text-slate-500 uppercase tracking-wide font-medium mb-2">
+                    Program Title
+                  </Label>
+                  <Input
+                    id="title"
+                    placeholder="e.g., Annual Financial Audit"
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    className="w-full border border-slate-200 rounded-lg p-3 bg-white dark:bg-slate-700 dark:border-slate-600 text-slate-700 dark:text-slate-300 focus:ring-2 focus:ring-[#0EA5E9]/30 focus:border-[#0EA5E9]/50 transition-colors"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="objectives" className="block text-xs text-slate-500 dark:text-slate-500 uppercase tracking-wide font-medium mb-2">
+                    Program Objectives
+                  </Label>
+                  <Textarea
+                    id="objectives"
+                    placeholder="e.g., To assess the accuracy, completeness, and fairness of the financial statements for the fiscal year ending December 31, 2023."
+                    value={objectives}
+                    onChange={(e) => setObjectives(e.target.value)}
+                    className="w-full border border-slate-200 rounded-lg p-3 bg-white dark:bg-slate-700 dark:border-slate-600 text-slate-700 dark:text-slate-300 focus:ring-2 focus:ring-[#0EA5E9]/30 focus:border-[#0EA5E9]/50 transition-colors"
+                  />
+                </div>
+              </div>
+              <DialogFooter className="pt-4 border-t border-slate-200/60">
+                <DialogClose asChild>
+                  <Button 
+                    variant="outline"
+                    className="border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                  >
+                    Cancel
+                  </Button>
+                </DialogClose>
+                <Button
+                  onClick={() => {
+                    if (title && objectives) {
+                      handleCreateAuditProgram({ title, objectives });
+                      setIsCreateModalOpen(false);
+                    } else {
+                      toast.error("Please fill in both title and objectives.");
+                    }
+                  }}
+                  disabled={!title || !objectives}
+                  className="bg-[#0EA5E9] hover:bg-[#0EA5E9]/90 text-white border-0 shadow-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Create Program
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
 
           {/* Audit Plan Modal */}
           <Dialog open={isPlanModalOpen} onOpenChange={setIsPlanModalOpen}>

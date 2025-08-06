@@ -17,10 +17,11 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { hasRolePermission } from "@/utils/permissionUtils";
+import { usePermissions } from "@/context/permission-context";
 
 export default function AuditManagementPage() {
   const { user, accessToken } = useAuthStore();
+  const { hasPermission } = usePermissions();
   const router = useRouter();
   const [stats, setStats] = useState({
     activePrograms: 0,
@@ -57,7 +58,7 @@ export default function AuditManagementPage() {
       description: "Start a new audit program with objectives and scope",
       icon: ClipboardList,
       url: "/audit-management/audit-programs/create",
-      permission: { module: 'auditProgram', action: 'create' },
+      permission: 'auditProgram:create',
       color: "bg-blue-500",
     },
     {
@@ -65,7 +66,7 @@ export default function AuditManagementPage() {
       description: "Browse and manage all audit activities",
       icon: PieChart,
       url: "/audit-management/audits",
-      permission: { module: 'audit', action: 'read' },
+      permission: 'audit:read',
       color: "bg-green-500",
     },
     {
@@ -73,7 +74,7 @@ export default function AuditManagementPage() {
       description: "Manage audit teams and assignments",
       icon: Users,
       url: "/audit-management/audits/team-management",
-      permission: { module: 'audit', action: 'assign' },
+      permission: 'audit:assign',
       color: "bg-purple-500",
     },
     {
@@ -81,14 +82,14 @@ export default function AuditManagementPage() {
       description: "Review and categorize audit findings",
       icon: FileText,
       url: "/audit-management/audits/findings",
-      permission: { module: 'finding', action: 'read' },
+      permission: 'finding:read',
       color: "bg-orange-500",
     },
   ];
 
   const filteredActions = quickActions.filter(action => {
     if (!user) return false;
-    return hasRolePermission(user, action.permission);
+    return hasPermission(action.permission);
   });
 
   return (
@@ -107,7 +108,7 @@ export default function AuditManagementPage() {
         {/* Main Navigation Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
           {/* Audit Programs Card */}
-          {hasRolePermission(user, { module: 'auditProgram', action: 'read' }) && (
+          {hasPermission('auditProgram:read') && (
             <Card className="p-6 hover:shadow-lg transition-shadow">
               <div className="flex items-start justify-between mb-4">
                 <div>
@@ -135,7 +136,7 @@ export default function AuditManagementPage() {
           )}
 
           {/* Individual Audits Card */}
-          {hasRolePermission(user, { module: 'audit', action: 'read' }) && (
+          {hasPermission('audit:read') && (
             <Card className="p-6 hover:shadow-lg transition-shadow">
               <div className="flex items-start justify-between mb-4">
                 <div>

@@ -26,6 +26,29 @@ export interface ChangePasswordData {
     newPassword: string;
 }
 
+export interface DepartmentHead {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  roles: Array<{
+    id: string;
+    name: string;
+  }>;
+  departments: Array<{
+    id: string;
+    name: string;
+    code: string;
+  }>;
+  displayName: string;
+  roleNames: string;
+  departmentNames: string;
+}
+
+export interface GetDepartmentHeadsResponse {
+  departmentHeads: DepartmentHead[];
+}
+
 class UserService {
     private baseUrl = '/users';
 
@@ -110,6 +133,32 @@ class UserService {
             throw error;
         }
     }
+
+  // Get all department heads (HODs and HOD AUDITORs) for document ownership
+  async getDepartmentHeads(): Promise<GetDepartmentHeadsResponse> {
+    try {
+      const response = await api.get(`${this.baseUrl}/department-heads`);
+      return response.data;
+    } catch (error) {
+      console.error('Error fetching department heads:', error);
+      throw error;
+    }
+  }
+
+  // Get department heads as options for select components
+  async getDepartmentHeadOptions(): Promise<Array<{ value: string; label: string; departmentHead: DepartmentHead }>> {
+    try {
+      const response = await this.getDepartmentHeads();
+      return response.departmentHeads.map(head => ({
+        value: head.id,
+        label: `${head.displayName} (${head.roleNames}) - ${head.departmentNames}`,
+        departmentHead: head
+      }));
+    } catch (error) {
+      console.error('Error fetching department head options:', error);
+      throw error;
+    }
+  }
 }
 
 export const userService = new UserService(); 

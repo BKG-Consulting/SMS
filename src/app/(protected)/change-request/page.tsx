@@ -267,8 +267,8 @@ export default function ChangeRequestPage() {
               </div>
             </div>
 
-      {/* Department Warning */}
-      {!user.primaryDepartment && (
+            {/* Department Warning */}
+      {(!user.userDepartmentRoles || user.userDepartmentRoles.length === 0) && (
         <div className="mb-6 p-4 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg">
           <div className="flex items-start gap-3">
             <AlertTriangle className="h-5 w-5 text-yellow-600 mt-0.5" />
@@ -278,9 +278,9 @@ export default function ChangeRequestPage() {
                 You are not assigned to any department. System administrators will review your change request.
               </p>
             </div>
-              </div>
-              </div>
-            )}
+          </div>
+        </div>
+      )}
 
       {/* Change Request Form */}
       <Card>

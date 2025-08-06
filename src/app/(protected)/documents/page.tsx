@@ -3,12 +3,14 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/auth-context';
+import { usePermissions } from '@/context/permission-context';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { PageHeader } from '@/components/ui/page-header';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { RequirePermission } from '@/components/ui/permission-gate';
 import { 
   FileText, 
   Eye, 
@@ -29,11 +31,11 @@ import {
 import { useDocumentsStore } from '@/store/documentsStore';
 import { RequireNotSuperAdmin } from '@/components/RequireNotSuperAdmin';
 import { toast } from 'sonner';
-import { hasDefaultRole } from '@/utils/roleUtils';
 
 export default function DocumentsPage() {
   const router = useRouter();
   const { user, token } = useAuth();
+  const { hasPermission } = usePermissions();
   const { documents, loading, fetchDocuments } = useDocumentsStore();
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -87,8 +89,8 @@ export default function DocumentsPage() {
     router.push(`/documents/${documentId}/view`);
   };
 
-  // Check if user is MR
-  const isMR = user ? hasDefaultRole(user, 'MR') : false;
+  // Permission-based checks for conditional logic
+  const canPublishDocument = hasPermission('document:publish');
 
   const handlePublishDocument = async (documentId: string) => {
     try {
@@ -144,6 +146,15 @@ export default function DocumentsPage() {
             includeTenantName={false}
           >
             <div className="flex gap-3">
+              <RequirePermission permission="document:create">
+                <Button 
+                  onClick={() => router.push('/documents/upload')}
+                  className="bg-[#00A79D] hover:bg-[#00A79D]/90 text-white"
+                >
+                  <Plus className="mr-2 h-4 w-4" />
+                  Upload Document
+                </Button>
+              </RequirePermission>
               <Button 
                 onClick={handleRefresh}
                 variant="outline"
@@ -345,26 +356,30 @@ export default function DocumentsPage() {
                                 <FileText className="mr-2 h-4 w-4" />
                                 Details
                               </Button>
-                              {isMR && doc.type !== 'AUDIT_REPORT' && doc.status === 'DRAFT' && (
-                                <Button
-                                  onClick={() => handlePublishDocument(doc.id)}
-                                  size="sm"
-                                  className="bg-green-600 hover:bg-green-700 text-white"
-                                >
-                                  <Upload className="mr-2 h-4 w-4" />
-                                  Publish
-                                </Button>
+                              {canPublishDocument && doc.type !== 'AUDIT_REPORT' && doc.status === 'DRAFT' && (
+                                <RequirePermission permission="document:publish">
+                                  <Button
+                                    onClick={() => handlePublishDocument(doc.id)}
+                                    size="sm"
+                                    className="bg-green-600 hover:bg-green-700 text-white"
+                                  >
+                                    <Upload className="mr-2 h-4 w-4" />
+                                    Publish
+                                  </Button>
+                                </RequirePermission>
                               )}
                               {doc.status === 'PUBLISHED' && (
-                                <Button
-                                  onClick={() => router.push(`/change-request?documentId=${doc.id}`)}
-                                  size="sm"
-                                  variant="outline"
-                                  className="border-blue-200 text-blue-700 hover:bg-blue-50"
-                                >
-                                  <Edit className="mr-2 h-4 w-4" />
-                                  Request Changes
-                                </Button>
+                                <RequirePermission permission="documentChangeRequest:create">
+                                  <Button
+                                    onClick={() => router.push(`/change-request?documentId=${doc.id}`)}
+                                    size="sm"
+                                    variant="outline"
+                                    className="border-blue-200 text-blue-700 hover:bg-blue-50"
+                                  >
+                                    <Edit className="mr-2 h-4 w-4" />
+                                    Request Changes
+                                  </Button>
+                                </RequirePermission>
                               )}
                             </div>
                           </td>

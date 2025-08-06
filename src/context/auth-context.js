@@ -1,5 +1,5 @@
 "use client";
-import React, { createContext, useState, useEffect, useContext } from "react";
+import React, { createContext, useState, useEffect, useContext, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "react-toastify";
 import OtpVerificationModal from "@/components/Auth/OtpVerificationModal";
@@ -35,6 +35,82 @@ export const AuthProvider = ({ children }) => {
   // Get Zustand store methods
   const { accessToken, setAccessToken, setUser: setAuthUser, logout: logoutStore, isAuthenticated } = useAuthStore();
 
+  // Enhanced role management
+  const userRoles = useMemo(() => {
+    if (!user) return [];
+    
+    const roles = [];
+    
+    // Extract from userRoles
+    if (user.userRoles && Array.isArray(user.userRoles)) {
+      user.userRoles.forEach(userRole => {
+        if (userRole.role && userRole.role.name) {
+          roles.push({
+            id: userRole.roleId,
+            name: userRole.role.name,
+            scope: userRole.role.roleScope || 'tenant',
+            isDefault: userRole.isDefault,
+            type: 'tenant'
+          });
+        }
+      });
+    }
+    
+    // Extract from userDepartmentRoles
+    if (user.userDepartmentRoles && Array.isArray(user.userDepartmentRoles)) {
+      user.userDepartmentRoles.forEach(userDeptRole => {
+        if (userDeptRole.role && userDeptRole.role.name) {
+          roles.push({
+            id: userDeptRole.roleId,
+            name: userDeptRole.role.name,
+            scope: userDeptRole.role.roleScope || 'department',
+            isDefault: userDeptRole.isDefault,
+            type: 'department',
+            departmentId: userDeptRole.departmentId,
+            department: userDeptRole.department
+          });
+        }
+      });
+    }
+    
+    return roles;
+  }, [user]);
+
+  // Get default role for routing
+  const defaultRole = useMemo(() => {
+    return userRoles.find(role => role.isDefault) || userRoles[0] || null;
+  }, [userRoles]);
+
+  // Get primary department
+  const primaryDepartment = useMemo(() => {
+    if (!user) return null;
+    
+    const primaryDeptRole = user.userDepartmentRoles?.find(udr => udr.isPrimaryDepartment);
+    return primaryDeptRole?.department || null;
+  }, [user]);
+
+  // Role checking methods
+  const hasRole = (roleName) => {
+    return userRoles.some(role => role.name.toUpperCase() === roleName.toUpperCase());
+  };
+
+  const hasAnyRole = (roleNames) => {
+    return roleNames.some(roleName => hasRole(roleName));
+  };
+
+  const hasAllRoles = (roleNames) => {
+    return roleNames.every(roleName => hasRole(roleName));
+  };
+
+  const isSuperAdmin = () => hasRole('SUPER_ADMIN');
+  const isSystemAdmin = () => hasRole('SYSTEM_ADMIN');
+  const isPrincipal = () => hasRole('PRINCIPAL');
+  const isMR = () => hasRole('MR');
+  const isHOD = () => hasRole('HOD');
+  const isHODAuditor = () => hasRole('HOD_AUDITOR');
+  const isAuditor = () => hasRole('AUDITOR');
+  const isStaff = () => hasRole('STAFF');
+
   const checkUserLoggedIn = async () => {
     try {
       console.log('Auth check - accessToken from Zustand:', accessToken);
@@ -51,14 +127,12 @@ export const AuthProvider = ({ children }) => {
       console.log('Auth check - getMeApi response:', response);
       
       if (response.data) {
-        // Always use all roles as objects and include primaryRole/primaryDepartment
+        // Process user data with enhanced role management
         const userObj = {
           ...response.data,
-          // Ensure roles are properly set from userRoles if roles is empty
-          roles: response.data.roles || response.data.userRoles || [],
-          userRoles: response.data.userRoles || response.data.roles || [],
-          primaryRole: response.data.primaryRole || null,
-          primaryDepartment: response.data.primaryDepartment || null,
+          // Don't include permissions here - they'll be handled by PermissionContext
+          userRoles: response.data.userRoles || [],
+          userDepartmentRoles: response.data.userDepartmentRoles || [],
         };
         console.log('Auth check - processed user object:', userObj);
         setUser(userObj);
@@ -85,36 +159,41 @@ export const AuthProvider = ({ children }) => {
         return;
       }
       const { accessToken: token, user: userData, sessionInfo } = response.data;
-      // Always use all roles as objects and include primaryRole/primaryDepartment
+      
+      // Process user data with enhanced role management
       const userObj = {
         ...userData,
-        // Ensure roles are properly set from userRoles if roles is empty
-        roles: userData.roles || userData.userRoles || [],
-        userRoles: userData.userRoles || userData.roles || [],
-        primaryRole: userData.primaryRole || null,
-        primaryDepartment: userData.primaryDepartment || null,
+        userRoles: userData.userRoles || [],
+        userDepartmentRoles: userData.userDepartmentRoles || [],
       };
+      
       // Debug logs for routing
       console.log("[DEBUG] Routing with user object:", userObj);
-      console.log("[DEBUG] Default role:", userObj.defaultRole);
+      console.log("[DEBUG] User roles:", userRoles);
+      console.log("[DEBUG] Default role:", defaultRole);
       console.log("[DEBUG] Dashboard route:", getRedirectRoute(userObj));
-      console.log('Login successful - token:', token.substring(0, 20) + '...', 'role:', userObj.primaryRole);
+      
       setAccessToken(token);
+      setUser(userObj);
       setAuthUser(userObj);
-      setCookie("accessToken", token, { httpOnly: false, secure: true, sameSite: "strict" });
-      setUser(userObj); // <-- Set user context directly from login response
-      if (sessionInfo) {
-        console.log('Session info:', sessionInfo);
-        if (sessionInfo.currentSessions >= sessionInfo.maxSessions) {
-          toast.warning(`You have ${sessionInfo.currentSessions} active sessions (max: ${sessionInfo.maxSessions}). Consider logging out from other devices.`);
-        }
+      
+      // Set session cookie if sessionInfo is provided
+      if (sessionInfo && sessionInfo.sessionId) {
+        setCookie('sessionId', sessionInfo.sessionId, {
+          maxAge: 60 * 60 * 24 * 7, // 7 days
+          path: '/',
+        });
       }
-      // Use primaryRole for routing
-      router.push(getRedirectRoute(userObj));
+      
+      // Redirect based on default role
+      const redirectRoute = getRedirectRoute(userObj);
+      console.log("[DEBUG] Redirecting to:", redirectRoute);
+      router.push(redirectRoute);
+      
     } catch (error) {
       console.error("Login failed:", error);
-      const errorMessage = error.response?.data?.error?.message || error.message || "Login failed. Please check your credentials.";
-      toast.error(errorMessage);
+      toast.error(error.response?.data?.error?.message || "Login failed");
+      throw error;
     }
   };
 
@@ -192,7 +271,21 @@ export const AuthProvider = ({ children }) => {
       checkUserLoggedIn, 
       setUser, 
       token: accessToken,
-      isAuthenticated 
+      isAuthenticated,
+      userRoles,
+      defaultRole,
+      primaryDepartment,
+      hasRole,
+      hasAnyRole,
+      hasAllRoles,
+      isSuperAdmin,
+      isSystemAdmin,
+      isPrincipal,
+      isMR,
+      isHOD,
+      isHODAuditor,
+      isAuditor,
+      isStaff
     }}>
       {children}
       {showOtpModal && (

@@ -676,10 +676,19 @@ export const auditProgramService = {
 
   async getAuditProgramStats(): Promise<{ stats: any }> {
     const { baseURL, headers } = createApiClient();
-    const response = await fetch(`${baseURL}/audit-programs/stats`, {
+    const response = await fetch(`${baseURL}/audit-programs/stats/overview`, {
       method: 'GET',
       headers,
     });
     return handleApiResponse<{ stats: any }>(response);
+  },
+
+  async deleteAuditProgram(programId: string): Promise<{ success: boolean }> {
+    const { baseURL, headers } = createApiClient();
+    const response = await fetch(`${baseURL}/audit-programs/${programId}`, {
+      method: 'DELETE',
+      headers,
+    });
+    return handleApiResponse<{ success: boolean }>(response);
   },
 };

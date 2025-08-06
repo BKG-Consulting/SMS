@@ -20,18 +20,19 @@ import { toast } from "sonner";
 import { auditProgramService } from "@/api/auditProgramService";
 import { sendGeneralAuditNotification, checkNotificationEligibility, getNotificationStatus } from "@/api/auditService";
 import { useAuth } from "@/context/auth-context";
-import { roleCheck } from "@/utils/roleUtils";
+import { usePermissions } from "@/context/permission-context";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import Link from "next/link";
 
 export default function TeamManagementDashboard() {
   const { user, token: accessToken } = useAuth();
+  const { hasPermission } = usePermissions();
   const [programs, setPrograms] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [sendingNotifications, setSendingNotifications] = useState<Set<string>>(new Set());
   const [notificationStatuses, setNotificationStatuses] = useState<Record<string, any>>({});
   
-  const isMR = roleCheck(user, 'MR');
+  const canManageTeams = hasPermission('audit:assign');
 
   // Helper function to format notification time
   const formatNotificationTime = (timestamp: string) => {
@@ -46,10 +47,10 @@ export default function TeamManagementDashboard() {
   };
 
   useEffect(() => {
-    if (isMR) {
+    if (canManageTeams) {
       fetchApprovedPrograms();
     }
-  }, [isMR]);
+  }, [canManageTeams]);
 
   const fetchApprovedPrograms = async () => {
     try {
@@ -212,7 +213,7 @@ export default function TeamManagementDashboard() {
     return { totalAudits, auditsNeedingLeader, auditsNeedingMembers, auditsComplete };
   };
 
-  if (!isMR) {
+      if (!canManageTeams) {
     return (
       <div className="min-h-screen bg-gray-50 p-6">
         <div className="max-w-6xl mx-auto text-center py-12">

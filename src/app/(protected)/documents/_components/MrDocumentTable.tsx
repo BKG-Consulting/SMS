@@ -21,7 +21,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useDocumentUpload } from "@/hooks/useDocumentUpload";
-import { hasDefaultRole } from "@/utils/roleUtils";
+import { hasRole } from "@/utils/roleUtils";
 import { uploadDocument, archiveDocument, publishDocument, deleteDocument } from "@/api/document";
 
 pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
@@ -39,7 +39,7 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
   const [showRecentlyUpdated, setShowRecentlyUpdated] = useState(false);
   
   // Check if user is MR (Management Representative)
-  const isMR = user ? hasDefaultRole(user, 'MR') : false;
+  const isMR = user ? hasRole(user, 'MR') : false;
 
   // Debug logging
   console.log('Is MR:', isMR);

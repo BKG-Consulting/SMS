@@ -122,21 +122,22 @@ export const NAV_DATA: SidebarNavSection[] = [
         icon: Icons.Folder,
         roles: ["SYSTEM_ADMIN", "MR", "Principal", "AUDITOR", "HOD", "HOD AUDITOR"],
         url: "/documents",
+        permissions: ["document:read"], // Permission-based access
         items: [
           {
             title: "Document Library",
             url: "/documents",
-            roles: ["SYSTEM_ADMIN", "MR", "Principal", "AUDITOR", "HOD", "HOD AUDITOR"],
+            permissions: ["document:read"], // Anyone with read permission can access
           },
           {
             title: "Upload Document",
             url: "/documents/upload",
-            roles: ["MR", "Principal"],
+            permissions: ["document:create"], // Only users with create permission
           },
           {
             title: "Pending Approvals",
             url: "/documents/pending",
-            roles: ["MR", "Principal", "HOD", "HOD AUDITOR"],
+            permissions: ["documentApproval:read"], // Only users who can view approvals
           },
         ],
       },
@@ -145,26 +146,27 @@ export const NAV_DATA: SidebarNavSection[] = [
         icon: Icons.Message,
         roles: ["SYSTEM_ADMIN", "MR", "Principal", "AUDITOR", "HOD", "HOD AUDITOR"],
         url: "/change-requests",
+        permissions: ["documentChangeRequest:read"], // Permission-based access
         items: [
           {
             title: "All Change Requests",
             url: "/change-requests",
-            roles: ["SYSTEM_ADMIN", "MR", "Principal", "AUDITOR", "HOD", "HOD AUDITOR"],
+            permissions: ["documentChangeRequest:read"],
           },
           {
             title: "Submit New Request",
             url: "/change-request",
-            roles: ["SYSTEM_ADMIN", "MR", "Principal", "AUDITOR", "HOD", "HOD AUDITOR"],
+            permissions: ["documentChangeRequest:create"],
           },
           {
             title: "My Requests",
             url: "/change-requests?filter=my-requests",
-            roles: ["SYSTEM_ADMIN", "MR", "Principal", "AUDITOR", "HOD", "HOD AUDITOR"],
+            permissions: ["documentChangeRequest:read"],
           },
           {
             title: "Pending Review",
             url: "/change-requests?filter=pending",
-            roles: ["HOD", "MR"],
+            permissions: ["documentChangeRequest:approve"], // Only users who can approve
           },
         ],
       },
@@ -224,6 +226,14 @@ export const NAV_DATA: SidebarNavSection[] = [
         icon: Icons.Table, // Or choose a more appropriate icon if you have one
         url: "/manage-institution",
         roles: ["SYSTEM_ADMIN",  "Principal", "HOD"],
+        items: [],
+      },
+      {
+        title: "Permission Management",
+        icon: Icons.Shield,
+        url: "/admin/permission-management",
+        roles: ["SYSTEM_ADMIN"],
+        permissions: ["permission:manage"],
         items: [],
       }
     ],

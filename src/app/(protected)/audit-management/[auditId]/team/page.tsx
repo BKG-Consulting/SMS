@@ -19,7 +19,7 @@ import {
 import { toast } from "sonner";
 import { auditProgramService } from "@/api/auditProgramService";
 import { useAuthStore } from "@/store/authStore";
-import { roleCheck } from "@/utils/roleUtils";
+import { hasRole } from "@/utils/roleUtils";
 import Link from "next/link";
 
 export default function AuditTeamPage() {
@@ -32,7 +32,7 @@ export default function AuditTeamPage() {
   const [program, setProgram] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   
-  const isMR = roleCheck(user, 'MR');
+  const isMR = hasRole(user, 'MR');
 
   useEffect(() => {
     if (auditId) {
