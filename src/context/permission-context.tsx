@@ -43,7 +43,9 @@ export const PermissionProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   // Extract role IDs from user data
   const userRoleIds = useMemo(() => {
-    if (!user) return [];
+    if (!user) {
+      return [];
+    }
     
     const roleIds: string[] = [];
     
@@ -67,7 +69,6 @@ export const PermissionProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     
     // Remove duplicates
     const uniqueRoleIds = [...new Set(roleIds)];
-    console.log('Permission Context - User Role IDs:', uniqueRoleIds);
     return uniqueRoleIds;
   }, [user]);
 
@@ -93,11 +94,6 @@ export const PermissionProvider: React.FC<{ children: React.ReactNode }> = ({ ch
           roleIds: userRoleIds,
           tenantId: user.tenantId
         })
-      });
-
-      console.log('Permission Context - Request payload:', {
-        roleIds: userRoleIds,
-        tenantId: user.tenantId
       });
 
       if (!response.ok) {
@@ -143,12 +139,6 @@ export const PermissionProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       
       setPermissions(Array.from(uniquePermissions.values()));
       setRolePermissions(rolePermissionsList);
-      
-      console.log('Permission Context - Fetched permissions:', {
-        uniquePermissionsCount: uniquePermissions.size,
-        rolePermissionsCount: rolePermissionsList.length,
-        permissions: Array.from(uniquePermissions.values()).map(p => `${p.module}:${p.action}`)
-      });
     } catch (err) {
       console.error('Error fetching permissions:', err);
       setError(err instanceof Error ? err.message : 'Failed to fetch permissions');
@@ -163,7 +153,8 @@ export const PermissionProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   const hasPermission = (permission: string): boolean => {
     // Check if the permission string matches any permission in the format "module:action"
-    return permissions.some(p => `${p.module}:${p.action}` === permission);
+    const hasPerm = permissions.some(p => `${p.module}:${p.action}` === permission);
+    return hasPerm;
   };
 
   const hasAnyPermission = (permissions: string[]): boolean => {

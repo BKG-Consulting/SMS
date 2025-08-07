@@ -12,7 +12,9 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 
 function InnerProviders({ children }: { readonly children: React.ReactNode }) {
   const { accessToken } = useAuthStore();
-  const url = process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') || "https://dualdauth.onrender.com"; // Your socket server URL
+  // Use the same base URL as the API, Socket.IO runs on the same server
+  const url = process.env.NEXT_PUBLIC_API_BASE_URL || "https://dualdauth.onrender.com";
+  console.log("🔌 [SOCKET] Connecting to:", url);
   return (
     <SocketProvider url={url} token={accessToken || ""}>
       <SidebarProvider>

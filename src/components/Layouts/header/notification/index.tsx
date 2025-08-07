@@ -52,7 +52,14 @@ export function Notification() {
     if (!socket || !user?.tenantId || !user?.id) return;
 
     const onNotificationCreated = (notification: Notification) => {
-      console.log("Received notification:", notification);
+      console.log("🔔 [NOTIFICATION] Received notification:", {
+        type: notification.type,
+        title: notification.title,
+        message: notification.message,
+        userId: notification.userId,
+        targetUserId: notification.targetUserId,
+        currentUserId: user.id
+      });
       
       // Show toast for document-related notifications
       if (notification.type === 'DOCUMENT_UPDATED' || 
@@ -156,6 +163,43 @@ export function Notification() {
         );
       }
       
+      // Show toast for audit program approval notifications
+      if (notification.type === 'AUDIT_PROGRAM_APPROVAL') {
+        toast.info(
+          <div>
+            <div className="font-medium">{notification.title}</div>
+            <div className="text-sm">{notification.message}</div>
+          </div>,
+          {
+            position: "top-right",
+            autoClose: 7000,
+            hideProgressBar: false,
+            closeOnClick: true,
+            pauseOnHover: true,
+            draggable: true,
+          }
+        );
+      }
+      
+      // Show toast for audit program approved/rejected notifications
+      if (notification.type === 'AUDIT_PROGRAM_APPROVED' || 
+          notification.type === 'AUDIT_PROGRAM_REJECTED') {
+        toast.success(
+          <div>
+            <div className="font-medium">{notification.title}</div>
+            <div className="text-sm">{notification.message}</div>
+          </div>,
+          {
+            position: "top-right",
+            autoClose: 6000,
+            hideProgressBar: false,
+            closeOnClick: true,
+            pauseOnHover: true,
+            draggable: true,
+          }
+        );
+      }
+      
       // Only add notification if it's for this user or tenant-wide
       if (!notification.userId || notification.userId === user.id) {
         setNotifications((prev) => {
@@ -213,19 +257,19 @@ export function Notification() {
     };
 
     const onConnect = () => {
-      console.log("WebSocket connected for user:", user.id);
+      console.log("🔌 [SOCKET] WebSocket connected for user:", user.id);
     };
 
     const onConnectError = (error: any) => {
-      console.error("WebSocket connection error:", error.message);
+      console.error("❌ [SOCKET] WebSocket connection error:", error.message);
     };
 
     const onDisconnect = (reason: any) => {
-      console.log("WebSocket disconnected:", reason);
+      console.log("🔌 [SOCKET] WebSocket disconnected:", reason);
     };
 
     const onReconnect = (attempt: any) => {
-      console.log("WebSocket reconnected after attempt:", attempt);
+      console.log("🔌 [SOCKET] WebSocket reconnected after attempt:", attempt);
     };
 
     socket.on("connect", onConnect);

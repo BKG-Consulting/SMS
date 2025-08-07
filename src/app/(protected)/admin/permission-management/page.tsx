@@ -1,165 +1,146 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useState, useEffect, useCallback, useMemo } from 'react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { 
-  Plus, 
-  Search, 
-  Filter, 
-  Shield, 
-  Edit, 
-  Trash2, 
-  Eye,
-  Settings,
-  Users,
-  FileText,
-  Building,
-  Calendar,
-  MessageSquare,
-  AlertTriangle,
-  CheckCircle,
-  ArrowLeft,
-  RefreshCw
-} from 'lucide-react';
+import { Plus, Search, Shield, Edit, Trash2, Crown, FolderOpen, Settings, Filter, X } from 'lucide-react';
 import { toast } from 'sonner';
-import { useAuth } from '@/context/auth-context';
 import { usePermissions } from '@/context/permission-context';
-import { buildApiUrl } from '@/config/api';
+import { useAuthStore } from '@/store/authStore';
+import { permissionService } from '@/domains/role-management/services/permissionService';
+import { Permission, PermissionCategory } from '@/domains/role-management/types/role.types';
+import CreateModuleModal from '@/components/Modules/CreateModuleModal';
+import CreatePermissionModal from '@/components/Modules/CreatePermissionModal';
 
-interface Permission {
-  id: string;
+interface ModuleFormData {
+  name: string;
+  description: string;
+  permissions: {
+    action: string;
+    description: string;
+  }[];
+}
+
+interface PermissionFormData {
   module: string;
   action: string;
   description: string;
-  category?: string;
-  createdAt?: string;
-  updatedAt?: string;
 }
-
-interface PermissionCategory {
-  name: string;
-  description: string;
-  icon: React.ReactNode;
-  color: string;
-}
-
-const PERMISSION_CATEGORIES: PermissionCategory[] = [
-  {
-    name: 'User Management',
-    description: 'Manage users, roles, and permissions',
-    icon: <Users className="h-4 w-4" />,
-    color: 'bg-blue-500'
-  },
-  {
-    name: 'Document Management',
-    description: 'Manage documents and change requests',
-    icon: <FileText className="h-4 w-4" />,
-    color: 'bg-green-500'
-  },
-  {
-    name: 'Audit Management',
-    description: 'Manage audit programs and findings',
-    icon: <Shield className="h-4 w-4" />,
-    color: 'bg-purple-500'
-  },
-  {
-    name: 'Meeting Management',
-    description: 'Manage meetings and agendas',
-    icon: <Calendar className="h-4 w-4" />,
-    color: 'bg-orange-500'
-  },
-  {
-    name: 'Communication',
-    description: 'Manage messages and notifications',
-    icon: <MessageSquare className="h-4 w-4" />,
-    color: 'bg-pink-500'
-  },
-  {
-    name: 'System Administration',
-    description: 'System configuration and settings',
-    icon: <Settings className="h-4 w-4" />,
-    color: 'bg-gray-500'
-  },
-  {
-    name: 'Department Management',
-    description: 'Manage departments and HOD assignments',
-    icon: <Building className="h-4 w-4" />,
-    color: 'bg-indigo-500'
-  }
-];
 
 export default function PermissionManagementPage() {
-  const router = useRouter();
-  const { user } = useAuth();
-  const { hasPermission } = usePermissions();
-  
+  const { hasPermission, loading: permissionsLoading, refreshPermissions } = usePermissions();
+  const { accessToken } = useAuthStore();
   const [permissions, setPermissions] = useState<Permission[]>([]);
+  const [categories, setCategories] = useState<PermissionCategory[]>([]);
   const [loading, setLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('all');
-  const [showCreateDialog, setShowCreateDialog] = useState(false);
-  const [showEditDialog, setShowEditDialog] = useState(false);
-  const [editingPermission, setEditingPermission] = useState<Permission | null>(null);
-  const [formData, setFormData] = useState({
-    module: '',
-    action: '',
-    description: ''
-  });
+  const [searchTerm, setSearchTerm] = useState('');
+  const [activeTab, setActiveTab] = useState('overview');
+  
+  // Filter states
+  const [selectedModule, setSelectedModule] = useState<string>('all');
+  const [selectedAction, setSelectedAction] = useState<string>('all');
+  const [showFilters, setShowFilters] = useState(false);
+  
+  // Pagination states
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(10);
+  
+  // Modal states
+  const [showCreatePermissionModal, setShowCreatePermissionModal] = useState(false);
+  const [showCreateModuleModal, setShowCreateModuleModal] = useState(false);
 
-  // Check if user has permission to manage permissions
   const canManagePermissions = hasPermission('permission:manage');
 
+  // Get unique modules and actions for filters
+  const uniqueModules = useMemo(() => {
+    const modules = [...new Set(permissions.map(p => p.module))];
+    return modules.sort();
+  }, [permissions]);
+
+  const uniqueActions = useMemo(() => {
+    const actions = [...new Set(permissions.map(p => p.action))];
+    return actions.sort();
+  }, [permissions]);
+
+  // Filter permissions based on search and filters
+  const filteredPermissions = useMemo(() => {
+    return permissions.filter(permission => {
+      const matchesSearch = searchTerm === '' || 
+        permission.module.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        permission.action.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        permission.description?.toLowerCase().includes(searchTerm.toLowerCase());
+      
+      const matchesModule = selectedModule === 'all' || permission.module === selectedModule;
+      const matchesAction = selectedAction === 'all' || permission.action === selectedAction;
+      
+      return matchesSearch && matchesModule && matchesAction;
+    });
+  }, [permissions, searchTerm, selectedModule, selectedAction]);
+
+  // Filter categories based on search
+  const filteredCategories = useMemo(() => {
+    return categories.filter(category => {
+      return searchTerm === '' || 
+        category.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        category.description?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        category.permissions.some(p => 
+          p.action.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          p.description?.toLowerCase().includes(searchTerm.toLowerCase())
+        );
+    });
+  }, [categories, searchTerm]);
+
+  // Pagination logic
+  const totalPages = Math.ceil(filteredPermissions.length / itemsPerPage);
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const endIndex = startIndex + itemsPerPage;
+  const paginatedPermissions = filteredPermissions.slice(startIndex, endIndex);
+
+  // Reset pagination when filters change
   useEffect(() => {
-    if (!canManagePermissions) {
-      toast.error('You do not have permission to manage permissions');
-      router.push('/dashboard');
-      return;
-    }
+    setCurrentPage(1);
+  }, [searchTerm, selectedModule, selectedAction]);
 
-    fetchPermissions();
-  }, [canManagePermissions, router]);
+  // Clear all filters
+  const clearFilters = () => {
+    setSearchTerm('');
+    setSelectedModule('all');
+    setSelectedAction('all');
+    setCurrentPage(1);
+  };
 
-  const fetchPermissions = async () => {
+  // All useCallback hooks must be called before any conditional returns
+  const fetchData = useCallback(async () => {
     try {
       setLoading(true);
-      // Use the same endpoint as the permission matrix
-      const response = await fetch(buildApiUrl('/api/role-permissions/permissions'), {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`,
-        },
-      });
+      const [permissionsData, categoriesData] = await Promise.all([
+        permissionService.getPermissions(),
+        permissionService.getPermissionCategories()
+      ]);
 
-      if (!response.ok) {
-        throw new Error('Failed to fetch permissions');
-      }
-
-      const data = await response.json();
-      setPermissions(data.permissions || []);
+      setPermissions(permissionsData);
+      setCategories(categoriesData);
     } catch (error) {
-      console.error('Error fetching permissions:', error);
-      toast.error('Failed to load permissions');
+      console.error('Error fetching data:', error);
+      toast.error('Failed to fetch data');
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  const handleCreatePermission = async () => {
+  const handleCreatePermission = useCallback(async (permissionData: PermissionFormData) => {
     try {
-      const response = await fetch(buildApiUrl('/api/permissions'), {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL || 'https://dualdauth.onrender.com/api'}/permissions`, {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('token')}`,
+          'Authorization': `Bearer ${accessToken}`,
+          'Content-Type': 'application/json'
         },
-        body: JSON.stringify(formData),
+        body: JSON.stringify(permissionData)
       });
 
       if (!response.ok) {
@@ -168,465 +149,520 @@ export default function PermissionManagementPage() {
       }
 
       toast.success('Permission created successfully');
-      setShowCreateDialog(false);
-      setFormData({ module: '', action: '', description: '' });
-      fetchPermissions();
+      fetchData(); // Refresh data to update categories
     } catch (error) {
       console.error('Error creating permission:', error);
       toast.error(error instanceof Error ? error.message : 'Failed to create permission');
+      throw error; // Re-throw to let the modal handle it
     }
-  };
+  }, [accessToken, fetchData]);
 
-  const handleUpdatePermission = async () => {
-    if (!editingPermission) return;
-
+  const handleCreateModule = useCallback(async (moduleData: ModuleFormData) => {
     try {
-      const response = await fetch(buildApiUrl(`/api/permissions/${editingPermission.id}`), {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('token')}`,
-        },
-        body: JSON.stringify(formData),
+      // Create all permissions for the module using the correct backend URL
+      const permissionPromises = moduleData.permissions.map(async (perm) => {
+        const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL || 'https://dualdauth.onrender.com/api'}/permissions`, {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${accessToken}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            module: moduleData.name,
+            action: perm.action,
+            description: perm.description
+          })
+        });
+
+        if (!response.ok) {
+          const errorData = await response.json();
+          throw new Error(errorData.message || `Failed to create permission: ${perm.action}`);
+        }
+
+        return response.json();
       });
 
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.message || 'Failed to update permission');
-      }
-
-      toast.success('Permission updated successfully');
-      setShowEditDialog(false);
-      setEditingPermission(null);
-      setFormData({ module: '', action: '', description: '' });
-      fetchPermissions();
+      await Promise.all(permissionPromises);
+      
+      toast.success(`Module "${moduleData.name}" created with ${moduleData.permissions.length} permissions`);
+      fetchData(); // Refresh data to update categories
     } catch (error) {
-      console.error('Error updating permission:', error);
-      toast.error(error instanceof Error ? error.message : 'Failed to update permission');
+      console.error('Error creating module:', error);
+      toast.error(error instanceof Error ? error.message : 'Failed to create module');
+      throw error; // Re-throw to let the modal handle it
     }
-  };
+  }, [accessToken, fetchData]);
 
-  const handleDeletePermission = async (permissionId: string) => {
-    if (!confirm('Are you sure you want to delete this permission? This action cannot be undone.')) {
-      return;
+  useEffect(() => {
+    if (canManagePermissions) {
+      fetchData();
     }
+  }, [canManagePermissions, fetchData]);
 
-    try {
-      const response = await fetch(buildApiUrl(`/api/permissions/${permissionId}`), {
-        method: 'DELETE',
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`,
-        },
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.message || 'Failed to delete permission');
-      }
-
-      toast.success('Permission deleted successfully');
-      fetchPermissions();
-    } catch (error) {
-      console.error('Error deleting permission:', error);
-      toast.error(error instanceof Error ? error.message : 'Failed to delete permission');
-    }
-  };
-
-  const handleEditPermission = (permission: Permission) => {
-    setEditingPermission(permission);
-    setFormData({
-      module: permission.module,
-      action: permission.action,
-      description: permission.description
-    });
-    setShowEditDialog(true);
-  };
-
-  // Helper function to get category from module
-  const getCategoryFromModule = (module: string): string => {
-    const categoryMap: { [key: string]: string } = {
-      'user': 'User Management',
-      'role': 'User Management',
-      'permission': 'System Administration',
-      'document': 'Document Management',
-      'documentChangeRequest': 'Document Management',
-      'documentVersion': 'Document Management',
-      'documentApproval': 'Document Management',
-      'audit': 'Audit Management',
-      'auditProgram': 'Audit Management',
-      'auditPlan': 'Audit Management',
-      'auditFinding': 'Audit Management',
-      'correctiveAction': 'Audit Management',
-      'meeting': 'Meeting Management',
-      'message': 'Communication',
-      'notification': 'Communication',
-      'feedback': 'Communication',
-      'department': 'Department Management',
-      'campus': 'Department Management',
-      'tenant': 'System Administration',
-      'branding': 'System Administration'
-    };
-    
-    return categoryMap[module] || 'System Administration';
-  };
-
-  const filteredPermissions = permissions.filter(permission => {
-    const matchesSearch = permission.module.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                         permission.action.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                         permission.description.toLowerCase().includes(searchQuery.toLowerCase());
-    
-    const permissionCategory = getCategoryFromModule(permission.module);
-    const matchesCategory = selectedCategory === 'all' || permissionCategory === selectedCategory;
-    
-    return matchesSearch && matchesCategory;
-  });
-
-  const getCategoryIcon = (categoryName: string) => {
-    const category = PERMISSION_CATEGORIES.find(cat => cat.name === categoryName);
-    return category ? category.icon : <Settings className="h-4 w-4" />;
-  };
-
-  const getCategoryColor = (categoryName: string) => {
-    const category = PERMISSION_CATEGORIES.find(cat => cat.name === categoryName);
-    return category ? category.color : 'bg-gray-500';
-  };
+  // Show loading state while permissions are being fetched
+  if (permissionsLoading) {
+    return (
+      <div className="container mx-auto px-4 py-8">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900 mx-auto"></div>
+          <p className="mt-2 text-gray-600">Loading permissions...</p>
+        </div>
+      </div>
+    );
+  }
 
   if (!canManagePermissions) {
-    return null; // Will redirect in useEffect
+    return (
+      <div className="container mx-auto px-4 py-8">
+        <div className="text-center">
+          <Shield className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+          <h2 className="text-2xl font-bold text-gray-900 mb-2">Access Denied</h2>
+          <p className="text-gray-600">You don't have permission to manage permissions.</p>
+          <p className="text-sm text-gray-500 mt-2">
+            Required permission: permission:manage
+          </p>
+          <Button 
+            onClick={refreshPermissions} 
+            className="mt-4"
+            variant="outline"
+          >
+            Refresh Permissions
+          </Button>
+        </div>
+      </div>
+    );
   }
 
   return (
     <div className="container mx-auto px-4 py-8">
       {/* Header */}
       <div className="mb-8">
-        <div className="flex items-center space-x-4 mb-4">
-          <Button 
-            variant="ghost" 
-            onClick={() => router.push('/admin')}
-            className="flex items-center space-x-2"
+        <h1 className="text-3xl font-bold text-gray-900 flex items-center gap-3">
+          <Crown className="h-8 w-8 text-purple-600" />
+          Permission Management
+        </h1>
+      </div>
+
+      {/* Controls */}
+      <div className="flex items-center justify-between mb-6">
+        <div className="flex items-center gap-4">
+          {/* Search */}
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
+            <Input
+              placeholder="Search modules or permissions..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="pl-10 w-64"
+            />
+          </div>
+
+          {/* Filter Toggle */}
+          <Button
+            variant="outline"
+            onClick={() => setShowFilters(!showFilters)}
+            className="flex items-center gap-2"
           >
-            <ArrowLeft className="h-4 w-4" />
-            <span>Back to Admin</span>
+            <Filter className="h-4 w-4" />
+            Filters
+            {(selectedModule !== 'all' || selectedAction !== 'all') && (
+              <Badge variant="secondary" className="ml-1">
+                {(selectedModule !== 'all' ? 1 : 0) + (selectedAction !== 'all' ? 1 : 0)}
+              </Badge>
+            )}
           </Button>
+
+          {/* Clear Filters */}
+          {(searchTerm || selectedModule !== 'all' || selectedAction !== 'all') && (
+            <Button
+              variant="ghost"
+              onClick={clearFilters}
+              className="flex items-center gap-2 text-gray-500 hover:text-gray-700"
+            >
+              <X className="h-4 w-4" />
+              Clear
+            </Button>
+          )}
         </div>
-        
-        <div className="flex items-center justify-between">
-          <div className="flex items-center space-x-3">
-            <div className="p-2 bg-blue-100 rounded-lg">
-              <Shield className="h-6 w-6 text-blue-600" />
-            </div>
-            <div>
-              <h1 className="text-3xl font-bold text-gray-900">Permission Management</h1>
-              <p className="text-gray-600 mt-1">
-                Create, edit, and manage system permissions
-              </p>
-            </div>
-          </div>
-          
-          <div className="flex items-center space-x-2">
-            <Button 
-              onClick={fetchPermissions}
-              variant="outline"
-              disabled={loading}
-            >
-              <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
-              Refresh
-            </Button>
-            <Button 
-              onClick={() => setShowCreateDialog(true)}
-              className="bg-blue-600 hover:bg-blue-700"
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              Create Permission
-            </Button>
-          </div>
+
+        <div className="flex items-center gap-2">
+          <Button 
+            onClick={() => setShowCreateModuleModal(true)}
+            className="bg-green-600 hover:bg-green-700"
+          >
+            <FolderOpen className="h-4 w-4 mr-2" />
+            Create Module
+          </Button>
+        <Button 
+            onClick={() => setShowCreatePermissionModal(true)}
+          className="bg-purple-600 hover:bg-purple-700"
+        >
+          <Plus className="h-4 w-4 mr-2" />
+          Add Permission
+        </Button>
         </div>
       </div>
 
-      {/* Stats Card */}
-      <Card className="mb-6">
-        <CardContent className="pt-6">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <div className="text-center">
-              <div className="text-2xl font-bold text-blue-600">{permissions.length}</div>
-              <div className="text-sm text-gray-600">Total Permissions</div>
-            </div>
-            <div className="text-center">
-              <div className="text-2xl font-bold text-green-600">
-                {permissions.length}
-              </div>
-              <div className="text-sm text-gray-600">All Categorized</div>
-            </div>
-            <div className="text-center">
-              <div className="text-2xl font-bold text-purple-600">
-                {new Set(permissions.map(p => p.module)).size}
-              </div>
-              <div className="text-sm text-gray-600">Modules</div>
-            </div>
-            <div className="text-center">
-              <div className="text-2xl font-bold text-orange-600">
-                {new Set(permissions.map(p => getCategoryFromModule(p.module))).size}
-              </div>
-              <div className="text-sm text-gray-600">Categories</div>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Filters */}
-      <Card className="mb-6">
-        <CardContent className="pt-6">
-          <div className="flex flex-col md:flex-row gap-4">
-            <div className="flex-1">
-              <Label htmlFor="search">Search Permissions</Label>
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
-                <Input
-                  id="search"
-                  placeholder="Search by module, action, or description..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-10"
-                />
-              </div>
-            </div>
-            
-            <div className="w-full md:w-48">
-              <Label htmlFor="category">Filter by Category</Label>
-              <Select value={selectedCategory} onValueChange={setSelectedCategory}>
-                <SelectTrigger>
-                  <SelectValue placeholder="All Categories" />
+      {/* Advanced Filters */}
+      {showFilters && (
+        <div className="mb-6 p-4 border rounded-lg bg-gray-50">
+          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-medium text-gray-700">Module:</span>
+              <Select value={selectedModule} onValueChange={setSelectedModule}>
+                <SelectTrigger className="w-48">
+                  <SelectValue placeholder="All modules" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Categories</SelectItem>
-                  {PERMISSION_CATEGORIES.map(category => (
-                    <SelectItem key={category.name} value={category.name}>
-                      {category.name}
-                    </SelectItem>
+                  <SelectItem value="all">All modules</SelectItem>
+                  {uniqueModules.map(module => (
+                    <SelectItem key={module} value={module}>{module}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-medium text-gray-700">Action:</span>
+              <Select value={selectedAction} onValueChange={setSelectedAction}>
+                <SelectTrigger className="w-48">
+                  <SelectValue placeholder="All actions" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All actions</SelectItem>
+                  {uniqueActions.map(action => (
+                    <SelectItem key={action} value={action}>{action}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
           </div>
-        </CardContent>
-      </Card>
-
-      {/* Permissions List */}
-      {loading ? (
-        <div className="text-center py-12">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
-          <p className="mt-2 text-gray-600">Loading permissions...</p>
         </div>
-      ) : (
-        <div className="grid gap-4">
-          {filteredPermissions.map(permission => (
-            <Card key={permission.id} className="hover:shadow-md transition-shadow">
-              <CardContent className="pt-6">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center space-x-4">
-                    <div className={`p-2 rounded-lg ${getCategoryColor(getCategoryFromModule(permission.module))}`}>
-                      {getCategoryIcon(getCategoryFromModule(permission.module))}
+      )}
+
+      {/* Main Content Tabs */}
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
+        <TabsList className="grid w-full grid-cols-3">
+          <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="modules">Modules & Categories</TabsTrigger>
+          <TabsTrigger value="permissions">All Permissions</TabsTrigger>
+        </TabsList>
+
+        {/* Overview Tab */}
+        <TabsContent value="overview" className="space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Total Modules</CardTitle>
+                <FolderOpen className="h-4 w-4 text-blue-600" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{categories.length}</div>
+                <p className="text-xs text-muted-foreground">
+                  Active modules
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Total Permissions</CardTitle>
+                <Shield className="h-4 w-4 text-green-600" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{permissions.length}</div>
+                <p className="text-xs text-muted-foreground">
+                  System permissions
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Average per Module</CardTitle>
+                <Settings className="h-4 w-4 text-purple-600" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">
+                  {categories.length > 0 ? Math.round(permissions.length / categories.length) : 0}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Permissions per module
+                </p>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Recent Modules */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Recent Modules</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-4">
+                {categories.slice(0, 5).map((category) => (
+                  <div key={category.id} className="flex items-center justify-between p-3 border rounded-lg">
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 bg-blue-100 rounded-lg">
+                        <FolderOpen className="h-4 w-4 text-blue-600" />
+                      </div>
+                      <div>
+                        <div className="font-medium">{category.name}</div>
+                        <div className="text-sm text-gray-500">{category.description}</div>
+                      </div>
                     </div>
-                    
+                    <Badge variant="outline">{category.count || category.permissions.length} permissions</Badge>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Modules Tab */}
+        <TabsContent value="modules" className="space-y-6">
+          <div>
+            <h2 className="text-2xl font-bold text-gray-900 mb-2">Modules & Categories</h2>
+            <p className="text-gray-600">
+              These modules appear as categories in the permission matrix for role assignment. 
+              Each module groups related permissions together for better organization.
+            </p>
+          </div>
+          
+          {loading ? (
+            <div className="flex items-center justify-center py-12">
+              <div className="flex items-center gap-3">
+                <div className="w-6 h-6 border-2 border-purple-600 border-t-transparent rounded-full animate-spin" />
+                <span className="text-gray-600">Loading modules...</span>
+              </div>
+            </div>
+          ) : filteredCategories.length === 0 ? (
+            <div className="text-center py-12">
+              <FolderOpen className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+              <h3 className="text-lg font-medium text-gray-900 mb-2">
+                {searchTerm ? 'No matching modules found' : 'No modules yet'}
+              </h3>
+              <p className="text-gray-600 mb-4">
+                {searchTerm 
+                  ? 'Try adjusting your search criteria'
+                  : 'Get started by creating your first module'
+                }
+              </p>
+              {!searchTerm && (
+                <Button
+                  onClick={() => setShowCreateModuleModal(true)}
+                  className="bg-green-600 hover:bg-green-700"
+                >
+                  <FolderOpen className="h-4 w-4 mr-2" />
+                  Create Your First Module
+                </Button>
+              )}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {filteredCategories.map((category) => (
+                <Card key={category.id} className="hover:shadow-md transition-shadow">
+                  <CardHeader>
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="p-2 bg-blue-100 rounded-lg">
+                          <FolderOpen className="h-4 w-4 text-blue-600" />
+                        </div>
+                        <div>
+                          <CardTitle className="text-lg">{category.name}</CardTitle>
+                          <p className="text-sm text-gray-600">{category.description}</p>
+                        </div>
+                      </div>
+                      <Badge variant="outline">{category.count || category.permissions.length} permissions</Badge>
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-2">
+                      {category.permissions.slice(0, 3).map((permission) => (
+                        <div key={permission.id} className="flex items-center justify-between text-sm">
+                          <code className="bg-gray-100 px-2 py-1 rounded text-xs">
+                            {permission.action}
+                          </code>
+                          <span className="text-gray-500 text-xs">
+                            {permission.description}
+                          </span>
+                        </div>
+                      ))}
+                      {category.permissions.length > 3 && (
+                        <div className="text-xs text-gray-500 text-center pt-2">
+                          +{category.permissions.length - 3} more permissions
+                        </div>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+        </TabsContent>
+
+        {/* Permissions Tab */}
+        <TabsContent value="permissions" className="space-y-6">
+          <div>
+            <h2 className="text-2xl font-bold text-gray-900 mb-2">All Permissions</h2>
+            <p className="text-gray-600">Individual permissions across all modules</p>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>System Permissions ({permissions.length})</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {loading ? (
+            <div className="flex items-center justify-center py-12">
+              <div className="flex items-center gap-3">
+                <div className="w-6 h-6 border-2 border-purple-600 border-t-transparent rounded-full animate-spin" />
+                <span className="text-gray-600">Loading permissions...</span>
+              </div>
+            </div>
+          ) : filteredPermissions.length === 0 ? (
+            <div className="text-center py-12">
+              <Shield className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+              <h3 className="text-lg font-medium text-gray-900 mb-2">
+                {searchTerm ? 'No matching permissions found' : 'No permissions yet'}
+              </h3>
+              <p className="text-gray-600 mb-4">
+                {searchTerm 
+                  ? 'Try adjusting your search criteria'
+                  : 'Get started by creating your first permission'
+                }
+              </p>
+              {!searchTerm && (
+                <Button
+                      onClick={() => setShowCreatePermissionModal(true)}
+                  className="bg-purple-600 hover:bg-purple-700"
+                >
+                  <Plus className="h-4 w-4 mr-2" />
+                  Create Your First Permission
+                </Button>
+              )}
+            </div>
+          ) : (
+                <>
+            <div className="space-y-4">
+                    {paginatedPermissions.map((permission) => (
+                <div key={permission.id} className="flex items-center justify-between p-4 border rounded-lg hover:bg-gray-50">
+                  <div className="flex items-center gap-4">
+                    <div className="p-2 bg-gray-100 rounded-lg">
+                      <Shield className="h-4 w-4" />
+                    </div>
                     <div>
-                      <div className="flex items-center space-x-2">
-                        <code className="text-sm bg-gray-100 px-2 py-1 rounded font-mono">
-                          {permission.module}:{permission.action}
-                        </code>
+                      <div className="flex items-center gap-2">
+                        <span className="font-medium">{permission.module}</span>
+                        <span className="text-gray-400">:</span>
+                        <span className="font-medium">{permission.action}</span>
                         <Badge variant="outline" className="text-xs">
-                          {getCategoryFromModule(permission.module)}
+                          {permission.module}
                         </Badge>
                       </div>
-                      <p className="text-gray-600 mt-1">{permission.description}</p>
+                      {permission.description && (
+                        <p className="text-sm text-gray-600 mt-1">{permission.description}</p>
+                      )}
                     </div>
                   </div>
                   
-                  <div className="flex items-center space-x-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleEditPermission(permission)}
-                    >
+                  <div className="flex items-center gap-2">
+                    <Button size="sm" variant="outline">
                       <Edit className="h-4 w-4" />
                     </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleDeletePermission(permission.id)}
-                      className="text-red-600 hover:text-red-700"
-                    >
+                    <Button size="sm" variant="outline" className="text-red-600 hover:text-red-700">
                       <Trash2 className="h-4 w-4" />
                     </Button>
                   </div>
                 </div>
-              </CardContent>
-            </Card>
-          ))}
-          
-          {filteredPermissions.length === 0 && (
-            <Card>
-              <CardContent className="pt-6">
-                <div className="text-center py-8">
-                  <Shield className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-                  <h3 className="text-lg font-semibold text-gray-900 mb-2">No Permissions Found</h3>
-                  <p className="text-gray-600">
-                    {searchQuery || selectedCategory !== 'all' 
-                      ? 'Try adjusting your search or filter criteria.'
-                      : 'No permissions have been created yet.'
-                    }
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
-          )}
-        </div>
-      )}
+              ))}
+            </div>
 
-      {/* Create Permission Dialog */}
-      <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Create New Permission</DialogTitle>
-            <DialogDescription>
-              Define a new permission for the system. Permissions control access to specific features and actions.
-            </DialogDescription>
-          </DialogHeader>
-          
-          <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <Label htmlFor="module">Module</Label>
-                <Input
-                  id="module"
-                  value={formData.module}
-                  onChange={(e) => setFormData(prev => ({ ...prev, module: e.target.value }))}
-                  placeholder="e.g., document, user, audit"
-                />
-              </div>
-              <div>
-                <Label htmlFor="action">Action</Label>
-                <Input
-                  id="action"
-                  value={formData.action}
-                  onChange={(e) => setFormData(prev => ({ ...prev, action: e.target.value }))}
-                  placeholder="e.g., create, read, update"
-                />
-              </div>
+                  {/* Pagination */}
+                  {totalPages > 1 && (
+                    <div className="flex items-center justify-between mt-6 pt-4 border-t">
+                      <div className="flex items-center gap-2 text-sm text-gray-600">
+                        <span>
+                          Showing {startIndex + 1} to {Math.min(endIndex, filteredPermissions.length)} of {filteredPermissions.length} permissions
+                        </span>
             </div>
             
-            <div>
-              <Label htmlFor="description">Description</Label>
-              <Textarea
-                id="description"
-                value={formData.description}
-                onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
-                placeholder="Describe what this permission allows users to do..."
-                rows={3}
-              />
-            </div>
-            
-            <div>
-              <Label htmlFor="category">Category (Auto-assigned)</Label>
-              <Select disabled>
-                <SelectTrigger>
-                  <SelectValue placeholder="Category is auto-assigned based on module" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="auto">Auto-assigned based on module</SelectItem>
-                </SelectContent>
-              </Select>
-              <p className="text-xs text-gray-500 mt-1">
-                Category is automatically determined based on the module name
-              </p>
+                      <div className="flex items-center gap-2">
+                        <Select value={itemsPerPage.toString()} onValueChange={(value) => {
+                          setItemsPerPage(parseInt(value));
+                          setCurrentPage(1);
+                        }}>
+                          <SelectTrigger className="w-20">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="5">5</SelectItem>
+                            <SelectItem value="10">10</SelectItem>
+                            <SelectItem value="20">20</SelectItem>
+                            <SelectItem value="50">50</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        
+                        <div className="flex items-center gap-1">
+              <Button
+                variant="outline"
+                            size="sm"
+                            onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
+                            disabled={currentPage === 1}
+                          >
+                            Previous
+                          </Button>
+                          
+                          <div className="flex items-center gap-1">
+                            {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                              const page = Math.max(1, Math.min(totalPages - 4, currentPage - 2)) + i;
+                              if (page > totalPages) return null;
+                              
+                              return (
+                                <Button
+                                  key={page}
+                                  variant={currentPage === page ? "default" : "outline"}
+                                  size="sm"
+                                  onClick={() => setCurrentPage(page)}
+                                  className="w-8 h-8 p-0"
+                                >
+                                  {page}
+              </Button>
+                              );
+                            })}
+                          </div>
+                          
+              <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
+                            disabled={currentPage === totalPages}
+                          >
+                            Next
+              </Button>
             </div>
           </div>
-          
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowCreateDialog(false)}>
-              Cancel
-            </Button>
-            <Button 
-              onClick={handleCreatePermission}
-              disabled={!formData.module || !formData.action || !formData.description}
-            >
-              Create Permission
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+                    </div>
+                  )}
+                </>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
 
-      {/* Edit Permission Dialog */}
-      <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Edit Permission</DialogTitle>
-            <DialogDescription>
-              Update the permission details. Changes will affect all roles that use this permission.
-            </DialogDescription>
-          </DialogHeader>
-          
-          <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <Label htmlFor="edit-module">Module</Label>
-                <Input
-                  id="edit-module"
-                  value={formData.module}
-                  onChange={(e) => setFormData(prev => ({ ...prev, module: e.target.value }))}
-                  placeholder="e.g., document, user, audit"
-                />
-              </div>
-              <div>
-                <Label htmlFor="edit-action">Action</Label>
-                <Input
-                  id="edit-action"
-                  value={formData.action}
-                  onChange={(e) => setFormData(prev => ({ ...prev, action: e.target.value }))}
-                  placeholder="e.g., create, read, update"
-                />
-              </div>
-            </div>
-            
-            <div>
-              <Label htmlFor="edit-description">Description</Label>
-              <Textarea
-                id="edit-description"
-                value={formData.description}
-                onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
-                placeholder="Describe what this permission allows users to do..."
-                rows={3}
-              />
-            </div>
-            
-            <div>
-              <Label htmlFor="edit-category">Category (Auto-assigned)</Label>
-              <Select disabled>
-                <SelectTrigger>
-                  <SelectValue placeholder="Category is auto-assigned based on module" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="auto">Auto-assigned based on module</SelectItem>
-                </SelectContent>
-              </Select>
-              <p className="text-xs text-gray-500 mt-1">
-                Category is automatically determined based on the module name
-              </p>
-            </div>
-          </div>
-          
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowEditDialog(false)}>
-              Cancel
-            </Button>
-            <Button 
-              onClick={handleUpdatePermission}
-              disabled={!formData.module || !formData.action || !formData.description}
-            >
-              Update Permission
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {/* Modals */}
+      <CreatePermissionModal
+        open={showCreatePermissionModal}
+        onOpenChange={setShowCreatePermissionModal}
+        onSubmit={handleCreatePermission}
+      />
+
+      <CreateModuleModal
+        open={showCreateModuleModal}
+        onOpenChange={setShowCreateModuleModal}
+        onSubmit={handleCreateModule}
+      />
     </div>
   );
 } 

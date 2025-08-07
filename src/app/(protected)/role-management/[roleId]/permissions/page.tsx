@@ -222,14 +222,27 @@ export default function PermissionMatrixPage() {
               value={selectedCategory}
               onValueChange={setSelectedCategory}
             >
-              <SelectTrigger className="w-48">
+              <SelectTrigger className="w-64">
                 <SelectValue placeholder="All Categories" />
               </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Categories</SelectItem>
+              <SelectContent className="max-h-60">
+                <SelectItem value="all" className="font-medium">
+                  📋 All Categories ({categories.length})
+                </SelectItem>
+                <div className="border-t my-2" />
                 {categories.map(category => (
-                  <SelectItem key={category.name} value={category.name}>
-                    {category.name}
+                  <SelectItem 
+                    key={category.name} 
+                    value={category.name}
+                    className="flex items-center justify-between"
+                  >
+                    <div className="flex items-center gap-2">
+                      {getCategoryIcon(category.name)}
+                      <span>{category.name}</span>
+                    </div>
+                    <span className="text-xs text-gray-500 ml-2">
+                      ({category.permissions.length})
+                    </span>
                   </SelectItem>
                 ))}
               </SelectContent>

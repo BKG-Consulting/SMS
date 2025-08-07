@@ -13,109 +13,92 @@ export const NAV_DATA: SidebarNavSection[] = [
         items: [],
       },
       {
-        title: "Audit Management",
-        icon: Icons.PieChart,
-        roles: ["SYSTEM_ADMIN", "MR", "Principal", "AUDITOR", "HOD", "HOD AUDITOR"],
-        url: "/audit-management",
-        items: [],
-      },
-      {
         title: "Audit Programs",
-        icon: Icons.ClipboardList,
-        roles: ["MR", "Principal"],
+        icon: Icons.PieChart,
+        roles: ["SYSTEM_ADMIN", "MR", "Principal"],
         url: "/audit-management/audit-programs",
+        permissions: ["auditProgram:read"],
         items: [
           {
-            title: "My Programs",
+            title: "All Programs",
             url: "/audit-management/audit-programs",
-            roles: ["MR", "Principal"],
+            permissions: ["auditProgram:read"],
           },
           {
-            title: "Create New Program",
+            title: "Create Program",
             url: "/audit-management/audit-programs/create",
-            roles: ["MR"],
+            permissions: ["auditProgram:create"],
           },
           {
             title: "Pending Approvals",
             url: "/audit-management/audit-programs/pending",
-            roles: ["Principal"],
-          },
-          {
-            title: "Program Analytics",
-            url: "/audit-management/audit-programs/analytics",
-            roles: ["MR", "Principal"],
+            permissions: ["auditProgram:approve"],
           },
         ],
       },
       {
         title: "Audits",
-        icon: Icons.PieChart,
+        icon: Icons.ClipboardList,
         roles: ["SYSTEM_ADMIN", "MR", "Principal", "AUDITOR", "HOD", "HOD AUDITOR"],
         url: "/audit-management/audits",
+        permissions: ["audit:read"],
         items: [
           {
-            title: "All Audits",
-            url: "/audit-management/audits",
-            roles: ["SYSTEM_ADMIN", "MR", "Principal"],
+            title: "Overview",
+            url: "/audit-management",
+            permissions: ["audit:read"],
           },
           {
             title: "My Team Audits",
             url: "/audit-management/audits/my-team",
-            roles: ["MR"],
+            permissions: ["audit:read"],
           },
           {
             title: "My Assignments",
             url: "/audit-management/audits/my-assignments",
-            roles: ["AUDITOR", "HOD AUDITOR"],
+            permissions: ["audit:read"],
           },
           {
             title: "Team Management",
             url: "/audit-management/audits/team-management",
-            roles: ["MR"],
+            permissions: ["audit:assign"],
           },
           {
-            title: "Audit Plan",
+            title: "Audit Plans",
             url: "/audit-management/audits/create-plan",
-            roles: ["MR", "AUDITOR", "HOD AUDITOR"],
+            permissions: ["auditPlan:create"],
           },
           {
             title: "Execution",
             url: "/audit-management/audits/execution",
-            roles: ["AUDITOR", "HOD AUDITOR"],
+            permissions: ["audit:read"],
           },
           {
             title: "Findings",
             url: "/audit-management/audits/findings",
-            roles: ["AUDITOR", "HOD AUDITOR", "HOD"],
+            permissions: ["audit:read"],
           },
           {
             title: "Analysis",
             url: "/audit-management/audits/analysis",
-            roles: ["AUDITOR", "HOD AUDITOR"],
+            permissions: ["audit:read"],
           },
           {
             title: "Reports",
             url: "/audit-management/audits/reports",
-            roles: ["AUDITOR", "HOD AUDITOR", "MR"],
-          },
-          {
-            title: "Audit Analytics",
-            url: "/audit-management/audits/analytics",
-            roles: ["MR", "Principal"],
+            permissions: ["audit:read"],
           },
           {
             title: "Checklist",
             url: "/audit-management/audits/checklist",
-            roles: ["MR", "AUDITOR", "HOD AUDITOR"],
+            permissions: ["audit:read"],
+          },
+          {
+            title: "Meetings",
+            url: "/meetings",
+            permissions: ["audit:read"],
           },
         ],
-      },
-      {
-        title: "Meetings",
-        icon: Icons.Calendar,
-        roles: ["SYSTEM_ADMIN", "MR", "Principal", "AUDITOR", "HOD", "HOD AUDITOR"],
-        url: "/audit-management/meetings",
-        items: [],
       },
       {
         title: "Documents",
@@ -139,32 +122,23 @@ export const NAV_DATA: SidebarNavSection[] = [
             url: "/documents/pending",
             permissions: ["documentApproval:read"], // Only users who can view approvals
           },
-        ],
-      },
-      {
-        title: "Change Requests",
-        icon: Icons.Message,
-        roles: ["SYSTEM_ADMIN", "MR", "Principal", "AUDITOR", "HOD", "HOD AUDITOR"],
-        url: "/change-requests",
-        permissions: ["documentChangeRequest:read"], // Permission-based access
-        items: [
           {
             title: "All Change Requests",
             url: "/change-requests",
             permissions: ["documentChangeRequest:read"],
           },
           {
-            title: "Submit New Request",
+            title: "Submit Change Request",
             url: "/change-request",
             permissions: ["documentChangeRequest:create"],
           },
           {
-            title: "My Requests",
+            title: "My Change Requests",
             url: "/change-requests?filter=my-requests",
             permissions: ["documentChangeRequest:read"],
           },
           {
-            title: "Pending Review",
+            title: "Pending Change Reviews",
             url: "/change-requests?filter=pending",
             permissions: ["documentChangeRequest:approve"], // Only users who can approve
           },
@@ -175,19 +149,16 @@ export const NAV_DATA: SidebarNavSection[] = [
         icon: Icons.Message,
         roles: ["SYSTEM_ADMIN", "MR", "Principal", "HOD", "HOD AUDITOR"],
         url: "/feedback",
+        permissions: ["feedback:read"],
         items: [],
       },
       {
-        title: "Risk",
+        title: "Risk Management",
         icon: Icons.Shield,
         roles: ["SYSTEM_ADMIN", "MR", "Principal", "HOD", "HOD AUDITOR"],
-        items: [
-          {
-            title: "Risk Management",
-            url: "/risk-management",
-            roles: ["SYSTEM_ADMIN", "MR", "Principal", "HOD", "HOD AUDITOR"],
-          },
-        ],
+        url: "/risk-management",
+        permissions: ["risk:read"],
+        items: [],
       },
       {
         title: "Profile",
@@ -197,18 +168,15 @@ export const NAV_DATA: SidebarNavSection[] = [
         items: [],
       },
       {
-        title: "Users",
-        icon: Icons.Alphabet,
-        url: "/admin/users",
-        roles: ["SUPER_ADMIN"],
-        items: [],
-      },
-      {
-        title: "Institutions",
-        icon: Icons.Table,
-        url: "/tables",
-        roles: ["SUPER_ADMIN"],
+        title: "Admin",
+        icon: Icons.Settings,
+        roles: ["SUPER_ADMIN", "SYSTEM_ADMIN"],
         items: [
+          {
+            title: "Users",
+            url: "/admin/users",
+            roles: ["SUPER_ADMIN"],
+          },
           {
             title: "Institution List",
             url: "/tables",
@@ -219,24 +187,19 @@ export const NAV_DATA: SidebarNavSection[] = [
             url: "/tables/add-institution",
             roles: ["SUPER_ADMIN"],
           },
+          {
+            title: "Institution Management",
+            url: "/manage-institution",
+            roles: ["SYSTEM_ADMIN", "Principal", "HOD"],
+          },
+          {
+            title: "Permission Management",
+            url: "/admin/permission-management",
+            roles: ["SYSTEM_ADMIN"],
+            permissions: ["permission:manage"],
+          },
         ],
       },
-      {
-        title: "Institution",
-        icon: Icons.Table, // Or choose a more appropriate icon if you have one
-        url: "/manage-institution",
-        roles: ["SYSTEM_ADMIN",  "Principal", "HOD"],
-        items: [],
-      },
-      {
-        title: "Permission Management",
-        icon: Icons.Shield,
-        url: "/admin/permission-management",
-        roles: ["SYSTEM_ADMIN"],
-        permissions: ["permission:manage"],
-        items: [],
-      }
     ],
   },
- 
 ];

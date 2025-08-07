@@ -22,7 +22,8 @@ class PermissionService {
       throw new Error(error.message || 'Failed to fetch permissions');
     }
 
-    return response.json();
+    const data = await response.json();
+    return data.permissions || [];
   }
 
   async getRolePermissions(roleId: string): Promise<RolePermission[]> {
@@ -36,7 +37,8 @@ class PermissionService {
       throw new Error(error.message || 'Failed to fetch role permissions');
     }
 
-    return response.json();
+    const data = await response.json();
+    return data.rolePermissions || data || [];
   }
 
   async updateRolePermissions(
@@ -65,7 +67,7 @@ class PermissionService {
   }
 
   async getPermissionCategories(): Promise<PermissionCategory[]> {
-    const response = await fetch(buildApiUrl('/api/permissions/categories'), {
+    const response = await fetch(buildApiUrl('/api/permissions/categories/list'), {
       method: 'GET',
       headers: this.getAuthHeaders()
     });
@@ -75,7 +77,8 @@ class PermissionService {
       throw new Error(error.message || 'Failed to fetch permission categories');
     }
 
-    return response.json();
+    const data = await response.json();
+    return data.categories || [];
   }
 
   async assignPermissionsToRole(

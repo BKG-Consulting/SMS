@@ -305,7 +305,7 @@ export const auditProgramService = {
   async commitAuditProgram(programId: string): Promise<{ auditProgram: AuditProgram }> {
     const { baseURL, headers } = createApiClient();
     const response = await fetch(`${baseURL}/audit-programs/${programId}/commit`, {
-      method: 'PATCH',
+      method: 'POST',
       headers,
     });
     
@@ -316,7 +316,7 @@ export const auditProgramService = {
   async approveAuditProgram(programId: string, approvalComment: string): Promise<{ auditProgram: AuditProgram }> {
     const { baseURL, headers } = createApiClient();
     const response = await fetch(`${baseURL}/audit-programs/${programId}/approve`, {
-      method: 'PATCH',
+      method: 'POST',
       headers,
       body: JSON.stringify({ approvalComment }),
     });
@@ -328,7 +328,7 @@ export const auditProgramService = {
   async rejectAuditProgram(programId: string, rejectionComment: string): Promise<{ auditProgram: AuditProgram }> {
     const { baseURL, headers } = createApiClient();
     const response = await fetch(`${baseURL}/audit-programs/${programId}/reject`, {
-      method: 'PATCH',
+      method: 'POST',
       headers,
       body: JSON.stringify({ rejectionComment }),
     });

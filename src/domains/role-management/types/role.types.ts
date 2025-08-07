@@ -48,6 +48,7 @@ export interface PermissionCategory {
   name: string;
   description: string;
   permissions: Permission[];
+  count?: number;
   icon?: React.ReactNode;
 }
 

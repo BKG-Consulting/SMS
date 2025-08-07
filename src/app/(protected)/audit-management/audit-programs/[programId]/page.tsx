@@ -7,7 +7,7 @@ import { auditProgramService } from '@/api/auditProgramService';
 import { usePermissions } from '@/context/permission-context';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+
 import { ThumbsUp, ThumbsDown, Eye, Plus, ArrowLeft, CheckCircle, XCircle, Calendar, Users, Target } from 'lucide-react';
 import { toast } from 'sonner';
 import { ApprovalModal } from '@/components/ui/ApprovalModal';
@@ -21,9 +21,9 @@ export default function AuditProgramDetails() {
   const { user, accessToken } = useAuthStore();
   const [program, setProgram] = useState<AuditProgram | null>(null);
   const [loading, setLoading] = useState(true);
+  const [committing, setCommitting] = useState(false);
   const [showApprovalModal, setShowApprovalModal] = useState(false);
-  const [selectedAudit, setSelectedAudit] = useState<Audit | null>(null);
-  const [showAuditDetails, setShowAuditDetails] = useState(false);
+
 
   const { hasPermission } = usePermissions();
   const canCreateAudits = hasPermission('audit:create');
@@ -76,12 +76,15 @@ export default function AuditProgramDetails() {
 
   const handleCommitProgram = async () => {
     try {
+      setCommitting(true);
       await auditProgramService.commitAuditProgram(programId as string);
       toast.success('Audit program submitted for approval');
       fetchProgramDetails();
     } catch (error) {
       console.error('Error committing program:', error);
       toast.error('Failed to submit program for approval');
+    } finally {
+      setCommitting(false);
     }
   };
 
@@ -329,100 +332,14 @@ export default function AuditProgramDetails() {
                       </div>
                       </TableCell>
                       <TableCell>
-                        <Dialog>
-                          <DialogTrigger asChild>
                         <Button
                           variant="outline"
                           size="sm"
-                              onClick={() => setSelectedAudit(audit)}
+                          onClick={() => router.push(`/audit-management/audits/${audit.id}`)}
                         >
                           <Eye className="h-4 w-4 mr-1" />
-                              {canApprovePrograms ? 'Review' : 'View'}
+                          {canApprovePrograms ? 'Review Details' : 'View Details'}
                         </Button>
-                          </DialogTrigger>
-                          <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
-                            <DialogHeader>
-                              <DialogTitle>Audit #{audit.auditNo} - {audit.type}</DialogTitle>
-                              <DialogDescription>
-                                Detailed information for this audit
-                              </DialogDescription>
-                            </DialogHeader>
-                            <div className="space-y-6">
-                              {/* Objectives */}
-                              <div>
-                                <h4 className="font-semibold mb-2">Objectives</h4>
-                                <div className="prose max-w-none p-4 bg-gray-50 rounded-lg">
-                                  {Array.isArray(audit.objectives) ? (
-                                    audit.objectives.map((objective, index) => (
-                                      <div 
-                                        key={index}
-                                        className="rich-text-content"
-                                        dangerouslySetInnerHTML={{ __html: objective }}
-                                      />
-                                    ))
-                                  ) : (
-                                    <div 
-                                      className="rich-text-content"
-                                      dangerouslySetInnerHTML={{ __html: audit.objectives || '' }}
-                                    />
-                                  )}
-                                </div>
-                              </div>
-                              
-                              {/* Criteria */}
-                              <div>
-                                <h4 className="font-semibold mb-2">Criteria</h4>
-                                <div className="prose max-w-none p-4 bg-gray-50 rounded-lg">
-                                  {Array.isArray(audit.criteria) ? (
-                                    audit.criteria.map((criterion, index) => (
-                                      <div 
-                                        key={index}
-                                        className="rich-text-content"
-                                        dangerouslySetInnerHTML={{ __html: criterion }}
-                                      />
-                                    ))
-                                  ) : (
-                                    <div 
-                                      className="rich-text-content"
-                                      dangerouslySetInnerHTML={{ __html: audit.criteria || '' }}
-                                    />
-                                  )}
-                                </div>
-                              </div>
-                              
-                              {/* Methods */}
-                              <div>
-                                <h4 className="font-semibold mb-2">Methods</h4>
-                                <div className="prose max-w-none p-4 bg-gray-50 rounded-lg">
-                                  {Array.isArray(audit.methods) ? (
-                                    audit.methods.map((method, index) => (
-                                      <div 
-                                        key={index}
-                                        className="rich-text-content"
-                                        dangerouslySetInnerHTML={{ __html: method }}
-                                      />
-                                    ))
-                                  ) : (
-                                    <div 
-                                      className="rich-text-content"
-                                      dangerouslySetInnerHTML={{ __html: audit.methods || '' }}
-                                    />
-                                  )}
-                                </div>
-                              </div>
-                              
-                              {/* Scope */}
-                              <div>
-                                <h4 className="font-semibold mb-2">Scope (Departments)</h4>
-                                <div className="flex flex-wrap gap-2">
-                                  {audit.scope.map((dept, index) => (
-                                    <Badge key={index} variant="secondary">{dept}</Badge>
-                                  ))}
-                                </div>
-                      </div>
-                    </div>
-                          </DialogContent>
-                        </Dialog>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -460,11 +377,20 @@ export default function AuditProgramDetails() {
             <div className="flex gap-4">
               <Button 
                 onClick={handleCommitProgram}
-                disabled={!program.audits || program.audits.length === 0}
+                disabled={!program.audits || program.audits.length === 0 || committing}
                 className="bg-blue-600 hover:bg-blue-700"
               >
-                <CheckCircle className="h-4 w-4 mr-2" />
-                Submit for Approval
+                {committing ? (
+                  <>
+                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                    Submitting...
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle className="h-4 w-4 mr-2" />
+                    Submit for Approval
+                  </>
+                )}
               </Button>
               <Button variant="outline" onClick={() => router.push(`/audit-management/audit-programs/${programId}/add-audit`)}>
                 <Plus className="h-4 w-4 mr-2" />

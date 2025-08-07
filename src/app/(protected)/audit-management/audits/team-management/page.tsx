@@ -33,6 +33,7 @@ export default function TeamManagementDashboard() {
   const [notificationStatuses, setNotificationStatuses] = useState<Record<string, any>>({});
   
   const canManageTeams = hasPermission('audit:assign');
+  const canSendNotifications = hasPermission('audit:notify');
 
   // Helper function to format notification time
   const formatNotificationTime = (timestamp: string) => {
@@ -439,7 +440,7 @@ export default function TeamManagementDashboard() {
                                       <Bell className="h-4 w-4 mr-2" />
                                       Notified
                                     </Button>
-                                  ) : (
+                                  ) : canSendNotifications ? (
                                     <Button 
                                       size="sm" 
                                       className="bg-purple-600 hover:bg-purple-700"
@@ -449,7 +450,7 @@ export default function TeamManagementDashboard() {
                                       <Bell className="h-4 w-4 mr-2" />
                                       {sendingNotifications.has(audit.id) ? 'Sending...' : 'Notify Leader'}
                                     </Button>
-                                  )}
+                                  ) : null}
                                 </div>
                               )}
                               {/* Show View Team and Send Notification for audits with complete teams */}
@@ -471,7 +472,7 @@ export default function TeamManagementDashboard() {
                                       <Bell className="h-4 w-4 mr-2" />
                                       Notified
                                     </Button>
-                                  ) : (
+                                  ) : canSendNotifications ? (
                                     <Button 
                                       size="sm" 
                                       className="bg-purple-600 hover:bg-purple-700"
@@ -481,7 +482,7 @@ export default function TeamManagementDashboard() {
                                       <Bell className="h-4 w-4 mr-2" />
                                       {sendingNotifications.has(audit.id) ? 'Sending...' : 'Send Notification'}
                                     </Button>
-                                  )}
+                                  ) : null}
                                 </div>
                               )}
                             </div>
