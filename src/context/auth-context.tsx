@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState, ReactNode } from "react";
+import React, { createContext, useContext, useEffect, useState, ReactNode, useCallback } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { useAuthStore } from "@/store/authStore";
 import { loginApi, logoutApi, getMeApi } from "@/api/authService";
@@ -82,24 +82,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   
   const router = useRouter();
   const pathname = usePathname();
-  const { accessToken, setAccessToken, logout: logoutStore, hydrated } = useAuthStore();
+  const { 
+    accessToken, 
+    setAccessToken, 
+    logout: logoutStore, 
+    hydrated,
+    setUser: setStoreUser 
+  } = useAuthStore();
 
   // Helper functions
-  const isSuperAdmin = (user: User | null): boolean => {
+  const isSuperAdmin = useCallback((user: User | null): boolean => {
     if (!user) return false;
     return user.roles.some(role => role.name === 'SUPER_ADMIN');
-  };
+  }, []);
 
-  const isAdmin = (user: User | null): boolean => {
+  const isAdmin = useCallback((user: User | null): boolean => {
     if (!user) return false;
     return user.roles.some(role => 
       role.name === 'ADMIN' || 
       role.name === 'SUPER_ADMIN' ||
       role.name === 'TENANT_ADMIN'
     );
-  };
+  }, []);
 
-  const isUser = (user: User | null): boolean => {
+  const isUser = useCallback((user: User | null): boolean => {
     if (!user) return false;
     return user.roles.some(role => 
       role.name === 'USER' || 
@@ -107,56 +113,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       role.name === 'HOD' ||
       role.name === 'MR'
     );
-  };
+  }, []);
 
-  const hasRole = (roleName: string): boolean => {
+  const hasRole = useCallback((roleName: string): boolean => {
     if (!user) return false;
     return user.roles.some(role => role.name === roleName);
-  };
+  }, [user]);
 
-  const hasAnyRole = (roleNames: string[]): boolean => {
+  const hasAnyRole = useCallback((roleNames: string[]): boolean => {
     if (!user) return false;
     return roleNames.some(roleName => hasRole(roleName));
-  };
+  }, [user, hasRole]);
 
-  const hasAllRoles = (roleNames: string[]): boolean => {
+  const hasAllRoles = useCallback((roleNames: string[]): boolean => {
     if (!user) return false;
     return roleNames.every(roleName => hasRole(roleName));
-  };
+  }, [user, hasRole]);
 
-  const getLoginDestination = (): string => {
+  // Simplified login destination - just use backend loginDestination or default to /dashboard
+  const getLoginDestination = useCallback((): string => {
     if (!user) return '/dashboard';
     
-    console.log('getLoginDestination - Full user object:', user);
-    console.log('getLoginDestination - User roles:', user.roles?.map(r => r.name));
-    console.log('getLoginDestination - Default role:', user.defaultRole);
-    console.log('getLoginDestination - User roles:', user.userRoles);
-    console.log('getLoginDestination - Primary role:', user.primaryRole);
-    console.log('getLoginDestination - User department roles:', user.userDepartmentRoles);
-    
-    // Backend-driven routing: Use the default role's loginDestination as single source of truth
-    const defaultRole = user.defaultRole;
-    if (defaultRole?.loginDestination) {
-      console.log('Using default role loginDestination:', defaultRole.loginDestination);
-      // For SUPER_ADMIN, if loginDestination is /dashboard, use /admin instead
-      if (isSuperAdmin(user) && defaultRole.loginDestination === '/dashboard') {
-        console.log('SUPER_ADMIN with /dashboard loginDestination - overriding to /admin');
-        return '/admin';
-      }
-      
-      // For SYSTEM_ADMIN, if loginDestination is /dashboard, use /system_admin instead
-      if (hasRole('SYSTEM_ADMIN') && defaultRole.loginDestination === '/dashboard') {
-        console.log('SYSTEM_ADMIN with /dashboard loginDestination - overriding to /system_admin');
-        return '/system_admin';
-      }
-      return defaultRole.loginDestination;
+    // Use the default role's loginDestination from backend
+    if (user.defaultRole?.loginDestination) {
+      return user.defaultRole.loginDestination;
     }
     
     // Fallback: Check userRoles for default role with loginDestination
     if (user.userRoles && Array.isArray(user.userRoles)) {
       const defaultUserRole = user.userRoles.find(ur => ur.isDefault);
       if (defaultUserRole?.role?.loginDestination) {
-        console.log('Using default userRole loginDestination:', defaultUserRole.role.loginDestination);
         return defaultUserRole.role.loginDestination;
       }
     }
@@ -165,37 +151,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (user.userDepartmentRoles && Array.isArray(user.userDepartmentRoles)) {
       const defaultDeptRole = user.userDepartmentRoles.find(udr => udr.isDefault);
       if (defaultDeptRole?.role?.loginDestination) {
-        console.log('Using default department role loginDestination:', defaultDeptRole.role.loginDestination);
         return defaultDeptRole.role.loginDestination;
       }
     }
     
     // Legacy fallback: Check primaryRole
     if (user.primaryRole?.loginDestination) {
-      console.log('Using primaryRole loginDestination:', user.primaryRole.loginDestination);
       return user.primaryRole.loginDestination;
     }
     
-    // Special case: SUPER_ADMIN fallback (only for seeded users without loginDestination)
-    if (isSuperAdmin(user)) {
-      console.log('SUPER_ADMIN fallback - routing to /admin');
-      return '/admin';
-    }
-    
-    // Special case: SYSTEM_ADMIN fallback (for users without proper loginDestination)
-    if (hasRole('SYSTEM_ADMIN')) {
-      console.log('SYSTEM_ADMIN fallback - routing to /system_admin');
-      return '/system_admin';
-    }
-    
     // Final fallback: Default dashboard
-    console.log('No loginDestination found, using default /dashboard');
     return '/dashboard';
-  };
+  }, [user]);
 
   // Normalize user data from different API responses
-  const normalizeUserData = (data: any): User => {
-    // Handle both login response and getMe response formats
+  const normalizeUserData = useCallback((data: any): User => {
     const userData = data.user || data;
     
     return {
@@ -213,30 +183,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       userDepartmentRoles: userData.userDepartmentRoles || [],
       defaultRole: userData.defaultRole,
     };
-  };
+  }, []);
 
   // Fetch current user data
-  const fetchCurrentUser = async (): Promise<User | null> => {
+  const fetchCurrentUser = useCallback(async (): Promise<User | null> => {
     try {
-      console.log('Calling getMeApi...');
       const response = await getMeApi();
-      console.log('getMeApi response:', response);
       const userData = normalizeUserData(response.data);
-      console.log('Normalized user data:', userData);
       return userData;
     } catch (error) {
       console.error('Error fetching current user:', error);
       return null;
     }
-  };
+  }, [normalizeUserData]);
 
-  // Initialize auth state
-  const initializeAuth = async () => {
+  // Initialize auth state - simplified and more reliable
+  const initializeAuth = useCallback(async () => {
     if (initialized) return;
     
-    console.log('initializeAuth called:', { accessToken: !!accessToken, hydrated });
-    
-    // Don't set loading if we don't have a token - this prevents unnecessary loading states
+    // If no token, mark as initialized and stop loading
     if (!accessToken) {
       setLoading(false);
       setInitialized(true);
@@ -245,24 +210,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     
     setLoading(true);
     try {
-      if (accessToken) {
-        console.log('Fetching current user with token...');
-        const userData = await fetchCurrentUser();
-        if (userData) {
-          console.log('User data fetched successfully:', userData);
-          setUser((prevUser) => {
-            console.log('setUser callback - prevUser:', prevUser, 'newUser:', userData);
-            return userData;
-          });
-          console.log('setUser called with:', userData);
-        } else {
-          console.log('Failed to fetch user data, clearing auth state');
-          // Invalid token, clear auth state
-          logoutStore();
-          setUser(null);
-        }
+      const userData = await fetchCurrentUser();
+      if (userData) {
+        setUser(userData);
+        setStoreUser(userData); // Also update store
       } else {
-        console.log('No access token available');
+        // Invalid token, clear auth state
+        logoutStore();
         setUser(null);
       }
     } catch (error) {
@@ -272,12 +226,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       setLoading(false);
       setInitialized(true);
-      console.log('Auth initialization completed');
     }
-  };
+  }, [accessToken, initialized, fetchCurrentUser, logoutStore, setStoreUser]);
 
   // Login function
-  const login = async (email: string, password: string): Promise<void> => {
+  const login = useCallback(async (email: string, password: string): Promise<void> => {
     try {
       const response = await loginApi(email, password);
       const { accessToken: newToken, user: userData } = response.data;
@@ -288,6 +241,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Normalize and set user data
       const normalizedUser = normalizeUserData(userData);
       setUser(normalizedUser);
+      setStoreUser(normalizedUser); // Also update store
       
       // Determine login destination
       const destination = getLoginDestination();
@@ -302,10 +256,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       console.error('Login error:', error);
       throw error;
     }
-  };
+  }, [setAccessToken, normalizeUserData, getLoginDestination, router, setStoreUser]);
 
   // Logout function
-  const logout = async (): Promise<void> => {
+  const logout = useCallback(async (): Promise<void> => {
     try {
       await logoutApi();
     } catch (error) {
@@ -320,73 +274,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       
       toast.success('Logged out successfully');
     }
-  };
+  }, [logoutStore, router]);
 
   // Refresh user data
-  const refreshUser = async (): Promise<void> => {
+  const refreshUser = useCallback(async (): Promise<void> => {
     if (!accessToken) return;
     
     try {
       const userData = await fetchCurrentUser();
       if (userData) {
         setUser(userData);
+        setStoreUser(userData); // Also update store
       }
     } catch (error) {
       console.error('Error refreshing user:', error);
     }
-  };
+  }, [accessToken, fetchCurrentUser, setStoreUser]);
 
-  // Initialize auth on mount
+  // Initialize auth on mount - simplified
   useEffect(() => {
-    if (accessToken && !initialized) {
-      console.log('Calling initializeAuth from useEffect');
+    if (hydrated && !initialized) {
       initializeAuth();
-    } else if (!accessToken && !initialized) {
-      // No token available, mark as initialized to stop loading
-      console.log('No access token, marking auth as initialized');
-      setLoading(false);
-      setInitialized(true);
     }
-  }, [accessToken, initialized]);
+  }, [hydrated, initialized, initializeAuth]);
 
-  // Debug user state changes
-  useEffect(() => {
-    console.log('User state changed:', { 
-      user: !!user, 
-      userId: user?.id, 
-      userRoles: user?.roles?.length,
-      userObject: user 
-    });
-  }, [user]);
-
-  // Debug loading state changes
-  useEffect(() => {
-    console.log('Auth loading state changed:', { 
-      loading, 
-      initialized, 
-      hasAccessToken: !!accessToken,
-      hydrated 
-    });
-  }, [loading, initialized, accessToken, hydrated]);
-
-  // Handle authentication redirects only (no route protection)
+  // Handle authentication redirects - simplified and more reliable
   useEffect(() => {
     if (!initialized || loading || !hydrated) return;
 
     const isAuthPage = pathname?.startsWith('/sign-in') || pathname?.startsWith('/sign-up');
     
-    console.log('Auth redirect check:', {
-      initialized,
-      loading,
-      hydrated,
-      hasAccessToken: !!accessToken,
-      isAuthPage,
-      pathname
-    });
-    
     if (!accessToken && !isAuthPage) {
       // Not authenticated, redirect to login
-      console.log('No access token, redirecting to sign-in');
       router.push('/sign-in');
       return;
     }
@@ -394,11 +313,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (accessToken && user && isAuthPage) {
       // Already authenticated with user data, redirect to appropriate page
       const destination = getLoginDestination();
-      console.log('Auth page redirect - destination:', destination, 'user roles:', user?.roles?.map(r => r.name));
       router.push(destination);
       return;
     }
-  }, [initialized, loading, hydrated, accessToken, user?.id, pathname, router]);
+  }, [initialized, loading, hydrated, accessToken, user?.id, pathname, router, getLoginDestination]);
 
   const value: AuthContextType = {
     user,

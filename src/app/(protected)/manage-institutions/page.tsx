@@ -118,7 +118,10 @@ export default function InstitutionManagementDashboard() {
         // For new users, userData contains the basic user info
         await userManagement.createUser(userData);
       }
-      // Modal will close automatically after success
+      
+      // Close modal and refresh data
+      handleCloseModals();
+      userManagement.fetchUsers();
     } catch (error) {
       // Error is already handled in the hook, just don't close modal
       console.error('User operation failed:', error);
@@ -454,7 +457,7 @@ export default function InstitutionManagementDashboard() {
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-2xl font-bold text-gray-900">Users</h2>
-              <p className="text-gray-600">Manage user accounts and role assignments</p>
+              <p className="text-gray-600">Manage user accounts and role assignments with improved STAFF role auto-assignment</p>
             </div>
             <Button 
               className="bg-blue-600 hover:bg-blue-700"
@@ -467,8 +470,8 @@ export default function InstitutionManagementDashboard() {
           
           <UserTable
             users={userManagement.users}
-            departments={departmentManagement.departments as any}
-            roles={roleManagement.roles as any}
+            departments={departmentManagement.departments}
+            roles={roleManagement.roles}
             loading={userManagement.loading}
             onEditUser={handleEditUser}
             onDeleteUser={handleDeleteUser}
@@ -511,8 +514,8 @@ export default function InstitutionManagementDashboard() {
         isOpen={showUserModal}
         onClose={handleCloseModals}
         onSubmit={handleUserSubmit}
-        departments={departmentManagement.departments as any}
-        roles={roleManagement.roles as any}
+        departments={departmentManagement.departments}
+        roles={roleManagement.roles}
         loading={userManagement.creating || userManagement.updating}
         user={selectedUser}
       />

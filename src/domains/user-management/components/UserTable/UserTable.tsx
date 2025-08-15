@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { User, Department, Role } from '../../types/user.types';
+import { User } from '../../types/user.types';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { 
@@ -30,10 +30,25 @@ import {
   Loader2
 } from 'lucide-react';
 
+// Flexible type definitions that work with different domain types
+interface FlexibleDepartment {
+  id: string;
+  name: string;
+  code?: string;
+  hodId?: string | null;
+}
+
+interface FlexibleRole {
+  id: string;
+  name: string;
+  description?: string;
+  roleScope?: string;
+}
+
 interface UserTableProps {
   users: User[];
-  departments: Department[];
-  roles: Role[];
+  departments: FlexibleDepartment[];
+  roles: FlexibleRole[];
   loading?: boolean;
   onEditUser?: (user: User) => void;
   onDeleteUser?: (userId: string) => void;
@@ -95,6 +110,11 @@ export function UserTable({
     );
   };
 
+  // Ensure users have unique keys
+  const getUniqueKey = (user: User, index: number) => {
+    return user.id || user.email || `user-${index}`;
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center py-12">
@@ -133,8 +153,8 @@ export function UserTable({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {users.map((user) => (
-            <TableRow key={user.id} className="hover:bg-gray-50">
+          {users.map((user, index) => (
+            <TableRow key={getUniqueKey(user, index)} className="hover:bg-gray-50">
               {/* User Info */}
               <TableCell>
                 <div className="flex items-center space-x-3">
@@ -178,8 +198,8 @@ export function UserTable({
               {/* Roles */}
               <TableCell>
                 <div className="flex flex-wrap gap-1">
-                  {getUserRoles(user).slice(0, 2).map((roleName, index) => (
-                    <Badge key={index} variant="outline" className="text-xs">
+                  {getUserRoles(user).slice(0, 2).map((roleName, roleIndex) => (
+                    <Badge key={`${getUniqueKey(user, index)}-role-${roleIndex}`} variant="outline" className="text-xs">
                       <Shield className="h-3 w-3 mr-1" />
                       {roleName}
                     </Badge>
@@ -195,8 +215,8 @@ export function UserTable({
               {/* Departments */}
               <TableCell>
                 <div className="flex flex-wrap gap-1">
-                  {getUserDepartments(user).slice(0, 2).map((deptName, index) => (
-                    <Badge key={index} variant="outline" className="text-xs">
+                  {getUserDepartments(user).slice(0, 2).map((deptName, deptIndex) => (
+                    <Badge key={`${getUniqueKey(user, index)}-dept-${deptIndex}`} variant="outline" className="text-xs">
                       <Building className="h-3 w-3 mr-1" />
                       {deptName}
                     </Badge>
@@ -227,39 +247,40 @@ export function UserTable({
               <TableCell className="text-right">
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
+                    <Button variant="ghost" className="h-8 w-8 p-0">
+                      <span className="sr-only">Open menu</span>
                       <MoreHorizontal className="h-4 w-4" />
                     </Button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-48">
+                  <DropdownMenuContent align="end">
                     {onViewUser && (
                       <DropdownMenuItem onClick={() => onViewUser(user)}>
-                        <Eye className="h-4 w-4 mr-2" />
+                        <Eye className="mr-2 h-4 w-4" />
                         View Details
                       </DropdownMenuItem>
                     )}
                     {onEditUser && (
                       <DropdownMenuItem onClick={() => onEditUser(user)}>
-                        <Edit className="h-4 w-4 mr-2" />
+                        <Edit className="mr-2 h-4 w-4" />
                         Edit User
                       </DropdownMenuItem>
                     )}
                     {onManageRoles && (
                       <DropdownMenuItem onClick={() => onManageRoles(user)}>
-                        <Shield className="h-4 w-4 mr-2" />
+                        <Shield className="mr-2 h-4 w-4" />
                         Manage Roles
                       </DropdownMenuItem>
                     )}
                     {onDeleteUser && (
                       <DropdownMenuItem 
                         onClick={() => handleDeleteUser(user.id)}
+                        className="text-red-600"
                         disabled={deletingUsers.has(user.id)}
-                        className="text-red-600 focus:text-red-600"
                       >
                         {deletingUsers.has(user.id) ? (
-                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                         ) : (
-                          <Trash2 className="h-4 w-4 mr-2" />
+                          <Trash2 className="mr-2 h-4 w-4" />
                         )}
                         {deletingUsers.has(user.id) ? 'Deleting...' : 'Delete User'}
                       </DropdownMenuItem>

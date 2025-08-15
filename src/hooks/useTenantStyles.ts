@@ -1,5 +1,5 @@
 import { useTenant } from '@/context/tenant-context';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 
 /**
  * Hook to apply tenant branding styles dynamically to the document
@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 export function useTenantStyles() {
   const { branding, tenant, loading } = useTenant();
   const [isClient, setIsClient] = useState(false);
+  const faviconRef = useRef<HTMLLinkElement | null>(null);
 
   // Ensure this only runs on client side
   useEffect(() => {
@@ -54,8 +55,8 @@ export function useTenantStyles() {
     // Update the primary color in the existing CSS system for compatibility
     root.style.setProperty('--primary', branding.primaryColor);
     
-    // Enhanced favicon handling
-    updateFavicon(branding);
+    // Enhanced favicon handling - safer approach
+    updateFaviconSafely(branding);
     
     // Set document title if meta title is available
     if (branding.metaTitle) {
@@ -108,18 +109,22 @@ export function useTenantStyles() {
     // Set Open Graph meta tags
     updateOpenGraphTags(branding);
 
-    // Cleanup function to handle unmounting
+  }, [branding, loading, tenant?.name, isClient]);
+
+  // Cleanup effect
+  useEffect(() => {
     return () => {
-      // Cleanup any dynamic elements if needed
+      // Cleanup function to handle unmounting
       try {
         // Reset document title to default
-        document.title = 'Dual Dimension Consulting';
+        if (typeof document !== 'undefined') {
+          document.title = 'Dual Dimension Consulting';
+        }
       } catch (error) {
         console.warn('Error during cleanup:', error);
       }
     };
-
-  }, [branding, loading, tenant?.name]);
+  }, []);
 }
 
 /**
@@ -157,23 +162,23 @@ function getDarkColor(color: string, opacity: number): string {
 }
 
 /**
- * Update favicon dynamically based on tenant branding
+ * Update favicon dynamically based on tenant branding - SAFER VERSION
  */
-function updateFavicon(branding: any) {
+function updateFaviconSafely(branding: any) {
   try {
-    // Remove existing favicon links with null checks
-    const existingFavicons = document.querySelectorAll('link[rel*="icon"]');
-    existingFavicons.forEach(link => {
-      if (link && link.parentNode) {
-        link.parentNode.removeChild(link);
-      }
-    });
+    if (typeof document === 'undefined' || !document.head) return;
 
-    // Create new favicon link
-    const favicon = document.createElement('link');
-    favicon.rel = 'icon';
+    // Find existing favicon or create new one
+    let favicon = document.querySelector('link[rel="icon"]') as HTMLLinkElement;
     
-    // Use faviconUrl if available, otherwise use logoUrl, otherwise use default
+    if (!favicon) {
+      favicon = document.createElement('link');
+      favicon.rel = 'icon';
+      favicon.type = 'image/x-icon';
+      document.head.appendChild(favicon);
+    }
+
+    // Update favicon href
     if (branding.faviconUrl && branding.faviconUrl !== '/images/default-logo.png') {
       favicon.href = branding.faviconUrl;
     } else if (branding.logoUrl && branding.logoUrl !== '/images/default-logo.png') {
@@ -181,15 +186,16 @@ function updateFavicon(branding: any) {
     } else {
       favicon.href = '/favicon.ico'; // Default favicon
     }
-    
-    favicon.type = 'image/x-icon';
-    document.head.appendChild(favicon);
 
-    // Add Apple touch icon for iOS devices
-    const appleTouchIcon = document.createElement('link');
-    appleTouchIcon.rel = 'apple-touch-icon';
+    // Handle Apple touch icon
+    let appleTouchIcon = document.querySelector('link[rel="apple-touch-icon"]') as HTMLLinkElement;
+    if (!appleTouchIcon) {
+      appleTouchIcon = document.createElement('link');
+      appleTouchIcon.rel = 'apple-touch-icon';
+      document.head.appendChild(appleTouchIcon);
+    }
     appleTouchIcon.href = branding.logoUrl || '/images/default-logo.png';
-    document.head.appendChild(appleTouchIcon);
+
   } catch (error) {
     console.warn('Error updating favicon:', error);
   }
@@ -200,38 +206,30 @@ function updateFavicon(branding: any) {
  */
 function updateOpenGraphTags(branding: any) {
   try {
-    const ogTags = [
-      { property: 'og:title', content: branding.metaTitle || branding.name },
-      { property: 'og:description', content: branding.metaDescription || branding.description },
-      { property: 'og:image', content: branding.logoUrl || '/images/default-logo.png' },
-      { property: 'og:type', content: 'website' },
-      { property: 'og:site_name', content: branding.name },
-      { name: 'twitter:card', content: 'summary_large_image' },
-      { name: 'twitter:title', content: branding.metaTitle || branding.name },
-      { name: 'twitter:description', content: branding.metaDescription || branding.description },
-      { name: 'twitter:image', content: branding.logoUrl || '/images/default-logo.png' },
-    ];
+    if (typeof document === 'undefined' || !document.head) return;
 
-    ogTags.forEach(({ property, name, content }) => {
-      const selector = property ? `meta[property="${property}"]` : `meta[name="${name}"]`;
-      let metaTag = document.querySelector(selector) as HTMLMetaElement;
-      
-      if (!metaTag) {
-        metaTag = document.createElement('meta');
-        if (property) {
-          metaTag.setAttribute('property', property);
-        } else if (name) {
-          metaTag.setAttribute('name', name);
-        }
-        if (document.head) {
-          document.head.appendChild(metaTag);
-        }
+    const updateOrCreateMeta = (property: string, content: string) => {
+      let meta = document.querySelector(`meta[property="${property}"]`) as HTMLMetaElement;
+      if (!meta) {
+        meta = document.createElement('meta');
+        meta.setAttribute('property', property);
+        document.head.appendChild(meta);
       }
-      
-      if (metaTag) {
-        metaTag.content = content;
-      }
-    });
+      meta.content = content;
+    };
+
+    // Update Open Graph tags
+    if (branding.metaTitle) {
+      updateOrCreateMeta('og:title', branding.metaTitle);
+    }
+    if (branding.metaDescription) {
+      updateOrCreateMeta('og:description', branding.metaDescription);
+    }
+    if (branding.logoUrl) {
+      updateOrCreateMeta('og:image', branding.logoUrl);
+    }
+    updateOrCreateMeta('og:type', 'website');
+
   } catch (error) {
     console.warn('Error updating Open Graph tags:', error);
   }
