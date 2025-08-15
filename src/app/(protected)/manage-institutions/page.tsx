@@ -19,11 +19,14 @@ import {
   Home,
   TrendingUp
 } from 'lucide-react';
-import { UserFormModal, UserList, useUserManagement } from '@/domains/user-management';
-import { DepartmentList, DepartmentFormModal, useDepartmentManagement } from '@/domains/department-management';
+import { UserFormModal, useUserManagement } from '@/domains/user-management';
+import { UserTable } from '@/domains/user-management/components/UserTable/UserTable';
+import { DepartmentFormModal, useDepartmentManagement } from '@/domains/department-management';
+import { DepartmentTable } from '@/domains/department-management/components/DepartmentTable/DepartmentTable';
 import { useRoleManagement } from '@/domains/role-management/hooks/useRoleManagement';
+import { toast } from 'react-hot-toast';
 
-import { RoleCard } from '@/domains/role-management/components/RoleList/RoleCard';
+import { RoleTable } from '@/domains/role-management/components/RoleTable/RoleTable';
 import { User } from '@/domains/user-management/types/user.types';
 import { Role } from '@/domains/role-management/types/role.types';
 import { Department } from '@/domains/department-management/types/department.types';
@@ -100,12 +103,23 @@ export default function InstitutionManagementDashboard() {
   };
 
   const handleUserSubmit = async (userData: any) => {
-    if (selectedUser) {
-      await userManagement.updateUser({ ...userData, id: selectedUser.id });
-    } else {
-      await userManagement.createUser(userData);
+    try {
+      console.log('handleUserSubmit called with:', userData);
+      
+      if (selectedUser) {
+        // Use comprehensive update for existing users
+        // The userData from UserFormModal contains { userId, basicInfo, roleUpdates, departmentUpdates }
+        const { userId, ...updateData } = userData;
+        await userManagement.updateUserComprehensive(selectedUser.id, updateData);
+      } else {
+        // For new users, userData contains the basic user info
+        await userManagement.createUser(userData);
+      }
+      // Modal will close automatically after success
+    } catch (error) {
+      // Error is already handled in the hook, just don't close modal
+      console.error('User operation failed:', error);
     }
-    handleCloseModals();
   };
 
   // Department action handlers
@@ -126,12 +140,17 @@ export default function InstitutionManagementDashboard() {
   };
 
   const handleDepartmentSubmit = async (departmentData: any) => {
+    try {
     if (selectedDepartment) {
       await departmentManagement.updateDepartment(selectedDepartment.id, departmentData);
     } else {
       await departmentManagement.createDepartment(departmentData);
     }
-    handleCloseModals();
+      // Modal will close automatically after success
+    } catch (error) {
+      // Error is already handled in the hook, just don't close modal
+      console.error('Department operation failed:', error);
+    }
   };
 
   return (
@@ -356,7 +375,7 @@ export default function InstitutionManagementDashboard() {
               </Button>
             </div>
           ) : (
-          <DepartmentList 
+          <DepartmentTable 
               departments={departmentManagement.departments}
               loading={departmentManagement.loading}
               onEditDepartment={handleEditDepartment}
@@ -406,18 +425,14 @@ export default function InstitutionManagementDashboard() {
                   </Button>
                 </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {roleManagement.roles.map((role) => (
-                <RoleCard
-                  key={role.id}
-                  role={role}
+            <RoleTable
+              roles={roleManagement.roles}
+              loading={roleManagement.loading}
                   onEdit={(role) => router.push(`/role-management/${role.id}`)}
                   onDelete={roleManagement.deleteRole}
                   onManagePermissions={(roleId) => router.push(`/role-management/${roleId}/permissions`)}
                   onViewUsers={(roleId) => router.push(`/role-management/${roleId}/users`)}
                 />
-              ))}
-          </div>
           )}
         </TabsContent>
 
@@ -437,7 +452,7 @@ export default function InstitutionManagementDashboard() {
             </Button>
           </div>
           
-          <UserList
+          <UserTable
             users={userManagement.users}
             departments={departmentManagement.departments as any}
             roles={roleManagement.roles as any}
@@ -485,7 +500,8 @@ export default function InstitutionManagementDashboard() {
         onSubmit={handleUserSubmit}
         departments={departmentManagement.departments as any}
         roles={roleManagement.roles as any}
-        loading={userManagement.loading}
+        loading={userManagement.creating || userManagement.updating}
+        user={selectedUser}
       />
 
       {/* Department Form Modal */}
@@ -494,7 +510,7 @@ export default function InstitutionManagementDashboard() {
         onClose={handleCloseModals}
         onSubmit={handleDepartmentSubmit}
         department={selectedDepartment}
-        loading={departmentManagement.loading}
+        loading={departmentManagement.creating || departmentManagement.updating}
       />
 
       {/* View User Modal */}
@@ -504,7 +520,7 @@ export default function InstitutionManagementDashboard() {
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
                 <Users className="h-5 w-5" />
-                User Details - {selectedUser.firstName} {selectedUser.lastName}
+                User Details - {selectedUser?.firstName || 'Unknown'} {selectedUser?.lastName || 'User'}
               </DialogTitle>
             </DialogHeader>
             <div className="space-y-6">
@@ -520,25 +536,25 @@ export default function InstitutionManagementDashboard() {
                   <div className="flex items-center gap-4">
                     <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center">
                       <span className="text-xl font-semibold text-blue-600">
-                        {selectedUser.firstName.charAt(0)}{selectedUser.lastName.charAt(0)}
+                        {selectedUser?.firstName?.charAt(0) || 'U'}{selectedUser?.lastName?.charAt(0) || 'S'}
                       </span>
                     </div>
                     <div className="flex-1">
                       <h3 className="text-xl font-semibold">
-                        {selectedUser.firstName} {selectedUser.lastName}
+                        {selectedUser?.firstName || 'Unknown'} {selectedUser?.lastName || 'User'}
                       </h3>
-                      <p className="text-gray-600">{selectedUser.email}</p>
+                      <p className="text-gray-600">{selectedUser?.email || 'No email'}</p>
                       <div className="flex gap-2 mt-2">
-                        {selectedUser.verified && (
+                        {selectedUser?.verified && (
                           <Badge variant="outline" className="text-green-600">✓ Verified</Badge>
                         )}
-                        {selectedUser.userDepartmentRoles?.some(udr => 
+                        {selectedUser?.userDepartmentRoles?.some(udr => 
                           udr.role.name === 'HOD' || udr.role.name === 'HOD_AUDITOR' || udr.role.name === 'HOD AUDITOR'
                         ) && (
                           <Badge variant="destructive">👑 HOD</Badge>
                         )}
-                        {selectedUser.defaultRole && (
-                          <Badge variant="default">🎯 Default: {selectedUser.defaultRole.name}</Badge>
+                        {selectedUser?.defaultRole && (
+                          <Badge variant="default">🎯 Default: {selectedUser?.defaultRole?.name}</Badge>
                         )}
                       </div>
                     </div>
@@ -558,7 +574,7 @@ export default function InstitutionManagementDashboard() {
                   </CardHeader>
                   <CardContent>
                     <div className="space-y-3">
-                      {selectedUser.userDepartmentRoles?.map((udr) => (
+                      {selectedUser?.userDepartmentRoles?.map((udr) => (
                         <div key={udr.department.id} className="flex items-center justify-between p-3 border rounded-lg">
                           <div>
                             <div className="font-medium">{udr.department.name}</div>
@@ -594,7 +610,7 @@ export default function InstitutionManagementDashboard() {
                   </CardHeader>
                   <CardContent>
                     <div className="space-y-3">
-                      {selectedUser.userRoles?.map((ur) => (
+                      {selectedUser?.userRoles?.map((ur) => (
                         <div key={ur.role.id} className="flex items-center justify-between p-3 border rounded-lg">
                           <div>
                             <div className="font-medium">{ur.role.name}</div>
@@ -622,13 +638,13 @@ export default function InstitutionManagementDashboard() {
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
                     <Crown className="h-4 w-4" />
-                    Effective Permissions ({selectedUser.effectivePermissions?.length || 0})
+                    Effective Permissions ({selectedUser?.effectivePermissions?.length || 0})
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  {selectedUser.effectivePermissions && selectedUser.effectivePermissions.length > 0 ? (
+                  {selectedUser?.effectivePermissions && selectedUser.effectivePermissions.length > 0 ? (
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                      {selectedUser.effectivePermissions.map((permission) => (
+                      {selectedUser?.effectivePermissions.map((permission) => (
                         <div key={permission.id} className="p-3 border rounded-lg">
                           <div className="font-medium text-sm">{permission.module}</div>
                           <div className="text-xs text-gray-500">{permission.action}</div>
@@ -653,21 +669,21 @@ export default function InstitutionManagementDashboard() {
                   <div className="grid grid-cols-2 gap-4 text-sm">
                     <div>
                       <span className="text-gray-500">Account Created:</span>
-                      <p className="font-medium">{new Date(selectedUser.createdAt).toLocaleDateString()}</p>
+                      <p className="font-medium">{new Date(selectedUser?.createdAt || Date.now()).toLocaleDateString()}</p>
                     </div>
                     <div>
                       <span className="text-gray-500">Last Updated:</span>
-                      <p className="font-medium">{new Date(selectedUser.updatedAt).toLocaleDateString()}</p>
+                      <p className="font-medium">{new Date(selectedUser?.updatedAt || Date.now()).toLocaleDateString()}</p>
                     </div>
                     <div>
                       <span className="text-gray-500">Total Roles:</span>
                       <p className="font-medium">
-                        {(selectedUser.userRoles?.length || 0) + (selectedUser.userDepartmentRoles?.length || 0)}
+                        {(selectedUser?.userRoles?.length || 0) + (selectedUser?.userDepartmentRoles?.length || 0)}
                       </p>
                     </div>
                     <div>
                       <span className="text-gray-500">Departments:</span>
-                      <p className="font-medium">{selectedUser.userDepartmentRoles?.length || 0}</p>
+                      <p className="font-medium">{selectedUser?.userDepartmentRoles?.length || 0}</p>
                     </div>
                   </div>
                 </CardContent>
@@ -684,7 +700,7 @@ export default function InstitutionManagementDashboard() {
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
                 <Shield className="h-5 w-5" />
-                Manage Roles for {selectedUser.firstName} {selectedUser.lastName}
+                Manage Roles for {selectedUser?.firstName || 'Unknown'} {selectedUser?.lastName || 'User'}
               </DialogTitle>
             </DialogHeader>
             <div className="space-y-6">
@@ -744,12 +760,12 @@ export default function InstitutionManagementDashboard() {
                   <CardHeader>
                     <CardTitle className="flex items-center gap-2">
                       <Shield className="h-4 w-4" />
-                      System Roles ({selectedUser.userRoles?.length || 0})
+                      System Roles ({selectedUser?.userRoles?.length || 0})
                     </CardTitle>
                   </CardHeader>
                   <CardContent>
                     <div className="space-y-3">
-                      {selectedUser.userRoles?.map((ur) => (
+                      {selectedUser?.userRoles?.map((ur) => (
                         <div key={ur.role.id} className="flex items-center justify-between p-3 border rounded-lg">
                           <div className="flex-1">
                             <div className="flex items-center gap-2">
@@ -800,12 +816,12 @@ export default function InstitutionManagementDashboard() {
                   <CardHeader>
                     <CardTitle className="flex items-center gap-2">
                       <Building className="h-4 w-4" />
-                      Department Roles ({selectedUser.userDepartmentRoles?.length || 0})
+                      Department Roles ({selectedUser?.userDepartmentRoles?.length || 0})
                     </CardTitle>
                   </CardHeader>
                   <CardContent>
                     <div className="space-y-3">
-                      {selectedUser.userDepartmentRoles?.map((udr) => (
+                      {selectedUser?.userDepartmentRoles?.map((udr) => (
                         <div key={udr.role.id} className="flex items-center justify-between p-3 border rounded-lg">
                           <div className="flex-1">
                             <div className="flex items-center gap-2">
@@ -868,8 +884,8 @@ export default function InstitutionManagementDashboard() {
                     {roleManagement.roles
                       .filter(role => {
                         // Filter out roles already assigned
-                        const hasSystemRole = selectedUser.userRoles?.some(ur => ur.role.id === role.id);
-                        const hasDeptRole = selectedUser.userDepartmentRoles?.some(udr => udr.role.id === role.id);
+                        const hasSystemRole = selectedUser?.userRoles?.some(ur => ur.role.id === role.id);
+                        const hasDeptRole = selectedUser?.userDepartmentRoles?.some(udr => udr.role.id === role.id);
                         return !hasSystemRole && !hasDeptRole;
                       })
                       .map((role) => (
@@ -910,8 +926,8 @@ export default function InstitutionManagementDashboard() {
                         </div>
                       ))}
                     {roleManagement.roles.filter(role => {
-                      const hasSystemRole = selectedUser.userRoles?.some(ur => ur.role.id === role.id);
-                      const hasDeptRole = selectedUser.userDepartmentRoles?.some(udr => udr.role.id === role.id);
+                      const hasSystemRole = selectedUser?.userRoles?.some(ur => ur.role.id === role.id);
+                      const hasDeptRole = selectedUser?.userDepartmentRoles?.some(udr => udr.role.id === role.id);
                       return !hasSystemRole && !hasDeptRole;
                     }).length === 0 && (
                       <p className="text-gray-500 text-center py-4">All available roles are already assigned</p>

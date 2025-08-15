@@ -19,8 +19,21 @@ export function ProgramActions({ programId, status, onArchive, setConfirmArchive
   const { token } = useAuth();
   const router = useRouter();
 
-  const handleSubmit = () => submitForApproval(programId, token).then(() => onArchive(programId));
-  const handleArchiveConfirm = () => archiveProgram(programId, token).then(() => onArchive(programId));
+  const handleSubmit = () => {
+    if (!token) {
+      console.error("Authentication token not available");
+      return;
+    }
+    return submitForApproval(programId, token).then(() => onArchive(programId));
+  };
+  
+  const handleArchiveConfirm = () => {
+    if (!token) {
+      console.error("Authentication token not available");
+      return;
+    }
+    return archiveProgram(programId, token).then(() => onArchive(programId));
+  };
 
   return (
     <TooltipProvider>

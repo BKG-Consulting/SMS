@@ -204,7 +204,7 @@ const ParticipantsSelector: React.FC<ParticipantsSelectorProps> = ({ team = [], 
       </div>
       
       {isOpen && (
-        <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg">
+        <div className="absolute z-50 w-full bottom-full mb-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-96">
           <div className="p-3 border-b">
             <div className="relative">
               <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
@@ -217,8 +217,32 @@ const ParticipantsSelector: React.FC<ParticipantsSelectorProps> = ({ team = [], 
               />
             </div>
           </div>
-          <div className="max-h-64 overflow-y-auto">
-            <div className="p-2">
+          
+          {/* Team Members Section - Show First */}
+          {filteredOptions.some(opt => 'type' in opt && opt.type === 'person') && (
+            <div className="p-3 border-b bg-blue-50">
+              <div className="text-xs font-medium text-blue-700 mb-2">TEAM MEMBERS</div>
+              <div className="max-h-32 overflow-y-auto">
+                {filteredOptions.filter(opt => 'type' in opt && opt.type === 'person').map((option) => (
+                  <label
+                    key={option.value}
+                    className="flex items-center px-2 py-1 hover:bg-blue-100 rounded cursor-pointer"
+                  >
+                    <Checkbox
+                      checked={selected.includes(option.value)}
+                      onChange={() => handleToggle(option.value)}
+                      className="mr-2"
+                    />
+                    <span className="text-sm text-blue-900">{option.label}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
+          
+          {/* Roles & Groups Section */}
+          <div className="max-h-48 overflow-y-auto">
+            <div className="p-3">
               <div className="text-xs font-medium text-gray-500 mb-2">ROLES & GROUPS</div>
               {filteredOptions.filter(opt => !('type' in opt) || opt.type !== 'person').map((option) => (
                 <label
@@ -234,25 +258,8 @@ const ParticipantsSelector: React.FC<ParticipantsSelectorProps> = ({ team = [], 
                 </label>
               ))}
             </div>
-            {filteredOptions.some(opt => 'type' in opt && opt.type === 'person') && (
-              <div className="p-2 border-t">
-                <div className="text-xs font-medium text-gray-500 mb-2">TEAM MEMBERS</div>
-                {filteredOptions.filter(opt => 'type' in opt && opt.type === 'person').map((option) => (
-                  <label
-                    key={option.value}
-                    className="flex items-center px-2 py-2 hover:bg-gray-50 rounded cursor-pointer"
-                  >
-                    <Checkbox
-                      checked={selected.includes(option.value)}
-                      onChange={() => handleToggle(option.value)}
-                      className="mr-3"
-                    />
-                    <span className="text-sm">{option.label}</span>
-                  </label>
-                ))}
-              </div>
-            )}
           </div>
+          
           <div className="p-2 border-t bg-gray-50 flex justify-between items-center">
             <span className="text-xs text-gray-500">{selected.length} selected</span>
             <Button
@@ -446,6 +453,7 @@ interface ImprovedTimetableEditorProps {
   isMR?: boolean;
   userId?: string;
   router?: any;
+  params?: { programId: string; auditId: string };
 }
 
 function ImprovedTimetableEditor({ 
@@ -457,7 +465,8 @@ function ImprovedTimetableEditor({
   isReview, 
   isMR, 
   userId, 
-  router 
+  router,
+  params,
 }: ImprovedTimetableEditorProps) {
   const [slots, setSlots] = useState<TimetableSlot[]>([]);
   const [adding, setAdding] = useState(false);
@@ -520,6 +529,17 @@ function ImprovedTimetableEditor({
       setRequirements(plan.auditPlan?.requirements || "");
       setPlanId((plan.auditPlan || plan).id);
       toast.success("Audit plan saved successfully!");
+      
+      // If timetable is complete, automatically redirect to print page for review and submission
+      if (slots.length > 0 && router && params) {
+        const auditId = params.auditId;
+        const programId = params.programId;
+        const planId = (plan.auditPlan || plan).id;
+        toast.success("Timetable complete! Redirecting to review and submit for approval.");
+        setTimeout(() => {
+          router.push(`/audits/${programId}/${auditId}/timetable/audit-plan-print?planId=${planId}`);
+        }, 1500);
+      }
     } catch (e: any) {
       toast.error(e?.message || "Failed to save audit plan");
     } finally {
@@ -533,8 +553,12 @@ function ImprovedTimetableEditor({
     try {
       await submitAuditPlanForApproval(planId, accessToken);
       toast.success("Audit plan submitted for approval!");
-      if (router) {
-        router.refresh();
+      
+      // Automatically route to audit plan view page
+      if (router && params) {
+        const auditId = params.auditId;
+        const programId = params.programId;
+        router.push(`/audits/${programId}/${auditId}/timetable/audit-plan-print?planId=${planId}`);
       }
     } catch (e: any) {
       toast.error(e?.message || "Failed to submit audit plan");
@@ -593,19 +617,28 @@ function ImprovedTimetableEditor({
   return (
     <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden min-h-screen">
       {/* Header */}
-      <div className="bg-gradient-to-r from-indigo-50 to-blue-50 px-8 py-6 border-b border-gray-100 sticky top-0 z-30">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-indigo-100 rounded-lg">
-              <Calendar className="h-6 w-6 text-indigo-600" />
-            </div>
-            <div>
-              <h2 className="text-2xl font-bold text-gray-900">Audit Timetable</h2>
-              <p className="text-sm text-gray-600 mt-1">
-                Plan and organize audit activities
-              </p>
-            </div>
+      <div className="flex items-center justify-between p-6 border-b border-gray-100">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
+            <Calendar className="h-5 w-5 text-blue-600" />
           </div>
+          <div>
+            <h2 className="text-xl font-semibold text-gray-900">Audit Timetable</h2>
+            <p className="text-sm text-gray-500">
+              {slots.length > 0 ? `${slots.length} activities scheduled` : 'No activities scheduled yet'}
+            </p>
+          </div>
+        </div>
+        
+        {/* Timetable completion indicator */}
+        {slots.length > 0 && (
+          <div className="flex items-center gap-2 px-3 py-1 bg-green-50 border border-green-200 rounded-full">
+            <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+            <span className="text-sm font-medium text-green-700">Timetable Complete</span>
+          </div>
+        )}
+        
+        <div className="flex items-center gap-2">
           {!isReview && (
             <div className="md:flex items-center gap-3">
               {auditPlan?.status && auditPlan?.status !== 'DRAFT' && (

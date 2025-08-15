@@ -67,6 +67,10 @@ export default function PendingApprovalsPage() {
   }, [token]);
 
   const loadPendingItems = async () => {
+    if (!token) {
+      toast.error('Authentication token not available');
+      return;
+    }
     setLoading(true);
     try {
       // Load pending documents (filter from existing documents)
@@ -110,6 +114,10 @@ export default function PendingApprovalsPage() {
   };
 
   const handleDocumentAction = async (documentId: string, action: 'approve' | 'reject', comment?: string) => {
+    if (!token) {
+      toast.error('Authentication token not available');
+      return;
+    }
     setActionLoading(documentId);
     try {
       if (action === 'approve') {
@@ -130,6 +138,10 @@ export default function PendingApprovalsPage() {
   };
 
   const handleChangeRequestAction = async (crId: string, action: 'approve' | 'reject' | 'verify', comment?: string) => {
+    if (!token) {
+      toast.error('Authentication token not available');
+      return;
+    }
     setActionLoading(crId);
     try {
       if (action === 'approve') {

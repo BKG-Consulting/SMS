@@ -334,12 +334,14 @@ export default function DocumentDetailsPage({ params }: { params: any }) {
                 
                 <TabsContent value="overview" className="p-6">
                   <div className="space-y-6">
-                    <DocumentActions 
-                      document={document} 
-                      documentId={documentId} 
-                      token={token} 
-                      onSuccess={handleSuccess} 
-                    />
+                    {token && (
+                      <DocumentActions 
+                        document={document} 
+                        documentId={documentId} 
+                        token={token} 
+                        onSuccess={handleSuccess} 
+                      />
+                    )}
                     
                     {/* Submit Change Request Section */}
                     {document.status === 'PUBLISHED' && (

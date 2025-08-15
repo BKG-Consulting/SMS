@@ -208,6 +208,10 @@ export function DocumentChangeRequests({ changeRequests, loading, highlightId, o
 
   const handleAction = async () => {
     if (!selectedRequest || !actionDialog) return;
+    if (!token) {
+      toast.error('Authentication token not available');
+      return;
+    }
     setProcessing(true);
     try {
       if (actionDialog === 'approve') {
@@ -316,6 +320,10 @@ The document is now live and available to all users.`,
 
   const handleVerifyDecline = async () => {
     if (!selectedRequest) return;
+    if (!token) {
+      toast.error('Authentication token not available');
+      return;
+    }
     setProcessing(true);
     try {
       await verifyChangeRequest(selectedRequest.id, false, comment, token);

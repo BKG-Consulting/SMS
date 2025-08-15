@@ -20,6 +20,7 @@ const AddFindingModal: React.FC<AddFindingModalProps> = ({ open, onClose, depart
   const addFinding = useAuditStore((s) => s.addFinding);
   const findingInputRef = useRef<HTMLTextAreaElement>(null);
   const accessToken = useAuthStore(s => s.accessToken);
+  const user = useAuthStore(s => s.user);
 
   // Pre-fill fields if editing
   useEffect(() => {
@@ -58,6 +59,7 @@ const AddFindingModal: React.FC<AddFindingModalProps> = ({ open, onClose, depart
           description: finding, // or use a separate description field if needed
           criteria,
           attachments: [],
+          createdById: user?.id
         }, accessToken!);
         // Do NOT call addFinding here; rely on real-time socket event
         setFinding("");

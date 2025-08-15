@@ -389,7 +389,7 @@ export default function MessagesPage() {
       {/* Main Content */}
       <div className="flex-1 flex overflow-hidden">
         {/* Message List */}
-        <div className="w-full md:w-1/2 lg:w-2/5 border-r border-gray-200 dark:border-gray-700">
+        <div className="w-full md:w-1/3 lg:w-1/4 border-r border-gray-200 dark:border-gray-700">
           <MessageList
             messages={filteredMessages}
             selectedMessageId={selectedMessageId}

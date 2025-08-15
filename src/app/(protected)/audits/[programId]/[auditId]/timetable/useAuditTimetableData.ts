@@ -3,6 +3,7 @@ import { useParams, useSearchParams, useRouter } from "next/navigation";
 import { auditProgramService } from "@/api/auditProgramService";
 import { getAuditPlansByAudit, fetchGeneralAuditNotificationDate, approveAuditPlan, rejectAuditPlan } from "@/api/auditService";
 import { useAuth } from "@/context/auth-context";
+import { usePermissions } from "@/context/permission-context";
 import { toast } from "sonner";
 
 export default function useAuditTimetableData() {
@@ -10,6 +11,7 @@ export default function useAuditTimetableData() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const { token: accessToken, user } = useAuth();
+  const { hasPermission } = usePermissions();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [audit, setAudit] = useState<any>(null);
@@ -20,7 +22,7 @@ export default function useAuditTimetableData() {
   const [team, setTeam] = useState<any[]>([]);
   const [auditDates, setAuditDates] = useState<{ from?: string; to?: string }>({});
   const isReview = searchParams.get("review") === "1";
-  const isMR = user?.roles?.some((role: any) => role.name === "MR");
+  const isMR = hasPermission('auditProgram:approve');
   const [reviewing, setReviewing] = useState(false);
   const [declineModal, setDeclineModal] = useState(false);
   const [declineReason, setDeclineReason] = useState("");
@@ -51,7 +53,35 @@ export default function useAuditTimetableData() {
           auditRes = await auditProgramService.getAuditById(auditId);
         }
         setAudit(auditRes.audit);
-        setTeam(auditRes.audit?.teamMembers || []);
+        
+        // Ensure team members have the correct structure for timetable
+        const formattedTeam = auditRes.audit?.teamMembers?.map((member: any) => {
+          // Handle different possible structures
+          if (member.user) {
+            return {
+              user: {
+                id: member.user.id || member.userId,
+                firstName: member.user.firstName,
+                lastName: member.user.lastName,
+                email: member.user.email
+              },
+              role: member.role
+            };
+          } else {
+            // If member is the user object directly
+            return {
+              user: {
+                id: member.id || member.userId,
+                firstName: member.firstName,
+                lastName: member.lastName,
+                email: member.email
+              },
+              role: member.role
+            };
+          }
+        }) || [];
+        
+        setTeam(formattedTeam);
         setAuditDates({
           from: auditRes.audit?.auditDateFrom || undefined,
           to: auditRes.audit?.auditDateTo || undefined,
@@ -88,7 +118,7 @@ export default function useAuditTimetableData() {
           setTenant(userTenant);
         }
         // 4. Fetch notification date
-        const notifRes = await fetchGeneralAuditNotificationDate(auditId, accessToken || "");
+        const notifRes = await fetchGeneralAuditNotificationDate(auditId, accessToken || "").catch(() => ({ date: null }));
         setNotificationDate(notifRes.date ? new Date(notifRes.date).toLocaleDateString() : null);
       } catch (e: any) {
         setError(e && typeof e === 'object' && 'message' in e ? e.message : "Failed to load audit timetable data");
@@ -154,8 +184,6 @@ export default function useAuditTimetableData() {
     auditDates,
     isReview,
     isMR,
-    reviewing,
-    setReviewing,
     declineModal,
     setDeclineModal,
     declineReason,
@@ -165,5 +193,6 @@ export default function useAuditTimetableData() {
     handleDecline,
     user,
     router,
+    params,
   };
 } 

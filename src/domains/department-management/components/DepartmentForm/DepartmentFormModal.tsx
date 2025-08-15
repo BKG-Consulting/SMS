@@ -8,9 +8,11 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'react-hot-toast';
+import { Loader2, CheckCircle, Building } from 'lucide-react';
 import { Department, CreateDepartmentData, UpdateDepartmentData } from '../../types/department.types';
 import { useUserManagement } from '@/domains/user-management';
 import { useRoleManagement } from '@/domains/role-management/hooks/useRoleManagement';
+import { ProgressIndicator } from '@/components/ui/progress-indicator';
 
 interface DepartmentFormModalProps {
   isOpen: boolean;
@@ -33,6 +35,7 @@ export function DepartmentFormModal({
     description: '',
     hodId: undefined
   });
+  const [showSuccess, setShowSuccess] = useState(false);
 
   const { users } = useUserManagement();
   const { roles } = useRoleManagement();
@@ -79,13 +82,18 @@ export function DepartmentFormModal({
 
     try {
       await onSubmit(formData);
-      onClose();
+      // Show success state briefly before closing
+      setShowSuccess(true);
+      setTimeout(() => {
+        setShowSuccess(false);
+        onClose();
+      }, 1500);
     } catch (error) {
       console.error('Error submitting department form:', error);
     }
   };
 
-  const handleInputChange = (field: keyof CreateDepartmentData, value: string) => {
+  const handleInputChange = (field: keyof CreateDepartmentData, value: string | undefined) => {
     setFormData(prev => ({
       ...prev,
       [field]: value
@@ -102,6 +110,53 @@ export function DepartmentFormModal({
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          {/* Loading State Overlay */}
+          {loading && (
+            <div className="absolute inset-0 bg-white/80 dark:bg-gray-900/80 flex items-center justify-center z-10 rounded-lg">
+              <div className="text-center max-w-sm">
+                <Building className="h-8 w-8 text-blue-600 mx-auto mb-4" />
+                <h3 className="text-lg font-medium mb-3">
+                  {department ? 'Updating Department' : 'Creating Department'}
+                </h3>
+                <ProgressIndicator
+                  steps={[
+                    {
+                      id: 'validating',
+                      label: 'Validating form data',
+                      status: 'completed'
+                    },
+                    {
+                      id: 'saving',
+                      label: department ? 'Updating department' : 'Creating department',
+                      status: 'loading'
+                    },
+                    {
+                      id: 'complete',
+                      label: 'Success!',
+                      status: 'pending'
+                    }
+                  ]}
+                  className="text-left"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Success State Overlay */}
+          {showSuccess && (
+            <div className="absolute inset-0 bg-white/80 dark:bg-gray-900/80 flex items-center justify-center z-10 rounded-lg">
+              <div className="text-center max-w-sm">
+                <CheckCircle className="h-12 w-12 text-green-600 mx-auto mb-4" />
+                <h3 className="text-lg font-medium mb-2 text-green-600">
+                  {department ? 'Department Updated!' : 'Department Created!'}
+                </h3>
+                <p className="text-sm text-gray-600">
+                  {department ? 'Your department has been updated successfully.' : 'Your new department has been created successfully.'}
+                </p>
+              </div>
+            </div>
+          )}
+
           {/* Department Name */}
           <div className="space-y-2">
             <Label htmlFor="name">Department Name *</Label>
@@ -111,6 +166,7 @@ export function DepartmentFormModal({
               onChange={(e) => handleInputChange('name', e.target.value)}
               placeholder="Enter department name"
               required
+              disabled={loading}
             />
           </div>
 
@@ -122,6 +178,7 @@ export function DepartmentFormModal({
               value={formData.code || ''}
               onChange={(e) => handleInputChange('code', e.target.value)}
               placeholder="Enter department code (optional)"
+              disabled={loading}
             />
           </div>
 
@@ -134,6 +191,7 @@ export function DepartmentFormModal({
               onChange={(e) => handleInputChange('description', e.target.value)}
               placeholder="Enter department description (optional)"
               rows={3}
+              disabled={loading}
             />
           </div>
 
@@ -143,6 +201,7 @@ export function DepartmentFormModal({
             <Select
               value={formData.hodId || 'none'}
               onValueChange={(value) => handleInputChange('hodId', value === 'none' ? undefined : value)}
+              disabled={loading}
             >
               <SelectTrigger>
                 <SelectValue placeholder="Select HOD (optional)" />
@@ -176,8 +235,19 @@ export function DepartmentFormModal({
             <Button
               type="submit"
               disabled={loading || !formData.name.trim()}
+              className="min-w-[140px]"
             >
-              {loading ? 'Saving...' : (department ? 'Update Department' : 'Create Department')}
+              {loading ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                  {department ? 'Updating...' : 'Creating...'}
+                </>
+              ) : (
+                <>
+                  <Building className="h-4 w-4 mr-2" />
+                  {department ? 'Update Department' : 'Create Department'}
+                </>
+              )}
             </Button>
           </div>
         </form>

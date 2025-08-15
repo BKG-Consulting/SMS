@@ -27,17 +27,17 @@ export interface AuditProgram {
  * Hook to get audit program permissions for the current user
  */
 export function useAuditProgramPermissions(): AuditProgramPermission {
-  const { user, roles, defaultRole } = useAuth();
+  const { user } = useAuth();
 
   // Helper function to check if user has a specific role
   const hasRole = (roleName: string): boolean => {
-    if (!user || !roles) return false;
+    if (!user || !user.roles) return false;
     
-    return roles.some(role => 
+    return user.roles.some((role: any) => 
       role.name === roleName || 
       role.name?.toUpperCase() === roleName.toUpperCase()
-    ) || defaultRole?.name === roleName || 
-       defaultRole?.name?.toUpperCase() === roleName.toUpperCase();
+    ) || user.defaultRole?.name === roleName || 
+       user.defaultRole?.name?.toUpperCase() === roleName.toUpperCase();
   };
 
   // Helper function to check if user has admin privileges

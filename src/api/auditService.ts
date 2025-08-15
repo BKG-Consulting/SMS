@@ -209,7 +209,14 @@ export async function createAuditPlan(
     },
     body: JSON.stringify(data),
   });
-  if (!res.ok) throw new Error((await res.json()).message || 'Failed to create audit plan');
+  if (!res.ok) {
+    let msg = 'Failed to create audit plan';
+    try {
+      const body = await res.json();
+      msg = body?.message || body?.error?.message || msg;
+    } catch {}
+    throw new Error(msg);
+  }
   return res.json();
 }
 
@@ -516,6 +523,10 @@ export async function fetchGeneralAuditNotificationDate(auditId: string, token: 
   const res = await fetch(`${API_BASE_URL}/messages/general-audit-notification-date/${auditId}`, {
     headers: { Authorization: `Bearer ${token}` },
   });
+  if (res.status === 404) {
+    // No notification found - this is expected for audits without notifications
+    return { date: null, message: null };
+  }
   if (!res.ok) throw new Error('Failed to fetch notification date');
   return res.json();
 }
@@ -679,3 +690,5 @@ export async function getAuditById(auditId: string, token: string) {
   if (!res.ok) throw new Error('Failed to fetch audit details');
   return res.json();
 }
+
+

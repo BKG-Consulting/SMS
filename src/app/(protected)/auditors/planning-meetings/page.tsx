@@ -187,7 +187,12 @@ export default function PlanningMeetingsPage() {
       
       // Also fetch stats
       const response = await planningMeetingService.getPlanningMeetingStats();
-      setStats(response.stats);
+      // Ensure the stats object has all required properties with fallbacks
+      const statsWithFallbacks = {
+        ...response.stats,
+        today: response.stats.today ?? 0
+      };
+      setStats(statsWithFallbacks);
     } catch (error: any) {
       setError(error.message);
       toast.error('Failed to fetch planning meetings');

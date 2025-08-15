@@ -102,10 +102,9 @@ export function useManagementReviewMeeting(meetingId: string): ManagementReviewM
         const update = Object.entries(discussedAgendasArg).map(([id, discussed]) => ({ id, discussed }));
         agendaUpdates = { update };
       }
-      await planningMeetingService.batchUpdateMeeting({
-        meetingId: state.meeting.id,
-        notesUpdate,
-        ...(agendaUpdates ? { agendaUpdates } : {}),
+      await planningMeetingService.batchUpdateMeeting(state.meeting.id, {
+        notes: notesUpdate,
+        ...(agendaUpdates ? { agendas: agendaUpdates.update } : {}),
       });
       setState(prev => ({ ...prev, saving: false }));
       toast.success('Meeting saved successfully');

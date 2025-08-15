@@ -15,7 +15,7 @@ interface FeedbackFormModalProps {
 }
 
 export const FeedbackFormModal: React.FC<FeedbackFormModalProps> = ({ departments, onSuccess, onCancel }) => {
-  const { token, user } = useAuth();
+  const { accessToken, user } = useAuth();
   const [form, setForm] = useState<FeedbackCreatePayload>({
     origin: "INTERNAL",
     category: "",
@@ -47,6 +47,11 @@ export const FeedbackFormModal: React.FC<FeedbackFormModalProps> = ({ department
     setSubmitting(true);
     setError(null);
     try {
+      if (!accessToken) {
+        setError("Authentication token not available");
+        setSubmitting(false);
+        return;
+      }
       if (!form.category || !form.subject || !form.message || !form.origin || !form.source || form.rating < 1) {
         setError("Please fill all required fields and provide a rating.");
         setSubmitting(false);
@@ -58,7 +63,7 @@ export const FeedbackFormModal: React.FC<FeedbackFormModalProps> = ({ department
         departmentId: form.departmentId || undefined,
         sourceDetail: form.source === "OTHER" ? form.sourceDetail : undefined,
       };
-      await feedbackService.createFeedback(token, payload);
+      await feedbackService.createFeedback(accessToken, payload);
       onSuccess();
     } catch (err: any) {
       setError(err.message || "Failed to submit feedback");

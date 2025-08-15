@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useAuthStore } from '@/store/authStore';
+import { useAuth } from '@/context/auth-context';
 import { auditProgramService } from '@/api/auditProgramService';
 import { usePermissions } from '@/context/permission-context';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -18,29 +19,57 @@ import {
   CheckCircle, 
   Clock,
   MapPin,
-  Settings,
-  AlertCircle
+  AlertCircle,
+  Play,
+  Send,
+  ClipboardList,
+  Search,
+  Loader2
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Audit } from '@/types/audit';
+import { RichTextEditor } from '@/components/ui/RichTextEditor';
+import ManagementReviewInvitationModal from '@/components/meetings/ManagementReviewInvitationModal';
+import { managementReviewService, ManagementReviewInvitationStatus } from '@/api/managementReviewService';
+import { getCategorizationStatus, generatePartialReport, generateAuditReport, CategorizationStatus } from '@/api/auditReportService';
 
 export default function AuditDetailsPage() {
   const { auditId } = useParams();
   const router = useRouter();
   const { accessToken } = useAuthStore();
+  const { user } = useAuth();
   const [audit, setAudit] = useState<Audit | null>(null);
   const [program, setProgram] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [showManagementReviewModal, setShowManagementReviewModal] = useState(false);
+  const [invitationStatus, setInvitationStatus] = useState<ManagementReviewInvitationStatus | null>(null);
+  const [categorizationStatus, setCategorizationStatus] = useState<CategorizationStatus | null>(null);
+  const [generatingReport, setGeneratingReport] = useState(false);
 
   const { hasPermission } = usePermissions();
-  const canEditAudits = hasPermission('audit:update');
   const canManageTeams = hasPermission('audit:assign');
+  const canCreateMeetings = hasPermission('meeting:create');
+  const canCreateAuditPlan = hasPermission('auditPlan:create');
+  const canApproveAuditPlan = hasPermission('auditPlan:approve');
+  const canDeclineAuditPlan = hasPermission('auditPlan:decline');
+  const canSendManagementReviewInvitation = hasPermission('managementReview:create');
 
   useEffect(() => {
     if (auditId && accessToken) {
       fetchAuditDetails();
+      fetchInvitationStatus();
+      fetchCategorizationStatus();
     }
   }, [auditId, accessToken]);
+
+  // Debug effect to log user and audit data
+  useEffect(() => {
+    console.log('👤 Current user data:', user);
+    console.log('📋 Current audit data:', audit);
+    if (audit?.teamMembers) {
+      console.log('👥 Audit team members:', audit.teamMembers);
+    }
+  }, [user, audit]);
 
   const fetchAuditDetails = async () => {
     try {
@@ -48,7 +77,7 @@ export default function AuditDetailsPage() {
       console.log('🔍 Fetching audit details for auditId:', auditId);
       
       // Use the direct audit endpoint instead of searching through all programs
-      const auditResponse = await auditProgramService.getAuditById(auditId as string);
+      const auditResponse = await auditProgramService.getAuditById(auditId as string, accessToken || undefined);
       console.log('📋 Audit response:', auditResponse);
       
       const foundAudit = auditResponse.audit;
@@ -63,7 +92,7 @@ export default function AuditDetailsPage() {
       
       // Fetch the program details for context
       console.log('📚 Fetching program details for programId:', foundAudit.auditProgramId);
-      const programResponse = await auditProgramService.getAuditProgramById(foundAudit.auditProgramId);
+      const programResponse = await auditProgramService.getAuditProgramById(foundAudit.auditProgramId, accessToken || undefined);
       console.log('📖 Program response:', programResponse);
       
       const foundProgram = programResponse.auditProgram;
@@ -81,6 +110,64 @@ export default function AuditDetailsPage() {
     }
   };
 
+  const fetchInvitationStatus = async () => {
+    try {
+      const response = await managementReviewService.checkInvitationStatus(auditId as string);
+      setInvitationStatus(response.data);
+    } catch (error) {
+      console.error('Error fetching invitation status:', error);
+      // Don't show error toast as this is not critical
+    }
+  };
+
+  const fetchCategorizationStatus = async () => {
+    try {
+      const response = await getCategorizationStatus(auditId as string, accessToken || '');
+      setCategorizationStatus(response);
+    } catch (error) {
+      console.error('Error fetching categorization status:', error);
+      // Don't show error toast as this is not critical
+    }
+  };
+
+  const handleGenerateFullReport = async () => {
+    if (!accessToken) return;
+    
+    setGeneratingReport(true);
+    try {
+      const result = await generateAuditReport(auditId as string, accessToken);
+      toast.success('Full audit report generated successfully!');
+      // Navigate to the document
+      router.push(`/documents/${result.document.id}`);
+    } catch (error: any) {
+      console.error('Error generating full report:', error);
+      toast.error(error.message || 'Failed to generate full audit report');
+    } finally {
+      setGeneratingReport(false);
+    }
+  };
+
+  const handleGeneratePartialReport = async () => {
+    if (!accessToken || !categorizationStatus) return;
+    
+    setGeneratingReport(true);
+    try {
+      const result = await generatePartialReport(
+        auditId as string, 
+        categorizationStatus.categorizationStatus.categorized, 
+        accessToken
+      );
+      toast.success('Partial audit report generated successfully!');
+      // Navigate to the document
+      router.push(`/documents/${result.document.id}`);
+    } catch (error: any) {
+      console.error('Error generating partial report:', error);
+      toast.error(error.message || 'Failed to generate partial audit report');
+    } finally {
+      setGeneratingReport(false);
+    }
+  };
+
   const formatDate = (dateString: string) => {
     if (!dateString) return 'Not set';
     try {
@@ -95,6 +182,149 @@ export default function AuditDetailsPage() {
       });
     } catch {
       return 'Invalid date';
+    }
+  };
+
+  // Helper function to check if current user is team leader for this audit
+  const isTeamLeaderForAudit = () => {
+    if (!user?.id || !audit?.teamMembers) return false;
+    
+    const isLeader = audit.teamMembers.some((member: any) => 
+      member.user?.id === user.id && member.role === 'TEAM_LEADER'
+    );
+    return isLeader;
+  };
+
+  // Helper function to check if current user is a team member for this audit
+  const isTeamMemberForAudit = () => {
+    console.log('🔍 Checking if user is team member for audit:');
+    console.log('User ID:', user?.id);
+    console.log('Audit team members:', audit?.teamMembers);
+    
+    if (!user?.id || !audit?.teamMembers) {
+      console.log('❌ Missing user ID or team members');
+      return false;
+    }
+    
+    const isMember = audit.teamMembers.some((member: any) => {
+      const userMatch = member.user?.id === user.id;
+      const roleMatch = member.role === 'TEAM_LEADER' || member.role === 'TEAM_MEMBER';
+      // Temporarily allow PENDING status for testing - change back to 'ACCEPTED' for production
+      const statusMatch = member.status === 'ACCEPTED' || member.status === 'PENDING';
+      
+      console.log(`Member check:`, {
+        memberUserId: member.user?.id,
+        memberRole: member.role,
+        memberStatus: member.status,
+        userMatch,
+        roleMatch,
+        statusMatch
+      });
+      
+      return userMatch && roleMatch && statusMatch;
+    });
+    
+    console.log('✅ Is team member result:', isMember);
+    return isMember;
+  };
+
+  // Meeting creation functions
+  const createPlanningMeeting = async () => {
+    try {
+      const response = await fetch(`/api/meetings/create/PLANNING/${auditId}`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          venue: '',
+          notes: '',
+          scheduledAt: new Date().toISOString(),
+          attendance: [],
+          customAgendas: []
+        }),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Failed to create planning meeting');
+      }
+
+      const data = await response.json();
+      toast.success('Planning meeting created successfully!');
+      
+      // Navigate to the meetings page
+      router.push('/audit-management/meetings');
+    } catch (error: any) {
+      console.error('Error creating planning meeting:', error);
+      toast.error(error.message || 'Failed to create planning meeting');
+    }
+  };
+
+  const createOpeningMeeting = async () => {
+    try {
+      const response = await fetch(`/api/meetings/create/OPENING/${auditId}`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          venue: '',
+          notes: '',
+          scheduledAt: new Date().toISOString(),
+          attendance: [],
+          customAgendas: []
+        }),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Failed to create opening meeting');
+      }
+
+      const data = await response.json();
+      toast.success('Opening meeting created successfully!');
+      
+      // Navigate to the meetings page
+      router.push('/audit-management/meetings');
+    } catch (error: any) {
+      console.error('Error creating opening meeting:', error);
+      toast.error(error.message || 'Failed to create opening meeting');
+    }
+  };
+
+  const createClosingMeeting = async () => {
+    try {
+      const response = await fetch(`/api/meetings/create/CLOSING/${auditId}`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          venue: '',
+          notes: '',
+          scheduledAt: new Date().toISOString(),
+          attendance: [],
+          customAgendas: []
+        }),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Failed to create closing meeting');
+      }
+
+      const data = await response.json();
+      toast.success('Closing meeting created successfully!');
+      
+      // Navigate to the meetings page
+      router.push('/audit-management/meetings');
+    } catch (error: any) {
+      console.error('Error creating closing meeting:', error);
+      toast.error(error.message || 'Failed to create closing meeting');
     }
   };
 
@@ -128,6 +358,15 @@ export default function AuditDetailsPage() {
             <span className="text-gray-600">Loading audit details...</span>
           </div>
         </div>
+
+      {/* Management Review Invitation Modal */}
+      {audit && (
+        <ManagementReviewInvitationModal
+          isOpen={showManagementReviewModal}
+          onClose={() => setShowManagementReviewModal(false)}
+          audit={audit}
+        />
+      )}
       </div>
     );
   }
@@ -153,67 +392,223 @@ export default function AuditDetailsPage() {
       {/* Header */}
       <div className="mb-8">
         {/* Breadcrumbs */}
-        <nav className="flex items-center space-x-2 text-sm text-gray-500 mb-4">
-          <button 
-            onClick={() => router.push('/audit-management')}
-            className="hover:text-gray-700 hover:underline"
-          >
-            Audit Management
-          </button>
-          <span>/</span>
-          <button 
-            onClick={() => router.push('/audit-management/audit-programs')}
-            className="hover:text-gray-700 hover:underline"
-          >
-            Audit Programs
-          </button>
-          <span>/</span>
-          <button 
-            onClick={() => router.push(`/audit-management/audit-programs/${program?.id}`)}
-            className="hover:text-gray-700 hover:underline"
-          >
-            {program?.title || 'Program'}
-          </button>
-          <span>/</span>
-          <span className="text-gray-900 font-medium">Audit #{audit.auditNo}</span>
-        </nav>
+      
 
-        <div className="flex items-center gap-4 mb-4">
-          <Button 
-            variant="outline" 
-            onClick={() => router.push(`/audit-management/audit-programs/${program?.id}`)}
-            className="flex items-center gap-2"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Back to Program
-          </Button>
-          <div className="h-6 w-px bg-gray-300" />
-          <div>
-            <h1 className="text-3xl font-bold text-gray-900">
-              Audit #{audit.auditNo}
-            </h1>
-            <p className="text-gray-600">
-              {program?.title} • {audit.type}
-            </p>
+        <div className="flex items-center justify-between mb-6">
+          <div className="flex items-center gap-4">
+            <Button 
+              variant="outline" 
+              onClick={() => router.push(`/audit-management/audit-programs/${program?.id}`)}
+              className="flex items-center gap-2"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Back to Program
+            </Button>
+            <div className="h-6 w-px bg-gray-300" />
+            <div>
+              <h1 className="text-3xl font-bold text-gray-900">
+                {program?.title}
+              </h1>
+              <p className="text-gray-600">
+                {audit.type.replace(/_/g, ' ')}
+              </p>
+            </div>
+          </div>
+          
+          {/* Status and Action Badges */}
+          <div className="flex items-center gap-3">
+            <Badge className={getStatusColor(audit.status)}>
+              {audit.status}
+            </Badge>
+            {isTeamLeaderForAudit() && (
+              <Badge className="bg-blue-100 text-blue-800 border-blue-200">
+                <Users className="h-3 w-3 mr-1" />
+                Team Leader
+              </Badge>
+            )}
+            
           </div>
         </div>
-
-        {/* Status and Type Badges */}
-        <div className="flex items-center gap-3">
-          <Badge className={getAuditTypeColor(audit.type)}>
-            {audit.type.replace(/_/g, ' ')}
-          </Badge>
-          <Badge className={getStatusColor(audit.status)}>
-            {audit.status}
-          </Badge>
-          {canEditAudits && audit.status === 'OPEN' && (
-            <Button size="sm" variant="outline">
-              <Settings className="h-4 w-4 mr-2" />
-              Edit Audit
-            </Button>
-          )}
-        </div>
       </div>
+
+      {/* Quick Actions Section */}
+      {audit.status === 'OPEN' && (
+        <div className="mb-6">
+          <div className="flex items-center gap-3 flex-wrap">
+            {/* Meeting Management Buttons */}
+            <div className="flex items-center gap-2">
+              {isTeamLeaderForAudit() && (
+                <Button
+                  variant="default"
+                  onClick={() => router.push(`/audit-management/meetings/planning-meeting/${audit.id}`)}
+                  className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white"
+                >
+                  <Calendar className="h-4 w-4" />
+                  Planning Meeting
+                </Button>
+              )}
+              {isTeamLeaderForAudit() && (
+                <Button 
+                  variant="default"
+                  onClick={() => router.push(`/audit-management/audits/${audit.id}/opening-meeting`)}
+                  className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white"
+                >
+                  <Play className="h-4 w-4" />
+                  Opening Meeting
+                </Button>
+              )}
+              {isTeamLeaderForAudit() && (
+                <Button 
+                  variant="default"
+                  onClick={() => router.push(`/audit-management/audits/${audit.id}/closing-meeting`)}
+                  className="flex items-center gap-2 bg-green-600 hover:bg-green-700 text-white"
+                >
+                  <CheckCircle className="h-4 w-4" />
+                  Closing Meeting
+                </Button>
+              )}
+              {canSendManagementReviewInvitation && (
+                <>
+                  {!invitationStatus?.invitationSent ? (
+                    <Button 
+                      variant="default"
+                      onClick={() => setShowManagementReviewModal(true)}
+                      className="flex items-center gap-2 bg-purple-600 hover:bg-purple-700 text-white"
+                    >
+                      <Send className="h-4 w-4" />
+                      Send Invitation
+                    </Button>
+                  ) : (
+                    <div className="flex items-center gap-2 text-sm text-gray-600">
+                      <CheckCircle className="h-4 w-4 text-green-600" />
+                      Invitation Sent
+                      {invitationStatus.invitationSentAt && (
+                        <span className="text-xs">
+                          ({new Date(invitationStatus.invitationSentAt).toLocaleDateString()})
+                        </span>
+                      )}
+                    </div>
+                  )}
+                  <Button 
+                    variant="outline"
+                    onClick={() => router.push(`/audit-management/meetings/management-review/${audit.id}`)}
+                    className="flex items-center gap-2 border-purple-600 text-purple-600 hover:bg-purple-50"
+                  >
+                    <Calendar className="h-4 w-4" />
+                    Management Review Meeting
+                  </Button>
+                </>
+              )}
+              
+              {/* Checklist Workflow Button */}
+              {(() => {
+                const isMember = isTeamMemberForAudit();
+                console.log('🎯 Rendering checklist button - isTeamMemberForAudit():', isMember);
+                return isMember ? (
+                  <Button 
+                    variant="outline"
+                    onClick={() => router.push(`/auditors/checklists?auditId=${audit.id}`)}
+                    className="flex items-center gap-2 border-orange-600 text-orange-600 hover:bg-orange-50"
+                  >
+                    <ClipboardList className="h-4 w-4" />
+                    Manage Checklists
+                  </Button>
+                ) : null;
+              })()}
+
+              {/* Findings Workflow Button */}
+              {(() => {
+                const isMember = isTeamMemberForAudit();
+                console.log('🎯 Rendering findings button - isTeamMemberForAudit():', isMember);
+                return isMember ? (
+                  <Button 
+                    variant="outline"
+                    onClick={() => router.push(`/audit-management/audits/findings?auditId=${audit.id}&programId=${program?.id}`)}
+                    className="flex items-center gap-2 border-red-600 text-red-600 hover:bg-red-50"
+                  >
+                    <Search className="h-4 w-4" />
+                    Manage Findings
+                  </Button>
+                ) : null;
+              })()}
+
+              {/* Audit Report Generation - Team Leader Only */}
+              {isTeamLeaderForAudit() && categorizationStatus && (
+                <div className="flex items-center gap-2">
+                  {categorizationStatus.canGenerateFull ? (
+                    <Button
+                      variant="default"
+                      onClick={handleGenerateFullReport}
+                      disabled={generatingReport}
+                      className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white"
+                    >
+                      {generatingReport ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          Generating...
+                        </>
+                      ) : (
+                        <>
+                          <FileText className="h-4 w-4" />
+                          Generate Full Report
+                        </>
+                      )}
+                    </Button>
+                  ) : categorizationStatus.canGeneratePartial ? (
+                    <Button
+                      variant="outline"
+                      onClick={handleGeneratePartialReport}
+                      disabled={generatingReport}
+                      className="flex items-center gap-2 border-amber-600 text-amber-600 hover:bg-amber-50"
+                    >
+                      {generatingReport ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          Generating...
+                        </>
+                      ) : (
+                        <>
+                          <FileText className="h-4 w-4" />
+                          Generate Partial Report
+                        </>
+                      )}
+                    </Button>
+                  ) : (
+                    <div className="text-sm text-gray-500">
+                      No categorized findings yet
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+            
+            <div className="h-6 w-px bg-gray-300" />
+            
+            {/* Other Actions */}
+            
+            {isTeamLeaderForAudit() && (
+              <Button 
+                variant="outline"
+                onClick={() => router.push(`/audit-management/audits/${audit.id}/timetable/audit-plan-print`)}
+                className="flex items-center gap-2"
+              >
+                <FileText className="h-4 w-4" />
+                View Audit Plan
+              </Button>
+            )}
+            {canManageTeams && (
+              <Button 
+                variant="outline"
+                onClick={() => router.push(`/audit-management/audits/${audit.id}/team`)}
+                className="flex items-center gap-2"
+              >
+                <Users className="h-4 w-4" />
+                Manage Team
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Main Content - 2/3 width */}
@@ -229,26 +624,28 @@ export default function AuditDetailsPage() {
                 What this audit aims to achieve
               </CardDescription>
             </CardHeader>
-            <CardContent>
-              <div className="prose max-w-none">
-                {Array.isArray(audit.objectives) ? (
+            <div className="px-6 pb-6">
+              {Array.isArray(audit.objectives) && audit.objectives.length > 0 ? (
                   <div className="space-y-4">
                     {audit.objectives.map((objective, index) => (
-                      <div 
+                    <RichTextEditor
                         key={index}
-                        className="rich-text-content p-4 bg-gray-50 rounded-lg border"
-                        dangerouslySetInnerHTML={{ __html: objective }}
+                      value={objective}
+                      onChange={() => {}} // Read-only, no change handler
+                      readOnly={true}
+                      className="border-0 bg-transparent"
                       />
                     ))}
                   </div>
                 ) : (
-                  <div 
-                    className="rich-text-content p-4 bg-gray-50 rounded-lg border"
-                    dangerouslySetInnerHTML={{ __html: audit.objectives || 'No objectives defined' }}
+                <RichTextEditor
+                  value={Array.isArray(audit.objectives) ? audit.objectives.join(' ') : (audit.objectives || 'No objectives defined')}
+                  onChange={() => {}} // Read-only, no change handler
+                  readOnly={true}
+                  className="border-0 bg-transparent"
                   />
                 )}
               </div>
-            </CardContent>
           </Card>
 
           {/* Criteria */}
@@ -262,59 +659,63 @@ export default function AuditDetailsPage() {
                 Standards and requirements for this audit
               </CardDescription>
             </CardHeader>
-            <CardContent>
-              <div className="prose max-w-none">
-                {Array.isArray(audit.criteria) ? (
+            <div className="px-6 pb-6">
+              {Array.isArray(audit.criteria) && audit.criteria.length > 0 ? (
                   <div className="space-y-4">
                     {audit.criteria.map((criterion, index) => (
-                      <div 
+                    <RichTextEditor
                         key={index}
-                        className="rich-text-content p-4 bg-gray-50 rounded-lg border"
-                        dangerouslySetInnerHTML={{ __html: criterion }}
+                      value={criterion}
+                      onChange={() => {}} // Read-only, no change handler
+                      readOnly={true}
+                      className="border-0 bg-transparent"
                       />
                     ))}
                   </div>
                 ) : (
-                  <div 
-                    className="rich-text-content p-4 bg-gray-50 rounded-lg border"
-                    dangerouslySetInnerHTML={{ __html: audit.criteria || 'No criteria defined' }}
+                <RichTextEditor
+                  value={Array.isArray(audit.criteria) ? audit.criteria.join(' ') : (audit.criteria || 'No criteria defined')}
+                  onChange={() => {}} // Read-only, no change handler
+                  readOnly={true}
+                  className="border-0 bg-transparent"
                   />
                 )}
               </div>
-            </CardContent>
           </Card>
 
           {/* Methods */}
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <Settings className="h-5 w-5 text-purple-600" />
+                <MapPin className="h-5 w-5 text-purple-600" />
                 Methods
               </CardTitle>
               <CardDescription>
                 How this audit will be conducted
               </CardDescription>
             </CardHeader>
-            <CardContent>
-              <div className="prose max-w-none">
-                {Array.isArray(audit.methods) ? (
+            <div className="px-6 pb-6">
+              {Array.isArray(audit.methods) && audit.methods.length > 0 ? (
                   <div className="space-y-4">
                     {audit.methods.map((method, index) => (
-                      <div 
+                    <RichTextEditor
                         key={index}
-                        className="rich-text-content p-4 bg-gray-50 rounded-lg border"
-                        dangerouslySetInnerHTML={{ __html: method }}
+                      value={method}
+                      onChange={() => {}} // Read-only, no change handler
+                      readOnly={true}
+                      className="border-0 bg-transparent"
                       />
                     ))}
                   </div>
                 ) : (
-                  <div 
-                    className="rich-text-content p-4 bg-gray-50 rounded-lg border"
-                    dangerouslySetInnerHTML={{ __html: audit.methods || 'No methods defined' }}
+                <RichTextEditor
+                  value={Array.isArray(audit.methods) ? audit.methods.join(' ') : (audit.methods || 'No methods defined')}
+                  onChange={() => {}} // Read-only, no change handler
+                  readOnly={true}
+                  className="border-0 bg-transparent"
                   />
                 )}
               </div>
-            </CardContent>
           </Card>
 
           {/* Scope */}
@@ -452,26 +853,152 @@ export default function AuditDetailsPage() {
             </CardContent>
           </Card>
 
+          {/* Current Team Members */}
+          {audit.teamMembers && audit.teamMembers.length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Users className="h-5 w-5" />
+                  Current Team
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {audit.teamMembers.map((member: any, index: number) => (
+                  <div key={index} className="flex items-center justify-between p-2 bg-gray-50 rounded">
+                    <div className="flex items-center gap-2">
+                      <div className={`w-2 h-2 rounded-full ${
+                        member.role === 'TEAM_LEADER' ? 'bg-blue-500' : 'bg-green-500'
+                      }`} />
+                      <span className="text-sm font-medium">
+                        {member.user?.firstName} {member.user?.lastName}
+                      </span>
+                      <Badge variant="outline" className="text-xs">
+                        {member.role === 'TEAM_LEADER' ? 'Team Leader' : 'Team Member'}
+                      </Badge>
+                    </div>
+                    <Badge 
+                      variant={member.status === 'ACCEPTED' ? 'default' : 'secondary'}
+                      className="text-xs"
+                    >
+                      {member.status}
+                    </Badge>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          )}
+
           {/* Actions */}
-          {canManageTeams && audit.status === 'OPEN' && (
+          {audit.status === 'OPEN' && (
             <Card>
               <CardHeader>
                 <CardTitle>Actions</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
-                <Button className="w-full" variant="outline">
-                  <Users className="h-4 w-4 mr-2" />
-                  Manage Team
-                </Button>
-                <Button className="w-full" variant="outline">
-                  <Clock className="h-4 w-4 mr-2" />
-                  Schedule Meeting
-                </Button>
+                {/* Team Management - Only for users with audit:assign permission */}
+                {canManageTeams && (
+                  <Button 
+                    className="w-full" 
+                    variant="outline"
+                    onClick={() => router.push(`/audit-management/audits/${audit.id}/team`)}
+                  >
+                    <Users className="h-4 w-4 mr-2" />
+                    Manage Team
+                  </Button>
+                )}
+                
+                {/* Audit Plan Creation - Only for Team Leaders */}
+                {isTeamLeaderForAudit() && canCreateAuditPlan && (
+                  <Button 
+                    className="w-full" 
+                    variant="outline"
+                    onClick={() => router.push(`/audit-management/audit-plan/create?auditId=${audit.id}&programId=${program?.id}`)}
+                  >
+                    <FileText className="h-4 w-4 mr-2" />
+                    Create Audit Plan
+                  </Button>
+                )}
+                
+                {/* Meeting Creation - Only for Team Leaders */}
+                {isTeamLeaderForAudit() && canCreateMeetings && (
+                  <div className="space-y-2">
+                    <div className="text-sm font-medium text-gray-700 mb-2">Create Meetings</div>
+                    <div className="grid grid-cols-1 gap-2">
+                      <Button 
+                        size="sm"
+                        className="bg-blue-600 hover:bg-blue-700"
+                        onClick={createPlanningMeeting}
+                      >
+                        <Calendar className="h-4 w-4 mr-2" />
+                        Planning Meeting
+                      </Button>
+                      <Button 
+                        size="sm"
+                        className="bg-green-600 hover:bg-green-700"
+                        onClick={createOpeningMeeting}
+                      >
+                        <Play className="h-4 w-4 mr-2" />
+                        Opening Meeting
+                      </Button>
+                      <Button 
+                        size="sm"
+                        className="bg-purple-600 hover:bg-purple-700"
+                        onClick={createClosingMeeting}
+                      >
+                        <CheckCircle className="h-4 w-4 mr-2" />
+                        Closing Meeting
+                      </Button>
+                    </div>
+                  </div>
+                )}
+                
+
               </CardContent>
             </Card>
           )}
+
+          {/* Checklists Overview */}
+          {(() => {
+            const isMember = isTeamMemberForAudit();
+            console.log('🎯 Rendering sidebar checklist section - isTeamMemberForAudit():', isMember);
+            return isMember ? (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <ClipboardList className="h-5 w-5 text-orange-600" />
+                    Checklists
+                  </CardTitle>
+                  <CardDescription>
+                    Manage audit checklists and track progress
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <Button 
+                    className="w-full" 
+                    variant="outline"
+                    onClick={() => router.push(`/auditors/checklists?auditId=${audit.id}`)}
+                  >
+                    <ClipboardList className="h-4 w-4 mr-2" />
+                    View All Checklists
+                  </Button>
+                  <div className="text-sm text-gray-600">
+                    Create and manage checklists for different departments and audit areas.
+                  </div>
+                </CardContent>
+              </Card>
+            ) : null;
+          })()}
         </div>
       </div>
+
+      {/* Management Review Invitation Modal */}
+      {audit && (
+        <ManagementReviewInvitationModal
+          isOpen={showManagementReviewModal}
+          onClose={() => setShowManagementReviewModal(false)}
+          audit={audit}
+        />
+      )}
     </div>
   );
 } 

@@ -37,11 +37,12 @@ import { useRouter } from "next/navigation";
 import { format } from "date-fns";
 
 // Import finding service
-import { commitFindings, finishCategorization, updateFindingCategory, updateNonConformityClassification } from "@/api/findingService";
+import { commitFindings, finishCategorization, updateFindingCategory, getFindingsByAudit } from "@/api/findingService";
 import { useAuthStore } from "@/store/authStore";
 import { hasDefaultRole } from "@/utils/roleUtils";
 import AddFindingModal from "./AddFindingModal";
 import { getChecklistsByAudit } from "@/api/auditService";
+import { findingsSecurityService, UserChecklistScope } from "@/services/findingsSecurityService";
 
 interface AuditFindingsManagementProps {
   audit: any;
@@ -88,14 +89,11 @@ export default function AuditFindingsManagement({
   const [categorizationLoading, setCategorizationLoading] = useState(false);
   const [showDebug, setShowDebug] = useState(false);
   
-  // Non-conformity classification state
-  const [classificationModalOpen, setClassificationModalOpen] = useState(false);
-  const [selectedFindingForClassification, setSelectedFindingForClassification] = useState<any>(null);
-  const [classificationType, setClassificationType] = useState<string>('MAJOR');
-  const [classificationSeverity, setClassificationSeverity] = useState<string>('MEDIUM');
-  const [classificationLoading, setClassificationLoading] = useState(false);
+  // Simplified categorization - removed complex classification modal
   const [checklists, setChecklists] = useState<any[]>([]);
   const [checklistsLoading, setChecklistsLoading] = useState(false);
+  const [userChecklistScope, setUserChecklistScope] = useState<UserChecklistScope[]>([]);
+  const [scopeLoading, setScopeLoading] = useState(false);
 
   // Helper function to check if corrective action is completed
   const isCorrectiveActionCompleted = (finding: any) => {
@@ -258,57 +256,43 @@ export default function AuditFindingsManagement({
     return false;
   };
 
-  // Helper function to get user's assigned departments from checklists
+  // Load user's checklist scope (source of truth for access control)
+  const loadUserChecklistScope = async () => {
+    if (!currentUser?.id || !audit?.id) return;
+    
+    setScopeLoading(true);
+    try {
+      console.log('🔒 Loading user checklist scope for:', currentUser.id);
+      const scope = await findingsSecurityService.getUserChecklistScope(audit.id, currentUser.id);
+      setUserChecklistScope(scope);
+      console.log('🔒 User checklist scope loaded:', scope);
+    } catch (error) {
+      console.error('❌ Error loading user checklist scope:', error);
+      setUserChecklistScope([]);
+    } finally {
+      setScopeLoading(false);
+    }
+  };
+
+  // Load user scope on component mount
+  useEffect(() => {
+    loadUserChecklistScope();
+  }, [currentUser?.id, audit?.id]);
+
+  // Helper function to get user's assigned departments from checklist scope
   const getUserAssignedDepartments = () => {
     if (!currentUser?.id) return [];
     
-    // Defensive check: ensure checklists is an array
-    if (!Array.isArray(checklists)) {
-      console.warn('[AuditFindingsManagement] checklists is not an array:', checklists);
-      return [];
-    }
-    
     const assignedDepartments = new Set<string>();
     
-    console.log('[AuditFindingsManagement] getUserAssignedDepartments debug:', {
-      currentUserId: currentUser.id,
-      checklistsCount: checklists.length,
-      checklists: checklists.map(c => ({
-        id: c.id,
-        department: c.department,
-        assignees: c.assignees?.map((a: any) => ({ userId: a.user?.id, name: `${a.user?.firstName} ${a.user?.lastName}` })),
-        createdBy: { id: c.createdBy?.id, name: `${c.createdBy?.firstName} ${c.createdBy?.lastName}` }
-      }))
-    });
-    
-    checklists.forEach(checklist => {
-      const isAssignedToChecklist = checklist.assignees?.some(
-        (assignee: any) => assignee.user?.id === currentUser.id
-      ) || checklist.createdBy?.id === currentUser.id;
-      
-      console.log('[AuditFindingsManagement] Checklist assignment check:', {
-        checklistId: checklist.id,
-        checklistDepartment: checklist.department,
-        isAssignedToChecklist,
-        assignees: checklist.assignees?.map((a: any) => a.user?.id),
-        createdById: checklist.createdBy?.id,
-        currentUserId: currentUser.id
-      });
-      
-      if (isAssignedToChecklist && checklist.department) {
-        const departments = checklist.department.split(',').map((d: string) => d.trim());
-        departments.forEach((dept: string) => assignedDepartments.add(dept));
-        
-        console.log('[AuditFindingsManagement] Added departments from checklist:', {
-          checklistId: checklist.id,
-          departments,
-          assignedDepartments: Array.from(assignedDepartments)
-        });
+    userChecklistScope.forEach(scope => {
+      if (scope.canView || scope.canCreate) {
+        scope.departments.forEach(dept => assignedDepartments.add(dept));
       }
     });
     
     const result = Array.from(assignedDepartments);
-    console.log('[AuditFindingsManagement] Final assigned departments:', result);
+    console.log('🔒 User assigned departments from scope:', result);
     
     return result;
   };
@@ -327,17 +311,37 @@ export default function AuditFindingsManagement({
     return scope;
   }, [audit?.scope]);
 
-  // Get user's assigned departments (memoized)
+  // Get department status (committed/not committed)
+  const getDepartmentStatus = (department: string) => {
+    const departmentFindings = findings.filter(f => f.department === department);
+    const hasCommittedFindings = departmentFindings.some(f => f.status === 'UNDER_REVIEW' || f.status === 'ACCEPTED' || f.status === 'REFUSED');
+    const hasPendingFindings = departmentFindings.some(f => f.status === 'PENDING');
+    
+    if (hasCommittedFindings) return 'committed';
+    if (hasPendingFindings) return 'pending';
+    return 'empty';
+  };
+
+  // Get user's assigned departments (memoized) - ALWAYS use checklist scope
   const assignedDepartments = useMemo(() => {
-    if (isTeamLeader) return departments;
-    return getUserAssignedDepartments();
-  }, [isTeamLeader, departments, checklists, currentUser]);
+    console.log('🔒 assignedDepartments memoization triggered:', {
+      userChecklistScopeLength: userChecklistScope.length,
+      currentUserId: currentUser?.id,
+      userChecklistScope
+    });
+    
+    // Always use checklist scope - every auditor records findings based on their assignments
+    const result = getUserAssignedDepartments();
+    console.log('🔒 Using checklist scope - returning assigned departments:', result);
+    return result;
+  }, [userChecklistScope, currentUser]);
 
   // Filter findings based on user access, search, and filters
   const filteredFindings = useMemo(() => {
     return findings.filter(finding => {
-      // Only show findings for assigned departments (unless team leader)
-      if (!isTeamLeader && assignedDepartments.length > 0 && !assignedDepartments.includes(finding.department)) {
+      // Always filter by assigned departments - every auditor sees only their scope
+      if (assignedDepartments.length > 0 && !assignedDepartments.includes(finding.department)) {
+        console.log('🔒 Filtering out finding:', finding.id, 'department:', finding.department, 'not in assigned:', assignedDepartments);
         return false;
       }
       const matchesSearch = finding.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -348,7 +352,7 @@ export default function AuditFindingsManagement({
       const matchesCategory = selectedCategory === "all" || finding.category === selectedCategory;
       return matchesSearch && matchesDepartment && matchesStatus && matchesCategory;
     });
-  }, [findings, searchTerm, selectedDepartment, selectedStatus, selectedCategory, assignedDepartments, isTeamLeader]);
+  }, [findings, searchTerm, selectedDepartment, selectedStatus, selectedCategory, assignedDepartments]);
 
   // Calculate statistics (only for visible findings)
   const stats: FindingStats = useMemo(() => {
@@ -504,25 +508,20 @@ export default function AuditFindingsManagement({
     }
   };
 
-  // Handle categorization
+  // Handle categorization - simplified with backend auto-classification
   const handleUpdateFindingCategory = async (findingId: string, category: string) => {
     if (!accessToken) return;
     
     try {
       await updateFindingCategory(findingId, category, accessToken);
       
-      // If categorized as NON_CONFORMITY, show classification modal
+      // Show appropriate message based on category
       if (category === 'NON_CONFORMITY') {
-        const finding = findings.find(f => f.id === findingId);
-        if (finding && (!finding.nonConformities || finding.nonConformities.length === 0)) {
-          // New non-conformity, show classification modal
-          setSelectedFindingForClassification(finding);
-          setClassificationModalOpen(true);
-          return; // Don't refresh yet, wait for classification
-        }
+        toast.success("Finding categorized as Non-Conformity. Auto-classification applied.");
+      } else {
+        toast.success("Finding category updated");
       }
       
-      toast.success("Finding category updated");
       onRefresh();
     } catch (error) {
       console.error("Failed to update finding category:", error);
@@ -530,64 +529,7 @@ export default function AuditFindingsManagement({
     }
   };
 
-  // Handle non-conformity classification
-  const handleNonConformityClassification = async () => {
-    if (!accessToken || !selectedFindingForClassification) return;
-    
-    setClassificationLoading(true);
-    try {
-      // First, ensure the finding is categorized as NON_CONFORMITY
-      if (selectedFindingForClassification.category !== 'NON_CONFORMITY') {
-        await handleUpdateFindingCategory(selectedFindingForClassification.id, 'NON_CONFORMITY');
-      }
-      
-      // Wait for backend to process and create non-conformity
-      await new Promise(resolve => setTimeout(resolve, 1500));
-      
-      // Fetch fresh findings to get the newly created non-conformity
-      await onRefresh();
-      
-      // Use a more robust polling mechanism to find the non-conformity ID
-      let attempts = 0;
-      let nonConformityId = null;
-      const maxAttempts = 5;
-      
-      while (attempts < maxAttempts && !nonConformityId) {
-        const currentFindings = findings.find(f => f.id === selectedFindingForClassification.id);
-        if (currentFindings?.nonConformities && currentFindings.nonConformities.length > 0) {
-          nonConformityId = currentFindings.nonConformities[0].id;
-          console.log(`✅ Found non-conformity ID: ${nonConformityId} after ${attempts + 1} attempts`);
-          break;
-        }
-        
-        console.log(`⏳ Attempt ${attempts + 1}/${maxAttempts}: Waiting for non-conformity creation...`);
-        await new Promise(resolve => setTimeout(resolve, 1000));
-        await onRefresh();
-        attempts++;
-      }
-      
-      if (nonConformityId) {
-        await updateNonConformityClassification(nonConformityId, {
-          type: classificationType,
-          severity: classificationSeverity
-        }, accessToken);
-        
-        toast.success("Non-conformity classified successfully");
-      } else {
-        console.warn(`❌ Non-conformity ID not found after ${maxAttempts} attempts`);
-        toast.warning("Non-conformity will use default classification (MAJOR/MEDIUM). You can update it later.");
-      }
-      
-      setClassificationModalOpen(false);
-      setSelectedFindingForClassification(null);
-      onRefresh();
-    } catch (error) {
-      console.error("Failed to classify non-conformity:", error);
-      toast.error("Failed to classify non-conformity");
-    } finally {
-      setClassificationLoading(false);
-    }
-  };
+
 
   const handleFinishCategorization = async (department?: string) => {
     if (!accessToken) return;
@@ -639,6 +581,9 @@ export default function AuditFindingsManagement({
       }
       
       console.log('[AuditFindingsManagement] Processed checklists:', fetchedChecklists);
+      
+
+      
       setChecklists(fetchedChecklists);
     } catch (error) {
       console.error("Failed to load checklists:", error);
@@ -648,6 +593,8 @@ export default function AuditFindingsManagement({
       setChecklistsLoading(false);
     }
   };
+
+
 
   useEffect(() => {
     loadChecklists();
@@ -667,13 +614,17 @@ export default function AuditFindingsManagement({
         </div>
         {/* Allow team leaders and all auditors to add findings */}
         {(isTeamLeader || canAddFindingsForDepartment('any')) && (
-          <Button 
-            onClick={handleCreateFinding}
-            className="bg-[#00A79D] hover:bg-[#00A79D]/90 text-white"
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            Add Finding
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button 
+              onClick={handleCreateFinding}
+              className="bg-[#00A79D] hover:bg-[#00A79D]/90 text-white"
+            >
+              <Plus className="h-4 w-4 mr-2" />
+              Add Finding
+            </Button>
+            
+
+          </div>
         )}
       </div>
 
@@ -913,7 +864,7 @@ export default function AuditFindingsManagement({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Departments</SelectItem>
-                {(isTeamLeader ? departments : assignedDepartments).map((dept: string) => (
+                {assignedDepartments.map((dept: string) => (
                   <SelectItem key={dept} value={dept}>
                     {dept}
                   </SelectItem>
@@ -947,7 +898,7 @@ export default function AuditFindingsManagement({
             </Select>
           </div>
 
-          {(isTeamLeader || assignedDepartments.length > 0) && filteredFindings.filter(f => f.status === "PENDING").length > 0 && (
+          {assignedDepartments.length > 0 && filteredFindings.filter(f => f.status === "PENDING").length > 0 && (
             <div className="flex flex-wrap gap-2 pt-4 border-t border-slate-200/60 dark:border-slate-800/60">
               {isTeamLeader && (
                 <Button
@@ -959,7 +910,7 @@ export default function AuditFindingsManagement({
                   Commit All Pending Findings
                 </Button>
               )}
-              {(isTeamLeader ? departments : assignedDepartments).map((dept: string) => {
+              {assignedDepartments.map((dept: string) => {
                 const deptPendingCount = filteredFindings.filter(f => f.department === dept && f.status === "PENDING").length;
                 if (deptPendingCount === 0) return null;
                 return (
@@ -1077,9 +1028,14 @@ export default function AuditFindingsManagement({
               
               {categorizationMode && (
                 <div className="space-y-3 p-4 bg-orange-50/50 dark:bg-orange-950/20 rounded-lg border border-orange-200 dark:border-orange-800">
-                  <p className="text-sm text-orange-700 dark:text-orange-300">
-                    Review findings and assign appropriate categories. All findings must be categorized before finishing.
-                  </p>
+                  <div className="space-y-2">
+                    <p className="text-sm text-orange-700 dark:text-orange-300">
+                      Review findings and assign appropriate categories. All findings must be categorized before finishing.
+                    </p>
+                    <div className="text-xs text-orange-600 dark:text-orange-400 bg-orange-100 dark:bg-orange-900/30 p-2 rounded">
+                      <strong>Simplified Process:</strong> When you select "Non-Conformity", the system automatically classifies it based on the finding content. No manual classification required!
+                    </div>
+                  </div>
                   
                   <div className="flex flex-wrap gap-2">
                     <Button
@@ -1091,7 +1047,7 @@ export default function AuditFindingsManagement({
                       {categorizationLoading ? "Processing..." : "Finish All Categorization"}
                     </Button>
                     
-                    {departments.map((dept: string) => {
+                    {assignedDepartments.map((dept: string) => {
                       const deptReadyCount = findings.filter(f => 
                         f.department === dept && 
                         (f.status === "ACCEPTED" || f.status === "REFUSED")
@@ -1159,7 +1115,7 @@ export default function AuditFindingsManagement({
                   </Button>
                   
                   {/* Department-specific Analysis */}
-                  {departments.map((dept: string) => {
+                  {assignedDepartments.map((dept: string) => {
                     const deptCategorizedCount = findings.filter(f => 
                       f.department === dept && 
                       f.category && 
@@ -1381,19 +1337,26 @@ export default function AuditFindingsManagement({
                             
                             {/* Categorization dropdown when in categorization mode */}
                             {categorizationMode && (isTeamLeader || hasDefaultRole(currentUser, 'AUDITOR') || hasDefaultRole(currentUser, 'HOD AUDITOR')) && (finding.status === "ACCEPTED" || finding.status === "REFUSED") && (
-                              <Select 
-                                value={finding.category || ""} 
-                                onValueChange={(value) => handleUpdateFindingCategory(finding.id, value)}
-                              >
-                                <SelectTrigger className="w-32 h-8">
-                                  <SelectValue placeholder="Category" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  <SelectItem value="COMPLIANCE">Positive</SelectItem>
-                                  <SelectItem value="IMPROVEMENT">Observation</SelectItem>
-                                  <SelectItem value="NON_CONFORMITY">Non-Conformity</SelectItem>
-                                </SelectContent>
-                              </Select>
+                              <div className="flex items-center gap-2">
+                                <Select 
+                                  value={finding.category || ""} 
+                                  onValueChange={(value) => handleUpdateFindingCategory(finding.id, value)}
+                                >
+                                  <SelectTrigger className="w-32 h-8">
+                                    <SelectValue placeholder="Category" />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="COMPLIANCE">Positive</SelectItem>
+                                    <SelectItem value="IMPROVEMENT">Observation</SelectItem>
+                                    <SelectItem value="NON_CONFORMITY">Non-Conformity</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                                {finding.category === 'NON_CONFORMITY' && finding.nonConformities?.length > 0 && (
+                                  <div className="text-xs text-green-600 bg-green-50 px-2 py-1 rounded">
+                                    Auto-classified
+                                  </div>
+                                )}
+                              </div>
                             )}
                             
                             <Button
@@ -1452,82 +1415,7 @@ export default function AuditFindingsManagement({
       />
 
       {/* Non-Conformity Classification Modal */}
-      <Dialog open={classificationModalOpen} onOpenChange={setClassificationModalOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Classify Non-Conformity</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-slate-700 dark:text-slate-300">
-                Finding: {selectedFindingForClassification?.title}
-              </label>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Please classify this non-conformity by selecting its type and severity level.
-              </p>
-            </div>
-            
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-slate-700 dark:text-slate-300">
-                Type
-              </label>
-              <Select value={classificationType} onValueChange={setClassificationType}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select type" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="MAJOR">Major</SelectItem>
-                  <SelectItem value="MINOR">Minor</SelectItem>
-                  <SelectItem value="OBSERVATION">Observation</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-slate-700 dark:text-slate-300">
-                Severity
-              </label>
-              <Select value={classificationSeverity} onValueChange={setClassificationSeverity}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select severity" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="LOW">Low</SelectItem>
-                  <SelectItem value="MEDIUM">Medium</SelectItem>
-                  <SelectItem value="HIGH">High</SelectItem>
-                  <SelectItem value="CRITICAL">Critical</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button 
-              variant="outline" 
-              onClick={() => {
-                setClassificationModalOpen(false);
-                setSelectedFindingForClassification(null);
-                onRefresh(); // Refresh to show the categorized finding
-              }}
-            >
-              Skip Classification
-            </Button>
-            <Button 
-              onClick={handleNonConformityClassification}
-              disabled={classificationLoading}
-              className="bg-[#00A79D] hover:bg-[#00A79D]/90"
-            >
-              {classificationLoading ? (
-                <>
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  Classifying...
-                </>
-              ) : (
-                'Classify Non-Conformity'
-              )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {/* Removed complex non-conformity classification modal */}
     </div>
   );
 }

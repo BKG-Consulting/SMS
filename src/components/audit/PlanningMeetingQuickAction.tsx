@@ -116,7 +116,6 @@ export default function PlanningMeetingQuickAction({
   const [formData, setFormData] = useState({
     scheduledAt: '',
     duration: 120,
-    venue: '',
     notes: '',
     template: 'standard',
     notifyTeam: true
@@ -260,7 +259,6 @@ export default function PlanningMeetingQuickAction({
         scheduledAtLocal: formData.scheduledAt,
         timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         notes: formData.notes,
-        venue: formData.venue,
         duration: formData.duration,
         type: 'PLANNING',
         agendas: selectedTemplate?.agendaItems.map((item, index) => ({
@@ -275,7 +273,6 @@ export default function PlanningMeetingQuickAction({
       setFormData({
         scheduledAt: '',
         duration: 120,
-        venue: '',
         notes: '',
         template: 'standard',
         notifyTeam: true
@@ -482,19 +479,7 @@ export default function PlanningMeetingQuickAction({
               </div>
             </div>
 
-            {/* Venue */}
-            <div>
-              <Label htmlFor="venue" className="flex items-center gap-2">
-                <MapPin className="h-4 w-4" />
-                Venue (Optional)
-              </Label>
-              <Input
-                id="venue"
-                value={formData.venue}
-                onChange={(e) => setFormData(prev => ({ ...prev, venue: e.target.value }))}
-                placeholder="Meeting room, virtual link, or location"
-              />
-            </div>
+
 
             {/* Notes */}
             <div>

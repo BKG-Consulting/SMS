@@ -9,6 +9,9 @@ import { ArrowLeft, Plus, Calendar, Users, Clock, MapPin, Loader2 } from "lucide
 import { useAuditStore } from "@/store/auditStore";
 import { useAuthStore } from "@/store/authStore";
 import { format } from "date-fns";
+import { planningMeetingService } from '@/api/planningMeetingService';
+import { openingMeetingService } from '@/api/openingMeetingService';
+import { closingMeetingService } from '@/api/closingMeetingService';
 
 interface Meeting {
   id: string;
@@ -74,18 +77,63 @@ export default function MeetingsListPage() {
     
     setLoading(true);
     try {
-      const response = await fetch(`/api/audits/${auditId}/meetings`, {
-        headers: {
-          'Authorization': `Bearer ${accessToken}`
-        }
-      });
+      // Fetch meetings from all services
+      const [planningMeetings, openingMeeting, closingMeeting] = await Promise.allSettled([
+        planningMeetingService.getPlanningMeetingsByAudit(auditId),
+        openingMeetingService.getOpeningMeetingByAudit(auditId, accessToken),
+        closingMeetingService.getClosingMeetingByAudit(auditId, accessToken)
+      ]);
 
-      if (!response.ok) {
-        throw new Error('Failed to load meetings');
+      const allMeetings: Meeting[] = [];
+
+      // Add planning meetings
+      if (planningMeetings.status === 'fulfilled') {
+        const planningData = planningMeetings.value.meetings || [];
+        allMeetings.push(...planningData.map((meeting: any) => ({
+          ...meeting,
+          type: meeting.type as 'PLANNING' | 'MANAGEMENT_REVIEW'
+        })));
       }
 
-      const data = await response.json();
-      setMeetings(data.data || []);
+      // Add opening meeting
+      if (openingMeeting.status === 'fulfilled' && openingMeeting.value) {
+        allMeetings.push({
+          ...openingMeeting.value.meeting,
+          type: 'OPENING' as const,
+          title: 'Opening Meeting',
+          status: openingMeeting.value.meeting.status === 'UPCOMING' ? 'SCHEDULED' : 
+                  openingMeeting.value.meeting.status === 'ACTIVE' ? 'IN_PROGRESS' : 
+                  openingMeeting.value.meeting.status,
+          agendas: openingMeeting.value.meeting.agendas?.map((agenda: any) => ({
+            id: agenda.id,
+            title: agenda.agendaText,
+            order: agenda.order,
+            discussed: agenda.discussed
+          })) || [],
+          actions: []
+        });
+      }
+
+      // Add closing meeting
+      if (closingMeeting.status === 'fulfilled' && closingMeeting.value) {
+        allMeetings.push({
+          ...closingMeeting.value.meeting,
+          type: 'CLOSING' as const,
+          title: 'Closing Meeting',
+          status: closingMeeting.value.meeting.status === 'UPCOMING' ? 'SCHEDULED' : 
+                  closingMeeting.value.meeting.status === 'ACTIVE' ? 'IN_PROGRESS' : 
+                  closingMeeting.value.meeting.status,
+          agendas: closingMeeting.value.meeting.agendas?.map((agenda: any) => ({
+            id: agenda.id,
+            title: agenda.agendaText,
+            order: agenda.order,
+            discussed: agenda.discussed
+          })) || [],
+          actions: []
+        });
+      }
+
+      setMeetings(allMeetings);
     } catch (error) {
       console.error("Failed to load meetings:", error);
       setError("Failed to load meetings");

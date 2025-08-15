@@ -121,7 +121,10 @@ export default function FindingFormPage() {
         toast.success("Finding updated successfully");
       } else {
         // Create new finding
-        await createFinding(auditId, formData, accessToken);
+        await createFinding(auditId, {
+          ...formData,
+          createdById: user?.id
+        }, accessToken);
         toast.success("Finding created successfully");
       }
       

@@ -23,14 +23,17 @@ import { useAuth } from "@/context/auth-context";
 import { usePermissions } from "@/context/permission-context";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 export default function TeamManagementDashboard() {
+  const router = useRouter();
   const { user, token: accessToken } = useAuth();
   const { hasPermission } = usePermissions();
   const [programs, setPrograms] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [sendingNotifications, setSendingNotifications] = useState<Set<string>>(new Set());
   const [notificationStatuses, setNotificationStatuses] = useState<Record<string, any>>({});
+  const [navigatingAuditId, setNavigatingAuditId] = useState<string | null>(null);
   
   const canManageTeams = hasPermission('audit:assign');
   const canSendNotifications = hasPermission('audit:notify');
@@ -214,7 +217,7 @@ export default function TeamManagementDashboard() {
     return { totalAudits, auditsNeedingLeader, auditsNeedingMembers, auditsComplete };
   };
 
-      if (!canManageTeams) {
+  if (!canManageTeams) {
     return (
       <div className="min-h-screen bg-gray-50 p-6">
         <div className="max-w-6xl mx-auto text-center py-12">
@@ -241,7 +244,26 @@ export default function TeamManagementDashboard() {
     );
   }
 
-  const stats = getOverallStats();
+  const stats = getOverallStats() as { totalAudits: number; auditsNeedingLeader: number; auditsNeedingMembers: number; auditsComplete: number };
+
+  // Helper function to check if current user is team leader for a specific audit
+  const isTeamLeaderForAudit = (auditId: string) => {
+    if (!user?.id || !auditId) return false;
+    
+    // Find the audit in all programs
+    for (const program of programs) {
+      const audit = program.audits?.find((a: any) => a.id === auditId);
+      if (audit && audit.teamMembers) {
+        const isLeader = audit.teamMembers.some((member: any) => 
+          member.user?.id === user.id && member.role === 'TEAM_LEADER'
+        );
+        return isLeader;
+      }
+    }
+    return false;
+  };
+
+
 
   return (
     <div className="min-h-screen bg-gray-50 p-6">
@@ -406,54 +428,40 @@ export default function TeamManagementDashboard() {
                             <div className="flex items-center gap-2">
                               {/* Show specific actions based on current team status */}
                               {auditStats.leader === 0 && auditStats.members === 0 && (
-                                <Link href={`/audit-management/audits/${audit.id}/team`}>
-                                  <Button size="sm" className="bg-blue-600 hover:bg-blue-700">
-                                    <Crown className="h-4 w-4 mr-2" />
-                                    Appoint Leader
-                                  </Button>
-                                </Link>
+                                <Button
+                                  size="sm"
+                                  className="bg-blue-600 hover:bg-blue-700"
+                                  onClick={() => { setNavigatingAuditId(audit.id); router.push(`/audit-management/audits/${audit.id}/team`); }}
+                                  disabled={navigatingAuditId === audit.id}
+                                >
+                                  <Crown className="h-4 w-4 mr-2" />
+                                  {navigatingAuditId === audit.id ? 'Opening…' : 'Appoint Leader'}
+                                </Button>
                               )}
                               {auditStats.leader === 0 && auditStats.members > 0 && (
-                                <Link href={`/audit-management/audits/${audit.id}/team`}>
-                                  <Button size="sm" className="bg-blue-600 hover:bg-blue-700">
-                                    <Crown className="h-4 w-4 mr-2" />
-                                    Appoint Leader
-                                  </Button>
-                                </Link>
+                                <Button
+                                  size="sm"
+                                  className="bg-blue-600 hover:bg-blue-700"
+                                  onClick={() => { setNavigatingAuditId(audit.id); router.push(`/audit-management/audits/${audit.id}/team`); }}
+                                  disabled={navigatingAuditId === audit.id}
+                                >
+                                  <Crown className="h-4 w-4 mr-2" />
+                                  {navigatingAuditId === audit.id ? 'Opening…' : 'Appoint Leader'}
+                                </Button>
                               )}
-                              {/* Show Appoint Members and Notify Leader for audits with team leader but no members */}
+                              {/* Show Appoint Members for audits with team leader but no members */}
                               {auditStats.leader > 0 && auditStats.members === 0 && (
-                                <div className="flex items-center gap-2">
-                                  <Link href={`/audit-management/audits/${audit.id}/team`}>
-                                    <Button size="sm" className="bg-green-600 hover:bg-green-700">
-                                      <Users className="h-4 w-4 mr-2" />
-                                      Appoint Members
-                                    </Button>
-                                  </Link>
-                                  {notificationStatuses[audit.id]?.notificationSent ? (
-                                    <Button 
-                                      size="sm" 
-                                      variant="outline"
-                                      className="text-purple-600 border-purple-200"
-                                      disabled
-                                    >
-                                      <Bell className="h-4 w-4 mr-2" />
-                                      Notified
-                                    </Button>
-                                  ) : canSendNotifications ? (
-                                    <Button 
-                                      size="sm" 
-                                      className="bg-purple-600 hover:bg-purple-700"
-                                      onClick={() => handleSendNotification(audit.id)}
-                                      disabled={sendingNotifications.has(audit.id)}
-                                    >
-                                      <Bell className="h-4 w-4 mr-2" />
-                                      {sendingNotifications.has(audit.id) ? 'Sending...' : 'Notify Leader'}
-                                    </Button>
-                                  ) : null}
-                                </div>
+                                <Button
+                                  size="sm"
+                                  className="bg-green-600 hover:bg-green-700"
+                                  onClick={() => { setNavigatingAuditId(audit.id); router.push(`/audit-management/audits/${audit.id}/team`); }}
+                                  disabled={navigatingAuditId === audit.id}
+                                >
+                                  <Users className="h-4 w-4 mr-2" />
+                                  {navigatingAuditId === audit.id ? 'Opening…' : 'Appoint Members'}
+                                </Button>
                               )}
-                              {/* Show View Team and Send Notification for audits with complete teams */}
+                              {/* Show View Team and Meeting Creation for audits with complete teams */}
                               {auditStats.leader > 0 && auditStats.members > 0 && !needsLeader && !needsMembers && (
                                 <div className="flex items-center gap-2">
                                   <Link href={`/audit-management/audits/${audit.id}/team`}>
@@ -462,29 +470,44 @@ export default function TeamManagementDashboard() {
                                       View Team
                                     </Button>
                                   </Link>
-                                  {notificationStatuses[audit.id]?.notificationSent ? (
-                                    <Button 
-                                      size="sm" 
-                                      variant="outline"
-                                      className="text-purple-600 border-purple-200"
-                                      disabled
-                                    >
-                                      <Bell className="h-4 w-4 mr-2" />
-                                      Notified
-                                    </Button>
-                                  ) : canSendNotifications ? (
-                                    <Button 
-                                      size="sm" 
-                                      className="bg-purple-600 hover:bg-purple-700"
-                                      onClick={() => handleSendNotification(audit.id)}
-                                      disabled={sendingNotifications.has(audit.id)}
-                                    >
-                                      <Bell className="h-4 w-4 mr-2" />
-                                      {sendingNotifications.has(audit.id) ? 'Sending...' : 'Send Notification'}
-                                    </Button>
-                                  ) : null}
+                                  
+                                  {/* Meeting Creation Link - Only for Team Leaders */}
+                                  {isTeamLeaderForAudit(audit.id) && (
+                                    <Link href={`/audit-management/audits/${audit.id}`}>
+                                      <Button 
+                                        size="sm" 
+                                        variant="outline"
+                                        className="border-blue-200 text-blue-700 hover:bg-blue-50"
+                                      >
+                                        <Calendar className="h-4 w-4 mr-1" />
+                                        Create Meetings
+                                      </Button>
+                                    </Link>
+                                  )}
                                 </div>
                               )}
+                              {/* Show Send General Notification button - only depends on permission */}
+                              {notificationStatuses[audit.id]?.notificationSent ? (
+                                <Button 
+                                  size="sm" 
+                                  variant="outline"
+                                  className="text-purple-600 border-purple-200"
+                                  disabled
+                                >
+                                  <Bell className="h-4 w-4 mr-2" />
+                                  Notified
+                                </Button>
+                              ) : canSendNotifications ? (
+                                <Button 
+                                  size="sm" 
+                                  className="bg-purple-600 hover:bg-purple-700"
+                                  onClick={() => handleSendNotification(audit.id)}
+                                  disabled={sendingNotifications.has(audit.id)}
+                                >
+                                  <Bell className="h-4 w-4 mr-2" />
+                                  {sendingNotifications.has(audit.id) ? 'Sending...' : 'Send General Notification'}
+                                </Button>
+                              ) : null}
                             </div>
                           </div>
                         );

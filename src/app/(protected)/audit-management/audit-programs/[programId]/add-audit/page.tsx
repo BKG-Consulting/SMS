@@ -125,10 +125,10 @@ export default function AddAuditPage() {
         ...formData,
         auditNo: (program?.audits?.length || 0) + 1,
         auditProgramId: programId,
-        objectives: formData.objectives.split('\n').map(s => s.trim()).filter(Boolean),
+        objectives: [formData.objectives], // Store as single HTML string in array
         scope: formData.scope.split(',').map(s => s.trim()).filter(Boolean),
-        criteria: formData.criteria.split('\n').map(s => s.trim()).filter(Boolean),
-        methods: formData.methods.split('\n').map(s => s.trim()).filter(Boolean),
+        criteria: [formData.criteria], // Store as single HTML string in array
+        methods: [formData.methods], // Store as single HTML string in array
       };
       
       await auditProgramService.createAudit(auditData);

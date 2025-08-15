@@ -98,6 +98,10 @@ export default function ChangeRequestDetailsPage() {
     setActionLoading(true);
     try {
       // Use approveChangeRequest for all approvals (permission-based)
+      if (!token) {
+        toast.error('Authentication token not available');
+        return;
+      }
       const updatedRequest = await approveChangeRequest(id, comment, token);
       toast.success('Change request approved successfully!');
       
@@ -119,6 +123,10 @@ export default function ChangeRequestDetailsPage() {
 
     setActionLoading(true);
     try {
+      if (!token) {
+        toast.error('Authentication token not available');
+        return;
+      }
       // Use rejectChangeRequest for all rejections (permission-based)
       const updatedRequest = await rejectChangeRequest(id, comment, token);
       toast.success('Change request rejected successfully!');
@@ -158,6 +166,10 @@ export default function ChangeRequestDetailsPage() {
 
     setActionLoading(true);
     try {
+      if (!token) {
+        toast.error('Authentication token not available');
+        return;
+      }
       // Use the correct API function that matches the backend
       const updatedRequest = await applyChangeRequest(id, updatedFile, token);
       setChangeRequest(updatedRequest);

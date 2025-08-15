@@ -60,8 +60,8 @@ export const ActiveMeetingModal: React.FC<ActiveMeetingModalProps> = ({
     let isMounted = true;
     if (isOpen && meeting.id && (!meeting.audit || !meeting.audit.teamMembers)) {
       setLoadingFullMeeting(true);
-      planningMeetingService.getPlanningMeetingFullDetails(meeting.id)
-        .then((resp: { message: string; meeting: PlanningMeeting }) => {
+      planningMeetingService.getPlanningMeetingById(meeting.id)
+        .then((resp: { meeting: PlanningMeeting }) => {
           if (isMounted) setFullMeeting(resp.meeting);
         })
         .catch(() => {
@@ -202,31 +202,22 @@ export const ActiveMeetingModal: React.FC<ActiveMeetingModalProps> = ({
     setIsSaving(true);
     try {
       const batchData = {
-        meetingId: meeting.id,
-        attendanceUpdates: Object.fromEntries(
-          Object.entries(activeMeetingState.pendingAttendanceChanges).map(([userId, changes]) => [
-            userId,
-            {
-              userId,
-              present: changes.present ?? false,
-              remarks: changes.remarks
-            }
-          ])
-        ),
-        agendaUpdates: {
-          add: activeMeetingState.pendingAgendaChanges.map(agenda => ({
-            agendaText: agenda.agendaText,
-            order: agenda.order
-          })),
-          remove: [] // We'll handle removals differently
-        },
-        notesUpdate: activeMeetingState.pendingNotesChange
+        notes: activeMeetingState.pendingNotesChange,
+        attendances: Object.values(activeMeetingState.pendingAttendanceChanges).map(changes => ({
+          userId: changes.userId || '',
+          present: changes.present ?? false,
+          remarks: changes.remarks
+        })),
+        agendas: activeMeetingState.pendingAgendaChanges.map(agenda => ({
+          agendaText: agenda.agendaText,
+          order: agenda.order
+        }))
       };
 
-      const response = await planningMeetingService.batchUpdateMeeting(batchData);
+      const response = await planningMeetingService.batchUpdateMeeting(meeting.id, batchData);
       
       // Update the store with the new meeting data
-      onMeetingUpdated(response.result.meeting);
+      onMeetingUpdated(response.meeting);
       
       // Clear local changes
       saveLocalChangesSuccess();

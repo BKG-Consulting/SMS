@@ -25,6 +25,7 @@ import { toast } from "sonner";
 import { useAuthStore } from "@/store/authStore";
 import { getFindingsByAudit, hodReviewFinding } from "@/api/findingService";
 import { format } from "date-fns";
+import { usePermissions } from "@/context/permission-context";
 
 interface Finding {
   id: string;
@@ -62,6 +63,13 @@ interface Department {
 
 interface Role {
   name: string;
+  rolePermissions?: Array<{
+    permission?: {
+      module: string;
+      action: string;
+    };
+    allowed: boolean;
+  }>;
 }
 
 interface DepartmentRole {
@@ -73,6 +81,7 @@ export default function HODFindingsReviewPage() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const { accessToken, user } = useAuthStore();
+  const { permissions, hasPermission } = usePermissions();
   
   const auditId = searchParams.get("auditId");
   const department = searchParams.get("department");
@@ -81,12 +90,19 @@ export default function HODFindingsReviewPage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ [key: string]: string }>({});
+  const [accessDenied, setAccessDenied] = useState(false);
 
   useEffect(() => {
     if (auditId && accessToken) {
+      // Check permissions first
+      if (!hasPermission('finding:hod-approve')) {
+        setAccessDenied(true);
+        setLoading(false);
+        return;
+      }
       loadFindings();
     }
-  }, [auditId, accessToken]);
+  }, [auditId, accessToken, hasPermission]);
 
   const loadFindings = async () => {
     if (!auditId || !accessToken) return;
@@ -100,25 +116,43 @@ export default function HODFindingsReviewPage() {
         return;
       }
 
-      // Extract user's department names from both departmentRoles and headedDepartments
+      // Get user's assigned departments based on their roles and permissions
       const userDepartmentNames = new Set<string>();
       
-      // Add departments from departmentRoles (where user has HOD, HOD_AUDITOR, or HOD AUDITOR role)
-      user.departmentRoles?.forEach((deptRole: DepartmentRole) => {
-        if (deptRole.role.name === 'HOD' || deptRole.role.name === 'HOD_AUDITOR' || deptRole.role.name === 'HOD AUDITOR') {
-          userDepartmentNames.add(deptRole.department.name);
-        }
-      });
+      // Check if user has tenant-wide finding:hod-approve permission
+      const hasTenantWidePermission = hasPermission('finding:hod-approve');
       
-      // Add departments from headedDepartments (where user is HOD)
-      user.headedDepartments?.forEach((dept: Department) => {
-        userDepartmentNames.add(dept.name);
-      });
+      if (hasTenantWidePermission) {
+        // User has tenant-wide permission, get their department assignments
+        user.userDepartmentRoles?.forEach((deptRole: DepartmentRole) => {
+          userDepartmentNames.add(deptRole.department.name);
+        });
+        
+        // Also include primary department if available
+        if (user.primaryDepartment?.name) {
+          userDepartmentNames.add(user.primaryDepartment.name);
+        }
+      } else {
+        // User only has department-specific permissions
+        // Only include departments where they have the hod-approve permission
+        user.userDepartmentRoles?.forEach((deptRole: DepartmentRole) => {
+          // Check if this role has the hod-approve permission
+          const roleHasPermission = deptRole.role?.rolePermissions?.some((rp: any) => 
+            rp.permission?.module === 'finding' && 
+            rp.permission?.action === 'hod-approve' && 
+            rp.allowed
+          );
+          
+          if (roleHasPermission) {
+            userDepartmentNames.add(deptRole.department.name);
+          }
+        });
+      }
       
       const userDeptNamesArray = Array.from(userDepartmentNames);
       
       if (userDeptNamesArray.length === 0) {
-        toast.error("You are not assigned to any departments as HOD or HOD Auditor");
+        toast.error("You don't have permission to review findings for any departments");
         setFindings([]);
         setLoading(false);
         return;
@@ -156,6 +190,12 @@ export default function HODFindingsReviewPage() {
 
   const handleReview = async (findingId: string, status: 'ACCEPTED' | 'REFUSED') => {
     if (!accessToken) return;
+    
+    // Check permission before allowing review
+    if (!hasPermission('finding:hod-approve')) {
+      toast.error("You don't have permission to review findings");
+      return;
+    }
     
     setSubmitting(findingId);
     try {
@@ -238,6 +278,38 @@ export default function HODFindingsReviewPage() {
               </CardContent>
             </Card>
           ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (accessDenied) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900 p-6">
+        <div className="max-w-6xl mx-auto space-y-6">
+          <Card className="border-red-200/60 dark:border-red-800/60 bg-red-50/50 dark:bg-red-900/20">
+            <CardContent className="flex flex-col items-center justify-center py-16">
+              <div className="bg-red-100 dark:bg-red-900/30 p-4 rounded-full mb-4">
+                <Shield className="h-12 w-12 text-red-600 dark:text-red-400" />
+              </div>
+              <h3 className="text-xl font-semibold text-red-900 dark:text-red-100 mb-2">
+                Access Denied
+              </h3>
+              <p className="text-red-700 dark:text-red-300 text-center mb-4">
+                You don't have permission to review findings. 
+                <br />
+                Required permission: <code className="bg-red-100 dark:bg-red-900/30 px-2 py-1 rounded text-sm">finding:hod-approve</code>
+              </p>
+              <Button
+                variant="outline"
+                onClick={() => router.back()}
+                className="border-red-200 text-red-700 hover:bg-red-50 hover:border-red-300 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-900/20"
+              >
+                <ArrowLeft className="h-4 w-4 mr-2" />
+                Go Back
+              </Button>
+            </CardContent>
+          </Card>
         </div>
       </div>
     );
@@ -364,10 +436,39 @@ export default function HODFindingsReviewPage() {
                   </h3>
                   <p className="text-sm text-green-700 dark:text-green-300">
                     You can review findings for: {
-                      Array.from(new Set([
-                        ...(user.departmentRoles?.filter((dr: DepartmentRole) => dr.role.name === 'HOD' || dr.role.name === 'HOD_AUDITOR' || dr.role.name === 'HOD AUDITOR').map((dr: DepartmentRole) => dr.department.name) || []),
-                        ...(user.headedDepartments?.map((dept: Department) => dept.name) || [])
-                      ])).join(', ')
+                      (() => {
+                        const userDepartmentNames = new Set<string>();
+                        
+                        // Check if user has tenant-wide finding:hod-approve permission
+                        const hasTenantWidePermission = hasPermission('finding:hod-approve');
+                        
+                        if (hasTenantWidePermission) {
+                          // User has tenant-wide permission, get their department assignments
+                          user.userDepartmentRoles?.forEach((deptRole: DepartmentRole) => {
+                            userDepartmentNames.add(deptRole.department.name);
+                          });
+                          
+                          // Also include primary department if available
+                          if (user.primaryDepartment?.name) {
+                            userDepartmentNames.add(user.primaryDepartment.name);
+                          }
+                        } else {
+                          // User only has department-specific permissions
+                          user.userDepartmentRoles?.forEach((deptRole: DepartmentRole) => {
+                            const roleHasPermission = deptRole.role?.rolePermissions?.some((rp: any) => 
+                              rp.permission?.module === 'finding' && 
+                              rp.permission?.action === 'hod-approve' && 
+                              rp.allowed
+                            );
+                            
+                            if (roleHasPermission) {
+                              userDepartmentNames.add(deptRole.department.name);
+                            }
+                          });
+                        }
+                        
+                        return Array.from(userDepartmentNames).join(', ') || 'None';
+                      })()
                     }
                   </p>
                 </div>

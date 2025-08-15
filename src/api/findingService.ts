@@ -1,6 +1,25 @@
 import { buildApiUrl } from "../config/api";
+import { findingsSecurityService } from "../services/findingsSecurityService";
 
 export async function createFinding(auditId: string, data: any, token: string) {
+  // Get current user ID from token or data
+  const userId = data.createdById || data.userId;
+  
+  if (!userId) {
+    throw new Error('User ID is required to create findings');
+  }
+  
+  // Validate user can create findings for this department
+  const canCreate = await findingsSecurityService.canCreateFindingsForDepartment(
+    auditId, 
+    userId, 
+    data.department
+  );
+  
+  if (!canCreate) {
+    throw new Error('You do not have permission to create findings for this department');
+  }
+
   const res = await fetch(buildApiUrl(`/api/findings/audits/${auditId}/findings`), {
     method: 'POST',
     headers: {
@@ -13,15 +32,36 @@ export async function createFinding(auditId: string, data: any, token: string) {
   return res.json();
 }
 
-export async function getFindingsByAudit(auditId: string, token: string) {
-  const res = await fetch(buildApiUrl(`/api/findings/audits/${auditId}/findings`), {
+export async function getFindingsByAudit(auditId: string, token: string, userId?: string) {
+  // If userId is provided, filter by user's checklist scope
+  const url = userId 
+    ? buildApiUrl(`/api/findings/audits/${auditId}/findings?userId=${userId}`)
+    : buildApiUrl(`/api/findings/audits/${auditId}/findings`);
+    
+  const res = await fetch(url, {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!res.ok) throw new Error((await res.json()).message || 'Failed to fetch findings');
   return res.json();
 }
 
-export async function getFindingById(findingId: string, token: string) {
+export async function getFindingsByChecklist(checklistId: string, token: string) {
+  const res = await fetch(buildApiUrl(`/api/findings/checklists/${checklistId}/findings`), {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) throw new Error((await res.json()).message || 'Failed to fetch findings');
+  return res.json();
+}
+
+export async function getFindingById(findingId: string, token: string, userId?: string) {
+  // Validate user access to this specific finding
+  if (userId) {
+    const validation = await findingsSecurityService.validateFindingAccess(findingId, userId);
+    if (!validation.isValid) {
+      throw new Error(validation.error || 'You do not have access to this finding');
+    }
+  }
+
   const res = await fetch(buildApiUrl(`/api/findings/findings/${findingId}`), {
     headers: { Authorization: `Bearer ${token}` },
   });
@@ -29,7 +69,15 @@ export async function getFindingById(findingId: string, token: string) {
   return res.json();
 }
 
-export async function updateFinding(findingId: string, data: any, token: string) {
+export async function updateFinding(findingId: string, data: any, token: string, userId?: string) {
+  // Validate user access to this specific finding
+  if (userId) {
+    const validation = await findingsSecurityService.validateFindingAccess(findingId, userId);
+    if (!validation.isValid) {
+      throw new Error(validation.error || 'You do not have access to this finding');
+    }
+  }
+
   const res = await fetch(buildApiUrl(`/api/findings/findings/${findingId}`), {
     method: 'PUT',
     headers: {
@@ -42,7 +90,15 @@ export async function updateFinding(findingId: string, data: any, token: string)
   return res.json();
 }
 
-export async function deleteFinding(findingId: string, token: string) {
+export async function deleteFinding(findingId: string, token: string, userId?: string) {
+  // Validate user access to this specific finding
+  if (userId) {
+    const validation = await findingsSecurityService.validateFindingAccess(findingId, userId);
+    if (!validation.isValid) {
+      throw new Error(validation.error || 'You do not have access to this finding');
+    }
+  }
+
   const res = await fetch(buildApiUrl(`/api/findings/findings/${findingId}`), {
     method: 'DELETE',
     headers: { Authorization: `Bearer ${token}` },
@@ -51,7 +107,15 @@ export async function deleteFinding(findingId: string, token: string) {
   return res.json();
 }
 
-export async function commitFindings(auditId: string, token: string, department?: string) {
+export async function commitFindings(auditId: string, token: string, department?: string, userId?: string) {
+  // Validate user can commit findings for this department
+  if (userId && department) {
+    const canView = await findingsSecurityService.canViewFindingsForDepartment(auditId, userId, department);
+    if (!canView) {
+      throw new Error('You do not have permission to commit findings for this department');
+    }
+  }
+
   const res = await fetch(buildApiUrl(`/api/findings/audits/${auditId}/commit`), {
     method: 'POST',
     headers: {

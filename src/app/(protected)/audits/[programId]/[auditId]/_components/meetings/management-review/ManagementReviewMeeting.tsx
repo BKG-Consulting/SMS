@@ -8,7 +8,7 @@ import { CheckCircle2, Clock, Play, FileText } from "lucide-react";
 import { toast } from "sonner";
 import { MeetingHeader } from "../shared/MeetingHeader";
 import { useAuth } from "@/context/auth-context";
-import { createMeeting, startMeeting, completeMeeting, batchUpdateMeeting } from "@/api/meetingService";
+import { planningMeetingService } from "@/api/planningMeetingService";
 import { RichTextEditor } from "./RichTextEditor";
 
 // Management Review specific agenda structure
@@ -73,14 +73,18 @@ export const ManagementReviewMeeting = ({
         type: 'MANAGEMENT_REVIEW' as const,
         scheduledAt: new Date().toISOString(),
         venue: 'Conference Room',
-        agendas: MANAGEMENT_REVIEW_AGENDAS.map(agenda => agenda.label),
+        agendas: MANAGEMENT_REVIEW_AGENDAS.map((agenda, index) => ({
+          agendaText: agenda.label,
+          order: index + 1,
+          notes: ''
+        })),
         attendance: attendees.map(attendee => ({
           userId: attendee.id,
           present: false
         }))
       };
       
-      const meeting = await createMeeting(audit.id, meetingData, token);
+      const meeting = await planningMeetingService.createPlanningMeeting(audit.id, meetingData);
       setExistingMeeting(meeting);
       setShowInvitation(false);
       toast.success('Management review meeting created successfully');
@@ -98,7 +102,7 @@ export const ManagementReviewMeeting = ({
     
     setLoading(true);
     try {
-      const updatedMeeting = await startMeeting(existingMeeting.id, token);
+      const updatedMeeting = await planningMeetingService.startPlanningMeeting(existingMeeting.id);
       setExistingMeeting(updatedMeeting);
       setMeetingStarted(true);
       toast.success('Management review meeting started successfully');
@@ -125,8 +129,8 @@ export const ManagementReviewMeeting = ({
         }))
       };
 
-      await batchUpdateMeeting(existingMeeting.id, { agendaUpdates }, token);
-      await completeMeeting(existingMeeting.id, token);
+      await planningMeetingService.batchUpdateMeeting(existingMeeting.id, { agendas: agendaUpdates.add });
+      await planningMeetingService.completePlanningMeeting(existingMeeting.id);
       
       setMeetingSaved(true);
       toast.success('Management review meeting completed successfully');

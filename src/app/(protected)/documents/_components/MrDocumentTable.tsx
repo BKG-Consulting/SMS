@@ -57,11 +57,15 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
   // Remove submit for approval and resubmit logic
   // Add publish logic
   const handlePublish = async (id: string) => {
+    if (!token) {
+      toast.error('Authentication token not available');
+      return;
+    }
     try {
       await publishDocument(id, token);
       updateDocument(id, { status: 'PUBLISHED' });
       toast.success('Document published successfully!');
-      if (token) fetchDocuments(token, true);
+      fetchDocuments(token, true);
     } catch (err: any) {
       toast.error(err.message || 'Failed to publish document');
     }
@@ -69,11 +73,15 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
 
   // Update archive and delete to use api/document.ts
   const handleArchive = async (id: string) => {
+    if (!token) {
+      toast.error('Authentication token not available');
+      return;
+    }
     try {
       await archiveDocument(id, token);
       updateDocument(id, { status: 'OBSOLETE' });
       toast.success('Document archived successfully!');
-      if (token) fetchDocuments(token, true);
+      fetchDocuments(token, true);
     } catch (err: any) {
       toast.error(err.message || 'Failed to archive document');
     } finally {
@@ -82,12 +90,16 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
   };
 
   const handleDeleteDocument = async (id: string) => {
+    if (!token) {
+      toast.error('Authentication token not available');
+      return;
+    }
     setConfirmDeleteId(null);
     try {
       await deleteDocument(id, token);
       setDocuments(documents.filter(doc => doc.id !== id));
       toast.success('Document deleted successfully!');
-      if (token) fetchDocuments(token, true);
+      fetchDocuments(token, true);
     } catch (err: any) {
       toast.error(err.message || 'Failed to delete document');
     }
@@ -101,6 +113,10 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
   // Update upload to use api/document.ts
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!token) {
+      setFormError('Authentication token not available');
+      return;
+    }
     if (!form.file) {
       setFormError('Please select a PDF file to upload');
       return;
@@ -110,7 +126,7 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
       setUploadOpen(false);
       setForm({ title: "", description: "", file: undefined });
       addDocument(newDoc);
-      if (token) fetchDocuments(token, true);
+      fetchDocuments(token, true);
     } catch (err: any) {
       setFormError(err.message || 'Upload failed');
     }

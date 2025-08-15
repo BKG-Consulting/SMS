@@ -2,7 +2,10 @@ import axios from "axios";
 import { useAuthStore } from "@/store/authStore";
 
 const baseURL = process.env.NEXT_PUBLIC_API_BASE_URL || "https://dualdauth.onrender.com/api";
-console.log('API Base URL:', baseURL);
+console.log('🔧 API Base URL Configuration:');
+console.log('  - NEXT_PUBLIC_API_BASE_URL:', process.env.NEXT_PUBLIC_API_BASE_URL);
+console.log('  - Final baseURL:', baseURL);
+console.log('  - Environment:', process.env.NODE_ENV);
 
 // Separate API instance for login/logout without interceptors
 export const authApi = axios.create({

@@ -372,15 +372,17 @@ export function MrDocumentTable() {
         </Dialog>
 
         {/* Secure PDF Viewer Modal */}
-        <SecurePdfViewerModal
-          open={showPdfModal}
-          onClose={() => {
-            setShowPdfModal(false);
-            setConfirmView(null);
-          }}
-          documentId={confirmView}
-          token={token}
-        />
+        {token && (
+          <SecurePdfViewerModal
+            open={showPdfModal}
+            onClose={() => {
+              setShowPdfModal(false);
+              setConfirmView(null);
+            }}
+            documentId={confirmView}
+            token={token}
+          />
+        )}
       </div>
     </TooltipProvider>
   );

@@ -5,7 +5,7 @@ export interface PlanningMeeting {
   scheduledAtLocal?: string;
   timeZone?: string;
   notes?: string;
-  status: 'ACTIVE' | 'COMPLETED' | 'CANCELLED';
+  status: 'UPCOMING' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED';
   type: 'PLANNING' | 'OPENING' | 'CLOSING' | 'MANAGEMENT_REVIEW';
   archived: boolean;
   createdAt: string;
@@ -80,7 +80,7 @@ export interface CreatePlanningMeetingData {
 
 export interface UpdatePlanningMeetingData {
   notes?: string;
-  status?: 'ACTIVE' | 'COMPLETED' | 'CANCELLED';
+  status?: 'UPCOMING' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED';
 }
 
 export interface AttendanceData {

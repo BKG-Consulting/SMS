@@ -42,7 +42,7 @@ const MessageList: React.FC<MessageListProps> = ({ messages, currentUserId, form
           >
             <div className="max-w-full sm:max-w-xl md:max-w-2xl">
               <div className="bg-gray-100 dark:bg-gray-700 rounded-lg p-4">
-                {msg.type === 'GENERAL_AUDIT_NOTIFICATION' ? (
+                {msg.metadata?.type === 'GENERAL_AUDIT_NOTIFICATION' ? (
                   <GeneralAuditNotificationView metadata={msg.metadata} />
                 ) : isPlanningMeeting ? (
                   <PlanningMeetingNotificationView metadata={msg.metadata} />

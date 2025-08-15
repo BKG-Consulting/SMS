@@ -27,9 +27,9 @@ export function UserInfo() {
   // Fallbacks if user is not loaded yet
   const name = user?.firstName && user?.lastName
     ? `${user.firstName} ${user.lastName}`
-    : user?.name || "User";
+    : user?.email || "User";
   const email = user?.email || "";
-  const img = user?.img || "/images/user/user-03.png";
+
 
   const handleLogoutClick = () => {
     setIsOpen(false);

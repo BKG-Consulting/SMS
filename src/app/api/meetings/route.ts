@@ -1,47 +1,55 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { buildApiUrl } from '@/config/api';
 
-const API_BASE_URL = "https://dualdauth.onrender.com/api";
-
-export async function GET(req: NextRequest) {
-  const authHeader = req.headers.get('authorization');
-  const token = authHeader?.replace('Bearer ', '');
-  
-  if (!token) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
-
+export async function GET(request: NextRequest) {
   try {
-    const { searchParams } = new URL(req.url);
+    const { searchParams } = new URL(request.url);
     const type = searchParams.get('type');
     const status = searchParams.get('status');
     const limit = searchParams.get('limit');
     const offset = searchParams.get('offset');
 
-    // Build query parameters
-    const params = new URLSearchParams();
-    if (type) params.append('type', type);
-    if (status) params.append('status', status);
-    if (limit) params.append('limit', limit);
-    if (offset) params.append('offset', offset);
+    // Get authorization header
+    const authHeader = request.headers.get('authorization');
+    if (!authHeader) {
+      return NextResponse.json(
+        { message: 'Authorization header required' },
+        { status: 401 }
+      );
+    }
 
-    const response = await fetch(`${API_BASE_URL}/meetings?${params.toString()}`, {
-      headers: { 
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json'
-      },
-    });
+    // Since we removed the unified approach, we need to fetch from the separate controllers
+    // For now, we'll use the existing meeting controller that handles all types separately
+    const response = await fetch(
+      `${buildApiUrl('')}/audits/meetings?${new URLSearchParams({
+        ...(type && { type }),
+        ...(status && { status }),
+        ...(limit && { limit }),
+        ...(offset && { offset })
+      }).toString()}`,
+      {
+        method: 'GET',
+        headers: {
+          'Authorization': authHeader,
+          'Content-Type': 'application/json',
+        },
+      }
+    );
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({}));
-      throw new Error(error.message || 'Failed to fetch meetings');
+      const errorData = await response.json();
+      return NextResponse.json(
+        { message: errorData.message || 'Failed to fetch meetings' },
+        { status: response.status }
+      );
     }
 
     const data = await response.json();
     return NextResponse.json(data);
-  } catch (error: any) {
+  } catch (error) {
     console.error('Error fetching meetings:', error);
     return NextResponse.json(
-      { error: error.message || 'Failed to fetch meetings' }, 
+      { message: 'Internal server error' },
       { status: 500 }
     );
   }
@@ -66,7 +74,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const response = await fetch(`${API_BASE_URL}/meetings/create/${meetingType}/${auditId}`, {
+    const response = await fetch(`${buildApiUrl('')}/meetings/create/${meetingType}/${auditId}`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

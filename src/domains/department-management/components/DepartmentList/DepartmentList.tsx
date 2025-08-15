@@ -2,7 +2,8 @@ import { Department } from '../../types/department.types';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Building, Crown, Users, Edit, Trash2, Settings } from 'lucide-react';
+import { Building, Crown, Users, Edit, Trash2, Settings, Loader2 } from 'lucide-react';
+import { useState } from 'react';
 
 interface DepartmentListProps {
   departments: Department[];
@@ -19,8 +20,44 @@ export function DepartmentList({
   onDeleteDepartment,
   onManageUsers
 }: DepartmentListProps) {
+  const [deletingDepartments, setDeletingDepartments] = useState<Set<string>>(new Set());
+
+  const handleDeleteDepartment = async (departmentId: string) => {
+    if (!onDeleteDepartment) return;
+    
+    setDeletingDepartments(prev => new Set(prev).add(departmentId));
+    try {
+      await onDeleteDepartment(departmentId);
+    } finally {
+      setDeletingDepartments(prev => {
+        const newSet = new Set(prev);
+        newSet.delete(departmentId);
+        return newSet;
+      });
+    }
+  };
+
   if (loading) {
-    return <div>Loading departments...</div>;
+    return (
+      <div className="flex items-center justify-center py-12">
+        <div className="text-center">
+          <Loader2 className="h-8 w-8 animate-spin text-blue-600 mx-auto mb-2" />
+          <p className="text-gray-600">Loading departments...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (departments.length === 0) {
+    return (
+      <div className="flex items-center justify-center py-12">
+        <div className="text-center">
+          <Building className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+          <h3 className="text-lg font-medium text-gray-900 mb-2">No departments yet</h3>
+          <p className="text-gray-600">Create your first department to get started.</p>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -55,10 +92,15 @@ export function DepartmentList({
                   <Button
                     size="sm"
                     variant="outline"
-                    onClick={() => onDeleteDepartment(department.id)}
+                    onClick={() => handleDeleteDepartment(department.id)}
                     className="text-red-600 hover:text-red-700"
+                    disabled={deletingDepartments.has(department.id)}
                   >
+                    {deletingDepartments.has(department.id) ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : (
                     <Trash2 className="h-3 w-3" />
+                    )}
                   </Button>
                 )}
               </div>

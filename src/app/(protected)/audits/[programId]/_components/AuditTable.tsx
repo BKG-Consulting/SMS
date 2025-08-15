@@ -97,6 +97,8 @@ export default function AuditTable({
   const [loadingUsers, setLoadingUsers] = useState(true);
 
   useEffect(() => {
+    if (!token) return;
+    
     setLoadingUsers(true);
     fetchAllUsers(token)
       .then(setUsers)

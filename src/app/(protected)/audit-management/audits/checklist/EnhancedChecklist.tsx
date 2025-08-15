@@ -1,20 +1,23 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ClipboardList, Plus, Edit, Trash2, CheckSquare, Clock, AlertCircle, UserCheck } from "lucide-react";
 import { toast } from "sonner";
-import { useRouter } from "next/navigation";
-import { getChecklistsByAudit, deleteChecklist } from "@/api/auditService";
+import { useRouter, useSearchParams } from "next/navigation";
+import { getChecklistsByAudit, deleteChecklist, getAuditPlansByAudit } from "@/api/auditService";
 import { useAuthStore } from "@/store/authStore";
 
 export default function EnhancedChecklist({ audit, program, currentUser, canEdit }: any) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { accessToken } = useAuthStore();
   const [checklists, setChecklists] = useState<any[]>([]);
   const [checklistsLoading, setChecklistsLoading] = useState(false);
+  const [assignedScopes, setAssignedScopes] = useState<string[]>([]);
+  const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
 
   useEffect(() => {
     if (audit?.id && accessToken) {
@@ -22,6 +25,43 @@ export default function EnhancedChecklist({ audit, program, currentUser, canEdit
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [audit?.id, accessToken]);
+
+  // Load audit plan and derive scopes for current user
+  useEffect(() => {
+    const planIdFromUrl = searchParams.get('planId');
+    const scopeFromUrl = searchParams.get('scope');
+    async function loadPlanScopes() {
+      if (!audit?.id || !accessToken || !currentUser?.id) return;
+      try {
+        const plansRes = await getAuditPlansByAudit(audit.id, accessToken);
+        const plans: any[] = plansRes?.auditPlans || [];
+        if (plans.length === 0) return;
+        let plan = plans.find(p => p.id === planIdFromUrl) || plans.find(p => p.status === 'APPROVED') || plans[0];
+        setSelectedPlanId(plan?.id || null);
+        // Derive scopes from timetable where current user appears in participants
+        const entries: any[] = Array.isArray(plan?.timetable) ? plan.timetable : [];
+        const userId = currentUser.id;
+        const scopes = new Set<string>();
+        entries.forEach((slot: any) => {
+          const participants: string[] = Array.isArray(slot?.participants) ? slot.participants : [];
+          const hasUser = participants.includes(userId);
+          if (hasUser) {
+            const label = (slot.scope || slot.activity || '').toString().trim();
+            if (label) scopes.add(label);
+          }
+        });
+        // If scope provided in URL, prioritize it
+        const result = Array.from(scopes);
+        if (scopeFromUrl && result.indexOf(scopeFromUrl) === -1) {
+          result.unshift(scopeFromUrl);
+        }
+        setAssignedScopes(result);
+      } catch (e) {
+        // Best-effort: do not block UI
+      }
+    }
+    loadPlanScopes();
+  }, [audit?.id, accessToken, currentUser?.id, searchParams]);
 
   const loadChecklists = async () => {
     if (!audit?.id || !accessToken) return;
@@ -36,8 +76,11 @@ export default function EnhancedChecklist({ audit, program, currentUser, canEdit
     }
   };
 
-  const handleCreateChecklist = () => {
-    router.push(`/auditors/checklists?auditId=${audit.id}`);
+  const handleCreateChecklist = (scope?: string) => {
+    const params = new URLSearchParams({ auditId: audit.id });
+    if (selectedPlanId) params.set('planId', selectedPlanId);
+    if (scope) params.set('scope', scope);
+    router.push(`/auditors/checklists?${params.toString()}`);
   };
 
   const handleEditChecklist = (checklist: any) => {
@@ -87,24 +130,42 @@ export default function EnhancedChecklist({ audit, program, currentUser, canEdit
           </div>
           {canCreateChecklist() ? (
             <Button 
-              onClick={handleCreateChecklist}
+              onClick={() => handleCreateChecklist(assignedScopes[0])}
               className="bg-[#00A79D] hover:bg-[#00A79D]/90 text-white"
             >
               <Plus className="h-4 w-4 mr-2" />
-              Create Checklist
+              {assignedScopes[0] ? `Create Checklist for ${assignedScopes[0]}` : 'Create Checklist'}
             </Button>
           ) : (
             <Button 
-              onClick={handleCreateChecklist}
+              onClick={() => handleCreateChecklist(assignedScopes[0])}
               variant="outline"
               className="border-slate-300 text-slate-700 hover:bg-slate-50"
             >
               <Plus className="h-4 w-4 mr-2" />
-              Create Checklist
+              {assignedScopes[0] ? `Create Checklist for ${assignedScopes[0]}` : 'Create Checklist'}
             </Button>
           )}
         </div>
         <CardContent>
+          {/* Scope awareness banner */}
+          {assignedScopes.length > 0 && (
+            <div className="mb-4 p-3 border rounded bg-slate-50 text-sm">
+              <div className="mb-2 font-medium">Your assigned scopes from the approved audit plan:</div>
+              <div className="flex flex-wrap gap-2">
+                {assignedScopes.map(sc => (
+                  <div key={sc} className="flex items-center gap-2">
+                    <Badge variant="secondary" className="text-xs">{sc}</Badge>
+                    {canCreateChecklist() && (
+                      <Button size="sm" variant="outline" onClick={() => handleCreateChecklist(sc)}>
+                        <Plus className="h-3 w-3 mr-1" /> New checklist
+                      </Button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
           {/* Checklist grid logic */}
           {checklistsLoading ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -135,7 +196,7 @@ export default function EnhancedChecklist({ audit, program, currentUser, canEdit
                 </p>
                 {canCreateChecklist() ? (
                   <Button 
-                    onClick={handleCreateChecklist}
+                    onClick={() => handleCreateChecklist()}
                     className="bg-[#00A79D] hover:bg-[#00A79D]/90 text-white"
                   >
                     <Plus className="h-4 w-4 mr-2" />
@@ -143,7 +204,7 @@ export default function EnhancedChecklist({ audit, program, currentUser, canEdit
                   </Button>
                 ) : (
                   <Button 
-                    onClick={handleCreateChecklist}
+                    onClick={() => handleCreateChecklist()}
                     variant="outline"
                     className="border-slate-300 text-slate-700 hover:bg-slate-50"
                   >

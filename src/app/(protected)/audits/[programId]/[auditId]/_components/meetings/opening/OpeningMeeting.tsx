@@ -10,7 +10,7 @@ import { MeetingHeader } from "../shared/MeetingHeader";
 import { AttendeeList } from "../shared/AttendeeList";
 import { AgendaList } from "../shared/AgendaList";
 import { useAuth } from "@/context/auth-context";
-import { createMeeting, startMeeting, completeMeeting, updateAttendance, updateAgendaDiscussed } from "@/api/meetingService";
+import { openingMeetingService } from "@/api/openingMeetingService";
 import { buildApiUrl } from "@/config/api";
 import { format } from "date-fns";
 
@@ -76,23 +76,21 @@ export const OpeningMeeting = ({
       // If no existing meeting, create one first
       if (!meeting) {
         const meetingData = {
-          type: 'OPENING' as const,
+          scheduledAtLocal: new Date().toISOString(),
+          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
           venue: 'Conference Room',
           notes: '',
-          attendance: attendees.map(attendee => ({
-            userId: attendee.id,
-            present: false
-          })),
-          customAgendas: OPENING_MEETING_AGENDA
         };
         
-        meeting = await createMeeting(audit.id, meetingData, token);
+        const result = await openingMeetingService.createOpeningMeeting(audit.id, meetingData, token);
+        meeting = result.meeting;
         setExistingMeeting(meeting);
       }
       
       // Start the meeting
       if (meeting && meeting.status !== 'ACTIVE') {
-        const updatedMeeting = await startMeeting(meeting.id, token);
+        const result = await openingMeetingService.startMeeting(meeting.id, token);
+        const updatedMeeting = result.meeting;
         setExistingMeeting(updatedMeeting);
       }
       
@@ -112,7 +110,7 @@ export const OpeningMeeting = ({
     
     setLoading(true);
     try {
-      await completeMeeting(existingMeeting.id, token);
+      await openingMeetingService.completeMeeting(existingMeeting.id, token);
       setMeetingSaved(true);
       toast.success('Opening meeting completed successfully');
     } catch (error) {
@@ -139,7 +137,7 @@ export const OpeningMeeting = ({
     // Backend update
     if (existingMeeting && token) {
       try {
-        await updateAttendance(existingMeeting.id, {
+        await openingMeetingService.updateAttendance(existingMeeting.id, {
           userId: attendeeId,
           present: newPresentState,
           remarks: newPresentState ? 'Present' : 'Absent'
@@ -178,7 +176,7 @@ export const OpeningMeeting = ({
         const agendaRecord = existingMeeting.agendas?.find((a: any) => a.agendaText === agendaText);
         
         if (agendaRecord && agendaRecord.id) {
-          await updateAgendaDiscussed(agendaRecord.id, newDiscussedState, token);
+          await openingMeetingService.updateAgendaDiscussed(agendaRecord.id, { discussed: newDiscussedState }, token);
         }
       } catch (error) {
         console.error('Failed to update agenda:', error);

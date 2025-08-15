@@ -55,12 +55,55 @@ export interface AuditReport {
   document?: AuditReportDocument;
 }
 
+export interface CategorizationStatus {
+  audit: {
+    id: string;
+    auditNo: number;
+    type: string;
+    scope: string[];
+    title: string;
+    organization: string;
+  };
+  categorizationStatus: {
+    categorized: string[];
+    total: number;
+    isComplete: boolean;
+  };
+  canGeneratePartial: boolean;
+  canGenerateFull: boolean;
+}
+
 export async function generateAuditReport(auditId: string, token: string): Promise<{ message: string; document: AuditReportDocument }> {
   if (!token) throw new Error("No access token provided");
   const res = await fetch(buildApiUrl(`/api/audit-reports/${auditId}`), {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!res.ok) throw new Error((await res.json()).message || 'Failed to generate audit report');
+  return res.json();
+}
+
+export async function getCategorizationStatus(auditId: string, token: string): Promise<{ message: string } & CategorizationStatus> {
+  if (!token) throw new Error("No access token provided");
+  const res = await fetch(buildApiUrl(`/api/audit-reports/${auditId}/categorization-status`), {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) throw new Error((await res.json()).message || 'Failed to fetch categorization status');
+  return res.json();
+}
+
+export async function generatePartialReport(auditId: string, scopes: string[], token: string): Promise<{ message: string; document: AuditReportDocument }> {
+  if (!token) throw new Error("No access token provided");
+  if (!scopes || scopes.length === 0) throw new Error("Scopes array is required for partial report generation");
+  
+  const res = await fetch(buildApiUrl(`/api/audit-reports/${auditId}/partial`), {
+    method: 'POST',
+    headers: { 
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ scopes })
+  });
+  if (!res.ok) throw new Error((await res.json()).message || 'Failed to generate partial audit report');
   return res.json();
 }
 

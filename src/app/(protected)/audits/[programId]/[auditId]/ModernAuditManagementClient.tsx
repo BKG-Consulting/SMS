@@ -326,12 +326,47 @@ export default function ModernAuditManagementClient({
 
                 {/* Action Buttons */}
                 <div className="flex items-center gap-3">
+                  {/* Planning Meeting Button */}
+                  {userPermissions.canEditAudit && isTeamLeaderForAudit() && (
+                    <Button
+                      onClick={() => router.push(`/audits/${params.programId}/${params.auditId}/planning-meeting`)}
+                      variant="outline"
+                      className="bg-white/10 hover:bg-white/20 text-white border-white/30 hover:border-white/50 transition-all duration-200"
+                    >
+                      <Calendar className="h-4 w-4 mr-2" />
+                      Planning Meeting
+                    </Button>
+                  )}
+                  
+                  {/* Meeting Buttons */}
+                  {userPermissions.canEditAudit && isTeamLeaderForAudit() && (
+                    <>
+                      <Button
+                        onClick={() => router.push(`/audits/${params.programId}/${params.auditId}/opening-meeting`)}
+                        variant="outline"
+                        className="bg-white/10 hover:bg-white/20 text-white border-white/30 hover:border-white/50 transition-all duration-200"
+                      >
+                        <Users className="h-4 w-4 mr-2" />
+                        Opening Meeting
+                      </Button>
+                      
+                      <Button
+                        onClick={() => router.push(`/audits/${params.programId}/${params.auditId}/closing-meeting`)}
+                        variant="outline"
+                        className="bg-white/10 hover:bg-white/20 text-white border-white/30 hover:border-white/50 transition-all duration-200"
+                      >
+                        <CheckCircle className="h-4 w-4 mr-2" />
+                        Closing Meeting
+                      </Button>
+                    </>
+                  )}
+                  
                   {/* Report Generation Button */}
                   {userPermissions.canEditAudit && isTeamLeaderForAudit() && (
                     <Button
                       onClick={handleGenerateReport}
-                      variant="secondary"
-                      className="bg-white/10 hover:bg-white/20 text-white border-white/20"
+                      variant="outline"
+                      className="bg-white/10 hover:bg-white/20 text-white border-white/30 hover:border-white/50 transition-all duration-200"
                     >
                       <BarChart3 className="h-4 w-4 mr-2" />
                       Generate Report
@@ -341,8 +376,8 @@ export default function ModernAuditManagementClient({
                   {userPermissions.canEditAudit && (
                     <Button
                       onClick={handleEdit}
-                      variant="secondary"
-                      className="bg-white/10 hover:bg-white/20 text-white border-white/20"
+                      variant="outline"
+                      className="bg-white/10 hover:bg-white/20 text-white border-white/30 hover:border-white/50 transition-all duration-200"
                     >
                       <Edit className="h-4 w-4 mr-2" />
                       Edit
@@ -351,10 +386,10 @@ export default function ModernAuditManagementClient({
                   
                   {userPermissions.canEditAudit && (
                     <Button
-                      variant="destructive"
+                      variant="outline"
                       onClick={handleDeleteAudit}
                       disabled={isDeleting}
-                      className="bg-red-500/20 hover:bg-red-500/30 text-white border-red-500/30"
+                      className="bg-red-500/10 hover:bg-red-500/20 text-white border-red-500/30 hover:border-red-500/50 transition-all duration-200"
                     >
                       {isDeleting ? (
                         <Loader2 className="h-4 w-4 mr-2 animate-spin" />

@@ -13,6 +13,9 @@ interface Message {
   from: string;
   timestamp: string;
   unread: boolean;
+  isRead?: boolean;
+  senderName?: string;
+  createdAt?: string;
 }
 
 export function MessageDropdown() {
@@ -27,8 +30,65 @@ export function MessageDropdown() {
   const messageServiceUrl = process.env.NEXT_PUBLIC_API_URL || 'https://dualdauth.onrender.com/api';
 
   // Compute unread count
-  const unreadCount = messages.filter((m) => m.unread).length;
+  const unreadCount = messages.filter((m) => m.unread && !m.isRead).length;
   const hasUnread = unreadCount > 0;
+
+  // Function to fetch messages
+  const fetchMessages = async () => {
+    if (!accessToken || !user?.id) return;
+    
+    setLoading(true);
+    setError(null);
+    
+    try {
+      const response = await fetch(`${messageServiceUrl}/messages?folder=inbox&limit=5`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      
+      if (!response.ok) throw new Error('Failed to fetch messages');
+      
+      const data = await response.json();
+      const msgs = (data.messages || data).map((m: any, index: number) => ({
+        id: m.id || `message-${Date.now()}-${index}-${Math.random()}`,
+        subject: m.subject,
+        from: m.senderName || "System",
+        timestamp: m.createdAt || new Date().toISOString(),
+        unread: !m.isRead,
+        isRead: m.isRead || false,
+        senderName: m.senderName,
+        createdAt: m.createdAt,
+      }));
+      
+      setMessages(msgs.slice(0, 5));
+    } catch (err) {
+      console.error('Failed to fetch messages:', err);
+      setError('Could not load messages. Please try again later.');
+      setMessages([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Function to mark message as read
+  const markMessageAsRead = async (messageId: string) => {
+    if (!accessToken) return;
+    
+    try {
+      await fetch(`${messageServiceUrl}/messages/${messageId}/read`, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      
+      // Update local state immediately for better UX
+      setMessages(prev => prev.map(msg => 
+        msg.id === messageId 
+          ? { ...msg, unread: false, isRead: true }
+          : msg
+      ));
+    } catch (error) {
+      console.error('Failed to mark message as read:', error);
+    }
+  };
 
   // Setup WebSocket connection for messages
   useEffect(() => {
@@ -37,6 +97,7 @@ export function MessageDropdown() {
     const onConnect = () => {
       socket.emit("join", { tenantId: user.tenantId, userId: user.id });
     };
+    
     const onMessageCreated = (message: any) => {
       if (message.recipientId === user.id) {
         setMessages((prev) => {
@@ -47,18 +108,28 @@ export function MessageDropdown() {
             from: message.senderName || "System",
             timestamp: message.createdAt || new Date().toISOString(),
             unread: true,
+            isRead: false,
+            senderName: message.senderName,
+            createdAt: message.createdAt,
           };
           return [minimal, ...prev].slice(0, 5);
         });
       }
     };
+    
     const onMessageUpdated = (updatedMessage: any) => {
       setMessages((prev) => prev.map(msg =>
         msg.id === updatedMessage.id
-          ? { ...msg, ...updatedMessage }
+          ? { 
+              ...msg, 
+              unread: updatedMessage.unread !== undefined ? updatedMessage.unread : msg.unread,
+              isRead: updatedMessage.isRead !== undefined ? updatedMessage.isRead : msg.isRead,
+              ...updatedMessage 
+            }
           : msg
       ));
     };
+    
     const onMessageDeleted = (messageId: string) => {
       setMessages((prev) => prev.filter(msg => msg.id !== messageId));
     };
@@ -78,32 +149,25 @@ export function MessageDropdown() {
 
   // Fetch initial messages
   useEffect(() => {
-    if (!accessToken || !user?.id) return;
-    setLoading(true);
-    setError(null);
-    fetch(`${messageServiceUrl}/messages?folder=inbox&limit=5`, {
-      headers: { Authorization: `Bearer ${accessToken}` },
-    })
-      .then((res) => {
-        if (!res.ok) throw new Error('Failed to fetch messages');
-        return res.json();
-      })
-      .then((data) => {
-        const msgs = (data.messages || data).map((m: any, index: number) => ({
-          id: m.id || `message-${Date.now()}-${index}-${Math.random()}`,
-          subject: m.subject,
-          from: m.senderName || "System",
-          timestamp: m.createdAt || new Date().toISOString(),
-          unread: !m.isRead, // Fix: use isRead field properly
-        }));
-        setMessages(msgs.slice(0, 5));
-      })
-      .catch(() => {
-        setError('Could not load messages. Please try again later.');
-        setMessages([]);
-      })
-      .finally(() => setLoading(false));
+    fetchMessages();
   }, [accessToken, user?.id, messageServiceUrl]);
+
+  // Refetch messages when dropdown opens
+  useEffect(() => {
+    if (isOpen) {
+      fetchMessages();
+    }
+  }, [isOpen]);
+
+  const handleMessageClick = async (message: Message) => {
+    // Mark as read if unread
+    if (message.unread && !message.isRead) {
+      await markMessageAsRead(message.id);
+    }
+    
+    setIsOpen(false);
+    router.push('/messages');
+  };
 
   return (
     <Dropdown isOpen={isOpen} setIsOpen={setIsOpen}>
@@ -128,6 +192,11 @@ export function MessageDropdown() {
         <div className="flex items-center gap-2 p-4 border-b bg-gray-50 dark:bg-dark-3 dark:border-dark-4 rounded-t-xl">
           <MessageIcon className="text-blue-600" width={22} height={22} />
           <span className="font-bold text-lg text-gray-900 dark:text-white">Messages</span>
+          {hasUnread && (
+            <span className="ml-auto px-2 py-1 bg-blue-600 text-white text-xs rounded-full">
+              {unreadCount}
+            </span>
+          )}
         </div>
         <div className="max-h-80 overflow-y-auto">
           {loading ? (
@@ -150,11 +219,8 @@ export function MessageDropdown() {
               {messages.map((msg, index) => (
                 <li
                   key={msg.id || `message-${index}-${Date.now()}`}
-                  className={`group flex items-start gap-3 px-4 py-3 cursor-pointer transition bg-white dark:bg-dark-2 hover:bg-blue-50 dark:hover:bg-dark-4 rounded-none ${msg.unread ? 'relative bg-blue-50/60 dark:bg-blue-900/20' : ''}`}
-                  onClick={() => {
-                    setIsOpen(false);
-                    router.push('/messages');
-                  }}
+                  className={`group flex items-start gap-3 px-4 py-3 cursor-pointer transition bg-white dark:bg-dark-2 hover:bg-blue-50 dark:hover:bg-dark-4 rounded-none ${msg.unread && !msg.isRead ? 'relative bg-blue-50/60 dark:bg-blue-900/20' : ''}`}
+                  onClick={() => handleMessageClick(msg)}
                   title={msg.subject}
                 >
                   <div className="flex-shrink-0 mt-1">
@@ -164,12 +230,12 @@ export function MessageDropdown() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between">
-                      <span className={`truncate text-sm ${msg.unread ? 'font-semibold text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-200'}`}>{msg.subject}</span>
+                      <span className={`truncate text-sm ${msg.unread && !msg.isRead ? 'font-semibold text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-200'}`}>{msg.subject}</span>
                       <span className="text-xs text-gray-400 ml-2 whitespace-nowrap">{new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                     </div>
                     <div className="flex items-center gap-2 mt-0.5">
                       <span className="text-xs text-gray-500 dark:text-gray-400 truncate max-w-[100px]">From: {msg.from}</span>
-                      {msg.unread && <span className="ml-1 w-2 h-2 rounded-full bg-blue-500 inline-block" title="Unread"></span>}
+                      {msg.unread && !msg.isRead && <span className="ml-1 w-2 h-2 rounded-full bg-blue-500 inline-block" title="Unread"></span>}
                     </div>
                   </div>
                 </li>

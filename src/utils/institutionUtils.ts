@@ -327,10 +327,48 @@ export const calculatePagination = (total: number, page: number, limit: number) 
 };
 
 export const getDashboardRoute = (user: any): string => {
-  // For routing decisions, prioritize the default role as the primary context
+  // First, check if the user has a default role with loginDestination
+  if (user?.defaultRole?.loginDestination) {
+    console.log('getDashboardRoute: Using defaultRole loginDestination:', user.defaultRole.loginDestination);
+    return user.defaultRole.loginDestination;
+  }
+
+  // Check if any userRole has loginDestination (prioritize default ones)
+  if (Array.isArray(user?.userRoles)) {
+    const defaultUserRole = user.userRoles.find((ur: any) => ur.isDefault && ur.loginDestination);
+    if (defaultUserRole?.loginDestination) {
+      console.log('getDashboardRoute: Using default userRole loginDestination:', defaultUserRole.loginDestination);
+      return defaultUserRole.loginDestination;
+    }
+
+    // Check any userRole with loginDestination
+    const userRoleWithDestination = user.userRoles.find((ur: any) => ur.loginDestination);
+    if (userRoleWithDestination?.loginDestination) {
+      console.log('getDashboardRoute: Using userRole loginDestination:', userRoleWithDestination.loginDestination);
+      return userRoleWithDestination.loginDestination;
+    }
+  }
+
+  // Check if any userDepartmentRole has loginDestination (prioritize default ones)
+  if (Array.isArray(user?.userDepartmentRoles)) {
+    const defaultDeptRole = user.userDepartmentRoles.find((udr: any) => udr.isDefault && udr.role?.loginDestination);
+    if (defaultDeptRole?.role?.loginDestination) {
+      console.log('getDashboardRoute: Using default department role loginDestination:', defaultDeptRole.role.loginDestination);
+      return defaultDeptRole.role.loginDestination;
+    }
+
+    // Check any department role with loginDestination
+    const deptRoleWithDestination = user.userDepartmentRoles.find((udr: any) => udr.role?.loginDestination);
+    if (deptRoleWithDestination?.role?.loginDestination) {
+      console.log('getDashboardRoute: Using department role loginDestination:', deptRoleWithDestination.role.loginDestination);
+      return deptRoleWithDestination.role.loginDestination;
+    }
+  }
+
+  // Fallback to the existing role-based routing logic
   let role = user?.defaultRole?.name;
   
-  console.log('getDashboardRoute Debug:', {
+  console.log('getDashboardRoute Debug (fallback):', {
     userEmail: user?.email,
     defaultRole: user?.defaultRole,
     primaryRole: user?.primaryRole,
@@ -385,7 +423,82 @@ export const getDashboardRoute = (user: any): string => {
     }
   })();
 
-  console.log('getDashboardRoute: Final routing decision:', { role, route });
+  console.log('getDashboardRoute: Final routing decision (fallback):', { role, route });
   return route;
+};
+
+// Test function to verify routing logic (for development/debugging)
+export const testDashboardRouting = () => {
+  console.log('🧪 Testing Dashboard Routing Logic...\n');
+
+  // Test Case 1: User with defaultRole loginDestination
+  const user1 = {
+    email: 'admin@test.com',
+    defaultRole: {
+      name: 'ADMIN',
+      loginDestination: '/custom-admin-dashboard'
+    }
+  };
+  console.log('Test 1 - Default role with loginDestination:');
+  console.log('Expected: /custom-admin-dashboard');
+  console.log('Actual:', getDashboardRoute(user1));
+  console.log();
+
+  // Test Case 2: User with userRole loginDestination
+  const user2 = {
+    email: 'auditor@test.com',
+    userRoles: [
+      {
+        name: 'AUDITOR',
+        isDefault: true,
+        loginDestination: '/audit-dashboard'
+      }
+    ]
+  };
+  console.log('Test 2 - UserRole with loginDestination:');
+  console.log('Expected: /audit-dashboard');
+  console.log('Actual:', getDashboardRoute(user2));
+  console.log();
+
+  // Test Case 3: User with department role loginDestination
+  const user3 = {
+    email: 'hod@test.com',
+    userDepartmentRoles: [
+      {
+        role: {
+          name: 'HOD',
+          loginDestination: '/department-dashboard'
+        },
+        isDefault: true
+      }
+    ]
+  };
+  console.log('Test 3 - Department role with loginDestination:');
+  console.log('Expected: /department-dashboard');
+  console.log('Actual:', getDashboardRoute(user3));
+  console.log();
+
+  // Test Case 4: User without loginDestination (fallback to role-based routing)
+  const user4 = {
+    email: 'mr@test.com',
+    defaultRole: {
+      name: 'MR'
+    }
+  };
+  console.log('Test 4 - No loginDestination (fallback):');
+  console.log('Expected: /mr');
+  console.log('Actual:', getDashboardRoute(user4));
+  console.log();
+
+  // Test Case 5: User with no roles (fallback to dashboard)
+  const user5 = {
+    email: 'user@test.com'
+  };
+  console.log('Test 5 - No roles (fallback to dashboard):');
+  console.log('Expected: /dashboard');
+  console.log('Actual:', getDashboardRoute(user5));
+  console.log();
+
+  console.log('✅ Dashboard routing tests completed!');
 };
  

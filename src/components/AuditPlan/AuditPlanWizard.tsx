@@ -10,6 +10,9 @@ import { AuditPlanCriteria } from './steps/AuditPlanCriteria';
 import { AuditPlanMethods } from './steps/AuditPlanMethods';
 import { AuditPlanSchedule } from './steps/AuditPlanSchedule';
 import { AuditPlanReview } from './steps/AuditPlanReview';
+import { Card, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { AlertCircle } from 'lucide-react';
 
 interface AuditPlanWizardProps {
   auditId: string;
@@ -123,14 +126,35 @@ export function AuditPlanWizard({
   const handleSubmit = async () => {
     try {
       const plan = await submitPlan(auditId, accessToken);
-      toast.success('Audit plan created successfully!');
-      onComplete(plan);
-      setShowCommit(true); // <-- Only after successful save
-      console.log("handleSubmit: setShowCommit(true)");
+      toast.success('Audit plan saved successfully!');
+      
+      // After successful save, redirect to timetable page to complete the timetable
+      const planId = (plan as any)?.id || (plan as any)?.auditPlan?.id;
+      if (planId && programId) {
+        toast.success('Please complete the timetable before submitting for approval.');
+        // Navigate to timetable page to add timetable
+        window.location.href = `/audits/${programId}/${auditId}/timetable?planId=${planId}`;
+      } else {
+        onComplete(plan);
+      }
     } catch (error: any) {
-      toast.error(error.message || 'Failed to create audit plan');
-      console.log("handleSubmit: error, showCommit remains", showCommit);
+      const message = error?.message || 'Failed to create audit plan';
+      // Surface server message more clearly
+      toast.error(message);
     }
+  };
+
+  // Check if timetable exists and is valid
+  const hasValidTimetable = () => {
+    const { formData } = useAuditPlanStore.getState();
+    const timetable = formData.timetable;
+    return Array.isArray(timetable) && timetable.length > 0 && 
+           timetable.every((item: any) => item && item.activity && item.startDate && item.endDate && item.responsible);
+  };
+
+  // Check if we should show the commit button (only after timetable is complete)
+  const canCommit = () => {
+    return hasValidTimetable();
   };
 
   // Calculate progress
@@ -150,21 +174,11 @@ export function AuditPlanWizard({
 
   if (contextLoading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-50 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-          <div className="flex flex-col items-center justify-center py-16">
-              <div className="relative">
-                <div className="w-16 h-16 border-4 border-slate-200 border-t-blue-600 rounded-full animate-spin"></div>
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8 text-blue-600" viewBox="0 0 20 20" fill="currentColor">
-                    <path d="M10 2a8 8 0 100 16 8 8 0 000-16zm1 13H9v-2h2v2zm0-4H9V7h2v4z" />
-                  </svg>
-                </div>
-              </div>
-              <h2 className="text-xl font-semibold text-slate-900 dark:text-slate-100 mt-6 mb-2">Loading Audit Information</h2>
-              <p className="text-slate-600 dark:text-slate-400 text-center max-w-md">
-                Please wait while we load the audit details and prepare your workspace...
-              </p>
+      <div className="container mx-auto px-4 py-8">
+        <div className="flex items-center justify-center py-12">
+          <div className="flex items-center gap-3">
+            <div className="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
+            <span className="text-gray-600">Loading audit information...</span>
           </div>
         </div>
       </div>
@@ -173,24 +187,17 @@ export function AuditPlanWizard({
 
   if (contextError) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-50 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-          <div className="flex flex-col items-center justify-center py-16">
-              <div className="w-16 h-16 bg-red-100 dark:bg-red-900/20 rounded-full flex items-center justify-center mb-6">
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8 text-red-600 dark:text-red-400" viewBox="0 0 20 20" fill="currentColor">
-                  <path fillRule="evenodd" d="M10 2a8 8 0 100 16 8 8 0 000-16zm1 11H9v-2h2v2zm0-4H9V7h2v2z" clipRule="evenodd" />
-                </svg>
-              </div>
-              <h2 className="text-xl font-semibold text-slate-900 dark:text-slate-100 mb-2">Error Loading Data</h2>
-              <p className="text-slate-600 dark:text-slate-400 mb-6 text-center max-w-md">{contextError}</p>
-              <button 
-                onClick={() => loadContext(auditId, programId, accessToken)}
-                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md"
-              >
+      <div className="container mx-auto px-4 py-8">
+        <Card>
+          <CardContent className="p-8 text-center">
+            <AlertCircle className="h-12 w-12 text-red-500 mx-auto mb-4" />
+            <h2 className="text-xl font-semibold text-gray-900 mb-2">Error Loading Data</h2>
+            <p className="text-gray-600 mb-4">{contextError}</p>
+            <Button onClick={() => loadContext(auditId, programId, accessToken)}>
               Try Again
-            </button>
-          </div>
-        </div>
+            </Button>
+          </CardContent>
+        </Card>
       </div>
     );
   }
@@ -203,133 +210,91 @@ export function AuditPlanWizard({
   const visibleSteps = getVisibleSteps();
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-50 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900">
-      {/* Header */}
-      <AuditPlanHeader context={context} />
-      
-      {/* Team Section */}
-      <AuditPlanTeamSection context={context} />
+    <div className="container mx-auto px-4 py-8">
+      <div className="max-w-4xl mx-auto">
+        {/* Header */}
+        <div className="mb-6">
+          <h1 className="text-2xl font-bold text-gray-900">Create Audit Plan</h1>
+          <p className="text-gray-600 mt-2">
+            Step {currentStep} of {totalSteps}: {STEPS[currentStep - 1]?.title}
+          </p>
+        </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="grid grid-cols-1 xl:grid-cols-4 gap-8">
-          {/* Sidebar - Progress */}
-          <div className="xl:col-span-1">
-            <div className="sticky top-8 space-y-6">
-              {/* Progress Overview */}
-              
-
-              {/* Steps Navigation */}
-              
-                {/* Auto-save Status */}
-              
-            </div>
+        {/* Progress Bar */}
+        <div className="mb-8">
+          <div className="w-full bg-gray-200 rounded-full h-2">
+            <div 
+              className="bg-blue-600 h-2 rounded-full transition-all duration-300"
+              style={{ width: `${(currentStep / totalSteps) * 100}%` }}
+            />
           </div>
+          <div className="flex justify-between text-sm text-gray-600 mt-2">
+            <span>Step {currentStep} of {totalSteps}</span>
+            <span>{Math.round((currentStep / totalSteps) * 100)}% Complete</span>
+          </div>
+        </div>
 
-          {/* Main Content */}
-          <div className="xl:col-span-3">
-            <div className="border border-slate-200/60 shadow-sm bg-white/80 dark:bg-slate-800/80 backdrop-blur-sm">
-              
-              <div className="flex items-center justify-between">
-                <div className="space-y-2">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 bg-blue-600 rounded-lg flex items-center justify-center">
-                      {(() => {
-                        const IconComponent = STEPS[currentStep - 1]?.icon;
-                        return IconComponent ? <IconComponent className="h-5 w-5 text-white" /> : null;
-                      })()}
-                    </div>
-                    <div>
-                      <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">
-                        {STEPS[currentStep - 1]?.title}
-                      </h2>
-                      {/* Only render description if it exists */}
-                      {STEPS[currentStep - 1]?.description && (
-                        <p className="text-slate-600 dark:text-slate-400">
-                          {STEPS[currentStep - 1]?.description}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs">
-                    Step {currentStep} of {totalSteps}
-                  </span>
-                </div>
-              </div>
-              
-              <div className="min-h-[600px] pb-8">
-                {CurrentStepComponent && <CurrentStepComponent />}
-              </div>
+        {/* Main Content */}
+        <Card>
+          <CardContent className="p-6">
+            <div className="mb-6">
+              <h2 className="text-xl font-semibold text-gray-900 mb-2">
+                {STEPS[currentStep - 1]?.title}
+              </h2>
+              {STEPS[currentStep - 1]?.description && (
+                <p className="text-gray-600">
+                  {STEPS[currentStep - 1]?.description}
+                </p>
+              )}
+            </div>
+            
+            <div className="min-h-[600px] pb-8">
+              {CurrentStepComponent && <CurrentStepComponent />}
             </div>
 
             {/* Navigation Footer */}
             <div className="mt-8 flex items-center justify-between">
-              <button
+              <Button
+                variant="outline"
                 onClick={onCancel}
                 disabled={isSubmitting}
-                className="px-4 py-2 border border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 rounded-md"
               >
                 Cancel
-              </button>
+              </Button>
 
               <div className="flex items-center gap-3">
                 {currentStep > 1 && (
-                  <button
+                  <Button
+                    variant="outline"
                     onClick={handlePrevious}
                     disabled={isSubmitting}
-                    className="px-4 py-2 border border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 rounded-md"
                   >
                     Previous
-                  </button>
+                  </Button>
                 )}
 
                 {currentStep < totalSteps ? (
-                  <button
+                  <Button
                     onClick={handleNext}
                     disabled={isSubmitting}
-                    className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md"
                   >
                     Next
-                  </button>
+                  </Button>
                 ) : (
                   <>
-                    {/* Show Save button first, then show Commit button only after a successful save */}
-                    {!showCommit && (
-                      <button
-                        onClick={handleSubmit}
-                        disabled={isSubmitting}
-                        className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md"
-                      >
-                        {isSubmitting ? 'Saving...' : 'Save Plan'}
-                      </button>
-                    )}
-                    {/* Commit button only appears after save */}
-                    {showCommit && (
-                      <>
-                        {console.log("Rendering Commit for Approval button, showCommit:", showCommit)}
-                        <button
-                          onClick={async () => {
-                            try {
-                              await submitPlan(auditId, accessToken);
-                              toast.success('Plan committed for approval!');
-                            } catch (error: any) {
-                              toast.error(error?.message || 'Failed to commit plan');
-                            }
-                          }}
-                          disabled={isSubmitting}
-                          className="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-md ml-2"
-                        >
-                          Commit for Approval
-                        </button>
-                      </>
-                    )}
+                    {/* Always show Save Plan button on final step */}
+                    <Button
+                      onClick={handleSubmit}
+                      disabled={isSubmitting}
+                    >
+                      {isSubmitting ? 'Saving...' : 'Save Plan & Continue to Timetable'}
+                    </Button>
                   </>
                 )}
               </div>
             </div>
-          </div>
-        </div>
+          </CardContent>
+        </Card>
       </div>
     </div>
   );

@@ -1,57 +1,20 @@
-import { API_CONFIG } from '../config/api';
-
-const API_BASE_URL = "https://dualdauth.onrender.com/api";
+import { buildApiUrl } from '@/config/api';
 
 export interface MeetingAttendee {
-  id: string;
-  firstName: string;
-  lastName: string;
-  email: string;
+  userId: string;
   role: string;
-  isPresent: boolean;
-  remarks?: string;
-}
-
-export interface MeetingAgenda {
-  id: string;
-  agendaText: string;
-  order: number;
-  discussed: boolean;
-}
-
-export interface Meeting {
-  id: string;
-  auditId: string;
-  type: 'PLANNING' | 'OPENING' | 'CLOSING' | 'MANAGEMENT_REVIEW';
-  status: 'UPCOMING' | 'ACTIVE' | 'COMPLETED';
-  venue?: string;
-  notes?: string;
-  scheduledAt: string;
-  createdAt: string;
-  updatedAt: string;
-  createdBy: {
+  user: {
     id: string;
     firstName: string;
     lastName: string;
     email: string;
   };
-  agendas: MeetingAgenda[];
-  attendances: Array<{
-    id: string;
-    userId: string;
-    present: boolean;
-    remarks?: string;
-    user: {
-      id: string;
-      firstName: string;
-      lastName: string;
-      email: string;
-    };
-  }>;
 }
 
 export interface CreateMeetingData {
+  auditId: string;
   type: 'PLANNING' | 'OPENING' | 'CLOSING' | 'MANAGEMENT_REVIEW';
+  scheduledAt: string;
   venue?: string;
   notes?: string;
   attendance?: Array<{
@@ -59,222 +22,193 @@ export interface CreateMeetingData {
     present: boolean;
     remarks?: string;
   }>;
-  customAgendas?: string[];
+  agendas?: string[];
+  meetingDate?: string;
+  startTime?: string;
+  endTime?: string;
 }
 
-/**
- * Get all meetings for an audit
- */
-export async function getAuditMeetings(auditId: string, token: string): Promise<{
-  planning: Meeting[];
-  opening: Meeting[];
-  closing: Meeting[];
-  management_review: Meeting[];
-}> {
-  const response = await fetch(`${API_BASE_URL}/meetings?auditId=${auditId}`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  if (!response.ok) throw new Error('Failed to fetch audit meetings');
-  const data = await response.json();
-  return data.data;
-}
+class MeetingService {
+  // Get attendees for a specific meeting type
+  async getMeetingAttendees(meetingType: string, auditId: string, accessToken: string): Promise<MeetingAttendee[]> {
+    try {
+      const response = await fetch(
+        buildApiUrl(`/meetings/create/${meetingType}/${auditId}/attendees`),
+        {
+          method: 'GET',
+          headers: {
+            'Authorization': `Bearer ${accessToken}`,
+            'Content-Type': 'application/json',
+          },
+        }
+      );
 
-/**
- * Create a meeting of any type
- */
-export async function createMeeting(
-  auditId: string,
-  data: CreateMeetingData,
-  token: string
-): Promise<Meeting> {
-  const response = await fetch(`${API_BASE_URL}/meetings`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify({ auditId, ...data }),
-  });
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({}));
-    throw new Error(error.message || 'Failed to create meeting');
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Failed to get meeting attendees');
+      }
+
+      const data = await response.json();
+      return data.data || [];
+    } catch (error) {
+      console.error('Error getting meeting attendees:', error);
+      throw error;
+    }
   }
-  const result = await response.json();
-  return result.data;
-}
 
-/**
- * Get meetings by type
- */
-export async function getMeetingsByType(
-  auditId: string,
-  type: string,
-  token: string
-): Promise<Meeting[]> {
-  const response = await fetch(`${API_BASE_URL}/meetings/${type}?auditId=${auditId}`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  if (!response.ok) throw new Error(`Failed to fetch ${type} meetings`);
-  const data = await response.json();
-  return data.data;
-}
+  // Create a new meeting
+  async createMeeting(meetingData: CreateMeetingData, accessToken: string) {
+    try {
+      const { auditId, type, ...meetingPayload } = meetingData;
+      
+      const response = await fetch(
+        buildApiUrl(`/meetings/create/${type}/${auditId}`),
+        {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${accessToken}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(meetingPayload),
+        }
+      );
 
-/**
- * Get meeting by ID
- */
-export async function getMeetingById(meetingId: string, token: string): Promise<Meeting> {
-  const response = await fetch(`${API_BASE_URL}/meetings/${meetingId}`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  if (!response.ok) throw new Error('Failed to fetch meeting');
-  const data = await response.json();
-  return data.data;
-}
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Failed to create meeting');
+      }
 
-/**
- * Start a meeting
- */
-export async function startMeeting(meetingId: string, token: string): Promise<Meeting> {
-  const response = await fetch(`${API_BASE_URL}/meetings/${meetingId}/start`, {
-    method: 'PATCH',
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({}));
-    throw new Error(error.message || 'Failed to start meeting');
+      const data = await response.json();
+      return data.data;
+    } catch (error) {
+      console.error('Error creating meeting:', error);
+      throw error;
+    }
   }
-  const result = await response.json();
-  return result.data;
+
+  // Get all meetings for the current user
+  async getUserMeetings(accessToken: string, options: {
+    type?: string;
+    status?: string;
+    limit?: number;
+    offset?: number;
+  } = {}) {
+    try {
+      const queryParams = new URLSearchParams();
+      if (options.type) queryParams.append('type', options.type);
+      if (options.status) queryParams.append('status', options.status);
+      if (options.limit) queryParams.append('limit', options.limit.toString());
+      if (options.offset) queryParams.append('offset', options.offset.toString());
+
+      const response = await fetch(
+        buildApiUrl(`/audits/all-meetings?${queryParams.toString()}`),
+        {
+          method: 'GET',
+          headers: {
+            'Authorization': `Bearer ${accessToken}`,
+            'Content-Type': 'application/json',
+          },
+        }
+      );
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Failed to get meetings');
+      }
+
+      const data = await response.json();
+      return data.data;
+    } catch (error) {
+      console.error('Error getting meetings:', error);
+      throw error;
+    }
+  }
+
+  // Get meeting by ID
+  async getMeetingById(meetingId: string, accessToken: string) {
+    try {
+      const response = await fetch(
+        buildApiUrl(`/meetings/${meetingId}`),
+        {
+          method: 'GET',
+          headers: {
+            'Authorization': `Bearer ${accessToken}`,
+            'Content-Type': 'application/json',
+          },
+        }
+      );
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Failed to get meeting');
+      }
+
+      const data = await response.json();
+      return data.data;
+    } catch (error) {
+      console.error('Error getting meeting:', error);
+      throw error;
+    }
+  }
+
+  // Update meeting attendance
+  async updateAttendance(meetingId: string, userId: string, present: boolean, accessToken: string, remarks?: string) {
+    try {
+      const response = await fetch(
+        buildApiUrl(`/meetings/${meetingId}/attendance`),
+        {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${accessToken}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            userId,
+            present,
+            remarks
+          }),
+        }
+      );
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Failed to update attendance');
+      }
+
+      const data = await response.json();
+      return data.data;
+    } catch (error) {
+      console.error('Error updating attendance:', error);
+      throw error;
+    }
+  }
+
+  // Send meeting invitations
+  async sendMeetingInvitations(meetingId: string, accessToken: string) {
+    try {
+      const response = await fetch(
+        buildApiUrl(`/meetings/${meetingId}/send-invitations`),
+        {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${accessToken}`,
+            'Content-Type': 'application/json',
+          },
+        }
+      );
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Failed to send invitations');
+      }
+
+      const data = await response.json();
+      return data.data;
+    } catch (error) {
+      console.error('Error sending invitations:', error);
+      throw error;
+    }
+  }
 }
 
-/**
- * Complete a meeting
- */
-export async function completeMeeting(meetingId: string, token: string): Promise<Meeting> {
-  const response = await fetch(`${API_BASE_URL}/meetings/${meetingId}/complete`, {
-    method: 'PATCH',
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({}));
-    throw new Error(error.message || 'Failed to complete meeting');
-  }
-  const result = await response.json();
-  return result.data;
-}
-
-/**
- * Update attendance for a meeting
- */
-export async function updateAttendance(
-  meetingId: string,
-  data: { userId: string; present: boolean; remarks?: string },
-  token: string
-): Promise<any> {
-  const response = await fetch(`${API_BASE_URL}/meetings/${meetingId}/attendance`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify(data),
-  });
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({}));
-    throw new Error(error.message || 'Failed to update attendance');
-  }
-  const result = await response.json();
-  return result.data;
-}
-
-/**
- * Update agenda item discussed status
- */
-export async function updateAgendaDiscussed(
-  agendaId: string,
-  discussed: boolean,
-  token: string
-): Promise<MeetingAgenda> {
-  const response = await fetch(`${API_BASE_URL}/meetings/agenda/${agendaId}`, {
-    method: 'PUT',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify({ discussed }),
-  });
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({}));
-    throw new Error(error.message || 'Failed to update agenda item');
-  }
-  const result = await response.json();
-  return result.data;
-}
-
-/**
- * Update meeting notes
- */
-export async function updateMeetingNotes(
-  meetingId: string,
-  notes: string,
-  token: string
-): Promise<Meeting> {
-  const response = await fetch(`${API_BASE_URL}/meetings/${meetingId}/notes`, {
-    method: 'PUT',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify({ notes }),
-  });
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({}));
-    throw new Error(error.message || 'Failed to update meeting notes');
-  }
-  const result = await response.json();
-  return result.data;
-}
-
-/**
- * Batch update meeting (for complex updates like Management Review)
- */
-export async function batchUpdateMeeting(
-  meetingId: string,
-  data: {
-    agendaUpdates?: {
-      add?: Array<{
-        agendaText: string;
-        order: number;
-        discussed: boolean;
-        notes?: string;
-      }>;
-      update?: Array<{
-        agendaId: string;
-        discussed: boolean;
-      }>;
-    };
-    attendanceUpdates?: Array<{
-      userId: string;
-      present: boolean;
-      remarks?: string;
-    }>;
-    notesUpdate?: string;
-    statusUpdate?: string;
-  },
-  token: string
-): Promise<Meeting> {
-  const response = await fetch(`${API_BASE_URL}/meetings/${meetingId}/batch`, {
-    method: 'PUT',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify(data),
-  });
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({}));
-    throw new Error(error.message || 'Failed to batch update meeting');
-  }
-  const result = await response.json();
-  return result.data;
-}
+export const meetingService = new MeetingService();

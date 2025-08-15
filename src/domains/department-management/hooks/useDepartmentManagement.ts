@@ -8,6 +8,9 @@ export const useDepartmentManagement = () => {
   const { user } = useAuth();
   const [departments, setDepartments] = useState<Department[]>([]);
   const [loading, setLoading] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [updating, setUpdating] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const fetchDepartments = useCallback(async (filters?: DepartmentFilters) => {
@@ -24,9 +27,7 @@ export const useDepartmentManagement = () => {
       const departmentsData = await departmentService.getDepartments(filters);
       console.log('Departments fetched successfully:', departmentsData);
       
-      // Handle nested response structure if needed
-      const departmentsArray = Array.isArray(departmentsData) ? departmentsData : departmentsData.departments || [];
-      setDepartments(departmentsArray);
+      setDepartments(departmentsData);
     } catch (err) {
       console.error('Error fetching departments:', err);
       const errorMessage = err instanceof Error ? err.message : 'Failed to fetch departments';
@@ -45,6 +46,9 @@ export const useDepartmentManagement = () => {
       return null;
     }
 
+    setCreating(true);
+    setError(null);
+
     try {
       console.log('Calling departmentService.createDepartment with:', departmentData);
       
@@ -52,54 +56,64 @@ export const useDepartmentManagement = () => {
       
       console.log('Department created successfully:', newDepartment);
       
-      // Handle nested response structure
-      const department = newDepartment.department || newDepartment;
-      setDepartments(prev => [...prev, department]);
+      setDepartments(prev => [...prev, newDepartment]);
       toast.success('Department created successfully');
-      return department;
+      return newDepartment;
     } catch (err) {
       console.error('Error creating department:', err);
       const errorMessage = err instanceof Error ? err.message : 'Failed to create department';
+      setError(errorMessage);
       toast.error(errorMessage);
       throw err;
+    } finally {
+      setCreating(false);
     }
   }, [user?.tenantId]);
 
   const updateDepartment = useCallback(async (id: string, updates: Partial<UpdateDepartmentData>): Promise<Department | null> => {
+    setUpdating(true);
+    setError(null);
+
     try {
       const updatedDepartment = await departmentService.updateDepartment({ id, ...updates });
       
-      // Handle nested response structure
-      const department = updatedDepartment.department || updatedDepartment;
       setDepartments(prev => prev.map(dept => 
-        dept.id === id ? department : dept
+        dept.id === id ? updatedDepartment : dept
       ));
       toast.success('Department updated successfully');
-      return department;
+      return updatedDepartment;
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Failed to update department';
+      setError(errorMessage);
       toast.error(errorMessage);
       throw err;
+    } finally {
+      setUpdating(false);
     }
   }, []);
 
   const deleteDepartment = useCallback(async (id: string): Promise<void> => {
+    setDeleting(true);
+    setError(null);
+
     try {
       await departmentService.deleteDepartment(id);
       setDepartments(prev => prev.filter(dept => dept.id !== id));
       toast.success('Department deleted successfully');
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Failed to delete department';
+      setError(errorMessage);
       toast.error(errorMessage);
       throw err;
+    } finally {
+      setDeleting(false);
     }
   }, []);
 
   const getDepartment = useCallback(async (id: string): Promise<Department | null> => {
     try {
       const department = await departmentService.getDepartment(id);
-      // Handle nested response structure
-      return department.department || department;
+      return department;
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Failed to fetch department';
       console.error('Error fetching department:', err);
@@ -142,6 +156,9 @@ export const useDepartmentManagement = () => {
   return {
     departments,
     loading,
+    creating,
+    updating,
+    deleting,
     error,
     fetchDepartments,
     createDepartment,

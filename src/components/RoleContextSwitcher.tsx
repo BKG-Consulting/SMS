@@ -38,7 +38,7 @@ interface RoleContext {
 }
 
 export function RoleContextSwitcher() {
-  const { user, setUser } = useAuth();
+  const { user, refreshUser } = useAuth();
   const { accessToken } = useAuthStore();
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
@@ -50,8 +50,8 @@ export function RoleContextSwitcher() {
       const contexts: RoleContext[] = [];
 
       // Add department roles
-      if (user.departmentRoles) {
-        user.departmentRoles.forEach((deptRole: any) => {
+      if (user.userDepartmentRoles) {
+        user.userDepartmentRoles.forEach((deptRole: any) => {
           if (deptRole.role) {
             contexts.push({
               id: `${deptRole.id}-dept`,
@@ -128,18 +128,11 @@ export function RoleContextSwitcher() {
         throw new Error('Failed to switch role context');
       }
 
-      // Update local user state
-      const updatedUser = {
-        ...user,
-        defaultRole: {
-          id: contextId.split('-')[0],
-          name: context.name
-        }
-      };
-      setUser(updatedUser);
+      // Refresh user data to get updated state
+      await refreshUser();
 
       // Redirect to appropriate dashboard
-      const dashboardRoute = getDashboardRoute(updatedUser);
+      const dashboardRoute = getDashboardRoute(user);
       router.push(dashboardRoute);
 
       toast.success(`Switched to ${context.name} context`);

@@ -174,7 +174,10 @@ export default function SimplePlanningMeetingAction({
         scheduledAtLocal: new Date().toISOString(),
         type: "PLANNING" as "PLANNING",
         notes,
-        agendas: agendaItems.filter(item => item.trim()), // <-- send as 'agendas'
+        agendas: agendaItems.filter(item => item.trim()).map((item, index) => ({
+          agendaText: item,
+          order: index + 1
+        })),
         attendance: Object.entries(attendance).map(([userId, present]) => ({
           userId,
           present,

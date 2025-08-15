@@ -3,13 +3,17 @@ import { toast } from "react-toastify";
 import { uploadDocument } from "@/api/document";
 import { useDocumentsStore, Document } from "@/store/documentsStore";
 
-export function useDocumentUpload(token: string) {
+export function useDocumentUpload(token: string | null) {
   const { addDocument } = useDocumentsStore();
   const [uploading, setUploading] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   const handleUpload = async (form: { title: string; description?: string; file: File | null }) => {
     setFormError(null);
+    if (!token) {
+      setFormError("Authentication token not available");
+      return false;
+    }
     if (!form.title.trim()) {
       setFormError("Title is required");
       return false;

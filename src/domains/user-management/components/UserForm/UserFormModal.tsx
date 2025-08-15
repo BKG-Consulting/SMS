@@ -8,16 +8,17 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { X, Save, Plus, Shield, Crown, Users, Building } from 'lucide-react';
+import { X, Save, Plus, Shield, Crown, Users, Building, Loader2, CheckCircle, Edit } from 'lucide-react';
 import { CreateUserData, Department, Role, User } from '../../types/user.types';
 
 interface UserFormModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSubmit: (userData: CreateUserData) => Promise<User | void>;
+  onSubmit: (userData: CreateUserData | any) => Promise<User | void>;
   departments: Department[];
   roles: Role[];
   loading?: boolean;
+  user?: User | null; // For editing existing users
 }
 
 export function UserFormModal({ 
@@ -26,22 +27,26 @@ export function UserFormModal({
   onSubmit, 
   departments, 
   roles, 
-  loading = false 
+  loading = false,
+  user = null
 }: UserFormModalProps) {
   const [selectedDepartment, setSelectedDepartment] = useState<string>('');
   const [selectedRoles, setSelectedRoles] = useState<Set<string>>(new Set());
   const [defaultRoleId, setDefaultRoleId] = useState<string>('');
   const [showHODWarning, setShowHODWarning] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [showSuccess, setShowSuccess] = useState(false);
+  const [isEditMode, setIsEditMode] = useState(false);
 
-  const { register, handleSubmit, formState: { errors }, reset, watch, setValue } = useForm<CreateUserData>({
+  const { register, handleSubmit, formState: { errors }, reset, watch, setValue, unregister } = useForm<CreateUserData>({
     defaultValues: {
       email: '',
       firstName: '',
       lastName: '',
       departmentId: '',
       roleIds: [],
-      defaultRoleId: ''
+      defaultRoleId: '',
+      password: '' // Add password to default values
     }
   });
 
@@ -66,15 +71,58 @@ export function UserFormModal({
   // Check if department already has HOD
   const departmentHasHOD = selectedDepartment && departments.find(d => d.id === selectedDepartment)?.hodId;
 
+  // Initialize form when user prop changes
+  useEffect(() => {
+    if (user) {
+      setIsEditMode(true);
+      setValue('firstName', user.firstName || '');
+      setValue('lastName', user.lastName || '');
+      setValue('email', user.email || '');
+      
+      // Set current roles
+      const currentRoleIds = new Set([
+        ...(user.userRoles?.map(ur => ur.roleId) || []),
+        ...(user.userDepartmentRoles?.map(udr => udr.roleId) || [])
+      ]);
+      setSelectedRoles(currentRoleIds);
+      
+      // Set default role
+      const defaultRole = user.defaultRole || user.userRoles?.find(ur => ur.isDefault)?.role || user.userDepartmentRoles?.find(udr => udr.isDefault)?.role;
+      if (defaultRole) {
+        setDefaultRoleId(defaultRole.id);
+      }
+      
+      // Set primary department
+      const primaryDept = user.userDepartmentRoles?.find(udr => udr.isPrimaryDepartment);
+      if (primaryDept) {
+        setSelectedDepartment(primaryDept.departmentId);
+        setValue('departmentId', primaryDept.departmentId);
+      }
+      
+      // Unregister password field in edit mode
+      unregister('password');
+    } else {
+      setIsEditMode(false);
+      reset();
+      setSelectedRoles(new Set());
+      setDefaultRoleId('');
+      setSelectedDepartment('');
+      setShowHODWarning(false);
+      setShowPassword(false);
+    }
+  }, [user, setValue, reset, unregister]);
+
   // Debug logging
   console.log('UserFormModal state:', {
+    isEditMode,
     selectedRoles: Array.from(selectedRoles),
     selectedRolesSize: selectedRoles.size,
     defaultRoleId,
     selectedDepartment,
     hasHODRole,
     selectedHODRole,
-    departmentHasHOD
+    departmentHasHOD,
+    user: user?.id
   });
 
   useEffect(() => {
@@ -89,7 +137,8 @@ export function UserFormModal({
     setSelectedDepartment(departmentId);
     setValue('departmentId', departmentId);
     
-    // Automatically add STAFF role for the department
+    // Automatically add STAFF role for the department if not in edit mode
+    if (!isEditMode) {
     const staffRole = roles.find(role => role.name === 'STAFF');
     if (staffRole) {
       setSelectedRoles(prev => {
@@ -98,49 +147,91 @@ export function UserFormModal({
         return newSet;
       });
       setDefaultRoleId(staffRole.id);
+      }
     }
   };
 
   const handleRoleToggle = (roleId: string) => {
-    console.log('Role toggle clicked for roleId:', roleId);
+    console.log('handleRoleToggle called with roleId:', roleId);
     setSelectedRoles(prev => {
       const newSet = new Set(prev);
       if (newSet.has(roleId)) {
         newSet.delete(roleId);
         console.log('Removed role:', roleId);
-        // If removing default role, clear default
-        if (defaultRoleId === roleId) {
-          setDefaultRoleId('');
-        }
       } else {
         newSet.add(roleId);
         console.log('Added role:', roleId);
-        // If no default role set, make this the default
-        if (!defaultRoleId) {
-          setDefaultRoleId(roleId);
-        }
       }
-      console.log('Updated selectedRoles:', Array.from(newSet));
       return newSet;
     });
   };
 
-  const handleFormSubmit = async (data: CreateUserData) => {
-    if (showHODWarning) {
-      const confirmed = confirm(
-        'This department already has an HOD. Assigning another HOD role will replace the current HOD. Continue?'
-      );
-      if (!confirmed) return;
+  // Handle default role logic in a separate useEffect
+  useEffect(() => {
+    const rolesArray = Array.from(selectedRoles);
+    if (rolesArray.length > 0 && !defaultRoleId) {
+      // Set first role as default if no default is set
+      setDefaultRoleId(rolesArray[0]);
+      console.log('Auto-set default role to:', rolesArray[0]);
+    } else if (rolesArray.length === 0) {
+      // Clear default role if no roles are selected
+      setDefaultRoleId('');
+      console.log('Cleared default role - no roles selected');
+    } else if (defaultRoleId && !rolesArray.includes(defaultRoleId)) {
+      // If default role is not in selected roles, set first available as default
+      setDefaultRoleId(rolesArray[0]);
+      console.log('Reset default role to:', rolesArray[0]);
     }
+  }, [selectedRoles, defaultRoleId]);
 
+  const handleFormSubmit = async (data: CreateUserData) => {
+    console.log('UserFormModal - handleFormSubmit called with data:', data);
+    console.log('UserFormModal - Current state:', {
+      isEditMode,
+      selectedRoles: Array.from(selectedRoles),
+      defaultRoleId,
+      selectedDepartment,
+      user: user?.id
+    });
+    
     try {
-      // Prepare user data
-      const userData: CreateUserData = {
+      if (isEditMode && user) {
+        // Handle comprehensive update for existing user
+        const updateData = {
+          basicInfo: {
+            firstName: data.firstName,
+            lastName: data.lastName,
+            email: data.email,
+            departmentId: selectedDepartment
+          },
+          roleUpdates: {
+            addRoles: Array.from(selectedRoles).map(roleId => ({
+              roleId,
+              isDefault: roleId === defaultRoleId
+            })),
+            setDefaultRole: defaultRoleId
+          },
+          departmentUpdates: {
+            addDepartments: selectedDepartment ? [{
+              departmentId: selectedDepartment,
+              roleId: defaultRoleId,
+              isPrimary: true,
+              isDefault: defaultRoleId ? true : false
+            }] : []
+          }
+        };
+        
+        const submitData = { userId: user.id, ...updateData };
+        console.log('UserFormModal - Submitting update data:', submitData);
+        await onSubmit(submitData);
+      } else {
+        // Handle new user creation
+        const userData = {
         ...data,
         departmentId: selectedDepartment,
         roleIds: Array.from(selectedRoles),
         defaultRoleId,
-        // Password is always required
+          // Password is always required for new users
         password: data.password
       };
 
@@ -156,14 +247,21 @@ export function UserFormModal({
       }
 
       await onSubmit(userData);
+      }
+      
+      // Show success state briefly before closing
+      setShowSuccess(true);
+      setTimeout(() => {
+        setShowSuccess(false);
       reset();
       setSelectedRoles(new Set());
       setDefaultRoleId('');
       setSelectedDepartment('');
       setShowHODWarning(false);
       onClose();
+      }, 1500);
     } catch (error: any) {
-      toast.error(error.message || 'Failed to create user');
+      toast.error(error.message || 'Failed to save user');
     }
   };
 
@@ -174,6 +272,7 @@ export function UserFormModal({
     setSelectedDepartment('');
     setShowHODWarning(false);
     setShowPassword(false);
+    setIsEditMode(false);
     onClose();
   };
 
@@ -182,8 +281,8 @@ export function UserFormModal({
       <DialogContent className="sm:max-w-[700px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Plus className="h-5 w-5" />
-            Create New User
+            {isEditMode ? <Edit className="h-5 w-5" /> : <Plus className="h-5 w-5" />}
+            {isEditMode ? 'Edit User' : 'Create New User'}
           </DialogTitle>
           <button
             onClick={handleClose}
@@ -193,7 +292,60 @@ export function UserFormModal({
           </button>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-6">
+        <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-6 relative">
+          {/* Simple debug info */}
+          {process.env.NODE_ENV === 'development' && (
+            <div className="bg-gray-100 p-2 rounded text-xs mb-4">
+              <div>Form Errors: {Object.keys(errors).length > 0 ? Object.keys(errors).join(', ') : 'None'}</div>
+              <div>Button Disabled: {loading || !selectedDepartment || selectedRoles.size === 0 || !defaultRoleId ? 'Yes' : 'No'}</div>
+            </div>
+          )}
+          {/* Loading State Overlay */}
+          {loading && (
+            <div className="absolute inset-0 bg-white/80 dark:bg-gray-900/80 flex items-center justify-center z-10 rounded-lg">
+              <div className="text-center max-w-sm">
+                <Users className="h-8 w-8 text-blue-600 mx-auto mb-4" />
+                <h3 className="text-lg font-medium mb-3">
+                  {isEditMode ? 'Updating User' : 'Creating User'}
+                </h3>
+                <div className="space-y-3 text-left">
+                  <div className="flex items-center gap-3">
+                    <CheckCircle className="h-5 w-5 text-green-600" />
+                    <p className="text-sm font-medium text-green-600">Validating form data</p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <Loader2 className="h-5 w-5 animate-spin text-blue-600" />
+                    <p className="text-sm font-medium text-blue-600">
+                      {isEditMode ? 'Updating user account' : 'Creating user account'}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <div className="h-5 w-5 rounded-full border-2 border-gray-300" />
+                    <p className="text-sm font-medium text-gray-500">Success!</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Success State Overlay */}
+          {showSuccess && (
+            <div className="absolute inset-0 bg-white/80 dark:bg-gray-900/80 flex items-center justify-center z-10 rounded-lg">
+              <div className="text-center max-w-sm">
+                <CheckCircle className="h-12 w-12 text-green-600 mx-auto mb-4" />
+                <h3 className="text-lg font-medium mb-2 text-green-600">
+                  {isEditMode ? 'User Updated Successfully!' : 'User Created Successfully!'}
+                </h3>
+                <p className="text-sm text-gray-600">
+                  {isEditMode 
+                    ? 'The user has been updated and will appear in the users list.'
+                    : 'The new user has been created and will appear in the users list.'
+                  }
+                </p>
+              </div>
+            </div>
+          )}
+
           {/* Basic Information */}
           <div>
             <h3 className="text-lg font-semibold text-gray-700 mb-4">Basic Information</h3>
@@ -207,6 +359,7 @@ export function UserFormModal({
                   {...register('firstName', { required: 'First name is required' })}
                   placeholder="John"
                   className="mt-1"
+                  disabled={loading}
                 />
                 {errors.firstName && (
                   <p className="text-red-500 text-sm mt-1">{errors.firstName.message}</p>
@@ -222,6 +375,7 @@ export function UserFormModal({
                   {...register('lastName', { required: 'Last name is required' })}
                   placeholder="Doe"
                   className="mt-1"
+                  disabled={loading}
                 />
                 {errors.lastName && (
                   <p className="text-red-500 text-sm mt-1">{errors.lastName.message}</p>
@@ -244,13 +398,15 @@ export function UserFormModal({
                   })}
                   placeholder="john.doe@institution.com"
                   className="mt-1"
+                  disabled={loading}
                 />
                 {errors.email && (
                   <p className="text-red-500 text-sm mt-1">{errors.email.message}</p>
                 )}
               </div>
 
-              {/* Password Section */}
+              {/* Password Section - Only for new users */}
+              {!isEditMode && (
               <div className="md:col-span-2">
                 <div className="space-y-3">
                   <div className="relative">
@@ -274,6 +430,7 @@ export function UserFormModal({
                         })}
                         placeholder="Enter secure password"
                         className="mt-1 pr-10"
+                          disabled={loading}
                       />
                       <button
                         type="button"
@@ -300,156 +457,131 @@ export function UserFormModal({
                   </div>
                 </div>
               </div>
+              )}
             </div>
           </div>
 
           {/* Department Assignment */}
           <div>
-            <h3 className="text-lg font-semibold text-gray-700 mb-4 flex items-center gap-2">
-              <Building className="h-5 w-5 text-blue-600" />
-              Department Assignment
-            </h3>
+            <h3 className="text-lg font-semibold text-gray-700 mb-4">Department Assignment</h3>
+            <div className="space-y-3">
             <div>
-              <Label className="text-sm font-medium">Department *</Label>
+                <Label htmlFor="departmentId" className="text-sm font-medium">
+                  Primary Department *
+                </Label>
               <Select 
                 value={selectedDepartment} 
                 onValueChange={handleDepartmentChange}
+                  disabled={loading}
               >
-                <SelectTrigger className="mt-1">
+                  <SelectTrigger>
                   <SelectValue placeholder="Select a department" />
                 </SelectTrigger>
                 <SelectContent>
                   {departments.map((department) => (
                     <SelectItem key={department.id} value={department.id}>
-                      <div className="flex items-center justify-between w-full">
+                        <div className="flex items-center gap-2">
+                          <Building className="h-4 w-4" />
                         <span>{department.name}</span>
                         {department.hodId && (
-                          <Badge variant="outline" className="text-xs ml-2">
-                            Has HOD
-                          </Badge>
+                            <Badge variant="outline" className="text-xs">Has HOD</Badge>
                         )}
                       </div>
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
-              {/* Validation messages for required fields */}
-              {!selectedDepartment && (
-                <p className="text-red-500 text-sm mt-1">Department is required</p>
+              </div>
+
+              {showHODWarning && (
+                <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3">
+                  <div className="flex items-center gap-2">
+                    <Crown className="h-4 w-4 text-yellow-600" />
+                    <h4 className="text-sm font-medium text-yellow-800">HOD Assignment Warning</h4>
+                  </div>
+                  <p className="text-sm text-yellow-700 mt-1">
+                    This department already has an HOD. Assigning another HOD role may cause conflicts.
+                  </p>
+                </div>
               )}
-              {selectedRoles.size === 0 && (
-                <p className="text-red-500 text-sm mt-1">At least one role is required</p>
-              )}
-              {!defaultRoleId && (
-                <p className="text-red-500 text-sm mt-1">Default role is required</p>
-              )}
-              <p className="text-xs text-gray-500 mt-1">
-                User will automatically be enrolled as STAFF in this department
-              </p>
             </div>
           </div>
 
-          {/* HOD Warning */}
-          {showHODWarning && (
-            <div className="bg-amber-50 border border-amber-200 rounded-lg p-4">
-              <div className="flex items-center gap-2">
-                <Crown className="h-4 w-4 text-amber-600" />
-                <span className="text-sm font-medium text-amber-800">
-                  HOD Assignment Warning
-                </span>
-              </div>
-              <p className="text-xs text-amber-600 mt-1">
-                This department already has an HOD. Assigning another HOD role will replace the current HOD.
-              </p>
-            </div>
-          )}
-
-          {/* Additional Role Assignment */}
+          {/* Role Assignment */}
           <div>
-            <h3 className="text-lg font-semibold text-gray-700 mb-4 flex items-center gap-2">
-              <Shield className="h-5 w-5 text-green-600" />
-              Assign Additional Roles
-            </h3>
-            
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-base flex items-center gap-2">
-                  <Crown className="h-4 w-4 text-purple-600" />
-                  Additional Roles
-                </CardTitle>
-                <p className="text-sm text-gray-600">
-                  Assign additional roles beyond the default STAFF role
-                </p>
-              </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <h3 className="text-lg font-semibold text-gray-700 mb-4">Role Assignment</h3>
+            <div className="space-y-4">
+              {/* Default Role Selection */}
+              <div>
+                <Label className="text-sm font-medium">Default Role *</Label>
+                <Select
+                  value={defaultRoleId}
+                  onValueChange={setDefaultRoleId}
+                  disabled={loading || selectedRoles.size === 0}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select default role" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Array.from(selectedRoles).map((roleId) => {
+                      const role = roles.find(r => r.id === roleId);
+                      return role ? (
+                        <SelectItem key={roleId} value={roleId}>
+              <div className="flex items-center gap-2">
+                            <Shield className="h-4 w-4" />
+                            <span>{role.name}</span>
+                            <Badge variant="outline" className="text-xs">
+                              {role.roleScope}
+                            </Badge>
+                          </div>
+                        </SelectItem>
+                      ) : null;
+                    })}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Role Selection */}
+          <div>
+                <Label className="text-sm font-medium">Available Roles</Label>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-2">
                   {additionalRoles.map((role) => (
-                    <div key={role.id} className="flex items-center space-x-3 p-3 border rounded-lg hover:bg-gray-50">
+                    <div
+                      key={role.id}
+                      className={`flex items-center gap-3 p-3 border rounded-lg cursor-pointer transition-colors ${
+                        selectedRoles.has(role.id)
+                          ? 'border-blue-500 bg-blue-50'
+                          : 'border-gray-200 hover:border-gray-300'
+                      }`}
+                      onClick={() => handleRoleToggle(role.id)}
+                    >
                       <input
                         type="checkbox"
                         checked={selectedRoles.has(role.id)}
                         onChange={(e) => {
-                          console.log('Checkbox clicked for role:', role.name, 'Event:', e);
+                          e.stopPropagation();
                           handleRoleToggle(role.id);
                         }}
-                        className="h-4 w-4 rounded border border-gray-300"
+                        className="rounded cursor-pointer"
+                        disabled={loading}
                       />
-                      <div className="flex-1">
+                      <div className="flex-1 cursor-pointer" onClick={() => handleRoleToggle(role.id)}>
                         <div className="flex items-center gap-2">
                           <span className="font-medium">{role.name}</span>
                           <Badge variant="outline" className="text-xs">
                             {role.roleScope}
                             </Badge>
                         </div>
-                        {role.description && (
-                          <p className="text-xs text-gray-600 mt-1">{role.description}</p>
-                        )}
-                        {/* Special note for HOD roles */}
-                        {(role.name === 'HOD' || role.name === 'HOD_AUDITOR' || role.name === 'HOD AUDITOR') && selectedDepartment && (
-                          <div className="mt-2 p-2 bg-blue-50 border border-blue-200 rounded text-xs text-blue-700">
-                            <strong>Note:</strong> This user will automatically become the HOD for {departments.find(d => d.id === selectedDepartment)?.name}
+                        <div className="text-sm text-gray-500 mt-1">
+                          {role.description || `${role.roleScope} role`}
                         </div>
-                        )}
                       </div>
-                      {defaultRoleId === role.id && (
-                        <Badge variant="secondary" className="text-xs">Default</Badge>
-                      )}
                     </div>
                   ))}
                 </div>
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* Default Role Selection */}
-          {selectedRoles.size > 0 && (
-            <div>
-              <h3 className="text-lg font-semibold text-gray-700 mb-4">Default Role</h3>
-              <p className="text-sm text-gray-600 mb-3">
-                Select the default role for this user. This will be used for routing and primary permissions.
-              </p>
-              <Select value={defaultRoleId} onValueChange={setDefaultRoleId}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select default role" />
-                </SelectTrigger>
-                <SelectContent>
-                  {Array.from(selectedRoles).map((roleId) => {
-                    const role = roles.find(r => r.id === roleId);
-                    return role ? (
-                      <SelectItem key={roleId} value={roleId}>
-                        <div className="flex items-center gap-2">
-                          <span>{role.name}</span>
-                          <Badge variant="outline" className="text-xs">
-                            {role.roleScope}
-                          </Badge>
                         </div>
-                      </SelectItem>
-                    ) : null;
-                  })}
-                </SelectContent>
-              </Select>
             </div>
-          )}
+          </div>
 
           {/* Summary */}
           {selectedRoles.size > 0 && (
@@ -462,10 +594,12 @@ export function UserFormModal({
                     {departments.find(d => d.id === selectedDepartment)?.name || 'Not selected'}
                   </span>
                 </div>
+                {!isEditMode && (
                 <div className="flex items-center justify-between text-sm">
                   <span>Base Role:</span>
                   <Badge variant="secondary">STAFF (Auto-assigned)</Badge>
                 </div>
+                )}
                 <div className="flex items-center justify-between text-sm">
                   <span>Additional Roles:</span>
                   <div className="flex gap-1 flex-wrap justify-end">
@@ -482,7 +616,7 @@ export function UserFormModal({
                 <div className="flex items-center justify-between text-sm">
                   <span>Default Role:</span>
                   <span className="font-medium">
-                    {roles.find(r => r.id === defaultRoleId)?.name || 'STAFF'}
+                    {roles.find(r => r.id === defaultRoleId)?.name || 'Not set'}
                   </span>
                 </div>
                 {hasHODRole && selectedDepartment && (
@@ -522,12 +656,12 @@ export function UserFormModal({
               {loading ? (
                 <div className="flex items-center gap-2">
                   <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  Creating...
+                  {isEditMode ? 'Updating...' : 'Creating...'}
                 </div>
               ) : (
                 <div className="flex items-center gap-2">
-                  <Save className="h-4 w-4" />
-                  Create User
+                  {isEditMode ? <Save className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+                  {isEditMode ? 'Update User' : 'Create User'}
                 </div>
               )}
             </Button>

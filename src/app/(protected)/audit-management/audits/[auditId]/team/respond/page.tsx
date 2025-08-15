@@ -31,6 +31,8 @@ export default function TeamResponsePage() {
   const [responding, setResponding] = useState(false);
   const [declineReason, setDeclineReason] = useState("");
   const [userAppointment, setUserAppointment] = useState<any>(null);
+  const [hasResponded, setHasResponded] = useState(false);
+  const [responseStatus, setResponseStatus] = useState<'ACCEPTED' | 'DECLINED' | null>(null);
 
   const auditId = params.auditId as string;
 
@@ -62,9 +64,9 @@ export default function TeamResponsePage() {
       }
 
       if (userAppt.status !== 'PENDING') {
+        setHasResponded(true);
+        setResponseStatus(userAppt.status as 'ACCEPTED' | 'DECLINED');
         toast.info("You have already responded to this appointment");
-        router.push("/audit-management");
-        return;
       }
     } catch (error) {
       console.error('Error fetching audit details:', error);
@@ -90,6 +92,8 @@ export default function TeamResponsePage() {
         status === 'DECLINED' ? declineReason : undefined
       );
 
+      setHasResponded(true);
+      setResponseStatus(status);
       toast.success(`Appointment ${status.toLowerCase()} successfully`);
       
       // Redirect to audit management dashboard
@@ -212,73 +216,117 @@ export default function TeamResponsePage() {
           </CardContent>
         </Card>
 
-        {/* Response Section */}
+        {/* Response Section - Show different content based on response status */}
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Clock className="h-5 w-5" />
-              Respond to Appointment
+              {hasResponded ? (
+                responseStatus === 'ACCEPTED' ? (
+                  <UserCheck className="h-5 w-5 text-green-600" />
+                ) : (
+                  <UserX className="h-5 w-5 text-red-600" />
+                )
+              ) : (
+                <Clock className="h-5 w-5" />
+              )}
+              {hasResponded 
+                ? `Appointment ${responseStatus === 'ACCEPTED' ? 'Accepted' : 'Declined'}`
+                : 'Respond to Appointment'
+              }
             </CardTitle>
             <CardDescription>
-              Please accept or decline this team appointment invitation
+              {hasResponded 
+                ? `You have ${responseStatus === 'ACCEPTED' ? 'accepted' : 'declined'} this team appointment invitation`
+                : 'Please accept or decline this team appointment invitation'
+              }
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="space-y-6">
-              {/* Decline Reason Input */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Reason for Declining (required if declining)
-                </label>
-                <Textarea
-                  placeholder="Please provide a reason for declining the appointment..."
-                  value={declineReason}
-                  onChange={(e) => setDeclineReason(e.target.value)}
-                  rows={3}
-                  className="w-full"
-                />
-              </div>
+            {!hasResponded ? (
+              <div className="space-y-6">
+                {/* Action Buttons - Prominent Position */}
+                <div className="flex items-center gap-4 mb-6">
+                  <Button
+                    size="lg"
+                    className="bg-green-600 hover:bg-green-700 flex-1"
+                    onClick={() => handleResponse('ACCEPTED')}
+                    disabled={responding}
+                  >
+                    <UserCheck className="h-5 w-5 mr-2" />
+                    {responding ? 'Accepting...' : 'Accept Appointment'}
+                  </Button>
+                  
+                  <Button
+                    size="lg"
+                    variant="destructive"
+                    className="flex-1"
+                    onClick={() => handleResponse('DECLINED')}
+                    disabled={responding}
+                  >
+                    <UserX className="h-5 w-5 mr-2" />
+                    {responding ? 'Declining...' : 'Decline Appointment'}
+                  </Button>
+                </div>
 
-              {/* Action Buttons */}
-              <div className="flex items-center gap-4">
-                <Button
-                  size="lg"
-                  className="bg-green-600 hover:bg-green-700 flex-1"
-                  onClick={() => handleResponse('ACCEPTED')}
-                  disabled={responding}
-                >
-                  <UserCheck className="h-5 w-5 mr-2" />
-                  {responding ? 'Accepting...' : 'Accept Appointment'}
-                </Button>
-                
-                <Button
-                  size="lg"
-                  variant="destructive"
-                  className="flex-1"
-                  onClick={() => handleResponse('DECLINED')}
-                  disabled={responding || !declineReason.trim()}
-                >
-                  <UserX className="h-5 w-5 mr-2" />
-                  {responding ? 'Declining...' : 'Decline Appointment'}
-                </Button>
-              </div>
+                {/* Decline Reason Input - Only show when declining */}
+                {declineReason || (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Reason for Declining (required if declining)
+                    </label>
+                    <Textarea
+                      placeholder="Please provide a reason for declining the appointment..."
+                      value={declineReason}
+                      onChange={(e) => setDeclineReason(e.target.value)}
+                      rows={3}
+                      className="w-full"
+                    />
+                  </div>
+                )}
 
-              {/* Status Info */}
-              <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                <div className="flex items-start gap-3">
-                  <AlertCircle className="h-5 w-5 text-blue-600 mt-0.5" />
-                  <div className="text-sm text-blue-800">
-                    <p className="font-medium mb-1">Important Information:</p>
-                    <ul className="space-y-1">
-                      <li>• Your response will be immediately sent to the Management Representative</li>
-                      <li>• If you accept, you'll be notified about the next steps</li>
-                      <li>• If you decline, please provide a clear reason</li>
-                      <li>• You can only respond once to this appointment</li>
-                    </ul>
+                {/* Status Info */}
+                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                  <div className="flex items-start gap-3">
+                    <AlertCircle className="h-5 w-5 text-blue-600 mt-0.5" />
+                    <div className="text-sm text-blue-800">
+                      <p className="font-medium mb-1">Important Information:</p>
+                      <ul className="space-y-1">
+                        <li>• Your response will be immediately sent to the Management Representative</li>
+                        <li>• If you accept, you'll be notified about the next steps</li>
+                        <li>• If you decline, please provide a clear reason</li>
+                        <li>• You can only respond once to this appointment</li>
+                      </ul>
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
+            ) : (
+              <div className="text-center py-8">
+                <div className={`inline-flex items-center justify-center w-16 h-16 rounded-full mb-4 ${
+                  responseStatus === 'ACCEPTED' ? 'bg-green-100' : 'bg-red-100'
+                }`}>
+                  {responseStatus === 'ACCEPTED' ? (
+                    <UserCheck className="h-8 w-8 text-green-600" />
+                  ) : (
+                    <UserX className="h-8 w-8 text-red-600" />
+                  )}
+                </div>
+                <h3 className={`text-lg font-semibold mb-2 ${
+                  responseStatus === 'ACCEPTED' ? 'text-green-800' : 'text-red-800'
+                }`}>
+                  Appointment {responseStatus === 'ACCEPTED' ? 'Accepted' : 'Declined'}
+                </h3>
+                <p className="text-gray-600 mb-4">
+                  {responseStatus === 'ACCEPTED' 
+                    ? 'You have successfully accepted this team appointment. You will be notified about the next steps.'
+                    : 'You have declined this team appointment. The Management Representative has been notified.'
+                  }
+                </p>
+                <Button onClick={() => router.push("/audit-management")}>
+                  Back to Audit Management
+                </Button>
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>

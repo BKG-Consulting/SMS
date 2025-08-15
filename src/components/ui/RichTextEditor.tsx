@@ -35,6 +35,7 @@ interface RichTextEditorProps {
   className?: string;
   label?: string;
   error?: string;
+  readOnly?: boolean;
 }
 
 const MenuBar = ({ editor }: { editor: any }) => {
@@ -227,7 +228,8 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
   placeholder = 'Start typing...',
   className,
   label,
-  error
+  error,
+  readOnly = false
 }) => {
 
   const editor = useEditor({
@@ -252,8 +254,11 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
     ],
     content: value,
     onUpdate: ({ editor }) => {
-      onChange(editor.getHTML());
+      if (!readOnly) {
+        onChange(editor.getHTML());
+      }
     },
+    editable: !readOnly,
   });
 
   useEffect(() => {
@@ -271,12 +276,15 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
       )}
       
       <div className="border border-gray-200 rounded-lg overflow-hidden">
-        <MenuBar editor={editor} />
+        {!readOnly && <MenuBar editor={editor} />}
         
         <div className="relative">
           <EditorContent 
             editor={editor} 
-            className="p-4 min-h-[200px] focus:outline-none"
+            className={cn(
+              "p-4 min-h-[200px] focus:outline-none",
+              readOnly && "bg-gray-50"
+            )}
           />
           
           {error && (

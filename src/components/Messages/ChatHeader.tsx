@@ -14,7 +14,7 @@ const ChatHeader: React.FC<ChatHeaderProps> = ({ conversation }) => (
       <Avatar className="h-10 w-10">
         <AvatarImage src={conversation.participants[0]?.avatar} />
         <AvatarFallback className="bg-blue-100 text-blue-600">
-          {conversation.lastMessage.type === 'GENERAL_AUDIT_NOTIFICATION' ? (
+          {conversation.lastMessage?.type === 'GENERAL_AUDIT_NOTIFICATION' ? (
             <Bell className="h-5 w-5" />
           ) : (
             <>
@@ -25,7 +25,7 @@ const ChatHeader: React.FC<ChatHeaderProps> = ({ conversation }) => (
       </Avatar>
       <div>
         <h3 className="font-semibold text-gray-900 dark:text-white">
-          {conversation.lastMessage.type === 'GENERAL_AUDIT_NOTIFICATION' 
+          {conversation.lastMessage?.type === 'GENERAL_AUDIT_NOTIFICATION' 
             ? 'General Audit Notification'
             : conversation.isGroup 
               ? conversation.groupName || `${conversation.participants.length} people`

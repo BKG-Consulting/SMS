@@ -32,7 +32,10 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
       if (convIdx === -1) {
         conversations.unshift({
           id: key,
-          participants: [message.from, ...(message.to ?? [])],
+          participants: [
+            { id: message.senderId || '', firstName: message.from, lastName: '', email: '' },
+            ...(message.to ? [{ id: '', firstName: message.to, lastName: '', email: '' }] : [])
+          ],
           lastMessage: message,
           unreadCount: 1,
           // isGroup: infer from participants length

@@ -70,7 +70,7 @@ interface ChangeRequest {
 export default function ChangeRequestsPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { token, user } = useAuth();
+  const { accessToken, user } = useAuth();
   const { hasPermission } = usePermissions();
   
   const [changeRequests, setChangeRequests] = useState<ChangeRequest[]>([]);
@@ -111,7 +111,7 @@ export default function ChangeRequestsPage() {
     try {
       const response = await fetch('https://dualdauth.onrender.com/api/change-requests', {
         headers: {
-          'Authorization': `Bearer ${token}`,
+          'Authorization': `Bearer ${accessToken}`,
         },
       });
 
@@ -180,7 +180,7 @@ export default function ChangeRequestsPage() {
       const response = await fetch(`https://dualdauth.onrender.com/api/change-requests/${requestId}/approve`, {
         method: 'POST',
         headers: {
-          'Authorization': `Bearer ${token}`,
+          'Authorization': `Bearer ${accessToken}`,
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({ comment: 'Approved by HOD' }),
@@ -204,7 +204,7 @@ export default function ChangeRequestsPage() {
       const response = await fetch(`https://dualdauth.onrender.com/api/change-requests/${requestId}/reject`, {
         method: 'POST',
         headers: {
-          'Authorization': `Bearer ${token}`,
+          'Authorization': `Bearer ${accessToken}`,
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({ comment: 'Rejected by HOD' }),

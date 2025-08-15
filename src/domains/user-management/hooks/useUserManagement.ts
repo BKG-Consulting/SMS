@@ -6,6 +6,9 @@ import { CreateUserData, UpdateUserData, User, UserFilters, UserStats } from '..
 export function useUserManagement() {
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [updating, setUpdating] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [stats, setStats] = useState<UserStats | null>(null);
   const [filters, setFilters] = useState<UserFilters>({});
 
@@ -24,41 +27,125 @@ export function useUserManagement() {
 
   // Create new user
   const createUser = useCallback(async (userData: CreateUserData) => {
-    setLoading(true);
+    setCreating(true);
     try {
       const newUser = await userService.createUser(userData);
-      setUsers(prev => [...prev, newUser]);
+      
+      // Ensure the new user has the required nested properties
+      const normalizedUser: User = {
+        ...newUser,
+        userDepartmentRoles: newUser.userDepartmentRoles || [],
+        userRoles: newUser.userRoles || [],
+        departments: newUser.departments || [],
+        roles: newUser.roles || [],
+        effectivePermissions: newUser.effectivePermissions || [],
+        verified: newUser.verified || false
+      };
+      
+      setUsers(prev => [...prev, normalizedUser]);
       toast.success('User created successfully');
-      return newUser;
+      
+      // Refresh the users list after a short delay to ensure we have the latest data
+      setTimeout(() => {
+        fetchUsers();
+      }, 1000);
+      
+      return normalizedUser;
     } catch (error: any) {
       toast.error(error.message || 'Failed to create user');
       throw error;
     } finally {
-      setLoading(false);
+      setCreating(false);
     }
-  }, []);
+  }, [fetchUsers]);
 
   // Update user
   const updateUser = useCallback(async (userData: UpdateUserData) => {
-    setLoading(true);
+    setUpdating(true);
     try {
       const updatedUser = await userService.updateUser(userData);
+      
+      // Ensure the updated user has the required nested properties
+      const normalizedUser: User = {
+        ...updatedUser,
+        userDepartmentRoles: updatedUser.userDepartmentRoles || [],
+        userRoles: updatedUser.userRoles || [],
+        departments: updatedUser.departments || [],
+        roles: updatedUser.roles || [],
+        effectivePermissions: updatedUser.effectivePermissions || [],
+        verified: updatedUser.verified || false
+      };
+      
       setUsers(prev => prev.map(user => 
-        user.id === updatedUser.id ? updatedUser : user
+        user.id === normalizedUser.id ? normalizedUser : user
       ));
       toast.success('User updated successfully');
-      return updatedUser;
+      
+      // Refresh the users list after a short delay to ensure we have the latest data
+      setTimeout(() => {
+        fetchUsers();
+      }, 1000);
+      
+      return normalizedUser;
     } catch (error: any) {
       toast.error(error.message || 'Failed to update user');
       throw error;
     } finally {
-      setLoading(false);
+      setUpdating(false);
     }
-  }, []);
+  }, [fetchUsers]);
+
+  // Comprehensive user update with role and department management
+  const updateUserComprehensive = useCallback(async (userId: string, updateData: {
+    basicInfo?: Partial<UpdateUserData>;
+    roleUpdates?: {
+      addRoles?: Array<{ roleId: string; isDefault?: boolean }>;
+      removeRoles?: string[];
+      setDefaultRole?: string;
+    };
+    departmentUpdates?: {
+      addDepartments?: Array<{ departmentId: string; roleId: string; isPrimary?: boolean; isDefault?: boolean }>;
+      removeDepartments?: string[];
+      setPrimaryDepartment?: string;
+    };
+  }) => {
+    setUpdating(true);
+    try {
+      const updatedUser = await userService.updateUserComprehensive(userId, updateData);
+      
+      // Ensure the updated user has the required nested properties
+      const normalizedUser: User = {
+        ...updatedUser,
+        userDepartmentRoles: updatedUser.userDepartmentRoles || [],
+        userRoles: updatedUser.userRoles || [],
+        departments: updatedUser.departments || [],
+        roles: updatedUser.roles || [],
+        effectivePermissions: updatedUser.effectivePermissions || [],
+        verified: updatedUser.verified || false
+      };
+      
+      setUsers(prev => prev.map(user => 
+        user.id === normalizedUser.id ? normalizedUser : user
+      ));
+      toast.success('User updated successfully');
+      
+      // Refresh the users list after a short delay to ensure we have the latest data
+      setTimeout(() => {
+        fetchUsers();
+      }, 1000);
+      
+      return normalizedUser;
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to update user');
+      throw error;
+    } finally {
+      setUpdating(false);
+    }
+  }, [fetchUsers]);
 
   // Delete user
   const deleteUser = useCallback(async (userId: string) => {
-    setLoading(true);
+    setDeleting(true);
     try {
       await userService.deleteUser(userId);
       setUsers(prev => prev.filter(user => user.id !== userId));
@@ -67,7 +154,7 @@ export function useUserManagement() {
       toast.error(error.message || 'Failed to delete user');
       throw error;
     } finally {
-      setLoading(false);
+      setDeleting(false);
     }
   }, []);
 
@@ -240,6 +327,9 @@ export function useUserManagement() {
     // State
     users,
     loading,
+    creating,
+    updating,
+    deleting,
     stats,
     filters,
 
@@ -247,6 +337,7 @@ export function useUserManagement() {
     fetchUsers,
     createUser,
     updateUser,
+    updateUserComprehensive,
     deleteUser,
     getUser,
     assignRoleToUser,

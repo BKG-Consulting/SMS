@@ -232,7 +232,7 @@ export default function AuditProgramDetails() {
                 <div>
               <CardTitle className="flex items-center gap-2">
                 <Users className="h-5 w-5" />
-                Individual Audits
+                Audits
                 {canApprovePrograms && program.status === 'UNDER_REVIEW' && (
                   <Badge className="bg-orange-100 text-orange-800">Review Required</Badge>
                 )}
@@ -258,7 +258,7 @@ export default function AuditProgramDetails() {
                   className="bg-purple-600 hover:bg-purple-700"
                 >
                   <Users className="h-4 w-4 mr-2" />
-                  Manage Teams
+                  Manage Audit
                 </Button>
               )}
             </div>

@@ -2,9 +2,38 @@ import { useState, useEffect } from 'react';
 import React from 'react';
 import { useAuth } from '@/context/auth-context';
 import { MeetingType, AttendeeData, MeetingCompletionStatus } from '../types';
-import { getMeetingsByType } from '@/api/meetingService';
+import { planningMeetingService } from '@/api/planningMeetingService';
+import { openingMeetingService } from '@/api/openingMeetingService';
+import { closingMeetingService } from '@/api/closingMeetingService';
 import { getUsersForTenant } from '@/api/tenantService';
 import { toast } from 'sonner';
+
+// Helper function to get meetings by type using the appropriate service
+const getMeetingsByType = async (auditId: string, meetingType: string, token: string) => {
+  try {
+    switch (meetingType) {
+      case 'PLANNING':
+      case 'MANAGEMENT_REVIEW':
+        const planningResult = await planningMeetingService.getPlanningMeetingsByAudit(auditId, meetingType);
+        return planningResult.meetings || [];
+      
+      case 'OPENING':
+        const openingResult = await openingMeetingService.getOpeningMeetingByAudit(auditId, token);
+        return openingResult ? [openingResult.meeting] : [];
+      
+      case 'CLOSING':
+        const closingResult = await closingMeetingService.getClosingMeetingByAudit(auditId, token);
+        return closingResult ? [closingResult.meeting] : [];
+      
+      default:
+        console.warn(`Unknown meeting type: ${meetingType}`);
+        return [];
+    }
+  } catch (error) {
+    console.error(`Failed to get meetings for type ${meetingType}:`, error);
+    return [];
+  }
+};
 
 export const useMeetingState = (audit: any, meetingType: MeetingType) => {
   const { user, token } = useAuth();
@@ -113,7 +142,7 @@ export const useMeetingState = (audit: any, meetingType: MeetingType) => {
           if (meeting.attendances && meeting.attendances.length > 0) {
             // Map existing attendance to current attendees list
             const existingAttendees: AttendeeData[] = allAttendees.map(attendee => {
-              const attendanceRecord = meeting.attendances.find((a: any) => a.userId === attendee.id);
+              const attendanceRecord = meeting.attendances?.find((a: any) => a.userId === attendee.id);
               return {
                 ...attendee,
                 isPresent: attendanceRecord ? attendanceRecord.present : false

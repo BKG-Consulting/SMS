@@ -20,14 +20,8 @@ function AuditHeader({ tenant, program, auditPlan, notificationDate, audit }: an
     displayTenant = tenant.organizationName;
   } else if (user?.tenantName) {
     displayTenant = user.tenantName;
-  } else if (user?.tenant?.name) {
-    displayTenant = user.tenant.name;
-  } else if (user?.tenant?.organizationName) {
-    displayTenant = user.tenant.organizationName;
-  } else if (user?.organization?.name) {
-    displayTenant = user.organization.name;
-  } else if (user?.company?.name) {
-    displayTenant = user.company.name;
+
+
   } else if (program?.organization?.name) {
     displayTenant = program.organization.name;
   } else if (program?.tenant?.name) {

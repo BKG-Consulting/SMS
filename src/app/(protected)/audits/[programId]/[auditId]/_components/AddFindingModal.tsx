@@ -104,7 +104,8 @@ export default function AddFindingModal({
         description: formData.description.trim(),
         criteria: formData.criteria.trim(),
         department: formData.department,
-        attachments: []
+        attachments: [],
+        createdById: currentUser?.id
       }, accessToken);
       
       toast.success(`Finding created: ${autoTitle}`);

@@ -244,7 +244,7 @@ export const useAuditPlanStore = create<AuditPlanStoreState>()(
               plannedEndDate: formData.plannedEndDate,
               notes: formData.notes,
               requirements: formData.requirements,
-              timetable: formData.timetable
+              timetable: formData.timetable || [] // Allow empty timetable initially
             }, accessToken);
             // Clear draft after successful submission
             get().clearDraft(auditId);

@@ -44,8 +44,8 @@ export default function ManagementReviewMeetingPage({ meetingId }: ManagementRev
   useEffect(() => {
     if (meetingId) {
       setLoading(true);
-      planningMeetingService.getPlanningMeetingFullDetails(meetingId)
-        .then(resp => {
+      planningMeetingService.getPlanningMeetingById(meetingId)
+        .then((resp: { meeting: any }) => {
           setMeeting(resp.meeting);
         })
         .finally(() => setLoading(false));
@@ -121,8 +121,11 @@ export default function ManagementReviewMeetingPage({ meetingId }: ManagementRev
           order: idx + 1,
         })),
       };
-      const response = await planningMeetingService.batchUpdateMeeting({ meetingId, agendaUpdates, notesUpdate: '' });
-      let updatedMeeting = response.result.meeting;
+      const response = await planningMeetingService.batchUpdateMeeting(meetingId, { 
+        agendas: agendaUpdates.add,
+        notes: ''
+      });
+      let updatedMeeting = response.meeting;
       // Mark meeting as complete
       const completeResp = await planningMeetingService.completePlanningMeeting(meetingId);
       updatedMeeting = completeResp.meeting;

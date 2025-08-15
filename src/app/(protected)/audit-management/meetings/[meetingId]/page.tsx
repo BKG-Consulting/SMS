@@ -16,6 +16,7 @@ import { AgendaRichTextEditor } from '@/components/ui/agenda-rich-text-editor';
 import { openingMeetingAgendas } from '@/constants/openingMeetingAgendas';
 import { closingMeetingAgendas } from '@/constants/closingMeetingAgendas';
 import { MANAGEMENT_REVIEW_AGENDAS } from '@/constants/managementReviewAgendas';
+import OpeningMeetingMigration from '@/components/OpeningMeetingMigration';
 
 interface Meeting {
   id: string;
@@ -100,30 +101,34 @@ export default function MeetingPage() {
   useEffect(() => {
     if (meeting) {
       setLocalNotes(meeting.notes || '');
+      
+      // Initialize attendance from meeting data
       const attendanceMap: Record<string, boolean> = {};
-      meeting.attendances.forEach(a => {
-        attendanceMap[a.userId] = a.present;
+      meeting.attendances.forEach(att => {
+        attendanceMap[att.userId] = att.present;
       });
       setLocalAttendance(attendanceMap);
-      setLocalAgendas(meeting.agendas.map((a: any) => ({ ...a })));
 
-      // Initialize agenda notes and discussed status for Management Review
-      if (meeting.type === 'MANAGEMENT_REVIEW') {
-        const notesMap: Record<string, string> = {};
+      // Initialize agendas
+      setLocalAgendas(meeting.agendas.map(agenda => ({
+        ...agenda,
+        isLocal: false
+      })));
+
+      // Initialize discussed agendas
         const discussedMap: Record<string, boolean> = {};
         meeting.agendas.forEach(agenda => {
-          notesMap[agenda.id] = agenda.notes || '';
           discussedMap[agenda.id] = agenda.discussed;
         });
-        setAgendaNotes(notesMap);
         setDiscussedAgendas(discussedMap);
-      }
     }
   }, [meeting]);
 
   const fetchMeeting = async () => {
     try {
       setLoading(true);
+      
+      // First, try to fetch the meeting to determine its type
       const response = await fetch(`/api/meetings/${meetingId}`, {
         headers: {
           'Authorization': `Bearer ${accessToken}`,
@@ -137,7 +142,39 @@ export default function MeetingPage() {
       }
 
       const data = await response.json();
-      setMeeting(data.data);
+      const meetingData = data.data;
+
+      // Check if this is an opening meeting
+      if (meetingData.type === 'OPENING') {
+        // Check if this opening meeting exists in the new system
+        try {
+          const newSystemResponse = await fetch(`/api/audits/${meetingData.audit.id}/opening-meeting`, {
+            headers: {
+              'Authorization': `Bearer ${accessToken}`,
+              'Content-Type': 'application/json',
+            },
+          });
+
+          if (newSystemResponse.ok) {
+            // Opening meeting exists in new system - redirect to new page
+            const programId = meetingData.audit.auditProgram.id;
+            const auditId = meetingData.audit.id;
+            router.replace(`/audits/${programId}/${auditId}/opening-meeting?meetingId=${meetingId}`);
+            return;
+          } else {
+            // Opening meeting doesn't exist in new system - continue with old system
+            console.log('Opening meeting not found in new system, using existing system');
+            setMeeting(meetingData);
+          }
+        } catch (error) {
+          // Error checking new system - continue with old system
+          console.log('Error checking new system, using existing system:', error);
+          setMeeting(meetingData);
+        }
+      } else {
+        // For other meeting types, continue with the existing logic
+        setMeeting(meetingData);
+      }
     } catch (error: any) {
       console.error('Error fetching meeting:', error);
       toast.error(error.message || 'Failed to fetch meeting');
@@ -619,6 +656,20 @@ export default function MeetingPage() {
 
           {/* Overview Tab */}
           <TabsContent value="overview" className="space-y-6">
+            {/* Migration Component for Opening Meetings */}
+            {meeting.type === 'OPENING' && (
+              <OpeningMeetingMigration 
+                meeting={meeting}
+                accessToken={accessToken ?? ''}
+                onMigrationComplete={(newMeetingId) => {
+                  // Redirect to the new opening meeting page after migration
+                  const programId = meeting.audit.auditProgram.id;
+                  const auditId = meeting.audit.id;
+                  router.replace(`/audits/${programId}/${auditId}/opening-meeting?meetingId=${newMeetingId}`);
+                }}
+              />
+            )}
+            
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               <Card>
                 <CardHeader className="pb-3">

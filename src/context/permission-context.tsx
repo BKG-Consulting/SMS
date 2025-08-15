@@ -73,7 +73,16 @@ export const PermissionProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   }, [user]);
 
   const fetchPermissions = async () => {
+    console.log('PermissionContext - fetchPermissions called', {
+      hasUser: !!user,
+      userRoleIds: userRoleIds,
+      hasAccessToken: !!accessToken,
+      userRoles: user?.userRoles,
+      userDepartmentRoles: user?.userDepartmentRoles
+    });
+
     if (!user || userRoleIds.length === 0 || !accessToken) {
+      console.log('PermissionContext - Skipping fetch, missing required data');
       setPermissions([]);
       setRolePermissions([]);
       return;
@@ -83,6 +92,11 @@ export const PermissionProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     setError(null);
 
     try {
+      console.log('PermissionContext - Making API request with:', {
+        roleIds: userRoleIds,
+        tenantId: user.tenantId
+      });
+
       // Fetch permissions for all user roles using the correct endpoint
       const response = await fetch('/api/roles/role-permissions/permissions-for-roles', {
         method: 'POST',
@@ -96,8 +110,12 @@ export const PermissionProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         })
       });
 
+      console.log('PermissionContext - API response status:', response.status);
+
       if (!response.ok) {
-        throw new Error('Failed to fetch permissions');
+        const errorText = await response.text();
+        console.error('PermissionContext - API error response:', errorText);
+        throw new Error(`Failed to fetch permissions: ${response.status} - ${errorText}`);
       }
 
       const data = await response.json();
@@ -152,6 +170,16 @@ export const PermissionProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   }, [userRoleIds, accessToken]);
 
   const hasPermission = (permission: string): boolean => {
+    // If still loading or there's an error, return false to be safe
+    if (loading || error) {
+      return false;
+    }
+    
+    // If no user or no permissions loaded, return false
+    if (!user || permissions.length === 0) {
+      return false;
+    }
+    
     // Check if the permission string matches any permission in the format "module:action"
     const hasPerm = permissions.some(p => `${p.module}:${p.action}` === permission);
     return hasPerm;

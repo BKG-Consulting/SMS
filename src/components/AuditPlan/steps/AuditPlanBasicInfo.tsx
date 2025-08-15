@@ -229,37 +229,6 @@ export const AuditPlanBasicInfo: React.FC = () => {
                 </div>
               </div>
             )}
-
-            {/* Plan-Specific Dates */}
-            <div>
-              <h4 className="text-sm font-medium text-gray-700 mb-3">Plan-Specific Dates</h4>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <Label htmlFor="plannedStartDate" className="text-sm font-medium">
-                    Planned Start Date
-                  </Label>
-                  <Input
-                    id="plannedStartDate"
-                    type="date"
-                    value={formData.plannedStartDate || ''}
-                    onChange={(e) => handleChange('plannedStartDate', e.target.value)}
-                    className="mt-1"
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="plannedEndDate" className="text-sm font-medium">
-                    Planned End Date
-                  </Label>
-                  <Input
-                    id="plannedEndDate"
-                    type="date"
-                    value={formData.plannedEndDate || ''}
-                    onChange={(e) => handleChange('plannedEndDate', e.target.value)}
-                    className="mt-1"
-                  />
-                </div>
-              </div>
-            </div>
           </div>
         </CardContent>
       </Card>

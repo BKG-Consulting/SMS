@@ -30,6 +30,10 @@ function EditProfileModal({ tenant, open, onClose }: { tenant: any, open: boolea
     setSaving(true);
     setMessage(null);
     try {
+      if (!token) {
+        setMessage("Authentication token not available");
+        return;
+      }
       await updateTenant(form.id, form, token);
       setMessage("Profile updated!");
       setTimeout(() => {

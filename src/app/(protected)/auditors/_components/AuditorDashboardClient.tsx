@@ -25,6 +25,7 @@ import { useAuthStore } from "@/store/authStore";
 import { useAuditPrograms } from "@/hooks/useAuditPrograms";
 import { getOverviewData } from '@/app/(protected)/documents/fetch';
 import { hasDefaultRole } from "@/utils/roleUtils";
+import { usePermissions } from "@/context/permission-context";
 
 interface AuditorDashboardClientProps {
   selectedTimeFrame: string;
@@ -34,16 +35,22 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
   const router = useRouter();
   const { user: currentUser, accessToken, hydrated } = useAuthStore();
   const { programs, loading: programsLoading } = useAuditPrograms();
+  const { hasPermission } = usePermissions();
 
   // Documents data
   const [documentsData, setDocumentsData] = useState<any>(null);
   const [documentsLoading, setDocumentsLoading] = useState(true);
 
-  // Role checks
-  const isMR = currentUser ? hasDefaultRole(currentUser, 'MR') : false;
-  const isAuditor = currentUser ? hasDefaultRole(currentUser, 'AUDITOR') : false;
-  const isPrincipal = currentUser ? hasDefaultRole(currentUser, 'PRINCIPAL') : false;
+  // Permission-based checks (same as audit programs page)
+  const canCreateProgram = hasPermission('auditProgram:create');
+  const canManageDocuments = hasPermission('document:create');
+  const canViewDocuments = hasPermission('document:view');
+  const canManageChecklists = hasPermission('checklist:create');
+  const canScheduleMeetings = hasPermission('meeting:create');
 
+  // Role checks (for backward compatibility)
+  const isMR = currentUser ? hasDefaultRole(currentUser, 'MR') : false;
+  
   // Load documents overview data
   useEffect(() => {
     if (!accessToken) return;
@@ -93,21 +100,22 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
     return statusIcons[status as keyof typeof statusIcons] || statusIcons.DRAFT;
   };
 
-  // Render role-appropriate quick actions
+  // Render permission-based quick actions
   const renderQuickActions = () => {
-    if (isMR) {
-      // MR Actions: Can create audit programs and upload documents
-      return (
-        <>
+    return (
+      <>
+        {canCreateProgram && (
           <Button 
             variant="outline" 
             className="h-20 flex flex-col items-center justify-center gap-2 p-4"
-            onClick={() => router.push('/audits')}
+            onClick={() => router.push('/audit-management/audit-programs')}
           >
             <BarChart3 className="h-6 w-6 text-blue-600" />
             <span className="text-sm font-medium">Create Audit Program</span>
           </Button>
-          
+        )}
+        
+        {canManageDocuments && (
           <Button 
             variant="outline" 
             className="h-20 flex flex-col items-center justify-center gap-2 p-4"
@@ -116,30 +124,9 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
             <FileText className="h-6 w-6 text-green-600" />
             <span className="text-sm font-medium">Upload Document</span>
           </Button>
-          
-          <Button 
-            variant="outline" 
-            className="h-20 flex flex-col items-center justify-center gap-2 p-4"
-            onClick={() => router.push('/auditors/checklists')}
-          >
-            <Users className="h-6 w-6 text-purple-600" />
-            <span className="text-sm font-medium">Manage Checklists</span>
-          </Button>
-          
-          <Button 
-            variant="outline" 
-            className="h-20 flex flex-col items-center justify-center gap-2 p-4"
-            onClick={() => router.push('/auditors')}
-          >
-            <Calendar className="h-6 w-6 text-orange-600" />
-            <span className="text-sm font-medium">Schedule Meeting</span>
-          </Button>
-        </>
-      );
-    } else {
-      // Non-MR Actions: Can view documents and raise change requests
-      return (
-        <>
+        )}
+        
+        {!canManageDocuments && canViewDocuments && (
           <Button 
             variant="outline" 
             className="h-20 flex flex-col items-center justify-center gap-2 p-4"
@@ -148,25 +135,20 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
             <Eye className="h-6 w-6 text-blue-600" />
             <span className="text-sm font-medium">View Documents</span>
           </Button>
-          
-          <Button 
-            variant="outline" 
-            className="h-20 flex flex-col items-center justify-center gap-2 p-4"
-            onClick={() => router.push('/documents')}
-          >
-            <AlertTriangle className="h-6 w-6 text-purple-600" />
-            <span className="text-sm font-medium">Raise Change Request</span>
-          </Button>
-          
+        )}
+        
+        {canManageChecklists && (
           <Button 
             variant="outline" 
             className="h-20 flex flex-col items-center justify-center gap-2 p-4"
             onClick={() => router.push('/auditors/checklists')}
           >
-            <Users className="h-6 w-6 text-green-600" />
-            <span className="text-sm font-medium">View Checklists</span>
+            <Users className="h-6 w-6 text-purple-600" />
+            <span className="text-sm font-medium">Manage Checklists</span>
           </Button>
-          
+        )}
+        
+        {canScheduleMeetings && (
           <Button 
             variant="outline" 
             className="h-20 flex flex-col items-center justify-center gap-2 p-4"
@@ -175,9 +157,23 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
             <Calendar className="h-6 w-6 text-orange-600" />
             <span className="text-sm font-medium">Schedule Meeting</span>
           </Button>
-        </>
-      );
-    }
+        )}
+        
+        {/* Fallback actions for users without specific permissions */}
+        {!canCreateProgram && !canManageDocuments && !canViewDocuments && !canManageChecklists && !canScheduleMeetings && (
+          <>
+            <Button 
+              variant="outline" 
+              className="h-20 flex flex-col items-center justify-center gap-2 p-4"
+              onClick={() => router.push('/auditors/checklists')}
+            >
+              <Users className="h-6 w-6 text-green-600" />
+              <span className="text-sm font-medium">View Checklists</span>
+            </Button>
+          </>
+        )}
+      </>
+    );
   };
 
   return (
@@ -247,7 +243,7 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
             ) : (
               <div className="space-y-3">
                 {safePrograms.slice(0, 3).map((program: any) => (
-                  <div key={program.id} className="flex items-center gap-3 p-3 rounded-lg hover:bg-gray-50 transition-colors cursor-pointer" onClick={() => router.push(`/audits/${program.id}`)}>
+                  <div key={program.id} className="flex items-center gap-3 p-3 rounded-lg hover:bg-gray-50 transition-colors cursor-pointer" onClick={() => router.push(`/audit-management/audit-programs/${program.id}`)}>
                     {getStatusIcon(program.status)}
                     <div className="flex-1 min-w-0">
                       <h4 className="text-sm font-medium text-gray-900 truncate">{program.title}</h4>
@@ -258,7 +254,7 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
                 ))}
                 {safePrograms.length > 3 && (
                   <div className="text-center pt-2">
-                    <Button variant="ghost" size="sm" onClick={() => router.push('/audits')}>
+                    <Button variant="ghost" size="sm" onClick={() => router.push('/audit-management/audit-programs')}>
                       View all {safePrograms.length} programs
                     </Button>
                   </div>
@@ -266,9 +262,9 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
               </div>
             )}
             <div className="pt-3 border-t">
-              <Button variant="outline" size="sm" className="w-full" onClick={() => router.push('/audits')}>
+              <Button variant="outline" size="sm" className="w-full" onClick={() => router.push('/audit-management/audit-programs')}>
                 <Plus className="h-4 w-4 mr-2" />
-                {isMR ? 'Manage Programs' : 'View Programs'}
+                {canCreateProgram ? 'Manage Programs' : 'View Programs'}
               </Button>
             </div>
           </CardContent>
@@ -336,7 +332,7 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
             <div className="pt-3 border-t">
               <Button variant="outline" size="sm" className="w-full" onClick={() => router.push('/documents')}>
                 <Eye className="h-4 w-4 mr-2" />
-                {isMR ? 'Manage Documents' : 'View Documents'}
+                {canManageDocuments ? 'Manage Documents' : 'View Documents'}
               </Button>
             </div>
           </CardContent>
@@ -384,8 +380,10 @@ export default function AuditorDashboardClient({ selectedTimeFrame }: AuditorDas
             Quick Actions
           </CardTitle>
           <CardDescription>
-            {isMR 
+            {canCreateProgram 
               ? "Common tasks for Management Representative"
+              : canManageDocuments
+              ? "Common tasks for Document Management"
               : "Common tasks and shortcuts for your daily workflow"
             }
           </CardDescription>

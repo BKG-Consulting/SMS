@@ -4,14 +4,13 @@ import React, { useEffect, useState } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { useAuth } from '@/context/auth-context';
 import { usePermissions } from '@/context/permission-context';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
-import { Badge } from '@/components/ui/badge';
+import { RichTextEditor } from '@/components/ui/RichTextEditor';
 import { ArrowLeft, Save, Loader2, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
+import Link from 'next/link';
 
 interface AuditProgram {
   id: string;
@@ -180,11 +179,11 @@ export default function EditAuditProgramPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-50 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900">
-        <div className="max-w-4xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-center py-12">
-            <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
-            <span className="ml-2 text-gray-600">Loading program details...</span>
+      <div className="min-h-screen bg-gray-50 p-6">
+        <div className="max-w-3xl mx-auto">
+          <div className="text-center py-8">
+            <Loader2 className="h-8 w-8 animate-spin text-blue-600 mx-auto mb-4" />
+            <p className="text-gray-600">Loading program details...</p>
           </div>
         </div>
       </div>
@@ -193,20 +192,22 @@ export default function EditAuditProgramPage() {
 
   if (error || !program) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-50 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900">
-        <div className="max-w-4xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
-          <div className="text-center py-12">
+      <div className="min-h-screen bg-gray-50 p-6">
+        <div className="max-w-3xl mx-auto">
+          <div className="text-center py-8">
             <AlertCircle className="h-12 w-12 text-red-400 mx-auto mb-4" />
-            <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
+            <h3 className="text-lg font-semibold text-gray-900 mb-2">
               Program Not Found
             </h3>
-            <p className="text-gray-500 dark:text-gray-400 mb-4">
+            <p className="text-gray-500 mb-4">
               {error || "The audit program you're looking for doesn't exist or you don't have permission to edit it."}
             </p>
-            <Button onClick={() => router.push('/audit-management/audit-programs')} variant="outline">
+            <Link href="/audit-management/audit-programs">
+              <Button variant="outline">
               <ArrowLeft className="mr-2 h-4 w-4" />
               Back to Programs
             </Button>
+            </Link>
           </div>
         </div>
       </div>
@@ -218,20 +219,22 @@ export default function EditAuditProgramPage() {
 
   if (!canEdit) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-50 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900">
-        <div className="max-w-4xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
-          <div className="text-center py-12">
+      <div className="min-h-screen bg-gray-50 p-6">
+        <div className="max-w-3xl mx-auto">
+          <div className="text-center py-8">
             <AlertCircle className="h-12 w-12 text-yellow-400 mx-auto mb-4" />
-            <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
+            <h3 className="text-lg font-semibold text-gray-900 mb-2">
               Cannot Edit Program
             </h3>
-            <p className="text-gray-500 dark:text-gray-400 mb-4">
+            <p className="text-gray-500 mb-4">
               You need audit program update permission to edit programs in DRAFT status.
             </p>
-            <Button onClick={() => router.push(`/audit-management/audit-programs/${programId}`)} variant="outline">
+            <Link href={`/audit-management/audit-programs/${programId}`}>
+              <Button variant="outline">
               <ArrowLeft className="mr-2 h-4 w-4" />
               View Program
             </Button>
+            </Link>
           </div>
         </div>
       </div>
@@ -239,117 +242,56 @@ export default function EditAuditProgramPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-50 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900">
-      <div className="max-w-4xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
-        {/* Back Button */}
-        <div className="mb-8">
-          <Button 
-            onClick={() => router.push(`/audit-management/audit-programs/${programId}`)} 
-            variant="ghost" 
-            className="text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800 transition-colors"
-          >
-            <ArrowLeft className="h-4 w-4 mr-2" />
-            Back to Program
-          </Button>
+    <div className="min-h-screen bg-white p-6">
+      <div className="max-w-3xl mx-auto">
+        <div className="mb-6 flex items-center justify-between">
+          <Link href={`/audit-management/audit-programs/${programId}`} className="inline-flex items-center text-gray-600 hover:text-gray-900">
+            <ArrowLeft className="h-4 w-4 mr-2" /> Back
+          </Link>
+          <div className="text-sm text-gray-500">Edit Program</div>
         </div>
 
-        {/* Header */}
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">
-            Edit Audit Program
-          </h1>
-          <p className="text-gray-600 dark:text-gray-400">
-            Update the program title and objectives. Only programs in DRAFT status can be edited.
-          </p>
-        </div>
-
-        {/* Program Status */}
-        <div className="mb-6">
-          <Badge variant="outline" className="text-sm">
-            Status: {program.status.replace('_', ' ')}
-          </Badge>
-        </div>
-
-        {/* Edit Form */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Program Details</CardTitle>
-          </CardHeader>
-          <CardContent>
             <form onSubmit={handleSubmit} className="space-y-6">
-              {/* Title */}
-              <div>
-                <Label htmlFor="title" className="text-sm font-medium">
-                  Program Title *
-                </Label>
+          <div className="space-y-2">
+            <Label htmlFor="title">Program Title *</Label>
                 <Input
                   id="title"
+              placeholder="Enter program title"
                   value={formData.title}
                   onChange={(e) => handleInputChange('title', e.target.value)}
-                  placeholder="Enter program title"
-                  className={`mt-1 ${errors.title ? 'border-red-500' : ''}`}
+              required
                 />
                 {errors.title && (
-                  <p className="mt-1 text-sm text-red-600">{errors.title}</p>
+              <p className="text-sm text-red-600">{errors.title}</p>
                 )}
-                <p className="mt-1 text-xs text-gray-500">
-                  {formData.title.length}/100 characters
-                </p>
               </div>
 
-              {/* Objectives */}
-              <div>
-                <Label htmlFor="objectives" className="text-sm font-medium">
-                  Program Objectives *
-                </Label>
-                <Textarea
-                  id="objectives"
+          <div className="space-y-2">
+            <RichTextEditor
                   value={formData.objectives}
-                  onChange={(e) => handleInputChange('objectives', e.target.value)}
-                  placeholder="Describe the main objectives and scope of this audit program..."
-                  rows={6}
-                  className={`mt-1 ${errors.objectives ? 'border-red-500' : ''}`}
+              onChange={(value) => handleInputChange('objectives', value)}
+              label="Program Objectives *"
+              placeholder="Describe the objectives and scope"
                 />
                 {errors.objectives && (
-                  <p className="mt-1 text-sm text-red-600">{errors.objectives}</p>
+              <p className="text-sm text-red-600">{errors.objectives}</p>
                 )}
-                <p className="mt-1 text-xs text-gray-500">
-                  {formData.objectives.length}/1000 characters
-                </p>
               </div>
 
-              {/* Action Buttons */}
-              <div className="flex items-center gap-4 pt-4">
-                <Button
-                  type="submit"
-                  disabled={saving}
-                  className="bg-blue-600 hover:bg-blue-700 text-white"
-                >
+          <div className="flex items-center gap-3 pt-2">
+            <Button type="submit" disabled={saving} className="flex items-center gap-2">
                   {saving ? (
-                    <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      Saving...
-                    </>
+                <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
                   ) : (
-                    <>
-                      <Save className="mr-2 h-4 w-4" />
-                      Save Changes
-                    </>
+                <Save className="h-4 w-4" />
                   )}
+              {saving ? "Saving..." : "Save Changes"}
                 </Button>
-                
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => router.push(`/audit-management/audit-programs/${programId}`)}
-                  disabled={saving}
-                >
-                  Cancel
-                </Button>
+            <Link href={`/audit-management/audit-programs/${programId}`}>
+              <Button type="button" variant="outline">Cancel</Button>
+            </Link>
               </div>
             </form>
-          </CardContent>
-        </Card>
       </div>
     </div>
   );

@@ -6,6 +6,7 @@ const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'https://dualdauth.
 class UserService {
   private getAuthHeaders(): HeadersInit {
     const token = useAuthStore.getState().accessToken;
+    console.log('UserService - Auth token present:', !!token);
     return {
       'Content-Type': 'application/json',
       'Authorization': `Bearer ${token}`,
@@ -64,7 +65,7 @@ class UserService {
   }
 
   async updateUser(userData: UpdateUserData): Promise<User> {
-    const response = await fetch(`${API_BASE_URL}/users/${userData.id}`, {
+    const response = await fetch(`${API_BASE_URL}/users/users/${userData.id}`, {
       method: 'PUT',
       headers: this.getAuthHeaders(),
       body: JSON.stringify(userData),
@@ -76,6 +77,44 @@ class UserService {
     }
 
     return response.json();
+  }
+
+  async updateUserComprehensive(userId: string, updateData: {
+    basicInfo?: Partial<UpdateUserData>;
+    roleUpdates?: {
+      addRoles?: Array<{ roleId: string; isDefault?: boolean }>;
+      removeRoles?: string[];
+      setDefaultRole?: string;
+    };
+    departmentUpdates?: {
+      addDepartments?: Array<{ departmentId: string; roleId: string; isPrimary?: boolean; isDefault?: boolean }>;
+      removeDepartments?: string[];
+      setPrimaryDepartment?: string;
+    };
+  }): Promise<User> {
+    console.log('UserService - updateUserComprehensive called with:', {
+      userId,
+      updateData,
+      url: `${API_BASE_URL}/users/users/${userId}/comprehensive-update`
+    });
+
+    const response = await fetch(`${API_BASE_URL}/users/users/${userId}/comprehensive-update`, {
+      method: 'PUT',
+      headers: this.getAuthHeaders(),
+      body: JSON.stringify(updateData),
+    });
+
+    console.log('UserService - API response status:', response.status);
+
+    if (!response.ok) {
+      const error = await response.json();
+      console.error('UserService - API error:', error);
+      throw new Error(error.message || 'Failed to update user comprehensively');
+    }
+
+    const result = await response.json();
+    console.log('UserService - API success response:', result);
+    return result;
   }
 
   async deleteUser(userId: string): Promise<void> {

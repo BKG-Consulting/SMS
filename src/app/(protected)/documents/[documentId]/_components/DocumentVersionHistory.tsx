@@ -317,13 +317,15 @@ export function DocumentVersionHistory({ documentId, token }: DocumentVersionHis
           ))}
         </div>
       </CardContent>
-      <SecurePdfViewerModal
-        open={viewerOpen}
-        onClose={() => setViewerOpen(false)}
-        documentId={documentId}
-        token={token}
-        documentTitle={`Document Version ${selectedVersion?.version || ''}`}
-      />
+      {token && (
+        <SecurePdfViewerModal
+          open={viewerOpen}
+          onClose={() => setViewerOpen(false)}
+          documentId={documentId}
+          token={token}
+          documentTitle={`Document Version ${selectedVersion?.version || ''}`}
+        />
+      )}
     </Card>
   );
 } 

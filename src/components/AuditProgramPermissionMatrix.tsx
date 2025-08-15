@@ -238,8 +238,8 @@ export function AuditProgramPermissionMatrix() {
                       <td key={permission.id} className="p-3 text-center">
                         <Checkbox
                           checked={permissionMatrix[role.id]?.[permission.id] || false}
-                          onCheckedChange={(checked) => 
-                            handlePermissionChange(role.id, permission.id, checked as boolean)
+                          onChange={(e) => 
+                            handlePermissionChange(role.id, permission.id, e.target.checked)
                           }
                         />
                       </td>

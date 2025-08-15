@@ -119,7 +119,7 @@ export function usePlanningMeeting(options: UsePlanningMeetingOptions = {}) {
     setError(null);
 
     try {
-      const response = await planningMeetingService.getPlanningMeetingFullDetails(meetingId);
+      const response = await planningMeetingService.getPlanningMeetingById(meetingId);
       setCurrentMeeting(response.meeting);
       return response.meeting;
     } catch (error: any) {
@@ -348,34 +348,12 @@ export function usePlanningMeeting(options: UsePlanningMeetingOptions = {}) {
     }
   }, [enableAutoRefresh, refreshInterval, accessToken, fetchMeetings]);
 
-  // Real-time updates setup
-  useEffect(() => {
-    if (enableRealTime && currentMeeting) {
-      unsubscribeRef.current = planningMeetingService.subscribeToMeetingUpdates(
-        currentMeeting.id,
-        (data) => {
-          // Handle real-time updates
-          if (data.type === 'ATTENDANCE_UPDATE') {
-            updateAttendance(currentMeeting.id, data.attendance);
-          } else if (data.type === 'AGENDA_UPDATE') {
-            if (data.action === 'ADD') {
-              addAgendaItem(currentMeeting.id, data.agenda);
-            } else if (data.action === 'REMOVE') {
-              removeAgendaItem(currentMeeting.id, data.agendaId);
-            }
-          } else if (data.type === 'MEETING_UPDATE') {
-            updateMeeting(data.meeting);
-          }
-        }
-      );
-
-      return () => {
-        if (unsubscribeRef.current) {
-          unsubscribeRef.current();
-        }
-      };
-    }
-  }, [enableRealTime, currentMeeting, updateAttendance, addAgendaItem, removeAgendaItem, updateMeeting]);
+  // Real-time updates setup - removed as method doesn't exist in service
+  // useEffect(() => {
+  //   if (enableRealTime && currentMeeting) {
+  //     // Real-time updates not implemented in current service
+  //   }
+  // }, [enableRealTime, currentMeeting]);
 
   // Initial data fetch
   useEffect(() => {

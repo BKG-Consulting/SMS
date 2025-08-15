@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/store/authStore';
-import { useAuditPrograms } from '@/hooks/useAuditPrograms';
+import { useAuditProgramWithAudits } from '@/hooks/useAuditProgramWithAudits';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -44,6 +44,12 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import Link from 'next/link';
+import { meetingService, MeetingAttendee } from '@/api/meetingService';
+import { openingMeetingService } from '@/api/openingMeetingService';
+import { closingMeetingService } from '@/api/closingMeetingService';
+import { planningMeetingService } from '@/api/planningMeetingService';
+import { getMeetingRoute, getCreateMeetingRoute } from '@/utils/meetingRouting';
+import { API_CONFIG } from '@/config/api';
 
 interface Meeting {
   id: string;
@@ -103,6 +109,17 @@ type MeetingType = 'PLANNING' | 'OPENING' | 'CLOSING' | 'MANAGEMENT_REVIEW';
 export default function MeetingsManagementPage() {
   const router = useRouter();
   const { user, accessToken } = useAuthStore();
+  const { 
+    programs,
+    selectedProgram,
+    selectedAudit,
+    loading: programsLoading,
+    error: programsError,
+    setSelectedProgramId,
+    setSelectedAuditId,
+    refreshData,
+    isTeamLeaderForSelectedAudit
+  } = useAuditProgramWithAudits();
   const [meetings, setMeetings] = useState<Meeting[]>([]);
   const [stats, setStats] = useState<MeetingStats | null>(null);
   const [loading, setLoading] = useState(true);
@@ -110,8 +127,8 @@ export default function MeetingsManagementPage() {
   const [typeFilter, setTypeFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [showCreateModal, setShowCreateModal] = useState(false);
-  const [selectedProgramId, setSelectedProgramId] = useState<string>('');
-  const [selectedAuditId, setSelectedAuditId] = useState<string>('');
+  const [localSelectedProgramId, setLocalSelectedProgramId] = useState<string>('');
+  const [localSelectedAuditId, setLocalSelectedAuditId] = useState<string>('');
   const [selectedMeetingType, setSelectedMeetingType] = useState<MeetingType>('PLANNING');
   const [availableAudits, setAvailableAudits] = useState<any[]>([]);
   const [eligibilityCheck, setEligibilityCheck] = useState<any>(null);
@@ -122,6 +139,9 @@ export default function MeetingsManagementPage() {
   const [meetingStartTime, setMeetingStartTime] = useState('');
   const [meetingEndTime, setMeetingEndTime] = useState('');
   const [meetingVenue, setMeetingVenue] = useState('');
+  const [meetingAttendees, setMeetingAttendees] = useState<MeetingAttendee[]>([]);
+  const [selectedAttendees, setSelectedAttendees] = useState<string[]>([]);
+  const [loadingAttendees, setLoadingAttendees] = useState(false);
   
   // Track existing meetings for each audit
   const [existingMeetings, setExistingMeetings] = useState<Record<string, MeetingType[]>>({});
@@ -150,19 +170,8 @@ export default function MeetingsManagementPage() {
 
 
 
-  const { 
-    programs, 
-    loading: programsLoading, 
-    error: programsError, 
-    refresh 
-  } = useAuditPrograms();
-
-  const safePrograms = Array.isArray(programs) ? programs : [];
-  
-  // Get audits for selected program (same pattern as audits page)
-  const selectedProgram = safePrograms.find((p: any) => p.id === selectedProgramId);
   const audits = selectedProgram?.audits || [];
-  const auditsLoading = programsLoading || (selectedProgramId && !selectedProgram);
+  const auditsLoading = programsLoading;
   
   // Helper function to check if current user is team leader for a specific audit (same as audits page)
   const isTeamLeaderForAudit = (auditId: string) => {
@@ -183,7 +192,7 @@ export default function MeetingsManagementPage() {
     return isLeader;
   };
 
-  // Check if user can create meetings based on role
+  // Check if user can create meetings - simplified logic
   const canCreateMeetings = user?.roles?.some((role: any) => 
     ['MR', 'AUDITOR', 'HOD AUDITOR'].includes(role.name || role)
   ) || user?.defaultRole?.name === 'MR' || user?.defaultRole?.name === 'AUDITOR' || user?.defaultRole?.name === 'HOD AUDITOR';
@@ -193,10 +202,10 @@ export default function MeetingsManagementPage() {
     user?.roles?.some((role: any) => role.name === 'MR');
   
   // Check if current user can create meeting for selected audit
-  const canCreateMeetingForSelectedAudit = selectedAuditId ? 
+  const canCreateMeetingForSelectedAudit = selectedAudit ? 
     (selectedMeetingType === 'MANAGEMENT_REVIEW' ? 
-      (isTeamLeaderForAudit(selectedAuditId) || canCreateManagementReview) : 
-      isTeamLeaderForAudit(selectedAuditId)
+      (isTeamLeaderForSelectedAudit || canCreateManagementReview) : 
+      isTeamLeaderForSelectedAudit
     ) : false;
   
   const hasAssignments = meetings.length > 0 || (stats?.total ?? 0) > 0;
@@ -230,23 +239,53 @@ export default function MeetingsManagementPage() {
   const fetchMeetings = async () => {
     try {
       setLoading(true);
-      const response = await fetch('/api/meetings', {
-        headers: {
-          'Authorization': `Bearer ${accessToken}`,
-          'Content-Type': 'application/json',
+      
+      // Use the unified meetings endpoint to get all meetings for the user
+      const meetingsData = await meetingService.getUserMeetings(accessToken || '');
+      
+      // Transform the meetings data to match our Meeting interface
+      const transformedMeetings: Meeting[] = meetingsData.meetings?.map((meeting: any) => ({
+        id: meeting.id,
+        type: meeting.type,
+        status: meeting.status,
+        scheduledAt: meeting.scheduledAt,
+        notes: meeting.notes,
+        venue: meeting.venue,
+        audit: {
+          id: meeting.audit?.id || '',
+          auditNo: meeting.audit?.auditNo || 0,
+          type: meeting.audit?.type || '',
+          auditProgram: {
+            id: meeting.audit?.auditProgram?.id || '',
+            title: meeting.audit?.auditProgram?.title || ''
+          }
         },
-      });
+        createdBy: {
+          id: meeting.createdBy?.id || '',
+          firstName: meeting.createdBy?.firstName || '',
+          lastName: meeting.createdBy?.lastName || ''
+        },
+        attendances: meeting.attendances?.map((att: any) => ({
+          id: att.id,
+          userId: att.userId,
+          present: att.present,
+          user: {
+            firstName: att.user?.firstName || '',
+            lastName: att.user?.lastName || ''
+          }
+        })) || [],
+        userRole: meeting.userRole || '',
+        isTeamLeader: meeting.isTeamLeader || false,
+        isTeamMember: meeting.isTeamMember || false
+      })) || [];
 
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'Failed to fetch meetings');
-      }
-
-      const data = await response.json();
-      setMeetings(data.data?.meetings || []);
+      setMeetings(transformedMeetings);
       
       // Build existing meetings map after fetching meetings
       setTimeout(() => buildExistingMeetingsMap(), 100);
+      
+      // Calculate stats after meetings are loaded
+      await fetchStats();
     } catch (error) {
       console.error('Error fetching meetings:', error);
       setMeetings([]);
@@ -257,22 +296,46 @@ export default function MeetingsManagementPage() {
 
   const fetchStats = async () => {
     try {
-      const response = await fetch('/api/meetings/stats', {
-        headers: {
-          'Authorization': `Bearer ${accessToken}`,
-          'Content-Type': 'application/json',
+      // Calculate stats from the meetings data
+      const now = new Date();
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      
+      const thisWeek = new Date();
+      thisWeek.setDate(thisWeek.getDate() - 7);
+
+      const stats: MeetingStats = {
+        total: meetings.length,
+        byType: {
+          PLANNING: meetings.filter(m => m.type === 'PLANNING').length,
+          OPENING: meetings.filter(m => m.type === 'OPENING').length,
+          CLOSING: meetings.filter(m => m.type === 'CLOSING').length,
+          MANAGEMENT_REVIEW: meetings.filter(m => m.type === 'MANAGEMENT_REVIEW').length
         },
-      });
+        byStatus: {
+          UPCOMING: meetings.filter(m => m.status === 'UPCOMING').length,
+          ACTIVE: meetings.filter(m => m.status === 'ACTIVE').length,
+          COMPLETED: meetings.filter(m => m.status === 'COMPLETED').length
+        },
+        upcoming: meetings.filter(m => {
+          const meetingDate = new Date(m.scheduledAt);
+          return meetingDate > now && m.status === 'UPCOMING';
+        }).length,
+        today: meetings.filter(m => {
+          const meetingDate = new Date(m.scheduledAt);
+          const meetingDay = new Date(meetingDate);
+          meetingDay.setHours(0, 0, 0, 0);
+          return meetingDay.getTime() === today.getTime();
+        }).length,
+        thisWeek: meetings.filter(m => {
+          const meetingDate = new Date(m.scheduledAt);
+          return meetingDate >= thisWeek;
+        }).length
+      };
 
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'Failed to fetch meeting stats');
-      }
-
-      const data = await response.json();
-      setStats(data.data);
+      setStats(stats);
     } catch (error) {
-      console.error('Error fetching meeting stats:', error);
+      console.error('Error calculating meeting stats:', error);
       setStats({
         total: 0,
         byType: { PLANNING: 0, OPENING: 0, CLOSING: 0, MANAGEMENT_REVIEW: 0 },
@@ -284,35 +347,59 @@ export default function MeetingsManagementPage() {
     }
   };
 
-  const handleProgramChange = (programId: string) => {
+  const handleProgramChange = async (programId: string) => {
+    console.log('🔍 handleProgramChange - Debug Info:', {
+      programId,
+      selectedProgram: selectedProgram
+    });
+
     setSelectedProgramId(programId);
-    setSelectedAuditId('');
-    setAvailableAudits([]);
     setEligibilityCheck(null);
+    setLoadingAvailableAudits(true);
+    
+    try {
+      await refreshData();
+    } catch (error) {
+      console.error('Error refreshing program data:', error);
+      toast.error('Failed to load program data. Please try again.');
+    } finally {
     setLoadingAvailableAudits(false);
+    }
   };
 
   const handleMeetingTypeChange = (meetingType: MeetingType) => {
     setSelectedMeetingType(meetingType);
-    setSelectedAuditId('');
+    setSelectedAuditId(null);
     setAvailableAudits([]);
     setEligibilityCheck(null);
+    setMeetingAttendees([]);
+    setSelectedAttendees([]);
   };
 
 
 
   const handleAuditSelection = (auditId: string) => {
+    console.log('🔍 handleAuditSelection - Debug Info:', {
+      auditId,
+      selectedMeetingType,
+      isTeamLeaderForSelectedAudit,
+      selectedAudit: selectedAudit
+    });
+
     setSelectedAuditId(auditId);
     
     if (auditId) {
-      // Check if user is team leader for this audit (same pattern as audits page)
-      const isTeamLeader = isTeamLeaderForAudit(auditId);
-      if (isTeamLeader) {
+      if (isTeamLeaderForSelectedAudit) {
         setEligibilityCheck({
           canCreate: true,
           reason: 'User is team leader for this audit',
           code: 'ELIGIBLE'
         });
+        
+        // Fetch attendees for the selected audit and meeting type
+        if (selectedMeetingType !== 'OPENING' && selectedMeetingType !== 'CLOSING') {
+        fetchMeetingAttendees(auditId, selectedMeetingType);
+        }
       } else {
         setEligibilityCheck({
           canCreate: false,
@@ -325,11 +412,89 @@ export default function MeetingsManagementPage() {
     }
   };
 
-  const handleCreateMeeting = async () => {
-    if (!selectedAuditId || !canCreateMeetingForSelectedAudit) return;
+  const fetchMeetingAttendees = async (auditId: string, meetingType: MeetingType) => {
+    if (!accessToken) return;
     
-    // Get selected audit data
-    const selectedAudit = audits.find((a: any) => a.id === selectedAuditId);
+    setLoadingAttendees(true);
+    try {
+      // Only fetch attendees for meetings that don't use the new system
+      if (meetingType !== 'OPENING' && meetingType !== 'CLOSING') {
+      const attendees = await meetingService.getMeetingAttendees(meetingType, auditId, accessToken);
+      setMeetingAttendees(attendees);
+      
+      // For planning meetings, auto-select team members
+      if (meetingType === 'PLANNING') {
+          setSelectedAttendees(attendees.map((att: any) => att.userId));
+      } else {
+        // For other meeting types, start with empty selection
+          setSelectedAttendees([]);
+        }
+      } else {
+        // For opening and closing meetings, no attendees needed in modal
+        setMeetingAttendees([]);
+        setSelectedAttendees([]);
+      }
+    } catch (error) {
+      console.error('Error fetching meeting attendees:', error);
+      toast.error('Failed to fetch meeting attendees');
+      setMeetingAttendees([]);
+      setSelectedAttendees([]);
+    } finally {
+      setLoadingAttendees(false);
+    }
+  };
+
+  const handleCreateMeeting = async () => {
+    console.log('🔍 handleCreateMeeting - Debug Info:', {
+      selectedAudit,
+      selectedAuditId: selectedAudit?.id,
+      auditProgram: selectedAudit?.auditProgram,
+      canCreateMeetingForSelectedAudit,
+      programsLoading,
+      auditsLoading
+    });
+
+    // Get the current selected audit from the programs data
+    const currentSelectedAudit = selectedProgram?.audits?.find(a => a.id === selectedAudit?.id) || selectedAudit;
+    
+    if (!currentSelectedAudit || !canCreateMeetingForSelectedAudit) {
+      console.log('❌ Early return - missing selectedAudit or cannot create meeting');
+      return;
+    }
+    
+    // Check if data is still loading
+    if (programsLoading || auditsLoading) {
+      toast.error('Please wait for audit data to load');
+      return;
+    }
+    
+    // Construct auditProgram object if it's missing
+    const auditProgramData = currentSelectedAudit.auditProgram || (selectedProgram ? {
+      id: selectedProgram.id,
+      title: selectedProgram.title,
+      status: selectedProgram.status
+    } : null);
+    
+    // Validate audit program data is loaded
+    if (!auditProgramData) {
+      console.log('❌ auditProgramData is missing:', { currentSelectedAudit, selectedProgram });
+      toast.error('Audit program data not found. Please try selecting the program again.');
+      return;
+    }
+    
+    // For opening and closing meetings, redirect to the new system
+    if (selectedMeetingType === 'OPENING' || selectedMeetingType === 'CLOSING') {
+      const programId = auditProgramData.id;
+      const auditId = currentSelectedAudit.id;
+      
+      // Route to the appropriate meeting page
+      const route = selectedMeetingType === 'OPENING' 
+        ? `/audits/${programId}/${auditId}/opening-meeting`
+        : `/audits/${programId}/${auditId}/closing-meeting`;
+      
+      router.push(route);
+      return;
+    }
     
     // Validate Management Review meeting details
     if (selectedMeetingType === 'MANAGEMENT_REVIEW') {
@@ -345,20 +510,24 @@ export default function MeetingsManagementPage() {
         venue: selectedMeetingType === 'MANAGEMENT_REVIEW' ? meetingVenue : '',
         notes: '',
         scheduledAt: selectedMeetingType === 'MANAGEMENT_REVIEW' ? 
-          new Date(`${audits.find((a: any) => a.id === selectedAuditId)?.managementReviewDate || new Date().toISOString().split('T')[0]}T${meetingStartTime}`).toISOString() : 
+          new Date(`${currentSelectedAudit?.managementReviewDate || new Date().toISOString().split('T')[0]}T${meetingStartTime}`).toISOString() : 
           new Date().toISOString(),
-        attendance: [],
+        attendance: !['OPENING', 'CLOSING'].includes(selectedMeetingType) ? selectedAttendees.map(userId => ({
+          userId,
+          present: false,
+          remarks: ''
+        })) : [],
         customAgendas: [],
         // Management Review specific details
         ...(selectedMeetingType === 'MANAGEMENT_REVIEW' && {
-          meetingDate: audits.find((a: any) => a.id === selectedAuditId)?.managementReviewDate || new Date().toISOString().split('T')[0],
+          meetingDate: currentSelectedAudit?.managementReviewDate || new Date().toISOString().split('T')[0],
           startTime: meetingStartTime,
           endTime: meetingEndTime,
           venue: meetingVenue
         })
       };
 
-      const response = await fetch(`/api/meetings/create/${selectedMeetingType}/${selectedAuditId}`, {
+      const response = await fetch(`/api/meetings/create/${selectedMeetingType}/${currentSelectedAudit.id}`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${accessToken}`,
@@ -375,21 +544,24 @@ export default function MeetingsManagementPage() {
       const data = await response.json();
       toast.success(`${selectedMeetingType} meeting created successfully!`);
       
+      // Use the routing utility to get the correct route based on meeting type
+      const meetingRoute = getMeetingRoute(data.data);
+      router.push(meetingRoute);
+      
       setShowCreateModal(false);
-      setSelectedProgramId('');
-      setSelectedAuditId('');
+      setSelectedProgramId(null);
+      setSelectedAuditId(null);
       setSelectedMeetingType('PLANNING');
       setAvailableAudits([]);
       setEligibilityCheck(null);
       setMeetingStartTime('');
       setMeetingEndTime('');
       setMeetingVenue('');
+      setMeetingAttendees([]);
+      setSelectedAttendees([]);
       
       await fetchMeetings();
       await fetchStats();
-      
-      router.push(`/audit-management/meetings/${data.data.id}`);
-      
     } catch (error: any) {
       console.error('Error creating meeting:', error);
       toast.error(error.message || 'Failed to create meeting');
@@ -398,13 +570,17 @@ export default function MeetingsManagementPage() {
     }
   };
 
-  const openCreateModal = () => {
+  const openCreateModal = async () => {
+    // Refresh data before opening modal
+    await refreshData();
     setShowCreateModal(true);
     setSelectedProgramId('');
     setSelectedAuditId('');
     setSelectedMeetingType('PLANNING');
     setAvailableAudits([]);
     setEligibilityCheck(null);
+    setMeetingAttendees([]);
+    setSelectedAttendees([]);
   };
 
   const getMeetingTypeIcon = (type: string) => {
@@ -513,12 +689,11 @@ export default function MeetingsManagementPage() {
             </p>
           </div>
           <div className="flex gap-2">
-            {canCreateMeetings && (
-              <Button onClick={openCreateModal} className="flex items-center gap-2">
-                <Plus className="h-4 w-4" />
-                Create Meeting
-              </Button>
-            )}
+            {/* Show Create Meeting button for all team leaders */}
+            <Button onClick={openCreateModal} className="flex items-center gap-2">
+              <Plus className="h-4 w-4" />
+              Create Meeting
+            </Button>
             <Button 
               variant="outline" 
               onClick={() => {
@@ -637,7 +812,7 @@ export default function MeetingsManagementPage() {
         {/* Meetings List */}
         <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
           {filteredMeetings.map((meeting) => (
-            <Card key={meeting.id} className="hover:shadow-lg transition-shadow">
+            <Card key={meeting.id} className="hover:shadow-lg transition-shadow flex flex-col h-full">
               <CardHeader>
                 <div className="flex items-start justify-between">
                   <div className="flex-1">
@@ -655,91 +830,65 @@ export default function MeetingsManagementPage() {
                           Team Leader
                         </Badge>
                       )}
+                      {meeting.isTeamLeader && meeting.status === 'UPCOMING' && meeting.attendances.length === 0 && (
+                        <Badge variant="outline" className="text-orange-600 border-orange-200 bg-orange-50">
+                          Needs Setup
+                        </Badge>
+                      )}
                     </div>
                   </div>
-                          <div className="flex items-center gap-2">
-          {meeting.isTeamLeader && meeting.status === 'UPCOMING' && meeting.attendances.length === 0 && (
-            <Badge variant="outline" className="text-orange-600 border-orange-200 bg-orange-50">
-              Needs Setup
-            </Badge>
-          )}
-          
-          {/* Send Invitations Button - Only for Management Review */}
-          {meeting.isTeamLeader && meeting.type === 'MANAGEMENT_REVIEW' && (
-            <Button
-              onClick={async () => {
-                try {
-                  const response = await fetch(`/api/meetings/${meeting.id}/send-invitations`, {
-                    method: 'POST',
-                    headers: {
-                      'Authorization': `Bearer ${accessToken}`,
-                      'Content-Type': 'application/json',
-                    },
-                  });
-
-                  if (!response.ok) {
-                    const errorData = await response.json();
-                    throw new Error(errorData.message || 'Failed to send invitations');
-                  }
-
-                  const data = await response.json();
-                  toast.success(data.message || 'Invitations sent successfully!');
-                } catch (error: any) {
-                  console.error('Error sending invitations:', error);
-                  toast.error(error.message || 'Failed to send invitations');
-                }
-              }}
-              variant="outline"
-              size="sm"
-              className="bg-blue-50 hover:bg-blue-100 text-blue-700 border-blue-200"
-            >
-              <Mail className="h-4 w-4 mr-1" />
-              Send Invites
-            </Button>
-          )}
-          
-          <Link href={`/audit-management/meetings/${meeting.id}`}>
-            <Button 
-              variant={meeting.isTeamLeader ? "default" : "ghost"} 
-              size="sm"
-              className={meeting.isTeamLeader ? "bg-blue-600 hover:bg-blue-700 text-white" : ""}
-            >
-              <Eye className="h-4 w-4 mr-1" />
-              {meeting.isTeamLeader ? "Manage" : "View"}
-            </Button>
-          </Link>
-        </div>
                 </div>
               </CardHeader>
               
-              <CardContent>
+              <CardContent className="flex-1 flex flex-col">
                 <CardDescription className="mb-4">
                   <div className="font-medium text-gray-900">
-                    Audit #{meeting.audit.auditNo} - {meeting.audit.auditProgram.title}
+                    {meeting.audit.auditProgram.title}
                   </div>
                   <div className="text-sm text-gray-600 mt-1">
-                    {meeting.audit.type.replace('_', ' ')}
+                    Audit #{meeting.audit.auditNo} • {meeting.audit.type.replace('_', ' ')}
                   </div>
-                  {/* Show existing meetings for this audit */}
-                  {existingMeetings[meeting.audit.id] && existingMeetings[meeting.audit.id].length > 1 && (
-                    <div className="flex gap-1 mt-2">
-                      <span className="text-xs text-gray-500">Other meetings:</span>
-                      {existingMeetings[meeting.audit.id]
-                        .filter(type => type !== meeting.type)
-                        .map((type) => (
-                          <Badge 
-                            key={type} 
-                            variant="outline" 
-                            className="text-xs bg-gray-100 text-gray-600 border-gray-200"
-                          >
-                            {type.replace('_', ' ')}
-                          </Badge>
-                        ))}
+                  
+                  {/* Enhanced audit context */}
+                  <div className="mt-3 p-3 bg-gray-50 rounded-lg">
+                    <div className="grid grid-cols-2 gap-2 text-xs">
+                      <div>
+                        <span className="text-gray-500">Program:</span>
+                        <div className="font-medium text-gray-900 truncate">
+                          {meeting.audit.auditProgram.title}
+                        </div>
+                      </div>
+                      <div>
+                        <span className="text-gray-500">Audit Type:</span>
+                        <div className="font-medium text-gray-900">
+                          {meeting.audit.type.replace('_', ' ')}
+                        </div>
+                      </div>
                     </div>
-                  )}
+                    
+                    {/* Show existing meetings for this audit */}
+                    {existingMeetings[meeting.audit.id] && existingMeetings[meeting.audit.id].length > 1 && (
+                      <div className="mt-2 pt-2 border-t border-gray-200">
+                        <div className="text-xs text-gray-500 mb-1">Other meetings for this audit:</div>
+                        <div className="flex flex-wrap gap-1">
+                          {existingMeetings[meeting.audit.id]
+                            .filter(type => type !== meeting.type)
+                            .map((type) => (
+                              <Badge 
+                                key={type} 
+                                variant="outline" 
+                                className="text-xs bg-gray-100 text-gray-600 border-gray-200"
+                              >
+                                {type.replace('_', ' ')}
+                              </Badge>
+                            ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 </CardDescription>
                 
-                <div className="space-y-3">
+                <div className="space-y-3 flex-1">
                   <div className="flex items-center justify-between text-sm">
                     <span className="text-gray-600">Scheduled:</span>
                     <span className="font-medium">{formatMeetingDate(meeting.scheduledAt)}</span>
@@ -764,6 +913,71 @@ export default function MeetingsManagementPage() {
                       </p>
                     </div>
                   )}
+                  
+                  {/* Quick action to view audit details */}
+                  <div className="mt-3 pt-3 border-t border-gray-200">
+                    <Link href={`/audit-management/audits/${meeting.audit.id}`}>
+                      <Button 
+                        variant="ghost" 
+                        size="sm" 
+                        className="w-full text-xs text-gray-600 hover:text-gray-900"
+                      >
+                        <FileText className="h-3 w-3 mr-1" />
+                        View Audit Details
+                      </Button>
+                    </Link>
+                  </div>
+                </div>
+                
+                {/* Action Buttons - Fixed at bottom */}
+                <div className="mt-3 pt-3 border-t border-gray-200">
+                  <div className="flex items-center gap-2">
+                    {/* Send Invitations Button - Only for Management Review */}
+                    {meeting.isTeamLeader && meeting.type === 'MANAGEMENT_REVIEW' && (
+                      <Button
+                        onClick={async () => {
+                          try {
+                            const response = await fetch(`/api/meetings/${meeting.id}/send-invitations`, {
+                              method: 'POST',
+                              headers: {
+                                'Authorization': `Bearer ${accessToken}`,
+                                'Content-Type': 'application/json',
+                              },
+                            });
+
+                            if (!response.ok) {
+                              const errorData = await response.json();
+                              throw new Error(errorData.message || 'Failed to send invitations');
+                            }
+
+                            const data = await response.json();
+                            toast.success(data.message || 'Invitations sent successfully!');
+                          } catch (error: any) {
+                            console.error('Error sending invitations:', error);
+                            toast.error(error.message || 'Failed to send invitations');
+                          }
+                        }}
+                        variant="outline"
+                        size="sm"
+                        className="flex-1 bg-blue-50 hover:bg-blue-100 text-blue-700 border-blue-200"
+                      >
+                        <Mail className="h-4 w-4 mr-1" />
+                        Send Invites
+                      </Button>
+                    )}
+                    
+                    {/* Manage/View Button */}
+                    <Link href={getMeetingRoute(meeting)} className="flex-1">
+                      <Button 
+                        variant={meeting.isTeamLeader ? "default" : "outline"} 
+                        size="sm"
+                        className={`w-full ${meeting.isTeamLeader ? "bg-blue-600 hover:bg-blue-700 text-white" : "hover:bg-gray-50"}`}
+                      >
+                        <Eye className="h-4 w-4 mr-1" />
+                        {meeting.isTeamLeader ? "Manage" : "View"}
+                      </Button>
+                    </Link>
+                  </div>
                 </div>
               </CardContent>
             </Card>
@@ -845,12 +1059,15 @@ export default function MeetingsManagementPage() {
                 {/* Audit Program Selection */}
                 <div>
                   <Label htmlFor="auditProgram">Audit Program *</Label>
-                  <Select value={selectedProgramId} onValueChange={handleProgramChange}>
+                                    <Select 
+                    value={selectedProgram?.id || ''} 
+                    onValueChange={handleProgramChange}
+                  >
                     <SelectTrigger>
                       <SelectValue placeholder="Select an audit program" />
                     </SelectTrigger>
                     <SelectContent>
-                      {safePrograms.map((program: any) => (
+                      {programs.map((program: any) => (
                         <SelectItem key={program.id} value={program.id}>
                           {program.title}
                         </SelectItem>
@@ -860,16 +1077,18 @@ export default function MeetingsManagementPage() {
                 </div>
 
                 {/* Audit Selection */}
-                {selectedProgramId && (
+                {selectedProgram && (
                   <div>
                     <Label htmlFor="audit">Audit *</Label>
-                    <Select value={selectedAuditId} onValueChange={handleAuditSelection}>
+                    <Select 
+                      value={selectedAudit?.id || ''} 
+                      onValueChange={handleAuditSelection}
+                    >
                       <SelectTrigger>
                         <SelectValue placeholder="Select an audit" />
                       </SelectTrigger>
                       <SelectContent>
                         {audits.map((audit: any) => {
-                          const isTeamLeader = isTeamLeaderForAudit(audit.id);
                           const existingTypes = existingMeetings[audit.id] || [];
                           const hasExistingMeeting = existingTypes.includes(selectedMeetingType);
                           
@@ -879,9 +1098,15 @@ export default function MeetingsManagementPage() {
                               value={audit.id}
                               disabled={hasExistingMeeting}
                             >
-                              #{audit.auditNo} - {audit.type?.replace(/_/g, ' ') || 'Unknown Type'}
-                              {isTeamLeader ? ' (You are Team Leader)' : ''}
-                              {hasExistingMeeting && ` - ${selectedMeetingType} meeting exists`}
+                              <div className="flex flex-col">
+                                <div className="font-medium">
+                                  #{audit.auditNo} - {audit.type?.replace(/_/g, ' ') || 'Unknown Type'}
+                                </div>
+                                <div className="text-xs text-gray-500">
+                                  {isTeamLeaderForSelectedAudit ? '✓ You are Team Leader' : '✗ Not Team Leader'}
+                                  {hasExistingMeeting && ` • ${selectedMeetingType} meeting exists`}
+                                </div>
+                              </div>
                             </SelectItem>
                           );
                         })}
@@ -894,7 +1119,7 @@ export default function MeetingsManagementPage() {
                 )}
 
                 {/* Team Leader Requirement Message */}
-                {selectedAuditId && !canCreateMeetingForSelectedAudit && (
+                {selectedAudit && !canCreateMeetingForSelectedAudit && (
                   <div className="p-4 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-lg">
                     <div className="flex items-center gap-2">
                       <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
@@ -933,7 +1158,7 @@ export default function MeetingsManagementPage() {
                       <input
                         type="date"
                         id="meetingDate"
-                        value={audits.find((a: any) => a.id === selectedAuditId)?.managementReviewDate || ''}
+                        value={selectedAudit?.managementReviewDate || ''}
                         disabled
                         className="w-full border border-gray-300 rounded-lg p-3 mt-1 bg-gray-50 text-gray-600"
                       />
@@ -981,6 +1206,76 @@ export default function MeetingsManagementPage() {
                     </div>
                   </div>
                 )}
+
+                {/* Attendee Selection */}
+                {selectedAudit && selectedMeetingType && selectedMeetingType !== 'OPENING' && (
+                  <div>
+                    <Label>Meeting Attendees</Label>
+                    {loadingAttendees ? (
+                      <div className="flex items-center justify-center py-4">
+                        <div className="flex items-center space-x-2">
+                          <div className="w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
+                          <span className="text-sm text-gray-600">Loading attendees...</span>
+                        </div>
+                      </div>
+                    ) : meetingAttendees.length > 0 ? (
+                      <div className="space-y-2 max-h-48 overflow-y-auto border border-gray-200 rounded-lg p-3">
+                        {meetingAttendees.map((attendee) => (
+                          <label key={attendee.userId} className="flex items-center space-x-3 cursor-pointer hover:bg-gray-50 p-2 rounded">
+                            <input
+                              type="checkbox"
+                              checked={selectedAttendees.includes(attendee.userId)}
+                              onChange={(e) => {
+                                if (e.target.checked) {
+                                  setSelectedAttendees([...selectedAttendees, attendee.userId]);
+                                } else {
+                                  setSelectedAttendees(selectedAttendees.filter(id => id !== attendee.userId));
+                                }
+                              }}
+                              className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                            />
+                            <div className="flex-1">
+                              <div className="text-sm font-medium">
+                                {attendee.user.firstName} {attendee.user.lastName}
+                              </div>
+                              <div className="text-xs text-gray-500">
+                                {attendee.user.email} • {attendee.role}
+                              </div>
+                            </div>
+                          </label>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="text-center py-4 text-gray-500">
+                        <Users className="h-8 w-8 mx-auto mb-2 text-gray-400" />
+                        <p className="text-sm">No attendees found for this meeting type</p>
+                      </div>
+                    )}
+                    <p className="text-xs text-gray-500 mt-2">
+                      {selectedMeetingType === 'PLANNING' 
+                        ? 'Team members are automatically selected for planning meetings'
+                        : selectedMeetingType === 'CLOSING'
+                        ? 'Select users with Closing Meeting:attend permission'
+                        : 'Management Review attendees are automatically determined by role'
+                      }
+                    </p>
+                  </div>
+                )}
+
+                {/* Opening/Closing Meeting Info */}
+                {selectedAudit && (selectedMeetingType === 'OPENING' || selectedMeetingType === 'CLOSING') && (
+                  <div>
+                    <Label>{selectedMeetingType === 'OPENING' ? 'Opening' : 'Closing'} Meeting</Label>
+                    <div className="text-center py-4 text-gray-500">
+                      <Users className="h-8 w-8 mx-auto mb-2 text-gray-400" />
+                      <p className="text-sm">{selectedMeetingType === 'OPENING' ? 'Opening' : 'Closing'} meetings use predefined agendas</p>
+                      <p className="text-xs mt-1">Attendance will be managed in the meeting page</p>
+                    </div>
+                    <p className="text-xs text-gray-500 mt-2">
+                      Predefined agendas and attendance marking will be available in the {selectedMeetingType.toLowerCase()} meeting page
+                    </p>
+                  </div>
+                )}
               </div>
             )}
             
@@ -990,14 +1285,14 @@ export default function MeetingsManagementPage() {
               </Button>
               <Button 
                 onClick={handleCreateMeeting} 
-                disabled={!selectedProgramId || !selectedAuditId || !canCreateMeetingForSelectedAudit || creatingMeeting}
+                disabled={!selectedProgram || !selectedAudit || !canCreateMeetingForSelectedAudit || creatingMeeting}
               >
                 {creatingMeeting ? (
                   <>
                     <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin mr-2" />
                     Creating...
                   </>
-                ) : !selectedAuditId || !audits.find((a: any) => a.id === selectedAuditId) ? (
+                ) : !selectedAudit ? (
                   <>
                     <Calendar className="h-4 w-4 mr-2" />
                     Select a valid audit

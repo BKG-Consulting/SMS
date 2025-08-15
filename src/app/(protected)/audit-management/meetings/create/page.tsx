@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/context/auth-context";
+import { auditProgramService } from '@/api/auditProgramService';
 import Link from "next/link";
 
 interface Audit {
@@ -76,7 +77,7 @@ const meetingTypes: MeetingType[] = [
 
 export default function CreateMeetingPage() {
   const router = useRouter();
-  const { user, token: accessToken } = useAuth();
+  const { user, accessToken } = useAuth();
   const [step, setStep] = useState<'type' | 'audit' | 'details'>('type');
   const [selectedType, setSelectedType] = useState<string>('');
   const [selectedAudit, setSelectedAudit] = useState<string>('');
@@ -133,24 +134,13 @@ export default function CreateMeetingPage() {
     if (!accessToken) return;
 
     try {
-      const response = await fetch(`/api/audits/${auditId}`, {
-        headers: {
-          'Authorization': `Bearer ${accessToken}`,
-          'Content-Type': 'application/json',
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to fetch audit details');
-      }
-
-      const data = await response.json();
-      setAuditDetails(data.data);
-      setTeamMembers(data.data.teamMembers || []);
+      const result = await auditProgramService.getAuditById(auditId, accessToken || undefined);
+      setAuditDetails(result.audit);
+      setTeamMembers(result.audit.teamMembers || []);
       
       // Initialize attendance for all team members
       const initialAttendance: Record<string, boolean> = {};
-      data.data.teamMembers?.forEach((member: any) => {
+      result.audit.teamMembers?.forEach((member: any) => {
         initialAttendance[member.user.id] = true; // Default to present
       });
       setMeetingDetails(prev => ({

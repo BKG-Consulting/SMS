@@ -9,19 +9,40 @@ import { useAuth } from "@/context/auth-context";
 import { usePermissions } from "@/context/permission-context";
 import { useTenant } from "@/context/tenant-context";
 import { useEffect, useState } from "react";
-import { getDashboardRoute } from "@/utils/institutionUtils";
 import { NAV_DATA } from "../sidebar/data";
 
 export function Header() {
-  const { user, hasAnyRole, isSuperAdmin } = useAuth();
-  const { hasPermission } = usePermissions();
+  const { user, hasAnyRole, isSuperAdmin, getLoginDestination } = useAuth();
+  const { hasPermission, loading: permissionsLoading } = usePermissions();
   const { branding } = useTenant();
   const [navOpen, setNavOpen] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   
+  // Debug logging
+  console.log('Header - Debug info:', {
+    hasUser: !!user,
+    isSuperAdmin,
+    permissionsLoading,
+    userRolesCount: user?.userRoles?.length || 0,
+    userDepartmentRolesCount: user?.userDepartmentRoles?.length || 0
+  });
+  
   const canAccess = (roles?: string[], permissions?: string[]) => {
     // If no roles or permissions specified, allow access
     if ((!roles || roles.length === 0) && (!permissions || permissions.length === 0)) return true;
+    
+    // Super admin bypass - if user is super admin, allow access regardless of permissions
+    if (isSuperAdmin) return true;
+    
+    // If permissions are still loading, be conservative and show basic navigation
+    if (permissionsLoading) {
+      // Allow access based on roles only during loading
+      if (roles && roles.length > 0) {
+        return hasAnyRole(roles);
+      }
+      // If no roles specified, allow access during loading
+      return true;
+    }
     
     // Check roles first (backward compatibility)
     if (roles && roles.length > 0) {
@@ -39,8 +60,8 @@ export function Header() {
 
   const getNavHref = (item: any) => {
     if (item.title === "Dashboard") {
-      if (isSuperAdmin()) return "/admin";
-      if (!item.url || item.url === "") return getDashboardRoute(user);
+      if (isSuperAdmin) return "/tables"; // Super admins should go to institutions management
+      if (!item.url || item.url === "") return getLoginDestination();
     }
     return item.url || "/" + item.title.toLowerCase().replace(/ /g, "-");
   };

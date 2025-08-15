@@ -11,31 +11,25 @@ export interface User {
 export interface Message {
   id: string;
   folder: string;
-  from: User;
-  to: User[];
+  from: string;
+  to: string;
   subject: string;
   preview: string;
   body: string;
   timestamp: string;
   unread: boolean;
+  isRead?: boolean;
+  starred?: boolean;
+  hasAttachments?: boolean;
   metadata?: any;
+  senderName?: string;
+  recipientName?: string;
   senderId?: string;
   recipientId?: string;
-  type?: string;
-  createdAt?: string;
-  isRead?: boolean;
-  isStarred?: boolean;
-  isArchived?: boolean;
-  attachments?: Array<{
-    id: string;
-    name: string;
-    size: number;
-    type: string;
-    url: string;
-  }>;
-  threadId?: string;
-  replies?: Message[];
   conversationId?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  type?: 'GENERAL_AUDIT_NOTIFICATION' | 'PLANNING_MEETING_NOTIFICATION' | 'MANAGEMENT_REVIEW_INVITATION' | 'TEAM_APPOINTMENT' | 'SYSTEM';
 }
 
 export interface Conversation {
@@ -45,12 +39,25 @@ export interface Conversation {
   unreadCount: number;
   isGroup: boolean;
   groupName?: string;
-  groupAvatar?: string;
+  updatedAt?: string;
 }
 
-export interface ComposeData {
-  to: User[];
+export interface ComposeMessage {
+  to: string[];
   subject: string;
   body: string;
   attachments: File[];
+  replyTo?: string;
+  forwardFrom?: string;
+}
+
+export interface MessageNotification {
+  id: string;
+  type: 'GENERAL_AUDIT_NOTIFICATION' | 'PLANNING_MEETING_NOTIFICATION' | 'MANAGEMENT_REVIEW_INVITATION' | 'TEAM_APPOINTMENT' | 'SYSTEM';
+  title: string;
+  message: string;
+  metadata?: any;
+  link?: string;
+  timestamp: string;
+  unread: boolean;
 } 

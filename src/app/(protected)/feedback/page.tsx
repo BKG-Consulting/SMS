@@ -28,7 +28,7 @@ export interface Feedback {
 }
 
 export default function FeedbackPage() {
-  const { token } = useAuth();
+  const { accessToken } = useAuth();
   const [feedbacks, setFeedbacks] = useState<Feedback[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [loading, setLoading] = useState(true);
@@ -38,10 +38,11 @@ export default function FeedbackPage() {
   // Fetch feedbacks
   useEffect(() => {
     async function fetchFeedbacks() {
+      if (!accessToken) return;
       setLoading(true);
       setError(null);
       try {
-        const data = await feedbackService.getFeedbacks(token);
+        const data = await feedbackService.getFeedbacks(accessToken);
         setFeedbacks(data);
       } catch (err: any) {
         setError(err.message || "Failed to fetch feedback");
@@ -49,21 +50,22 @@ export default function FeedbackPage() {
         setLoading(false);
       }
     }
-    if (token) fetchFeedbacks();
-  }, [token, modalOpen]);
+    fetchFeedbacks();
+  }, [accessToken, modalOpen]);
 
   // Fetch departments for select
   useEffect(() => {
     async function fetchDepartments() {
+      if (!accessToken) return;
       try {
-        const data = await feedbackService.getDepartments(token);
+        const data = await feedbackService.getDepartments(accessToken);
         setDepartments(data);
       } catch (err) {
         // Ignore for now
       }
     }
-    if (token) fetchDepartments();
-  }, [token]);
+    fetchDepartments();
+  }, [accessToken]);
 
   return (
     <RequireNotSuperAdmin>

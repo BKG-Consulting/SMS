@@ -53,7 +53,7 @@ export default function PermissionManagementPage() {
   const [showCreatePermissionModal, setShowCreatePermissionModal] = useState(false);
   const [showCreateModuleModal, setShowCreateModuleModal] = useState(false);
 
-  const canManagePermissions = hasPermission('permission:manage');
+  const canManagePermissions = !permissionsLoading && hasPermission('permission:manage');
 
   // Get unique modules and actions for filters
   const uniqueModules = useMemo(() => {
@@ -194,10 +194,12 @@ export default function PermissionManagementPage() {
   }, [accessToken, fetchData]);
 
   useEffect(() => {
-    if (canManagePermissions) {
+    // Wait for permissions to load before checking permissions
+    console.log('[PermissionManagement] permissionsLoading:', permissionsLoading, 'canManagePermissions:', canManagePermissions);
+    if (!permissionsLoading && canManagePermissions) {
       fetchData();
     }
-  }, [canManagePermissions, fetchData]);
+  }, [permissionsLoading, canManagePermissions, fetchData]);
 
   // Show loading state while permissions are being fetched
   if (permissionsLoading) {
@@ -206,6 +208,13 @@ export default function PermissionManagementPage() {
         <div className="text-center">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900 mx-auto"></div>
           <p className="mt-2 text-gray-600">Loading permissions...</p>
+          <Button 
+            onClick={refreshPermissions} 
+            className="mt-4"
+            variant="outline"
+          >
+            Refresh Permissions
+          </Button>
         </div>
       </div>
     );
@@ -221,13 +230,17 @@ export default function PermissionManagementPage() {
           <p className="text-sm text-gray-500 mt-2">
             Required permission: permission:manage
           </p>
-          <Button 
-            onClick={refreshPermissions} 
-            className="mt-4"
-            variant="outline"
-          >
-            Refresh Permissions
-          </Button>
+          <div className="mt-4 space-y-2">
+            <Button 
+              onClick={refreshPermissions} 
+              variant="outline"
+            >
+              Refresh Permissions
+            </Button>
+            <div className="text-xs text-gray-400">
+              If you believe you should have access, try refreshing the page or contact your administrator.
+            </div>
+          </div>
         </div>
       </div>
     );

@@ -41,6 +41,11 @@ export function MrDocumentTable() {
   };
 
   const handleCreate = async (title: string, objectives: string) => {
+    if (!token) {
+      toast.error("Authentication token not available");
+      return;
+    }
+    
     setCreating(true);
     try {
       const res = await createProgram(title, objectives, token);

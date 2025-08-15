@@ -180,7 +180,7 @@ export default function CreateMeetingForm({ auditId, programId, onCancel, onSucc
           description,
           scheduledAt,
           duration: duration ? parseInt(duration) : null,
-          venue,
+          ...(meetingType !== 'PLANNING' && { venue }),
           predefinedAgendas,
           attendeeIds: meetingType === 'PLANNING' ? [] : selectedAttendees
         })
@@ -321,15 +321,17 @@ export default function CreateMeetingForm({ auditId, programId, onCancel, onSucc
                   max="480"
                 />
               </div>
-              <div>
-                <Label htmlFor="venue">Venue</Label>
-                <Input
-                  id="venue"
-                  value={venue}
-                  onChange={(e) => setVenue(e.target.value)}
-                  placeholder="Conference Room A"
-                />
-              </div>
+              {meetingType !== 'PLANNING' && (
+                <div>
+                  <Label htmlFor="venue">Venue</Label>
+                  <Input
+                    id="venue"
+                    value={venue}
+                    onChange={(e) => setVenue(e.target.value)}
+                    placeholder="Conference Room A"
+                  />
+                </div>
+              )}
             </div>
             <div>
               <Label htmlFor="description">Description</Label>

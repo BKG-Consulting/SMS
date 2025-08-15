@@ -207,9 +207,9 @@ const requestDeduplicator = new RequestDeduplicator();
 // ===== API BASE CONFIGURATION =====
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'https://dualdauth.onrender.com/api';
 
-const createApiClient = () => {
-  const { accessToken } = useAuthStore.getState();
-  
+const createApiClient = (tokenOverride?: string) => {
+  const storeToken = useAuthStore.getState().accessToken;
+  const accessToken = tokenOverride ?? storeToken;
   return {
     baseURL: API_BASE_URL,
     headers: {
@@ -263,11 +263,11 @@ export const auditProgramService = {
     });
   },
 
-  async getAuditProgramById(programId: string): Promise<{ auditProgram: AuditProgram }> {
+  async getAuditProgramById(programId: string, tokenOverride?: string): Promise<{ auditProgram: AuditProgram }> {
     const requestKey = createRequestKey(`/audit-programs/${programId}`);
     
     return requestDeduplicator.deduplicate(requestKey, async () => {
-      const { baseURL, headers } = createApiClient();
+      const { baseURL, headers } = createApiClient(tokenOverride);
       const response = await fetch(`${baseURL}/audit-programs/${programId}`, {
         method: 'GET',
         headers,
@@ -664,8 +664,8 @@ export const auditProgramService = {
     return handleApiResponse(response);
   },
 
-  async getAuditById(auditId: string): Promise<{ audit: Audit }> {
-    const { baseURL, headers } = createApiClient();
+  async getAuditById(auditId: string, tokenOverride?: string): Promise<{ audit: Audit }> {
+    const { baseURL, headers } = createApiClient(tokenOverride);
     const response = await fetch(`${baseURL}/audits/${auditId}`, {
       method: 'GET',
       headers,

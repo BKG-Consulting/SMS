@@ -50,6 +50,16 @@ export default function PlanningMeetingPage() {
   } else if (Array.isArray(programIdRaw)) {
     programId = programIdRaw[0] || '';
   }
+  
+  // Debug URL parameters
+  console.log('🔍 URL Parameters Debug:', {
+    auditIdRaw,
+    programIdRaw,
+    extractedAuditId: auditId,
+    extractedProgramId: programId,
+    params: params,
+    searchParams: Object.fromEntries(searchParams.entries())
+  });
   const [localNotes, setLocalNotes] = useState("");
   const [saving, setSaving] = useState(false);
   const [closing, setClosing] = useState(false);
@@ -105,23 +115,68 @@ export default function PlanningMeetingPage() {
     let didCancel = false;
     async function fetchInitial() {
       if (!programId || !auditId) return;
+      
+      console.log('🔍 Planning Meeting Debug:', { programId, auditId, meetingId });
+      console.log('🔍 Audit Store Debug:', { 
+        currentAuditId: audit?.id, 
+        currentProgramId: program?.id,
+        storeAuditMatchesUrl: audit?.id === auditId,
+        storeProgramMatchesUrl: program?.id === programId
+      });
+      
       try {
         if (!program || program.id !== programId) {
-          await auditProgramService.getAuditProgramById(programId).then(res => setProgram(res.auditProgram));
+          console.log('🔍 Fetching program for programId:', programId);
+          await auditProgramService.getAuditProgramById(programId).then(res => {
+            console.log('🔍 Setting program:', res.auditProgram);
+            setProgram(res.auditProgram);
+          });
         }
         if (!audit || audit.id !== auditId) {
-          await auditProgramService.getAuditById(auditId).then(res => setAudit(res.audit));
+          console.log('🔍 Fetching audit for auditId:', auditId);
+          await auditProgramService.getAuditById(auditId).then(res => {
+            console.log('🔍 Setting audit:', res.audit);
+            setAudit(res.audit);
+          });
         }
         
-        // Check if a planning meeting already exists for this audit
+        // Check for existing meeting regardless of meetingId in URL
         try {
+          console.log('🔍 Planning Meeting Debug: Fetching meeting for auditId:', auditId);
           const { meeting: existingMeeting } = await planningMeetingService.getPlanningMeetingForAudit(auditId);
+          console.log('🔍 Planning Meeting Debug: API response:', existingMeeting);
+          
           if (existingMeeting) {
-            // Update URL to include meetingId for future reference
-            router.replace(`/audits/${programId}/${auditId}/planning-meeting?meetingId=${existingMeeting.id}`);
+            console.log('🔍 Planning Meeting Debug: Found meeting:', {
+              id: existingMeeting.id,
+              auditId: existingMeeting.auditId,
+              expectedAuditId: auditId,
+              status: existingMeeting.status
+            });
+            
+            // Check if the meeting belongs to the correct audit
+            if (existingMeeting.auditId !== auditId) {
+              console.error('🚨 Planning Meeting Debug: MISMATCH! Meeting belongs to different audit!');
+              console.error('Expected auditId:', auditId);
+              console.error('Meeting auditId:', existingMeeting.auditId);
+              console.log('🔍 Planning Meeting Debug: Ignoring wrong meeting, treating as no meeting found');
+              // Don't show error to user, just treat as no meeting found
+              return;
+            }
+            
+            // Only proceed if the meeting belongs to the correct audit
+            if (existingMeeting.auditId === auditId) {
+              // Update URL to include meetingId for future reference
+              if (!meetingId || meetingId !== existingMeeting.id) {
+                router.replace(`/audits/${programId}/${auditId}/planning-meeting?meetingId=${existingMeeting.id}`);
+              }
+            } else {
+              console.log('🔍 Planning Meeting Debug: Skipping URL update due to audit mismatch');
+            }
+          } else {
+            console.log('🔍 Planning Meeting Debug: No existing meeting found for auditId:', auditId);
           }
         } catch (error) {
-          // No existing meeting found, this is expected for new meetings
           console.log('No existing planning meeting found for this audit');
         }
       } finally {
@@ -130,7 +185,7 @@ export default function PlanningMeetingPage() {
     }
     fetchInitial();
     return () => { didCancel = true; };
-  }, [programId, auditId, program, audit, setProgram, setAudit, router]);
+  }, [programId, auditId, program, audit, setProgram, setAudit, router, meetingId]);
 
   // If meetingId is present, fetch meeting as before
   useEffect(() => {

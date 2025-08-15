@@ -15,11 +15,11 @@ import { usePermissions } from "@/context/permission-context";
 import { useTenant } from "@/context/tenant-context";
 import { getDashboardRoute } from "@/utils/institutionUtils";
 import { MessageCircle } from "lucide-react";
-import { isSuperAdmin } from '@/utils/roleUtils';
+// Remove this import as we'll use the one from auth context
 
 export function Sidebar() {
   // Only use auth for user-specific parts
-  const { user, loading, hasAnyRole } = useAuth();
+  const { user, loading, hasAnyRole, isSuperAdmin } = useAuth();
   const { hasPermission } = usePermissions();
   const { branding } = useTenant();
   // Sidebar structure is always rendered
@@ -37,6 +37,9 @@ export function Sidebar() {
   const canAccess = (roles?: string[], permissions?: string[]) => {
     // If no roles or permissions specified, allow access
     if ((!roles || roles.length === 0) && (!permissions || permissions.length === 0)) return true;
+    
+    // Super admin bypass - if user is super admin, allow access regardless of permissions
+    if (isSuperAdmin) return true;
     
     // Check roles first (backward compatibility)
     if (roles && roles.length > 0) {
@@ -203,8 +206,8 @@ export function Sidebar() {
                                       .join("-");
                               if (item.title === "Dashboard") {
                                 // You can use user for role-based routing if needed
-                                if (isSuperAdmin(user)) {
-                                  href = "/admin";
+                                if (isSuperAdmin) {
+                                  href = "/tables"; // Super admins should go to institutions management
                                 } else if (!item.url || item.url === "") {
                                   href = getDashboardRoute(user);
                                 }
