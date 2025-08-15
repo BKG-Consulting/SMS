@@ -24,11 +24,12 @@ import { UserTable } from '@/domains/user-management/components/UserTable/UserTa
 import { DepartmentFormModal, useDepartmentManagement } from '@/domains/department-management';
 import { DepartmentTable } from '@/domains/department-management/components/DepartmentTable/DepartmentTable';
 import { useRoleManagement } from '@/domains/role-management/hooks/useRoleManagement';
+import { RoleFormModal } from '@/domains/role-management/components/RoleForm/RoleFormModal';
 import { toast } from 'react-hot-toast';
 
 import { RoleTable } from '@/domains/role-management/components/RoleTable/RoleTable';
 import { User } from '@/domains/user-management/types/user.types';
-import { Role } from '@/domains/role-management/types/role.types';
+import { Role, CreateRoleData } from '@/domains/role-management/types/role.types';
 import { Department } from '@/domains/department-management/types/department.types';
 
 interface DashboardStats {
@@ -45,6 +46,7 @@ export default function InstitutionManagementDashboard() {
   const [showViewUserModal, setShowViewUserModal] = useState(false);
   const [showManageRolesModal, setShowManageRolesModal] = useState(false);
   const [showDepartmentModal, setShowDepartmentModal] = useState(false);
+  const [showCreateRoleModal, setShowCreateRoleModal] = useState(false);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [selectedDepartment, setSelectedDepartment] = useState<Department | null>(null);
   
@@ -98,6 +100,7 @@ export default function InstitutionManagementDashboard() {
     setShowViewUserModal(false);
     setShowManageRolesModal(false);
     setShowDepartmentModal(false);
+    setShowCreateRoleModal(false);
     setSelectedUser(null);
     setSelectedDepartment(null);
   };
@@ -150,6 +153,16 @@ export default function InstitutionManagementDashboard() {
     } catch (error) {
       // Error is already handled in the hook, just don't close modal
       console.error('Department operation failed:', error);
+    }
+  };
+
+  const handleCreateRole = async (roleData: CreateRoleData) => {
+    try {
+      await roleManagement.createRole(roleData);
+      // Modal will close automatically after success
+    } catch (error) {
+      // Error is already handled in the hook, just don't close modal
+      console.error('Role creation failed:', error);
     }
   };
 
@@ -397,7 +410,7 @@ export default function InstitutionManagementDashboard() {
             </div>
             <Button 
               className="bg-blue-600 hover:bg-blue-700"
-              onClick={() => router.push('/role-management')}
+              onClick={() => setShowCreateRoleModal(true)}
             >
               <Plus className="h-4 w-4 mr-2" />
               Create Role
@@ -417,7 +430,7 @@ export default function InstitutionManagementDashboard() {
               <h3 className="text-lg font-medium text-gray-900 mb-2">No roles yet</h3>
               <p className="text-gray-600 mb-6">Get started by creating your first role</p>
               <Button
-                onClick={() => router.push('/role-management')}
+                onClick={() => setShowCreateRoleModal(true)}
                 className="bg-blue-600 hover:bg-blue-700"
               >
                 <Plus className="h-4 w-4 mr-2" />
@@ -511,6 +524,14 @@ export default function InstitutionManagementDashboard() {
         onSubmit={handleDepartmentSubmit}
         department={selectedDepartment}
         loading={departmentManagement.creating || departmentManagement.updating}
+      />
+
+      {/* Create Role Modal */}
+      <RoleFormModal
+        isOpen={showCreateRoleModal}
+        onClose={handleCloseModals}
+        onSubmit={handleCreateRole}
+        loading={roleManagement.loading}
       />
 
       {/* View User Modal */}
