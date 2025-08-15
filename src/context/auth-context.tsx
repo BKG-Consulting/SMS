@@ -38,6 +38,9 @@ interface User {
   }>;
   userDepartmentRoles: Array<{
     id: string;
+    userId: string;
+    departmentId: string;
+    roleId: string;
     role: {
       id: string;
       name: string;

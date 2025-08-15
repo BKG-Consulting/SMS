@@ -52,26 +52,42 @@ export const PermissionProvider: React.FC<{
     
     const roleIds: string[] = [];
     
+    console.log('PermissionContext - Extracting role IDs from user:', {
+      userRoles: user.userRoles,
+      userDepartmentRoles: user.userDepartmentRoles,
+      userRolesLength: user.userRoles?.length,
+      userDepartmentRolesLength: user.userDepartmentRoles?.length
+    });
+    
     // From userRoles
     if (user.userRoles && Array.isArray(user.userRoles)) {
-      user.userRoles.forEach((userRole: any) => {
+      user.userRoles.forEach((userRole: any, index: number) => {
+        console.log(`PermissionContext - Processing userRole[${index}]:`, userRole);
         if (userRole.roleId) {
           roleIds.push(userRole.roleId);
+          console.log(`PermissionContext - Added roleId: ${userRole.roleId}`);
+        } else {
+          console.log(`PermissionContext - userRole[${index}] missing roleId:`, userRole);
         }
       });
     }
     
     // From userDepartmentRoles
     if (user.userDepartmentRoles && Array.isArray(user.userDepartmentRoles)) {
-      user.userDepartmentRoles.forEach((userDeptRole: any) => {
+      user.userDepartmentRoles.forEach((userDeptRole: any, index: number) => {
+        console.log(`PermissionContext - Processing userDepartmentRole[${index}]:`, userDeptRole);
         if (userDeptRole.roleId) {
           roleIds.push(userDeptRole.roleId);
+          console.log(`PermissionContext - Added roleId: ${userDeptRole.roleId}`);
+        } else {
+          console.log(`PermissionContext - userDepartmentRole[${index}] missing roleId:`, userDeptRole);
         }
       });
     }
     
     // Remove duplicates
     const uniqueRoleIds = [...new Set(roleIds)];
+    console.log('PermissionContext - Final roleIds:', uniqueRoleIds);
     return uniqueRoleIds;
   }, [user]);
 
@@ -103,16 +119,23 @@ export const PermissionProvider: React.FC<{
       });
 
       // Fetch permissions for all user roles using the correct endpoint
+      const requestBody = {
+        roleIds: userRoleIds,
+        tenantId: user.tenantId
+      };
+      
+      console.log('PermissionContext - Making API request to /api/roles/role-permissions/permissions-for-roles', {
+        requestBody,
+        accessTokenLength: accessToken?.length
+      });
+      
       const response = await fetch('/api/roles/role-permissions/permissions-for-roles', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${accessToken}`,
         },
-        body: JSON.stringify({
-          roleIds: userRoleIds,
-          tenantId: user.tenantId
-        })
+        body: JSON.stringify(requestBody)
       });
 
       console.log('PermissionContext - API response status:', response.status);
@@ -173,9 +196,25 @@ export const PermissionProvider: React.FC<{
   useEffect(() => {
     // Only fetch permissions if we have a valid user and access token
     // Skip on auth pages or when user is not authenticated
+    console.log('PermissionContext - useEffect triggered', {
+      hasUser: !!user,
+      hasAccessToken: !!accessToken,
+      userRoleIdsLength: userRoleIds.length,
+      userRoleIds: userRoleIds,
+      userRoles: user?.userRoles,
+      userDepartmentRoles: user?.userDepartmentRoles,
+      tenantId: user?.tenantId
+    });
+
     if (user && accessToken && userRoleIds.length > 0) {
+      console.log('PermissionContext - Conditions met, calling fetchPermissions');
       fetchPermissions();
     } else {
+      console.log('PermissionContext - Conditions not met, clearing permissions', {
+        missingUser: !user,
+        missingToken: !accessToken,
+        noRoleIds: userRoleIds.length === 0
+      });
       // Clear permissions when no user or token
       setPermissions([]);
       setRolePermissions([]);
