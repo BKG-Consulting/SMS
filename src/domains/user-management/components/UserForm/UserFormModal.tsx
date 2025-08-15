@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { X, Save, Plus, Shield, Crown, Users, Building, Loader2, CheckCircle, Edit } from 'lucide-react';
+import { Checkbox } from '@/components/ui/checkbox';
 import { CreateUserData, Department, Role, User } from '../../types/user.types';
 
 interface UserFormModalProps {
@@ -69,7 +70,7 @@ export function UserFormModal({
   });
 
   // Check if department already has HOD
-  const departmentHasHOD = selectedDepartment && departments.find(d => d.id === selectedDepartment)?.hodId;
+  const departmentHasHOD = selectedDepartment && Array.isArray(departments) && departments.find(d => d.id === selectedDepartment)?.hodId;
 
   // Initialize form when user prop changes
   useEffect(() => {
@@ -241,7 +242,7 @@ export function UserFormModal({
         const hodRole = roles.find(r => r.id === selectedHODRole);
         console.log('User will become HOD for department:', {
           departmentId: selectedDepartment,
-          departmentName: departments.find(d => d.id === selectedDepartment)?.name,
+          departmentName: Array.isArray(departments) ? departments.find(d => d.id === selectedDepartment)?.name : '',
           hodRole: hodRole?.name
         });
       }
@@ -478,7 +479,7 @@ export function UserFormModal({
                   <SelectValue placeholder="Select a department" />
                 </SelectTrigger>
                 <SelectContent>
-                  {departments.map((department) => (
+                  {Array.isArray(departments) ? departments.map((department) => (
                     <SelectItem key={department.id} value={department.id}>
                         <div className="flex items-center gap-2">
                           <Building className="h-4 w-4" />
@@ -488,7 +489,14 @@ export function UserFormModal({
                         )}
                       </div>
                     </SelectItem>
-                  ))}
+                  )) : (
+                    <SelectItem value="" disabled>
+                      <div className="flex items-center gap-2">
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <span>Loading departments...</span>
+                      </div>
+                    </SelectItem>
+                  )}
                 </SelectContent>
               </Select>
               </div>
@@ -555,14 +563,11 @@ export function UserFormModal({
                       }`}
                       onClick={() => handleRoleToggle(role.id)}
                     >
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         checked={selectedRoles.has(role.id)}
                         onChange={(e) => {
-                          e.stopPropagation();
                           handleRoleToggle(role.id);
                         }}
-                        className="rounded cursor-pointer"
                         disabled={loading}
                       />
                       <div className="flex-1 cursor-pointer" onClick={() => handleRoleToggle(role.id)}>
@@ -591,7 +596,7 @@ export function UserFormModal({
                 <div className="flex items-center justify-between text-sm">
                   <span>Department:</span>
                   <span className="font-medium">
-                    {departments.find(d => d.id === selectedDepartment)?.name || 'Not selected'}
+                    {Array.isArray(departments) ? departments.find(d => d.id === selectedDepartment)?.name || 'Not selected' : 'Loading...'}
                   </span>
                 </div>
                 {!isEditMode && (
@@ -624,7 +629,7 @@ export function UserFormModal({
                     <span>HOD Assignment:</span>
                     <div className="flex items-center gap-2">
                       <Badge variant="destructive">
-                        Will become HOD of {departments.find(d => d.id === selectedDepartment)?.name}
+                        Will become HOD of {Array.isArray(departments) ? departments.find(d => d.id === selectedDepartment)?.name || 'Unknown Department' : 'Loading...'}
                       </Badge>
                       {selectedHODRole && (
                         <span className="text-xs text-gray-600">

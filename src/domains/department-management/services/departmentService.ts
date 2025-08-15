@@ -50,7 +50,9 @@ class DepartmentService {
       throw new Error(error.message || 'Failed to fetch departments');
     }
 
-    return response.json();
+    const result = await response.json();
+    // Extract departments array from the response
+    return result.departments || result;
   }
 
   async getDepartment(departmentId: string): Promise<Department> {

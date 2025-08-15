@@ -27,7 +27,7 @@ import {
 } from 'lucide-react';
 
 interface DepartmentTableProps {
-  departments: Department[];
+  departments: Department[] | any; // Allow any type to handle API response objects
   loading?: boolean;
   onEditDepartment?: (department: Department) => void;
   onDeleteDepartment?: (departmentId: string) => void;
@@ -69,7 +69,10 @@ export function DepartmentTable({
     );
   }
 
-  if (departments.length === 0) {
+  // Ensure departments is an array
+  const departmentsArray = Array.isArray(departments) ? departments : [];
+  
+  if (departmentsArray.length === 0) {
     return (
       <div className="flex items-center justify-center py-12">
         <div className="text-center">
@@ -95,7 +98,7 @@ export function DepartmentTable({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {departments.map((department) => (
+          {departmentsArray.map((department) => (
             <TableRow key={department.id} className="hover:bg-gray-50">
               {/* Department Info */}
               <TableCell>

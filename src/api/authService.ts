@@ -47,7 +47,16 @@ api.interceptors.response.use(
     const originalRequest = error.config;
     console.log('API Response Error:', error.response?.status, error.response?.data);
     
+    // Only attempt token refresh if we have an existing token and it's a 401 error
     if (error.response?.status === 401 && !originalRequest._retry) {
+      const currentToken = useAuthStore.getState().accessToken;
+      
+      // Don't attempt refresh if we don't have a token to begin with
+      if (!currentToken) {
+        console.log('API - No token to refresh, skipping refresh attempt');
+        return Promise.reject(error);
+      }
+      
       originalRequest._retry = true;
       console.log('API - Attempting token refresh...');
       try {
