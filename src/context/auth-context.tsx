@@ -236,6 +236,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     
     console.log('initializeAuth called:', { accessToken: !!accessToken, hydrated });
     
+    // Don't set loading if we don't have a token - this prevents unnecessary loading states
+    if (!accessToken) {
+      setLoading(false);
+      setInitialized(true);
+      return;
+    }
+    
     setLoading(true);
     try {
       if (accessToken) {
@@ -334,6 +341,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (accessToken && !initialized) {
       console.log('Calling initializeAuth from useEffect');
       initializeAuth();
+    } else if (!accessToken && !initialized) {
+      // No token available, mark as initialized to stop loading
+      console.log('No access token, marking auth as initialized');
+      setLoading(false);
+      setInitialized(true);
     }
   }, [accessToken, initialized]);
 
@@ -346,6 +358,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       userObject: user 
     });
   }, [user]);
+
+  // Debug loading state changes
+  useEffect(() => {
+    console.log('Auth loading state changed:', { 
+      loading, 
+      initialized, 
+      hasAccessToken: !!accessToken,
+      hydrated 
+    });
+  }, [loading, initialized, accessToken, hydrated]);
 
   // Handle authentication redirects only (no route protection)
   useEffect(() => {
@@ -369,8 +391,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    if (accessToken && isAuthPage) {
-      // Already authenticated, redirect to appropriate page
+    if (accessToken && user && isAuthPage) {
+      // Already authenticated with user data, redirect to appropriate page
       const destination = getLoginDestination();
       console.log('Auth page redirect - destination:', destination, 'user roles:', user?.roles?.map(r => r.name));
       router.push(destination);

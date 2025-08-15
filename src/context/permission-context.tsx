@@ -81,10 +81,12 @@ export const PermissionProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       userDepartmentRoles: user?.userDepartmentRoles
     });
 
+    // Skip if we're on an auth page or don't have required data
     if (!user || userRoleIds.length === 0 || !accessToken) {
       console.log('PermissionContext - Skipping fetch, missing required data');
       setPermissions([]);
       setRolePermissions([]);
+      setLoading(false);
       return;
     }
 
@@ -166,8 +168,17 @@ export const PermissionProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   };
 
   useEffect(() => {
-    fetchPermissions();
-  }, [userRoleIds, accessToken]);
+    // Only fetch permissions if we have a valid user and access token
+    // Skip on auth pages or when user is not authenticated
+    if (user && accessToken && userRoleIds.length > 0) {
+      fetchPermissions();
+    } else {
+      // Clear permissions when no user or token
+      setPermissions([]);
+      setRolePermissions([]);
+      setLoading(false);
+    }
+  }, [userRoleIds, accessToken, user]);
 
   const hasPermission = (permission: string): boolean => {
     // If still loading or there's an error, return false to be safe

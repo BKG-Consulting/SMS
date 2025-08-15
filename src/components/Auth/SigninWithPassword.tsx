@@ -33,10 +33,15 @@ export default function SigninWithPassword() {
   const [rateLimitSeconds, setRateLimitSeconds] = useState(0);
   const [showPassword, setShowPassword] = useState(false);
   const { login, loading: authLoading } = useAuth();
-  const { branding, tenant, loading } = useTenant();
+  const { branding, tenant, loading: tenantLoading } = useTenant();
+
+  // Debug logging
+  console.log('SigninWithPassword render:', { authLoading, tenantLoading });
 
   // Wait for the AuthProvider to finish its initial check
-  if (authLoading || loading) {
+  // Only show loading if auth is still initializing, not tenant loading
+  if (authLoading) {
+    console.log('Showing auth loading spinner');
     return <Spinner />;
   }
 
