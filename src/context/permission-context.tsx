@@ -33,7 +33,10 @@ interface PermissionContextType {
 
 const PermissionContext = createContext<PermissionContextType | undefined>(undefined);
 
-export const PermissionProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+export const PermissionProvider: React.FC<{ 
+  children: React.ReactNode;
+  skipOnAuthPages?: boolean;
+}> = ({ children, skipOnAuthPages = false }) => {
   const { user } = useAuth();
   const accessToken = useAuthStore.getState().accessToken;
   const [permissions, setPermissions] = useState<Permission[]>([]);

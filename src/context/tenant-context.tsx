@@ -20,6 +20,9 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
   const [subdomain, setSubdomain] = useState<string | null>(null);
 
   useEffect(() => {
+    // Only run on client side
+    if (typeof window === 'undefined') return;
+
     async function loadTenant() {
       try {
         setLoading(true);

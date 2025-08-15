@@ -65,7 +65,7 @@ export function getSubdomain(): string | null {
 }
 
 export function getTenantFromSubdomain(subdomain: string): Promise<TenantInfo | null> {
-  if (!subdomain) return Promise.resolve(null);
+  if (!subdomain || typeof window === 'undefined') return Promise.resolve(null);
   
   return fetch(`https://dualdauth.onrender.com/api/tenants/by-domain/${subdomain}`)
     .then(res => {

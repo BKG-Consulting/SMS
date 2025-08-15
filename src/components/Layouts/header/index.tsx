@@ -60,7 +60,7 @@ export function Header() {
 
   const getNavHref = (item: any) => {
     if (item.title === "Dashboard") {
-      if (isSuperAdmin) return "/tables"; // Super admins should go to institutions management
+      if (isSuperAdmin) return "/tables"; // SUPER_ADMIN should go to tenant management
       if (!item.url || item.url === "") return getLoginDestination();
     }
     return item.url || "/" + item.title.toLowerCase().replace(/ /g, "-");

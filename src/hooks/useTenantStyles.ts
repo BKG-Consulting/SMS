@@ -1,5 +1,5 @@
 import { useTenant } from '@/context/tenant-context';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 
 /**
  * Hook to apply tenant branding styles dynamically to the document
@@ -7,9 +7,16 @@ import { useEffect } from 'react';
  */
 export function useTenantStyles() {
   const { branding, tenant, loading } = useTenant();
+  const [isClient, setIsClient] = useState(false);
+
+  // Ensure this only runs on client side
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
 
   useEffect(() => {
-    if (loading || !branding) return;
+    // Only run on client side and when document is available
+    if (!isClient || typeof window === 'undefined' || !document || loading || !branding) return;
 
     const root = document.documentElement;
     
@@ -57,32 +64,62 @@ export function useTenantStyles() {
       document.title = `${tenant.name} - Quality Management System`;
     }
 
+    // Only proceed with meta tag updates if document.head is available
+    if (!document.head) return;
+
     // Set meta description if available
     if (branding.metaDescription) {
-      let metaDesc = document.querySelector('meta[name="description"]') as HTMLMetaElement;
-      if (!metaDesc) {
-        metaDesc = document.createElement('meta');
-        metaDesc.name = 'description';
-        document.head.appendChild(metaDesc);
+      try {
+        let metaDesc = document.querySelector('meta[name="description"]') as HTMLMetaElement;
+        if (!metaDesc) {
+          metaDesc = document.createElement('meta');
+          metaDesc.name = 'description';
+          if (document.head) {
+            document.head.appendChild(metaDesc);
+          }
+        }
+        if (metaDesc) {
+          metaDesc.content = branding.metaDescription;
+        }
+      } catch (error) {
+        console.warn('Error updating meta description:', error);
       }
-      metaDesc.content = branding.metaDescription;
     }
 
     // Set meta keywords if available
     if (branding.metaKeywords) {
-      let metaKeywords = document.querySelector('meta[name="keywords"]') as HTMLMetaElement;
-      if (!metaKeywords) {
-        metaKeywords = document.createElement('meta');
-        metaKeywords.name = 'keywords';
-        document.head.appendChild(metaKeywords);
+      try {
+        let metaKeywords = document.querySelector('meta[name="keywords"]') as HTMLMetaElement;
+        if (!metaKeywords) {
+          metaKeywords = document.createElement('meta');
+          metaKeywords.name = 'keywords';
+          if (document.head) {
+            document.head.appendChild(metaKeywords);
+          }
+        }
+        if (metaKeywords) {
+          metaKeywords.content = branding.metaKeywords;
+        }
+      } catch (error) {
+        console.warn('Error updating meta keywords:', error);
       }
-      metaKeywords.content = branding.metaKeywords;
     }
 
     // Set Open Graph meta tags
     updateOpenGraphTags(branding);
 
-  }, [branding, loading]);
+    // Cleanup function to handle unmounting
+    return () => {
+      // Cleanup any dynamic elements if needed
+      try {
+        // Reset document title to default
+        document.title = 'Dual Dimension Consulting';
+      } catch (error) {
+        console.warn('Error during cleanup:', error);
+      }
+    };
+
+  }, [branding, loading, tenant?.name]);
 }
 
 /**
@@ -123,63 +160,79 @@ function getDarkColor(color: string, opacity: number): string {
  * Update favicon dynamically based on tenant branding
  */
 function updateFavicon(branding: any) {
-  // Remove existing favicon links
-  const existingFavicons = document.querySelectorAll('link[rel*="icon"]');
-  existingFavicons.forEach(link => link.remove());
+  try {
+    // Remove existing favicon links with null checks
+    const existingFavicons = document.querySelectorAll('link[rel*="icon"]');
+    existingFavicons.forEach(link => {
+      if (link && link.parentNode) {
+        link.parentNode.removeChild(link);
+      }
+    });
 
-  // Create new favicon link
-  const favicon = document.createElement('link');
-  favicon.rel = 'icon';
-  
-  // Use faviconUrl if available, otherwise use logoUrl, otherwise use default
-  if (branding.faviconUrl && branding.faviconUrl !== '/images/default-logo.png') {
-    favicon.href = branding.faviconUrl;
-  } else if (branding.logoUrl && branding.logoUrl !== '/images/default-logo.png') {
-    favicon.href = branding.logoUrl;
-  } else {
-    favicon.href = '/favicon.ico'; // Default favicon
+    // Create new favicon link
+    const favicon = document.createElement('link');
+    favicon.rel = 'icon';
+    
+    // Use faviconUrl if available, otherwise use logoUrl, otherwise use default
+    if (branding.faviconUrl && branding.faviconUrl !== '/images/default-logo.png') {
+      favicon.href = branding.faviconUrl;
+    } else if (branding.logoUrl && branding.logoUrl !== '/images/default-logo.png') {
+      favicon.href = branding.logoUrl;
+    } else {
+      favicon.href = '/favicon.ico'; // Default favicon
+    }
+    
+    favicon.type = 'image/x-icon';
+    document.head.appendChild(favicon);
+
+    // Add Apple touch icon for iOS devices
+    const appleTouchIcon = document.createElement('link');
+    appleTouchIcon.rel = 'apple-touch-icon';
+    appleTouchIcon.href = branding.logoUrl || '/images/default-logo.png';
+    document.head.appendChild(appleTouchIcon);
+  } catch (error) {
+    console.warn('Error updating favicon:', error);
   }
-  
-  favicon.type = 'image/x-icon';
-  document.head.appendChild(favicon);
-
-  // Add Apple touch icon for iOS devices
-  const appleTouchIcon = document.createElement('link');
-  appleTouchIcon.rel = 'apple-touch-icon';
-  appleTouchIcon.href = branding.logoUrl || '/images/default-logo.png';
-  document.head.appendChild(appleTouchIcon);
 }
 
 /**
  * Update Open Graph meta tags for social media sharing
  */
 function updateOpenGraphTags(branding: any) {
-  const ogTags = [
-    { property: 'og:title', content: branding.metaTitle || branding.name },
-    { property: 'og:description', content: branding.metaDescription || branding.description },
-    { property: 'og:image', content: branding.logoUrl || '/images/default-logo.png' },
-    { property: 'og:type', content: 'website' },
-    { property: 'og:site_name', content: branding.name },
-    { name: 'twitter:card', content: 'summary_large_image' },
-    { name: 'twitter:title', content: branding.metaTitle || branding.name },
-    { name: 'twitter:description', content: branding.metaDescription || branding.description },
-    { name: 'twitter:image', content: branding.logoUrl || '/images/default-logo.png' },
-  ];
+  try {
+    const ogTags = [
+      { property: 'og:title', content: branding.metaTitle || branding.name },
+      { property: 'og:description', content: branding.metaDescription || branding.description },
+      { property: 'og:image', content: branding.logoUrl || '/images/default-logo.png' },
+      { property: 'og:type', content: 'website' },
+      { property: 'og:site_name', content: branding.name },
+      { name: 'twitter:card', content: 'summary_large_image' },
+      { name: 'twitter:title', content: branding.metaTitle || branding.name },
+      { name: 'twitter:description', content: branding.metaDescription || branding.description },
+      { name: 'twitter:image', content: branding.logoUrl || '/images/default-logo.png' },
+    ];
 
-  ogTags.forEach(({ property, name, content }) => {
-    const selector = property ? `meta[property="${property}"]` : `meta[name="${name}"]`;
-    let metaTag = document.querySelector(selector) as HTMLMetaElement;
-    
-    if (!metaTag) {
-      metaTag = document.createElement('meta');
-      if (property) {
-        metaTag.setAttribute('property', property);
-      } else if (name) {
-        metaTag.setAttribute('name', name);
+    ogTags.forEach(({ property, name, content }) => {
+      const selector = property ? `meta[property="${property}"]` : `meta[name="${name}"]`;
+      let metaTag = document.querySelector(selector) as HTMLMetaElement;
+      
+      if (!metaTag) {
+        metaTag = document.createElement('meta');
+        if (property) {
+          metaTag.setAttribute('property', property);
+        } else if (name) {
+          metaTag.setAttribute('name', name);
+        }
+        if (document.head) {
+          document.head.appendChild(metaTag);
+        }
       }
-      document.head.appendChild(metaTag);
-    }
-    
-    metaTag.content = content;
-  });
+      
+      if (metaTag) {
+        metaTag.content = content;
+      }
+    });
+  } catch (error) {
+    console.warn('Error updating Open Graph tags:', error);
+  }
 }
