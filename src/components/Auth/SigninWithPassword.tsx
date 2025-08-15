@@ -33,7 +33,7 @@ export default function SigninWithPassword() {
   const [rateLimitSeconds, setRateLimitSeconds] = useState(0);
   const [showPassword, setShowPassword] = useState(false);
   const { login, loading: authLoading } = useAuth();
-  const { branding, loading } = useTenant();
+  const { branding, tenant, loading } = useTenant();
 
   // Wait for the AuthProvider to finish its initial check
   if (authLoading || loading) {
@@ -123,7 +123,7 @@ export default function SigninWithPassword() {
         {branding?.logoUrl && branding.logoUrl !== '/images/default-logo.png' ? (
           <img
             src={branding.logoUrl}
-            alt={branding.name}
+            alt={tenant?.name || 'Institution Logo'}
             width={48}
             height={48}
             className="mb-2 object-contain"
@@ -134,7 +134,7 @@ export default function SigninWithPassword() {
           </div>
         )}
         <h2 className="text-2xl font-bold mb-1" style={{ color: branding?.primaryColor }}>
-          {branding?.name || 'Welcome back'}
+          {tenant?.name || 'Welcome back'}
         </h2>
         <p className="text-gray-500 dark:text-gray-400 text-sm">Sign in to your account</p>
       </div>

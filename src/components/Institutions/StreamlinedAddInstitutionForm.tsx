@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { validateEmail } from "@/utils/validate";
 import { cn } from "@/lib/utils";
 import { createInstitution } from "@/api/tenantService";
+import { uploadService } from "@/api/uploadService";
 import { StreamlinedTenantFormData, StreamlinedTenantFormErrors } from "@/types/streamlined-institution";
 import { useInstitutionCreationTransition } from "@/hooks/useInstitutionCreationTransition";
 import { TransitionOverlay } from "@/components/TransitionOverlay";
@@ -36,6 +37,7 @@ const initialState: StreamlinedTenantFormData = {
   accreditationNumber: "",
   establishedYear: "",
   logoUrl: "",
+  faviconUrl: "", // Add favicon support
   timezone: "Africa/Nairobi",
   currency: "KES",
   
@@ -87,9 +89,18 @@ const StreamlinedAddInstitutionForm: React.FC = () => {
   const [currentStep, setCurrentStep] = useState(0);
   const [errors, setErrors] = useState<StreamlinedTenantFormErrors>({ adminUser: {} });
   const [success, setSuccess] = useState<string | null>(null);
+  const [uploadedFiles, setUploadedFiles] = useState<{ logo?: File; favicon?: File }>({});
   const { token } = useAuth();
   const router = useRouter();
   const { transition, executeTransition, isTransitioning } = useInstitutionCreationTransition();
+
+  // Handle file uploads during form steps
+  const handleFileUpload = (type: 'logo' | 'favicon', url: string) => {
+    setData(prev => ({
+      ...prev,
+      [type === 'logo' ? 'logoUrl' : 'faviconUrl']: url
+    }));
+  };
 
   // Streamlined validation for each step
   const validateStep = (step: number): boolean => {
@@ -221,6 +232,17 @@ const StreamlinedAddInstitutionForm: React.FC = () => {
       const response = await createInstitution(payload, token);
       
       if (response && (response.isSystemAdminCreated || response.tenant)) {
+        // Upload branding files if they exist
+        if (Object.keys(uploadedFiles).length > 0 && response.tenant?.id) {
+          try {
+            await uploadService.uploadBrandingAssets(uploadedFiles, response.tenant.id);
+            toast.success("Branding files uploaded successfully");
+          } catch (uploadError: any) {
+            console.error("Failed to upload branding files:", uploadError);
+            toast.error("Institution created but branding files failed to upload");
+          }
+        }
+        
         // Execute smooth transition instead of immediate redirect
         await executeTransition(response);
       } else {
@@ -405,7 +427,8 @@ const StreamlinedAddInstitutionForm: React.FC = () => {
                   data={data} 
                   errors={errors} 
                   handleChange={handleChange} 
-                  loading={loading} 
+                  loading={loading}
+                  onFileUpload={handleFileUpload}
                 />
               )}
               {currentStep === 2 && (

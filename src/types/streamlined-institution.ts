@@ -22,6 +22,7 @@ export interface StreamlinedTenantFormData {
   accreditationNumber?: string;
   establishedYear?: string;
   logoUrl?: string;
+  faviconUrl?: string; // Add favicon support
   timezone: string;
   currency: string;
   
@@ -66,6 +67,7 @@ export interface StreamlinedTenantFormErrors {
   accreditationNumber?: string;
   establishedYear?: string;
   logoUrl?: string;
+  faviconUrl?: string; // Add favicon support
   timezone?: string;
   currency?: string;
   

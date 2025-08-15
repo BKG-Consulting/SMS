@@ -231,6 +231,41 @@ export async function updateInstitution(id: string, data: any, token: string) {
   return res.json();
 }
 
+export async function updateInstitutionBranding(tenantId: string, brandingData: any, token: string) {
+  try {
+    const response = await fetch(`${API_BASE_URL}/tenants/${tenantId}/branding`, {
+      method: 'PUT',
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        logoUrl: brandingData.logoUrl || null,
+        faviconUrl: brandingData.faviconUrl || null,
+        primaryColor: brandingData.primaryColor || '#00A79D',
+        secondaryColor: brandingData.secondaryColor || '#EF8201',
+        tagline: brandingData.tagline || '',
+        description: brandingData.description || '',
+        metaTitle: brandingData.metaTitle || '',
+        metaDescription: brandingData.metaDescription || '',
+        metaKeywords: brandingData.metaKeywords || '',
+        isActive: true
+      }),
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json();
+      throw new Error(errorData.message || 'Failed to update institution branding');
+    }
+
+    const data = await response.json();
+    return data.data.branding;
+  } catch (error) {
+    console.error('Error updating institution branding:', error);
+    throw error;
+  }
+}
+
 export async function getTenantDistribution() {
   const response = await api.get("/tenants/distribution");
   return response.data;

@@ -31,9 +31,9 @@ export function PageHeader({
   includeTenantName = false,
   useTagline = false
 }: PageHeaderProps) {
-  const { branding } = useTenant();
+  const { branding, tenant } = useTenant();
 
-  const displayTitle = includeTenantName ? `${title} - ${branding.name}` : title;
+  const displayTitle = includeTenantName ? `${title} - ${tenant?.name || 'Dual Dimension Consulting'}` : title;
   const displaySubtitle = useTagline ? branding.tagline : subtitle;
 
   return (

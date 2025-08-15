@@ -3,6 +3,7 @@ export interface TenantInfo {
   name: string;
   domain: string;
   logoUrl?: string;
+  faviconUrl?: string; // Add favicon support
   primaryColor?: string;
   secondaryColor?: string;
   tagline?: string;
@@ -29,6 +30,19 @@ export interface TenantInfo {
   subscriptionPlan?: string;
   maxUsers?: number;
   maxStorageGB?: number;
+  branding?: {
+    id: string;
+    logoUrl?: string;
+    faviconUrl?: string;
+    primaryColor?: string;
+    secondaryColor?: string;
+    tagline?: string;
+    description?: string;
+    metaTitle?: string;
+    metaDescription?: string;
+    metaKeywords?: string;
+    isActive: boolean;
+  };
 }
 
 export function getSubdomain(): string | null {
@@ -70,59 +84,33 @@ export function getTenantFromSubdomain(subdomain: string): Promise<TenantInfo | 
 export function getTenantBranding(tenant: TenantInfo | null) {
   if (!tenant) {
     return {
-      name: 'Dual Dimension Consulting',
-      logoUrl: '/images/default-logo.png',
+      logoUrl: null,
+      faviconUrl: null,
       primaryColor: '#00A79D',
       secondaryColor: '#EF8201',
-      tagline: 'Leading Quality Management Systems & ISMS Implementation',
-      description: 'We help businesses achieve ISO certifications and enhance their operational efficiency.',
-      website: 'https://dualdimension.org',
-      address: '',
-      city: '',
-      county: '',
-      country: 'Kenya',
-      postalCode: '',
-      metaTitle: 'Dual Dimension Consulting - Quality Management Systems',
-      metaDescription: 'Leading Quality Management Systems & ISMS Implementation',
-      metaKeywords: 'quality management, ISO certification, audit',
-      contactPerson: '',
-      contactEmail: '',
-      contactPhone: '',
-      legalName: 'Dual Dimension Consulting',
-      registrationNumber: '',
-      taxId: '',
-      subscriptionPlan: 'BASIC',
-      maxUsers: 10,
-      maxStorageGB: 5,
+      tagline: '',
+      description: '',
+      metaTitle: '',
+      metaDescription: '',
+      metaKeywords: '',
+      isActive: true
     };
   }
+
+  // Use branding data if available, fallback to tenant defaults
+  const branding = tenant.branding || {};
   
   return {
-    name: tenant.name,
-    logoUrl: tenant.logoUrl || '/images/default-logo.png',
-    primaryColor: tenant.primaryColor || getTenantPrimaryColor(tenant.type),
-    secondaryColor: tenant.secondaryColor || getTenantSecondaryColor(tenant.type),
-    tagline: tenant.tagline || getTenantTagline(tenant.type),
-    description: tenant.description || getTenantDescription(tenant.type),
-    website: tenant.website || '',
-    address: tenant.address || '',
-    city: tenant.city || '',
-    county: tenant.county || '',
-    country: tenant.country || 'Kenya',
-    postalCode: tenant.postalCode || '',
-    metaTitle: tenant.metaTitle || `${tenant.name} - Quality Management System`,
-    metaDescription: tenant.metaDescription || tenant.description || getTenantDescription(tenant.type),
-    metaKeywords: tenant.metaKeywords || 'quality management, ISO certification, audit',
-    contactPerson: tenant.contactPerson || '',
-    contactEmail: tenant.contactEmail || tenant.email,
-    contactPhone: tenant.contactPhone || tenant.phone || '',
-    legalName: tenant.legalName || tenant.name,
-    registrationNumber: tenant.registrationNumber || '',
-    taxId: tenant.taxId || '',
-    subscriptionPlan: tenant.subscriptionPlan || 'BASIC',
-    maxUsers: tenant.maxUsers || 10,
-    maxStorageGB: tenant.maxStorageGB || 5,
-    type: tenant.type
+    logoUrl: (branding as any).logoUrl || tenant.logoUrl || null,
+    faviconUrl: (branding as any).faviconUrl || null,
+    primaryColor: (branding as any).primaryColor || tenant.primaryColor || getTenantPrimaryColor(tenant.type),
+    secondaryColor: (branding as any).secondaryColor || tenant.secondaryColor || getTenantSecondaryColor(tenant.type),
+    tagline: (branding as any).tagline || tenant.tagline || getTenantTagline(tenant.type),
+    description: (branding as any).description || tenant.description || getTenantDescription(tenant.type),
+    metaTitle: (branding as any).metaTitle || tenant.metaTitle || tenant.name,
+    metaDescription: (branding as any).metaDescription || tenant.metaDescription || '',
+    metaKeywords: (branding as any).metaKeywords || tenant.metaKeywords || '',
+    isActive: (branding as any).isActive !== false
   };
 }
 

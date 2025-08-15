@@ -14,7 +14,7 @@ import { NAV_DATA } from "../sidebar/data";
 export function Header() {
   const { user, hasAnyRole, isSuperAdmin, getLoginDestination } = useAuth();
   const { hasPermission, loading: permissionsLoading } = usePermissions();
-  const { branding } = useTenant();
+  const { branding, tenant } = useTenant();
   const [navOpen, setNavOpen] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   
@@ -90,9 +90,9 @@ export function Header() {
               <span 
                 className="text-xl font-bold tracking-tight transition-colors duration-300" 
                 style={{ color: branding.primaryColor || '#2563eb' }}
-                title={branding.name}
+                title={tenant?.name || 'Dual Dimension Consulting'}
               >
-                {branding.name}
+                {tenant?.name || 'Dual Dimension Consulting'}
               </span>
             </Link>
           </div>
@@ -118,9 +118,9 @@ export function Header() {
                 <span 
                   className="text-lg font-bold tracking-tight truncate max-w-[150px] block" 
                   style={{ color: branding.primaryColor || '#2563eb' }}
-                  title={branding.name}
+                  title={tenant?.name || 'Dual Dimension Consulting'}
                 >
-                  {branding.name}
+                  {tenant?.name || 'Dual Dimension Consulting'}
                 </span>
               </div>
             </div>

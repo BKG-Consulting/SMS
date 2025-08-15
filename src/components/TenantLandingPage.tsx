@@ -27,7 +27,7 @@ export function TenantLandingPage() {
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
-          <p className="text-gray-600">Loading {branding.name}...</p>
+          <p className="text-gray-600">Loading {tenant?.name || 'Organization'}...</p>
         </div>
       </div>
     );
@@ -44,7 +44,7 @@ export function TenantLandingPage() {
                 {branding.logoUrl && branding.logoUrl !== '/images/default-logo.png' ? (
                   <Image
                     src={branding.logoUrl}
-                    alt={branding.name}
+                    alt={tenant?.name || 'Organization'}
                     width={32}
                     height={32}
                     className="object-contain"
@@ -54,7 +54,7 @@ export function TenantLandingPage() {
                 )}
               </div>
               <div>
-                <h1 className="text-xl font-bold text-slate-900">{branding.name}</h1>
+                <h1 className="text-xl font-bold text-slate-900">{tenant?.name || 'Organization'}</h1>
                 <p className="text-sm text-slate-600">Quality Management System</p>
               </div>
             </div>
@@ -84,7 +84,7 @@ export function TenantLandingPage() {
             <h1 className="text-4xl md:text-6xl font-bold text-slate-900 mb-6">
               Welcome to{' '}
               <span style={{ color: branding.primaryColor }}>
-                {branding.name}
+                {tenant?.name || 'Organization'}
               </span>
             </h1>
             <p className="text-xl text-slate-600 max-w-3xl mx-auto mb-8">
@@ -200,9 +200,9 @@ export function TenantLandingPage() {
           <h2 className="text-3xl font-bold mb-4">
             Ready to Transform Your Quality Management?
           </h2>
-          <p className="text-xl text-slate-300 mb-8 max-w-2xl mx-auto">
-            Join {branding.name} and take the first step towards excellence in quality management and ISO certification.
-          </p>
+                      <p className="text-xl text-slate-300 mb-8 max-w-2xl mx-auto">
+              Join {tenant?.name || 'Organization'} and take the first step towards excellence in quality management and ISO certification.
+            </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             {/* Signup button removed since /sign-up does not exist */}
             <Link href="/sign-in">
@@ -224,7 +224,7 @@ export function TenantLandingPage() {
                   {branding.logoUrl && branding.logoUrl !== '/images/default-logo.png' ? (
                     <Image
                       src={branding.logoUrl}
-                      alt={branding.name}
+                      alt={tenant?.name || 'Organization'}
                       width={24}
                       height={24}
                       className="object-contain"
@@ -233,7 +233,7 @@ export function TenantLandingPage() {
                     <Building2 className="h-5 w-5 text-slate-900" />
                   )}
                 </div>
-                <span className="font-bold text-lg">{branding.name}</span>
+                <span className="font-bold text-lg">{tenant?.name || 'Organization'}</span>
               </div>
               <p className="text-slate-400">
                 {branding.description}
@@ -284,7 +284,7 @@ export function TenantLandingPage() {
           </div>
 
           <div className="border-t border-slate-800 mt-8 pt-8 text-center text-slate-400">
-            <p>&copy; 2024 {branding.name}. All rights reserved. Powered by Dual Dimension Consulting.</p>
+            <p>&copy; 2024 {tenant?.name || 'Organization'}. All rights reserved. Powered by Dual Dimension Consulting.</p>
           </div>
         </div>
       </footer>

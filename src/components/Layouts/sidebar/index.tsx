@@ -21,7 +21,7 @@ export function Sidebar() {
   // Only use auth for user-specific parts
   const { user, loading, hasAnyRole, isSuperAdmin } = useAuth();
   const { hasPermission } = usePermissions();
-  const { branding } = useTenant();
+  const { branding, tenant } = useTenant();
   // Sidebar structure is always rendered
   const userRoles = user?.roles?.map((r: { name: string }) => (typeof r === "string" ? r : r.name)?.trim().toUpperCase()) || [];
   const pathname = usePathname();
@@ -123,7 +123,7 @@ export function Sidebar() {
               {/* Use tenant context for branding */}
              
               <span className="ml-2 text-xl font-bold" style={{ color: branding.primaryColor }}>
-                {branding.name}
+                {tenant?.name || 'Dual Dimension Consulting'}
               </span>
             </Link>
             {isMobile && (

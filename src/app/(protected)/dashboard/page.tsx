@@ -66,7 +66,7 @@ interface DashboardStats {
 export default function DashboardPage() {
   const router = useRouter();
   const { user, token: accessToken } = useAuth();
-  const { branding } = useTenant();
+  const { branding, tenant } = useTenant();
   const { hasPermission } = usePermissions();
   const { documents, loading: documentsLoading, fetchDocuments } = useDocumentsStore();
   
@@ -191,7 +191,7 @@ export default function DashboardPage() {
       {/* Header */}
       <PageHeader
         title={`Welcome back, ${user?.firstName || "User"}!`}
-        subtitle={`${branding.name} Dashboard`}
+        subtitle={`${tenant?.name || 'Dual Dimension Consulting'} Dashboard`}
         description="Overview of your quality management system activities and key metrics."
         useTagline={false}
       />
