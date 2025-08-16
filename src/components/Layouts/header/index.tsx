@@ -6,14 +6,12 @@ import { Notification } from "./notification";
 import { MessageDropdown } from "./messages";
 import { UserInfo } from "./user-info";
 import { useAuth } from "@/context/auth-context";
-import { usePermissions } from "@/context/permission-context";
 import { useTenant } from "@/context/tenant-context";
 import { useEffect, useState } from "react";
 import { NAV_DATA } from "../sidebar/data";
 
 export function Header() {
-  const { user, hasAnyRole, isSuperAdmin, getLoginDestination } = useAuth();
-  const { hasPermission, loading: permissionsLoading } = usePermissions();
+  const { user, isSuperAdmin, getLoginDestination } = useAuth();
   const { branding, tenant } = useTenant();
   const [navOpen, setNavOpen] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -22,41 +20,9 @@ export function Header() {
   console.log('Header - Debug info:', {
     hasUser: !!user,
     isSuperAdmin,
-    permissionsLoading,
     userRolesCount: user?.userRoles?.length || 0,
     userDepartmentRolesCount: user?.userDepartmentRoles?.length || 0
   });
-  
-  const canAccess = (roles?: string[], permissions?: string[]) => {
-    // If no roles or permissions specified, allow access
-    if ((!roles || roles.length === 0) && (!permissions || permissions.length === 0)) return true;
-    
-    // Super admin bypass - if user is super admin, allow access regardless of permissions
-    if (isSuperAdmin) return true;
-    
-    // If permissions are still loading, be conservative and show basic navigation
-    if (permissionsLoading) {
-      // Allow access based on roles only during loading
-      if (roles && roles.length > 0) {
-        return hasAnyRole(roles);
-      }
-      // If no roles specified, allow access during loading
-      return true;
-    }
-    
-    // Check roles first (backward compatibility)
-    if (roles && roles.length > 0) {
-      if (hasAnyRole(roles)) return true;
-    }
-    
-    // Check permissions
-    if (permissions && permissions.length > 0) {
-      // User needs to have ALL specified permissions (AND logic)
-      return permissions.every(permission => hasPermission(permission));
-    }
-    
-    return false;
-  };
 
   const getNavHref = (item: any) => {
     if (item.title === "Dashboard") {
@@ -128,7 +94,7 @@ export function Header() {
             {/* Center: Navigation - Full Width on Desktop */}
             <nav className="hidden lg:flex items-center space-x-2 flex-1 justify-center">
               {NAV_DATA.flatMap(section =>
-                section.items.filter(item => canAccess(item.roles, item.permissions)).map(item => {
+                section.items.map(item => {
                   if (item.items && item.items.length > 0) {
                     return (
                       <div key={item.title} className="relative nav-dropdown">
@@ -144,7 +110,7 @@ export function Header() {
                         </button>
                         {navOpen === item.title && (
                           <div className="absolute top-full left-0 mt-1 w-56 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 py-2 z-50">
-                            {item.items.filter(sub => canAccess(sub.roles, sub.permissions)).map(sub => (
+                            {item.items.map(sub => (
                               <Link
                                 key={sub.title}
                                 href={sub.url}
@@ -187,7 +153,7 @@ export function Header() {
           <div className="lg:hidden mobile-menu-container">
             <div className="px-2 pt-2 pb-3 space-y-1 bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700">
               {NAV_DATA.flatMap(section =>
-                section.items.filter(item => canAccess(item.roles, item.permissions)).map(item => {
+                section.items.map(item => {
                   if (item.items && item.items.length > 0) {
                     return (
                       <div key={item.title}>
@@ -204,7 +170,7 @@ export function Header() {
                         </button>
                         {navOpen === item.title && (
                           <div className="ml-4 space-y-1 border-l-2 border-gray-200 dark:border-gray-700 pl-4">
-                            {item.items.filter(sub => canAccess(sub.roles, sub.permissions)).map(sub => (
+                            {item.items.map(sub => (
                               <Link
                                 key={sub.title}
                                 href={sub.url}

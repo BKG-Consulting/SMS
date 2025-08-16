@@ -23,7 +23,8 @@ import {
   Clock,
   MessageSquare,
   ExternalLink,
-  Upload
+  Upload,
+  RefreshCw
 } from 'lucide-react';
 import type { ChangeRequest } from '@/api/changeRequest';
 
@@ -58,8 +59,8 @@ export default function ChangeRequestDetailsPage() {
   // User can apply changes if they have the permission and the change request is approved
   const canApply = canApplyChangeRequests && changeRequest?.status === 'APPROVED';
 
-  // Debug logging
-  console.log('🔍 Change Request Details Debug:', {
+  // Debug: Log current permissions
+  console.log('🔍 Change Request Permissions Debug:', {
     changeRequestId: id,
     changeRequestStatus: changeRequest?.status,
     canApproveChangeRequests,
@@ -74,7 +75,6 @@ export default function ChangeRequestDetailsPage() {
       'documentChangeRequest:apply': hasPermission('documentChangeRequest:apply')
     }
   });
-
 
 
   useEffect(() => {
@@ -254,8 +254,32 @@ export default function ChangeRequestDetailsPage() {
           <ArrowLeft className="h-4 w-4" />
           Back to Change Requests
         </Button>
-        {getStatusBadge(changeRequest.status)}
+        <div className="flex items-center gap-2">
+          <Button 
+            variant="outline" 
+            size="sm"
+            onClick={() => window.location.reload()}
+            className="flex items-center gap-2"
+          >
+            <RefreshCw className="h-4 w-4" />
+            Refresh
+          </Button>
+          {getStatusBadge(changeRequest.status)}
+        </div>
       </div>
+
+      {/* Debug Info */}
+      <Card className="border-gray-200 dark:border-gray-700">
+        <CardContent className="pt-6">
+          <div className="text-xs text-gray-500">
+            Debug: Status={changeRequest?.status}, CanApprove={canApprove.toString()}, CanReject={canReject.toString()}, CanApply={canApply.toString()},
+            <br />
+            ApprovePermission={canApproveChangeRequests.toString()}, RejectPermission={canRejectChangeRequests.toString()}, ApplyPermission={canApplyChangeRequests.toString()}
+            <br />
+            Note: Reject option shows if user has approve permission (UX improvement). Apply uses documentChangeRequest:apply permission.
+          </div>
+        </CardContent>
+      </Card>
 
       <div className="grid gap-6">
         {/* Document Information */}
@@ -398,18 +422,7 @@ export default function ChangeRequestDetailsPage() {
           </CardContent>
         </Card>
 
-        {/* Debug Info */}
-        <Card className="border-gray-200 dark:border-gray-700">
-          <CardContent className="pt-6">
-            <div className="text-xs text-gray-500">
-              Debug: Status={changeRequest?.status}, CanApprove={canApprove.toString()}, CanReject={canReject.toString()}, CanApply={canApply.toString()},
-              <br />
-              ApprovePermission={canApproveChangeRequests.toString()}, RejectPermission={canRejectChangeRequests.toString()}, ApplyPermission={canApplyChangeRequests.toString()}
-              <br />
-              Note: Reject option shows if user has approve permission (UX improvement). Apply uses documentChangeRequest:apply permission.
-            </div>
-          </CardContent>
-        </Card>
+
 
         {/* Approval Actions */}
         {(canApprove || canReject) && (

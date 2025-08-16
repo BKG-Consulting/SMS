@@ -109,11 +109,6 @@ export const NAV_DATA: SidebarNavSection[] = [
             permissions: ["document:read"], // Anyone with read permission can access
           },
           {
-            title: "Upload Document",
-            url: "/documents/upload",
-            permissions: ["document:create"], // Only users with create permission
-          },
-          {
             title: "Pending Approvals",
             url: "/documents/pending",
             permissions: ["documentApproval:read"], // Only users who can view approvals
