@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
+import { usePermissionStore } from "./permissionStore";
 
 interface AuthState {
   accessToken: string | null;
@@ -25,11 +26,17 @@ export const useAuthStore = create<AuthState>()(
         isAuthenticated: !!token 
       }),
       setUser: (user) => set({ user }),
-      logout: () => set({ 
-        accessToken: null, 
-        user: null, 
-        isAuthenticated: false 
-      }),
+      logout: () => {
+        // Clear permissions when logging out
+        const permissionStore = usePermissionStore.getState();
+        permissionStore.logout();
+        
+        set({ 
+          accessToken: null, 
+          user: null, 
+          isAuthenticated: false 
+        });
+      },
       login: (token, user) => set({ 
         accessToken: token, 
         user, 

@@ -14,7 +14,7 @@ class DepartmentService {
 
   async createDepartment(departmentData: CreateDepartmentData): Promise<Department> {
     console.log('Creating department with data:', departmentData);
-    const response = await fetch(`${API_BASE_URL}/departments`, {
+    const response = await fetch(`${API_BASE_URL}/api/departments`, {
       method: 'POST',
       headers: this.getAuthHeaders(),
       body: JSON.stringify(departmentData),
@@ -41,7 +41,7 @@ class DepartmentService {
       });
     }
 
-    const response = await fetch(`${API_BASE_URL}/departments?${params}`, {
+    const response = await fetch(`${API_BASE_URL}/api/departments?${params}`, {
       headers: this.getAuthHeaders(),
     });
 
@@ -56,7 +56,7 @@ class DepartmentService {
   }
 
   async getDepartment(departmentId: string): Promise<Department> {
-    const response = await fetch(`${API_BASE_URL}/departments/${departmentId}`, {
+    const response = await fetch(`${API_BASE_URL}/api/departments/${departmentId}`, {
       headers: this.getAuthHeaders(),
     });
 
@@ -69,7 +69,7 @@ class DepartmentService {
   }
 
   async updateDepartment(departmentData: UpdateDepartmentData): Promise<Department> {
-    const response = await fetch(`${API_BASE_URL}/departments/${departmentData.id}`, {
+    const response = await fetch(`${API_BASE_URL}/api/departments/${departmentData.id}`, {
       method: 'PUT',
       headers: this.getAuthHeaders(),
       body: JSON.stringify(departmentData),
@@ -84,7 +84,7 @@ class DepartmentService {
   }
 
   async deleteDepartment(departmentId: string): Promise<void> {
-    const response = await fetch(`${API_BASE_URL}/departments/${departmentId}`, {
+    const response = await fetch(`${API_BASE_URL}/api/departments/${departmentId}`, {
       method: 'DELETE',
       headers: this.getAuthHeaders(),
     });
@@ -96,7 +96,7 @@ class DepartmentService {
   }
 
   async assignHOD(departmentId: string, userId: string, roleId: string): Promise<void> {
-    const response = await fetch(`${API_BASE_URL}/departments/${departmentId}/hod`, {
+    const response = await fetch(`${API_BASE_URL}/api/departments/${departmentId}/hod`, {
       method: 'PUT',
       headers: this.getAuthHeaders(),
       body: JSON.stringify({ userId, roleId }),
@@ -109,7 +109,7 @@ class DepartmentService {
   }
 
   async removeHOD(departmentId: string): Promise<void> {
-    const response = await fetch(`${API_BASE_URL}/departments/${departmentId}/hod`, {
+    const response = await fetch(`${API_BASE_URL}/api/departments/${departmentId}/hod`, {
       method: 'DELETE',
       headers: this.getAuthHeaders(),
     });
@@ -121,7 +121,7 @@ class DepartmentService {
   }
 
   async getDepartmentStats(): Promise<DepartmentStats> {
-    const response = await fetch(`${API_BASE_URL}/departments/stats`, {
+    const response = await fetch(`${API_BASE_URL}/api/departments/stats`, {
       headers: this.getAuthHeaders(),
     });
 
@@ -134,7 +134,7 @@ class DepartmentService {
   }
 
   async getDepartmentUsers(departmentId: string): Promise<any[]> {
-    const response = await fetch(`${API_BASE_URL}/departments/${departmentId}/users`, {
+    const response = await fetch(`${API_BASE_URL}/api/departments/${departmentId}/users`, {
       headers: this.getAuthHeaders(),
     });
 

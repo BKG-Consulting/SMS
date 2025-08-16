@@ -1,8 +1,9 @@
- "use client";
+"use client";
 
-import React, { createContext, useContext, useEffect, useState, useMemo } from 'react';
+import React, { createContext, useContext, useEffect, useMemo } from 'react';
 import { useAuth } from './auth-context';
 import { useAuthStore } from '@/store/authStore';
+import { usePermissionStore, validatePermissionsForUser } from '@/store/permissionStore';
 
 interface Permission {
   id: string;
@@ -39,10 +40,27 @@ export const PermissionProvider: React.FC<{
 }> = ({ children, skipOnAuthPages = false }) => {
   const { user } = useAuth();
   const accessToken = useAuthStore.getState().accessToken;
-  const [permissions, setPermissions] = useState<Permission[]>([]);
-  const [rolePermissions, setRolePermissions] = useState<RolePermission[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  
+  // Use Zustand store for permissions
+  const {
+    permissions,
+    rolePermissions,
+    loading,
+    error,
+    userId: storedUserId,
+    userRoleIds: storedUserRoleIds,
+    setPermissions,
+    setRolePermissions,
+    setLoading,
+    setError,
+    setLastFetched,
+    setUserContext,
+    clearPermissions,
+    hasPermission: storeHasPermission,
+    hasAnyPermission: storeHasAnyPermission,
+    hasAllPermissions: storeHasAllPermissions,
+    getPermissionsForModule: storeGetPermissionsForModule
+  } = usePermissionStore();
 
   // Extract role IDs from user data
   const userRoleIds = useMemo(() => {
@@ -59,26 +77,26 @@ export const PermissionProvider: React.FC<{
       userDepartmentRolesLength: user.userDepartmentRoles?.length
     });
     
-    // From userRoles
+    // From userRoles - extract roleId from the userRole object
     if (user.userRoles && Array.isArray(user.userRoles)) {
       user.userRoles.forEach((userRole: any, index: number) => {
         console.log(`PermissionContext - Processing userRole[${index}]:`, userRole);
         if (userRole.roleId) {
           roleIds.push(userRole.roleId);
-          console.log(`PermissionContext - Added roleId: ${userRole.roleId}`);
+          console.log(`PermissionContext - Added userRole.roleId: ${userRole.roleId} (${userRole.role?.name})`);
         } else {
           console.log(`PermissionContext - userRole[${index}] missing roleId:`, userRole);
         }
       });
     }
     
-    // From userDepartmentRoles
+    // From userDepartmentRoles - extract roleId from the userDepartmentRole object
     if (user.userDepartmentRoles && Array.isArray(user.userDepartmentRoles)) {
       user.userDepartmentRoles.forEach((userDeptRole: any, index: number) => {
         console.log(`PermissionContext - Processing userDepartmentRole[${index}]:`, userDeptRole);
         if (userDeptRole.roleId) {
           roleIds.push(userDeptRole.roleId);
-          console.log(`PermissionContext - Added roleId: ${userDeptRole.roleId}`);
+          console.log(`PermissionContext - Added userDepartmentRole.roleId: ${userDeptRole.roleId} (${userDeptRole.role?.name})`);
         } else {
           console.log(`PermissionContext - userDepartmentRole[${index}] missing roleId:`, userDeptRole);
         }
@@ -88,6 +106,20 @@ export const PermissionProvider: React.FC<{
     // Remove duplicates
     const uniqueRoleIds = [...new Set(roleIds)];
     console.log('PermissionContext - Final roleIds:', uniqueRoleIds);
+    
+    // Log the roles for debugging
+    const roles = uniqueRoleIds.map(roleId => {
+      const userRole = user.userRoles?.find((ur: any) => ur.roleId === roleId);
+      const userDeptRole = user.userDepartmentRoles?.find((udr: any) => udr.roleId === roleId);
+      return {
+        roleId,
+        name: userRole?.role?.name || userDeptRole?.role?.name,
+        scope: (userRole?.role as any)?.roleScope || (userDeptRole?.role as any)?.roleScope
+      };
+    });
+    
+    console.log('PermissionContext - Extracted roles:', roles);
+    
     return uniqueRoleIds;
   }, [user]);
 
@@ -183,8 +215,14 @@ export const PermissionProvider: React.FC<{
         });
       }
       
-      setPermissions(Array.from(uniquePermissions.values()));
+      const permissionsArray = Array.from(uniquePermissions.values());
+      setPermissions(permissionsArray);
       setRolePermissions(rolePermissionsList);
+      setLastFetched(Date.now());
+      setUserContext(user.id, userRoleIds);
+      
+      console.log('PermissionContext - Permissions fetched and stored successfully');
+      
     } catch (err) {
       console.error('Error fetching permissions:', err);
       setError(err instanceof Error ? err.message : 'Failed to fetch permissions');
@@ -203,10 +241,25 @@ export const PermissionProvider: React.FC<{
       userRoleIds: userRoleIds,
       userRoles: user?.userRoles,
       userDepartmentRoles: user?.userDepartmentRoles,
-      tenantId: user?.tenantId
+      tenantId: user?.tenantId,
+      storedUserId,
+      storedUserRoleIds
     });
 
     if (user && accessToken && userRoleIds.length > 0) {
+      // Check if we have valid cached permissions for this user
+      const permissionsValid = validatePermissionsForUser(
+        storedUserId,
+        storedUserRoleIds,
+        user.id,
+        userRoleIds
+      );
+      
+      if (permissionsValid && permissions.length > 0) {
+        console.log('PermissionContext - Using cached permissions for user');
+        return;
+      }
+      
       console.log('PermissionContext - Conditions met, calling fetchPermissions');
       fetchPermissions();
     } else {
@@ -216,34 +269,62 @@ export const PermissionProvider: React.FC<{
         noRoleIds: userRoleIds.length === 0
       });
       // Clear permissions when no user or token
-      setPermissions([]);
-      setRolePermissions([]);
-      setLoading(false);
+      clearPermissions();
     }
   }, [userRoleIds, accessToken, user]);
 
+  // Cleanup effect when user changes
+  useEffect(() => {
+    if (user && storedUserId && user.id !== storedUserId) {
+      console.log('PermissionContext - User changed, clearing old permissions');
+      clearPermissions();
+    }
+  }, [user?.id, storedUserId]);
+
+  // Enhanced hasPermission function with better debugging
   const hasPermission = (permission: string): boolean => {
-    // If still loading or there's an error, return false to be safe
-    if (loading || error) {
+    // If still loading, return false to be safe
+    if (loading) {
+      console.log(`PermissionContext - hasPermission(${permission}): Still loading, returning false`);
       return false;
+    }
+    
+    // If there's an error, log it but still try to check permissions
+    if (error) {
+      console.warn(`PermissionContext - hasPermission(${permission}): Error state, but checking permissions anyway:`, error);
     }
     
     // If no user or no permissions loaded, return false
-    if (!user || permissions.length === 0) {
+    if (!user) {
+      console.log(`PermissionContext - hasPermission(${permission}): No user, returning false`);
       return false;
     }
     
-    // Check if the permission string matches any permission in the format "module:action"
-    const hasPerm = permissions.some(p => `${p.module}:${p.action}` === permission);
+    if (permissions.length === 0) {
+      console.log(`PermissionContext - hasPermission(${permission}): No permissions loaded (${permissions.length}), returning false`);
+      return false;
+    }
+    
+    // Use the store's hasPermission function
+    const hasPerm = storeHasPermission(permission);
+    
+    console.log(`PermissionContext - hasPermission(${permission}): ${hasPerm ? 'GRANTED' : 'DENIED'}`, {
+      totalPermissions: permissions.length,
+      availablePermissions: permissions.map(p => `${p.module}:${p.action}`),
+      userRoleIds: userRoleIds,
+      userRoles: user.userRoles?.map((r: any) => r.name || r.role?.name),
+      userDepartmentRoles: user.userDepartmentRoles?.map((r: any) => r.name || r.role?.name)
+    });
+    
     return hasPerm;
   };
 
   const hasAnyPermission = (permissions: string[]): boolean => {
-    return permissions.some(permission => hasPermission(permission));
+    return storeHasAnyPermission(permissions);
   };
 
   const hasAllPermissions = (permissions: string[]): boolean => {
-    return permissions.every(permission => hasPermission(permission));
+    return storeHasAllPermissions(permissions);
   };
 
   const hasPermissionForModule = (module: string, action: string): boolean => {
@@ -251,7 +332,7 @@ export const PermissionProvider: React.FC<{
   };
 
   const getPermissionsForModule = (module: string): Permission[] => {
-    return permissions.filter(p => p.module === module);
+    return storeGetPermissionsForModule(module);
   };
 
   const refreshPermissions = async () => {

@@ -31,6 +31,35 @@ export default function AuditProgramDetails() {
   const canUpdatePrograms = hasPermission('auditProgram:update');
   const canManageTeams = hasPermission('audit:assign');
 
+  // Debug logging
+  useEffect(() => {
+    console.log('🔍 Audit Program Page - Permission Debug:', {
+      user: user ? {
+        id: user.id,
+        email: user.email,
+        userRoles: user.userRoles?.map((r: any) => ({
+          roleId: r.roleId,
+          name: r.role?.name,
+          scope: r.role?.roleScope
+        })),
+        userDepartmentRoles: user.userDepartmentRoles?.map((r: any) => ({
+          roleId: r.roleId,
+          name: r.role?.name,
+          scope: r.role?.roleScope,
+          department: r.department?.name
+        }))
+      } : null,
+      permissions: {
+        canCreateAudits,
+        canApprovePrograms,
+        canUpdatePrograms,
+        canManageTeams
+      },
+      programStatus: program?.status,
+      showApprovalButton: canApprovePrograms && program?.status === 'UNDER_REVIEW'
+    });
+  }, [user, canCreateAudits, canApprovePrograms, canUpdatePrograms, canManageTeams, program?.status]);
+
   useEffect(() => {
     if (programId && accessToken) {
       fetchProgramDetails();
