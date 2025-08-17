@@ -10,6 +10,10 @@ import { Input } from "@/components/ui/input";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Eye, EyeOff, Lock, Mail } from "lucide-react";
 import { useTenant } from '@/context/tenant-context';
+import { usePermissions } from '@/context/permission-context';
+import { Label } from '@/components/ui/label';
+import { Loader2 } from 'lucide-react';
+import { toast } from 'sonner';
 
 function Spinner() {
   return (
@@ -33,6 +37,7 @@ export default function SigninWithPassword() {
   const [rateLimitSeconds, setRateLimitSeconds] = useState(0);
   const [showPassword, setShowPassword] = useState(false);
   const { login, loading: authLoading } = useAuth();
+  const { hasPermission, isReady, permissions } = usePermissions();
   const { branding, tenant, loading: tenantLoading } = useTenant();
 
   // Debug logging
@@ -72,9 +77,12 @@ export default function SigninWithPassword() {
     setIsSubmitting(true);
     setError(null);
     try {
+      console.log('🔧 SigninWithPassword - Starting login for:', data.email);
       await login(data.email, data.password);
+      console.log('🔧 SigninWithPassword - Login completed successfully');
       // Token storage is now handled by Zustand in the auth context
     } catch (err) {
+      console.error('🔧 SigninWithPassword - Login error:', err);
       let message = "An error occurred";
       if (err && typeof err === "object") {
         if ("response" in err && err.response && typeof err.response === "object") {
@@ -153,9 +161,7 @@ export default function SigninWithPassword() {
         aria-labelledby="signin-form"
       >
         <div>
-          <label htmlFor="email" className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
-            Email
-          </label>
+          <Label htmlFor="email">Email</Label>
           <div className="relative">
             <Input
               type="email"
@@ -173,9 +179,7 @@ export default function SigninWithPassword() {
           </div>
         </div>
         <div>
-          <label htmlFor="password" className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
-            Password
-          </label>
+          <Label htmlFor="password">Password</Label>
           <div className="relative">
             <Input
               type={showPassword ? "text" : "password"}
@@ -256,6 +260,13 @@ export default function SigninWithPassword() {
         seconds={rateLimitSeconds}
         onClose={() => setShowRateLimitModal(false)}
       />
+
+      {/* Debug info - remove in production */}
+      <div className="text-xs text-gray-500 mt-4 p-2 bg-gray-100 rounded">
+        <div>Permissions Ready: {isReady() ? '✅' : '❌'}</div>
+        <div>Permissions Count: {permissions.length}</div>
+        <div>Sample Permission: {hasPermission('auditProgram:create') ? '✅ auditProgram:create' : '❌ auditProgram:create'}</div>
+      </div>
     </>
   );
 }

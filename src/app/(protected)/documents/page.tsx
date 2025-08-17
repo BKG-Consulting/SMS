@@ -3,14 +3,13 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/auth-context';
-import { usePermissions } from '@/context/permission-context';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { PageHeader } from '@/components/ui/page-header';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { RequirePermission } from '@/components/ui/permission-gate';
+import { usePermissionAction } from '@/hooks/usePermissionAction';
 import { 
   FileText, 
   Eye, 
@@ -35,7 +34,7 @@ import { toast } from 'sonner';
 export default function DocumentsPage() {
   const router = useRouter();
   const { user, token } = useAuth();
-  const { hasPermission } = usePermissions();
+  const { executeWithPermission, createPermissionHandler } = usePermissionAction();
   const { documents, loading, fetchDocuments } = useDocumentsStore();
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -89,11 +88,11 @@ export default function DocumentsPage() {
     router.push(`/documents/${documentId}/view`);
   };
 
-  // Permission-based checks for conditional logic
-  const canPublishDocument = hasPermission('document:publish');
-
-  const handlePublishDocument = async (documentId: string) => {
-    try {
+  // Permission-aware handlers
+  const handlePublishDocument = (documentId: string) => {
+    return executeWithPermission(
+      'document:publish',
+      async () => {
       const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "https://dualdauth.onrender.com"}/api/documents/${documentId}/publish`, {
         method: 'PATCH',
         headers: {
@@ -107,11 +106,25 @@ export default function DocumentsPage() {
         throw new Error(error.message || 'Failed to publish document');
       }
 
-      toast.success('Document published successfully!');
       await fetchDocuments(token || '', true);
-    } catch (error: any) {
-      toast.error(error.message || 'Failed to publish document');
-    }
+      },
+      {
+        successMessage: 'Document published successfully!',
+        permissionDeniedMessage: 'You don\'t have permission to publish documents.'
+      }
+    );
+  };
+
+  const handleUploadClick = async () => {
+    const result = await executeWithPermission(
+      'document:create',
+      async () => {
+        router.push('/documents/upload');
+      },
+      {
+        permissionDeniedMessage: 'You don\'t have permission to upload documents.'
+      }
+    );
   };
 
   const documentTypes = [
@@ -146,15 +159,13 @@ export default function DocumentsPage() {
             includeTenantName={false}
           >
             <div className="flex gap-3">
-              <RequirePermission permission="document:create">
                 <Button 
-                  onClick={() => router.push('/documents/upload')}
+                onClick={handleUploadClick}
                   className="bg-[#00A79D] hover:bg-[#00A79D]/90 text-white"
                 >
                   <Plus className="mr-2 h-4 w-4" />
                   Upload Document
                 </Button>
-              </RequirePermission>
               <Button 
                 onClick={handleRefresh}
                 variant="outline"
@@ -356,8 +367,7 @@ export default function DocumentsPage() {
                                 <FileText className="mr-2 h-4 w-4" />
                                 Details
                               </Button>
-                              {canPublishDocument && doc.type !== 'AUDIT_REPORT' && doc.status === 'DRAFT' && (
-                                <RequirePermission permission="document:publish">
+                              {doc.type !== 'AUDIT_REPORT' && doc.status === 'DRAFT' && (
                                   <Button
                                     onClick={() => handlePublishDocument(doc.id)}
                                     size="sm"
@@ -366,10 +376,8 @@ export default function DocumentsPage() {
                                     <Upload className="mr-2 h-4 w-4" />
                                     Publish
                                   </Button>
-                                </RequirePermission>
                               )}
                               {doc.status === 'PUBLISHED' && (
-                                <RequirePermission permission="documentChangeRequest:create">
                                   <Button
                                     onClick={() => router.push(`/change-request?documentId=${doc.id}`)}
                                     size="sm"
@@ -379,7 +387,6 @@ export default function DocumentsPage() {
                                     <Edit className="mr-2 h-4 w-4" />
                                     Request Changes
                                   </Button>
-                                </RequirePermission>
                               )}
                             </div>
                           </td>

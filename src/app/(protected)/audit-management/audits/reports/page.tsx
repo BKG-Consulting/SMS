@@ -28,7 +28,7 @@ import { useAuditPrograms } from "@/hooks/useAuditPrograms";
 import { useAuditReports } from "@/hooks/useAuditReports";
 import { toast } from "sonner";
 import { AuditReportStats, AuditReportDocument, AuditReport } from "@/api/auditReportService";
-import { usePermissions } from "@/context/permission-context";
+import { usePermissionCheck } from "@/hooks/usePermissionCheck";
 import { useRouter } from "next/navigation";
 
 export default function AuditReportsPage() {
@@ -45,11 +45,33 @@ export default function AuditReportsPage() {
   const [isGenerateModalOpen, setIsGenerateModalOpen] = useState(false);
   const [generatingReport, setGeneratingReport] = useState(false);
 
-  const { hasPermission } = usePermissions();
+  const { hasPermission } = usePermissionCheck();
+  const [permissionsLoading, setPermissionsLoading] = useState(true);
+  const [canGenerateReports, setCanGenerateReports] = useState(false);
+  const [canDeleteReports, setCanDeleteReports] = useState(false);
 
-  // Permission checks
-  const canGenerateReports = hasPermission('audit:read'); // Users who can read audits can generate reports
-  const canDeleteReports = hasPermission('audit:delete');
+  // Check permissions on mount
+  useEffect(() => {
+    const checkPermissions = async () => {
+      try {
+        const [generatePermission, deletePermission] = await Promise.all([
+          hasPermission('audit:read'),
+          hasPermission('audit:delete')
+        ]);
+        
+        setCanGenerateReports(generatePermission);
+        setCanDeleteReports(deletePermission);
+      } catch (error) {
+        console.error('Error checking permissions:', error);
+        setCanGenerateReports(false);
+        setCanDeleteReports(false);
+      } finally {
+        setPermissionsLoading(false);
+      }
+    };
+
+    checkPermissions();
+  }, [hasPermission]);
 
   // Get all audits from programs
   const allAudits = programs.flatMap((program: any) => 
@@ -186,7 +208,7 @@ export default function AuditReportsPage() {
           includeTenantName={false}
         >
           <div className="flex gap-3">
-            {canGenerateReports && (
+            {!permissionsLoading && canGenerateReports && (
               <Button 
                 onClick={() => setIsGenerateModalOpen(true)}
                 className="bg-[#00A79D] hover:bg-[#00A79D]/90 text-white"
@@ -269,7 +291,7 @@ export default function AuditReportsPage() {
                       ? "Try adjusting your filters to see more results."
                       : "No audit reports have been generated yet. Generate your first report to get started."}
                   </p>
-                  {canGenerateReports && (
+                  {!permissionsLoading && canGenerateReports && (
                     <Button 
                       onClick={() => setIsGenerateModalOpen(true)}
                       className="bg-[#00A79D] hover:bg-[#00A79D]/90 text-white"

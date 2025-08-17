@@ -13,60 +13,78 @@ interface RolePermission {
   roleId: string;
   permissionId: string;
   permission: Permission;
+  role?: {
+    id: string;
+    name: string;
+    roleScope: string;
+  };
 }
 
 interface PermissionState {
+  // Core state
   permissions: Permission[];
   rolePermissions: RolePermission[];
   loading: boolean;
   error: string | null;
-  lastFetched: number | null;
+  hydrated: boolean;
+  
+  // User context for cache validation
   userId: string | null;
   userRoleIds: string[];
+  lastFetched: number | null;
   
   // Actions
   setPermissions: (permissions: Permission[]) => void;
   setRolePermissions: (rolePermissions: RolePermission[]) => void;
   setLoading: (loading: boolean) => void;
   setError: (error: string | null) => void;
-  setLastFetched: (timestamp: number) => void;
+  setHydrated: (hydrated: boolean) => void;
   setUserContext: (userId: string, userRoleIds: string[]) => void;
+  setLastFetched: (timestamp: number) => void;
+  
+  // Utility actions
   clearPermissions: () => void;
   logout: () => void;
+  reset: () => void;
   
-  // Computed
+  // Computed getters
   hasPermission: (permission: string) => boolean;
   hasAnyPermission: (permissions: string[]) => boolean;
   hasAllPermissions: (permissions: string[]) => boolean;
   getPermissionsForModule: (module: string) => Permission[];
+  isReady: () => boolean;
 }
 
 export const usePermissionStore = create<PermissionState>()(
   persist(
     (set, get) => ({
+      // Initial state
       permissions: [],
       rolePermissions: [],
       loading: false,
       error: null,
-      lastFetched: null,
+      hydrated: false,
       userId: null,
       userRoleIds: [],
+      lastFetched: null,
       
+      // Actions
       setPermissions: (permissions) => set({ permissions }),
       setRolePermissions: (rolePermissions) => set({ rolePermissions }),
       setLoading: (loading) => set({ loading }),
       setError: (error) => set({ error }),
-      setLastFetched: (timestamp) => set({ lastFetched: timestamp }),
+      setHydrated: (hydrated) => set({ hydrated }),
       setUserContext: (userId, userRoleIds) => set({ userId, userRoleIds }),
+      setLastFetched: (timestamp) => set({ lastFetched: timestamp }),
       
       clearPermissions: () => set({
         permissions: [],
         rolePermissions: [],
         loading: false,
         error: null,
-        lastFetched: null,
         userId: null,
-        userRoleIds: []
+        userRoleIds: [],
+        lastFetched: null
       }),
       
       logout: () => set({
@@ -74,32 +92,59 @@ export const usePermissionStore = create<PermissionState>()(
         rolePermissions: [],
         loading: false,
         error: null,
-        lastFetched: null,
         userId: null,
-        userRoleIds: []
+        userRoleIds: [],
+        lastFetched: null
       }),
       
-      hasPermission: (permission: string) => {
+      reset: () => set({
+        permissions: [],
+        rolePermissions: [],
+        loading: false,
+        error: null,
+        hydrated: false,
+        userId: null,
+        userRoleIds: [],
+        lastFetched: null
+      }),
+      
+      // Computed getters
+      hasPermission: (permission) => {
         const state = get();
-        if (state.loading || state.permissions.length === 0) {
+        if (!state.hydrated || state.loading || state.permissions.length === 0) {
           return false;
         }
         return state.permissions.some(p => `${p.module}:${p.action}` === permission);
       },
       
-      hasAnyPermission: (permissions: string[]) => {
+      hasAnyPermission: (permissions) => {
         const state = get();
-        return permissions.some(permission => state.hasPermission(permission));
+        if (!state.hydrated || state.loading || state.permissions.length === 0) {
+          return false;
+        }
+        return permissions.some(permission => 
+          state.permissions.some(p => `${p.module}:${p.action}` === permission)
+        );
       },
       
-      hasAllPermissions: (permissions: string[]) => {
+      hasAllPermissions: (permissions) => {
         const state = get();
-        return permissions.every(permission => state.hasPermission(permission));
+        if (!state.hydrated || state.loading || state.permissions.length === 0) {
+          return false;
+        }
+        return permissions.every(permission => 
+          state.permissions.some(p => `${p.module}:${p.action}` === permission)
+        );
       },
       
-      getPermissionsForModule: (module: string) => {
+      getPermissionsForModule: (module) => {
         const state = get();
         return state.permissions.filter(p => p.module === module);
+      },
+      
+      isReady: () => {
+        const state = get();
+        return state.hydrated && !state.loading && state.permissions.length > 0;
       }
     }),
     {
@@ -107,31 +152,23 @@ export const usePermissionStore = create<PermissionState>()(
       storage: createJSONStorage(() => localStorage),
       onRehydrateStorage: () => (state) => {
         if (state) {
-          // Validate that the cached permissions are still valid
-          const now = Date.now();
-          const cacheAge = state.lastFetched ? now - state.lastFetched : Infinity;
-          const cacheValid = cacheAge < 5 * 60 * 1000; // 5 minutes
-          
-          if (!cacheValid) {
-            console.log('PermissionStore - Cache expired, clearing permissions');
-            state.clearPermissions();
-          }
+          // Ensure proper hydration
+          state.setHydrated(true);
         }
       },
-      // Only persist these fields
       partialize: (state) => ({
         permissions: state.permissions,
         rolePermissions: state.rolePermissions,
-        lastFetched: state.lastFetched,
         userId: state.userId,
-        userRoleIds: state.userRoleIds
+        userRoleIds: state.userRoleIds,
+        lastFetched: state.lastFetched,
       }),
     }
   )
 );
 
-// Utility function to check if permissions are valid for current user
-export function validatePermissionsForUser(
+// Utility functions
+export function validateUserContext(
   storedUserId: string | null,
   storedUserRoleIds: string[],
   currentUserId: string | null,
@@ -140,11 +177,21 @@ export function validatePermissionsForUser(
   if (!storedUserId || !currentUserId) return false;
   if (storedUserId !== currentUserId) return false;
   
-  // Check if role IDs match (order doesn't matter)
   const storedSorted = [...storedUserRoleIds].sort();
   const currentSorted = [...currentUserRoleIds].sort();
   
   if (storedSorted.length !== currentSorted.length) return false;
-  
   return storedSorted.every((id, index) => id === currentSorted[index]);
+}
+
+// Hook for easy permission checking
+export function usePermission(permission: string): boolean {
+  const hasPermission = usePermissionStore(state => state.hasPermission);
+  return hasPermission(permission);
+}
+
+// Hook for multiple permission checking
+export function usePermissions(permissions: string[]): boolean {
+  const hasAnyPermission = usePermissionStore(state => state.hasAnyPermission);
+  return hasAnyPermission(permissions);
 } 

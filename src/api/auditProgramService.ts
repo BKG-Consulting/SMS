@@ -1,5 +1,6 @@
 import { useAuditStore } from '@/store/auditStore';
 import { useAuthStore } from '@/store/authStore';
+import { executeWithPermission } from '@/utils/permissionUtils';
 import type { Audit, AuditProgram } from '@/types/audit';
 
 // ===== TYPES =====
@@ -691,4 +692,109 @@ export const auditProgramService = {
     });
     return handleApiResponse<{ success: boolean }>(response);
   },
+};
+
+// ===== PERMISSION-AWARE WRAPPER FUNCTIONS =====
+// These functions automatically check permissions before executing actions
+
+export const permissionAwareAuditProgramService = {
+  // Create audit program with permission check
+  createAuditProgram: async (data: { title: string; objectives: string }, token?: string) => {
+    const accessToken = token || useAuthStore.getState().accessToken || undefined;
+    return executeWithPermission(
+      'auditProgram:create',
+      () => auditProgramService.createAuditProgram(data),
+      accessToken
+    );
+  },
+
+  // Update audit program with permission check
+  updateAuditProgram: async (programId: string, updates: Partial<AuditProgram>, token?: string) => {
+    const accessToken = token || useAuthStore.getState().accessToken || undefined;
+    return executeWithPermission(
+      'auditProgram:update',
+      () => auditProgramService.updateAuditProgram(programId, updates),
+      accessToken
+    );
+  },
+
+  // Delete audit program with permission check
+  deleteAuditProgram: async (programId: string, token?: string) => {
+    const accessToken = token || useAuthStore.getState().accessToken || undefined;
+    return executeWithPermission(
+      'auditProgram:delete',
+      () => auditProgramService.deleteAuditProgram(programId),
+      accessToken
+    );
+  },
+
+  // Commit audit program with permission check
+  commitAuditProgram: async (programId: string, token?: string) => {
+    const accessToken = token || useAuthStore.getState().accessToken || undefined;
+    return executeWithPermission(
+      'auditProgram:submit',
+      () => auditProgramService.commitAuditProgram(programId),
+      accessToken
+    );
+  },
+
+  // Approve audit program with permission check
+  approveAuditProgram: async (programId: string, approvalComment: string, token?: string) => {
+    const accessToken = token || useAuthStore.getState().accessToken || undefined;
+    return executeWithPermission(
+      'auditProgram:approve',
+      () => auditProgramService.approveAuditProgram(programId, approvalComment),
+      accessToken
+    );
+  },
+
+  // Reject audit program with permission check
+  rejectAuditProgram: async (programId: string, rejectionComment: string, token?: string) => {
+    const accessToken = token || useAuthStore.getState().accessToken || undefined;
+    return executeWithPermission(
+      'auditProgram:approve', // Same permission as approve
+      () => auditProgramService.rejectAuditProgram(programId, rejectionComment),
+      accessToken
+    );
+  },
+
+  // Create audit with permission check
+  createAudit: async (data: CreateAuditData, token?: string) => {
+    const accessToken = token || useAuthStore.getState().accessToken || undefined;
+    return executeWithPermission(
+      'audit:create',
+      () => auditProgramService.createAudit(data),
+      accessToken
+    );
+  },
+
+  // Update audit with permission check
+  updateAudit: async (auditId: string, data: UpdateAuditData, token?: string) => {
+    const accessToken = token || useAuthStore.getState().accessToken || undefined;
+    return executeWithPermission(
+      'audit:update',
+      () => auditProgramService.updateAudit(auditId, data),
+      accessToken
+    );
+  },
+
+  // Delete audit with permission check
+  deleteAudit: async (auditId: string, token?: string) => {
+    const accessToken = token || useAuthStore.getState().accessToken || undefined;
+    return executeWithPermission(
+      'audit:delete',
+      () => auditProgramService.deleteAudit(auditId),
+      accessToken
+    );
+  },
+
+  // Read operations (no permission check needed as they're handled by backend middleware)
+  getAuditPrograms: auditProgramService.getAuditPrograms,
+  getAuditProgramById: auditProgramService.getAuditProgramById,
+  getAuditsByProgram: auditProgramService.getAuditsByProgram,
+  getAuditById: auditProgramService.getAuditById,
+  getAuditProgramStats: auditProgramService.getAuditProgramStats,
+  getEligibleTeamMembers: auditProgramService.getEligibleTeamMembers,
+  getEligibleTeamLeaders: auditProgramService.getEligibleTeamLeaders,
+  clearRequestCache: auditProgramService.clearRequestCache,
 };

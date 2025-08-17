@@ -3,8 +3,8 @@
 import { useEffect, useState, useMemo, useCallback } from "react";
 import { useRouter, useParams, useSearchParams } from "next/navigation";
 import { useOpeningMeeting } from "@/hooks/useOpeningMeeting";
-import { usePermissions } from "@/context/permission-context";
 import { useAuthStore } from "@/store/authStore";
+import { usePermissionAction } from "@/hooks/usePermissionAction";
 import { useAuditStore } from "@/store/auditStore";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -51,7 +51,7 @@ export default function OpeningMeetingPage() {
   const params = useParams();
   const searchParams = useSearchParams();
   const { user, accessToken } = useAuthStore();
-  const { hasPermissionForModule } = usePermissions();
+  const { executeWithPermission } = usePermissionAction();
   
   // Extract audit and program IDs safely
   const auditId = Array.isArray(params?.auditId) ? params.auditId[0] : params?.auditId || '';
@@ -66,12 +66,6 @@ export default function OpeningMeetingPage() {
   const [updatingAttendance, setUpdatingAttendance] = useState<Set<string>>(new Set());
   const [updatingAgenda, setUpdatingAgenda] = useState<Set<string>>(new Set());
   const [completingMeeting, setCompletingMeeting] = useState(false);
-  
-  // Opening Meeting permissions via permission context (module names are canonical e.g., "Opening Meeting")
-  const canOMRead   = hasPermissionForModule('Opening Meeting', 'read');
-  const canOMCreate = hasPermissionForModule('Opening Meeting', 'create');
-  const canOMUpdate = hasPermissionForModule('Opening Meeting', 'update');
-  const canOMAttend = hasPermissionForModule('Opening Meeting', 'attend');
   
   // Local state for agendas and attendance before meeting creation
   const [localAgendas, setLocalAgendas] = useState<Array<{
@@ -251,78 +245,96 @@ export default function OpeningMeetingPage() {
   const handleUpdateAttendance = async (userId: string, present: boolean) => {
     if (!meeting) return;
 
-    // Set individual loading state
-    setUpdatingAttendance(prev => new Set(prev).add(userId));
+    await executeWithPermission('Opening Meeting:update', async () => {
+      // Set individual loading state
+      setUpdatingAttendance(prev => new Set(prev).add(userId));
 
-    try {
-      await updateAttendance(meeting.id, {
-        userId,
-        present,
-        remarks: userId === user?.id ?
-          (present ? "Self-registered as present" : "Self-registered as absent") :
-          undefined
-      });
+      try {
+        await updateAttendance(meeting.id, {
+          userId,
+          present,
+          remarks: userId === user?.id ?
+            (present ? "Self-registered as present" : "Self-registered as absent") :
+            undefined
+        });
 
-      toast.success('Attendance updated successfully');
-    } catch (error: any) {
-      toast.error(error.message || 'Failed to update attendance');
-    } finally {
-      // Clear individual loading state
-      setUpdatingAttendance(prev => {
-        const newSet = new Set(prev);
-        newSet.delete(userId);
-        return newSet;
-      });
-    }
+        toast.success('Attendance updated successfully');
+      } catch (error: any) {
+        toast.error(error.message || 'Failed to update attendance');
+      } finally {
+        // Clear individual loading state
+        setUpdatingAttendance(prev => {
+          const newSet = new Set(prev);
+          newSet.delete(userId);
+          return newSet;
+        });
+      }
+    }, {
+      successMessage: 'Attendance updated successfully',
+      errorMessage: 'Failed to update attendance',
+      permissionDeniedMessage: 'You do not have permission to update attendance'
+    });
   };
 
   // Handle agenda discussion update
   const handleUpdateAgendaDiscussed = async (agendaId: string, discussed: boolean) => {
     if (!meeting) return;
 
-    // Set individual loading state
-    setUpdatingAgenda(prev => new Set(prev).add(agendaId));
+    await executeWithPermission('Opening Meeting:update', async () => {
+      // Set individual loading state
+      setUpdatingAgenda(prev => new Set(prev).add(agendaId));
 
-    try {
-      await updateAgendaDiscussed(agendaId, { discussed });
-      toast.success('Agenda item updated successfully');
-    } catch (error: any) {
-      toast.error(error.message || 'Failed to update agenda item');
-    } finally {
-      // Clear individual loading state
-      setUpdatingAgenda(prev => {
-        const newSet = new Set(prev);
-        newSet.delete(agendaId);
-        return newSet;
-      });
-    }
+      try {
+        await updateAgendaDiscussed(agendaId, { discussed });
+        toast.success('Agenda item updated successfully');
+      } catch (error: any) {
+        toast.error(error.message || 'Failed to update agenda item');
+      } finally {
+        // Clear individual loading state
+        setUpdatingAgenda(prev => {
+          const newSet = new Set(prev);
+          newSet.delete(agendaId);
+          return newSet;
+        });
+      }
+    }, {
+      successMessage: 'Agenda item updated successfully',
+      errorMessage: 'Failed to update agenda item',
+      permissionDeniedMessage: 'You do not have permission to update agenda items'
+    });
   };
 
   // Handle create meeting
   const handleCreateMeeting = async () => {
     if (!auditId) return;
 
-    setCreating(true);
-    try {
-      const scheduledAtLocal = new Date().toISOString().slice(0, 16);
-      const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Nairobi';
+    await executeWithPermission('Opening Meeting:create', async () => {
+      setCreating(true);
+      try {
+        const scheduledAtLocal = new Date().toISOString().slice(0, 16);
+        const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Nairobi';
 
-      const result = await createOpeningMeeting(auditId, {
-        scheduledAtLocal,
-        timeZone,
-        notes: localNotes,
-        venue: "Main Conference Room" // Default venue
-      });
+        const result = await createOpeningMeeting(auditId, {
+          scheduledAtLocal,
+          timeZone,
+          notes: localNotes,
+          venue: "Main Conference Room" // Default venue
+        });
 
-      toast.success('Opening meeting created successfully!');
-      
-      // Redirect to same page with meetingId in URL
-      router.replace(`/audits/${programId}/${auditId}/opening-meeting?meetingId=${result.meeting.id}`);
-    } catch (error: any) {
-      toast.error(error.message || 'Failed to create opening meeting');
-    } finally {
-      setCreating(false);
-    }
+        toast.success('Opening meeting created successfully!');
+        
+        // Redirect to same page with meetingId in URL
+        router.replace(`/audits/${programId}/${auditId}/opening-meeting?meetingId=${result.meeting.id}`);
+      } catch (error: any) {
+        toast.error(error.message || 'Failed to create opening meeting');
+      } finally {
+        setCreating(false);
+      }
+    }, {
+      successMessage: 'Opening meeting created successfully!',
+      errorMessage: 'Failed to create opening meeting',
+      permissionDeniedMessage: 'You do not have permission to create opening meetings'
+    });
   };
 
   // Handle save notes
@@ -334,15 +346,21 @@ export default function OpeningMeetingPage() {
       return;
     }
 
-    setSaving(true);
-    try {
-      await updateMeetingNotes(meeting.id, localNotes);
-      toast.success('Notes saved successfully');
-    } catch (error: any) {
-      toast.error(error.message || 'Failed to save notes');
-    } finally {
-      setSaving(false);
-    }
+    await executeWithPermission('Opening Meeting:update', async () => {
+      setSaving(true);
+      try {
+        await updateMeetingNotes(meeting.id, localNotes);
+        toast.success('Notes saved successfully');
+      } catch (error: any) {
+        toast.error(error.message || 'Failed to save notes');
+      } finally {
+        setSaving(false);
+      }
+    }, {
+      successMessage: 'Notes saved successfully',
+      errorMessage: 'Failed to save notes',
+      permissionDeniedMessage: 'You do not have permission to update meeting notes'
+    });
   };
 
 
@@ -350,7 +368,10 @@ export default function OpeningMeetingPage() {
   const handleCompleteMeeting = async () => {
     if (!auditId) return;
 
-    setCompletingMeeting(true);
+    const permission = meeting ? 'Opening Meeting:update' : 'Opening Meeting:create';
+    
+    await executeWithPermission(permission, async () => {
+      setCompletingMeeting(true);
     try {
       let meetingToComplete = meeting;
 
@@ -457,6 +478,11 @@ export default function OpeningMeetingPage() {
     } finally {
       setCompletingMeeting(false);
     }
+    }, {
+      successMessage: meeting ? 'Meeting updated successfully' : 'Meeting created and completed successfully',
+      errorMessage: 'Failed to complete meeting',
+      permissionDeniedMessage: meeting ? 'You do not have permission to update this meeting' : 'You do not have permission to create opening meetings'
+    });
   };
 
   // Helper functions
@@ -584,16 +610,7 @@ export default function OpeningMeetingPage() {
           {meeting && getStatusBadge(meeting.status)}
           <Button
             onClick={handleCompleteMeeting}
-            disabled={
-              loading ||
-              completingMeeting ||
-              (meeting ? !canOMUpdate : !canOMCreate)
-            }
-            title={
-              meeting
-                ? (!canOMUpdate ? 'You do not have permission to complete this meeting' : undefined)
-                : (!canOMCreate ? 'You do not have permission to create an opening meeting' : undefined)
-            }
+            disabled={loading || completingMeeting}
           >
             {completingMeeting ? (
               <>
@@ -678,7 +695,7 @@ export default function OpeningMeetingPage() {
                     const attendeeDetails = getAttendeeDetails(attendee);
                     const isPresent = getAttendanceStatus(attendee);
                     const isCurrentUserMember = isCurrentUser(attendeeDetails.userId);
-                   const canToggle = meeting ? canOMUpdate : canOMCreate;
+                   const canToggle = true; // Always allow toggling - permission check will happen on action
 
                     return (
                       <div key={attendeeDetails.userId} className="flex items-center justify-between p-4 border rounded-lg">

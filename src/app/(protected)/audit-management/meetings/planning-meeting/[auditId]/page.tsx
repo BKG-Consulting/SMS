@@ -79,9 +79,10 @@ export default function PlanningMeetingPage() {
   const [showCompleteConfirmation, setShowCompleteConfirmation] = useState(false);
 
   const { hasPermission } = usePermissions();
-  const canCreatePlanningMeeting = hasPermission('planningMeeting:create');
-  const canUpdatePlanningMeeting = hasPermission('planningMeeting:update');
-  const canManagePlanningMeeting = hasPermission('planningMeeting:manage');
+  const canCreateMeeting = hasPermission('meeting:create');
+  const canUpdateMeeting = hasPermission('meeting:update');
+  const canReadMeeting = hasPermission('meeting:read');
+  const canDeleteMeeting = hasPermission('meeting:delete');
 
   useEffect(() => {
     if (auditId && accessToken) {
@@ -561,7 +562,7 @@ export default function PlanningMeetingPage() {
           {/* Left side - Status Controls and Navigation */}
           <div className="flex gap-2">
             {/* Status Controls - Only show for existing meetings */}
-            {existingMeeting && isTeamLeader && canManagePlanningMeeting && (
+            {existingMeeting && isTeamLeader && canReadMeeting && canDeleteMeeting && (
               <>
                 {existingMeeting.status === 'UPCOMING' && (
                   <Button
@@ -629,7 +630,7 @@ export default function PlanningMeetingPage() {
             {/* Save Button */}
             <Button
               onClick={handleSaveMeeting}
-              disabled={saving || (existingMeeting ? !canUpdatePlanningMeeting : !canCreatePlanningMeeting)}
+              disabled={saving || (existingMeeting ? !canUpdateMeeting : !canCreateMeeting)}
               className="flex items-center gap-2"
             >
               {saving ? (

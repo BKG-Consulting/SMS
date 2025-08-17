@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useAuthStore } from '@/store/authStore';
 import { auditProgramService } from '@/api/auditProgramService';
-import { usePermissions } from '@/context/permission-context';
+import { usePermissionCheck } from '@/hooks/usePermissionCheck';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
@@ -25,40 +25,41 @@ export default function AuditProgramDetails() {
   const [showApprovalModal, setShowApprovalModal] = useState(false);
 
 
-  const { hasPermission } = usePermissions();
-  const canCreateAudits = hasPermission('audit:create');
-  const canApprovePrograms = hasPermission('auditProgram:approve');
-  const canUpdatePrograms = hasPermission('auditProgram:update');
-  const canManageTeams = hasPermission('audit:assign');
+  const { hasPermission } = usePermissionCheck();
+  const [permissionsLoading, setPermissionsLoading] = useState(true);
+  const [canCreateAudits, setCanCreateAudits] = useState(false);
+  const [canApprovePrograms, setCanApprovePrograms] = useState(false);
+  const [canUpdatePrograms, setCanUpdatePrograms] = useState(false);
+  const [canCreatePrograms, setCanCreatePrograms] = useState(false);
 
-  // Debug logging
+  // Check permissions on mount
   useEffect(() => {
-    console.log('🔍 Audit Program Page - Permission Debug:', {
-      user: user ? {
-        id: user.id,
-        email: user.email,
-        userRoles: user.userRoles?.map((r: any) => ({
-          roleId: r.roleId,
-          name: r.role?.name,
-          scope: r.role?.roleScope
-        })),
-        userDepartmentRoles: user.userDepartmentRoles?.map((r: any) => ({
-          roleId: r.roleId,
-          name: r.role?.name,
-          scope: r.role?.roleScope,
-          department: r.department?.name
-        }))
-      } : null,
-      permissions: {
-        canCreateAudits,
-        canApprovePrograms,
-        canUpdatePrograms,
-        canManageTeams
-      },
-      programStatus: program?.status,
-      showApprovalButton: canApprovePrograms && program?.status === 'UNDER_REVIEW'
-    });
-  }, [user, canCreateAudits, canApprovePrograms, canUpdatePrograms, canManageTeams, program?.status]);
+    const checkPermissions = async () => {
+      try {
+        const [createAudits, approvePrograms, updatePrograms, createPrograms] = await Promise.all([
+          hasPermission('audit:create'),
+          hasPermission('auditProgram:approve'),
+          hasPermission('auditProgram:update'),
+          hasPermission('auditProgram:create')
+        ]);
+        
+        setCanCreateAudits(createAudits);
+        setCanApprovePrograms(approvePrograms);
+        setCanUpdatePrograms(updatePrograms);
+        setCanCreatePrograms(createPrograms);
+      } catch (error) {
+        console.error('Error checking permissions:', error);
+        setCanCreateAudits(false);
+        setCanApprovePrograms(false);
+        setCanUpdatePrograms(false);
+        setCanCreatePrograms(false);
+      } finally {
+        setPermissionsLoading(false);
+      }
+    };
+
+    checkPermissions();
+  }, [hasPermission]);
 
   useEffect(() => {
     if (programId && accessToken) {
@@ -203,7 +204,7 @@ export default function AuditProgramDetails() {
       </div>
 
       {/* Review Banner */}
-      {canApprovePrograms && program.status === 'UNDER_REVIEW' && (
+      {!permissionsLoading && canApprovePrograms && program.status === 'UNDER_REVIEW' && (
         <Card className="bg-orange-50 border-orange-200 mb-6">
           <CardContent className="pt-6">
             <div className="flex items-center gap-3">
@@ -262,12 +263,12 @@ export default function AuditProgramDetails() {
               <CardTitle className="flex items-center gap-2">
                 <Users className="h-5 w-5" />
                 Audits
-                {canApprovePrograms && program.status === 'UNDER_REVIEW' && (
+                {!permissionsLoading && canApprovePrograms && program.status === 'UNDER_REVIEW' && (
                   <Badge className="bg-orange-100 text-orange-800">Review Required</Badge>
                 )}
               </CardTitle>
                   <CardDescription>
-                {canApprovePrograms 
+                {!permissionsLoading && canApprovePrograms 
                   ? "Review each audit's details before approval"
                   : `${program.audits?.length || 0} audits in this program`
                 }
@@ -275,13 +276,13 @@ export default function AuditProgramDetails() {
                 </div>
             
             <div className="flex items-center gap-2">
-            {canUpdatePrograms && program.status === 'DRAFT' && (
+            {!permissionsLoading && canUpdatePrograms && program.status === 'DRAFT' && (
                 <Button onClick={() => router.push(`/audit-management/audit-programs/${programId}/add-audit`)}>
                   <Plus className="h-4 w-4 mr-2" />
                 Add Audit
               </Button>
             )}
-              {canManageTeams && program.status === 'APPROVED' && program.audits && program.audits.length > 0 && (
+              {!permissionsLoading && canCreatePrograms && program.status === 'APPROVED' && program.audits && program.audits.length > 0 && (
                 <Button 
                   onClick={() => router.push('/audit-management/audits/team-management')}
                   className="bg-purple-600 hover:bg-purple-700"
@@ -312,7 +313,7 @@ export default function AuditProgramDetails() {
                   {program.audits.map((audit) => (
                     <TableRow 
                       key={audit.id}
-                      className={canApprovePrograms && program.status === 'UNDER_REVIEW' 
+                      className={!permissionsLoading && canApprovePrograms && program.status === 'UNDER_REVIEW' 
                         ? 'hover:bg-orange-50 border-orange-200 bg-orange-50/50' 
                         : ''
                       }
@@ -322,7 +323,7 @@ export default function AuditProgramDetails() {
                           <div className="w-8 h-8 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-sm font-bold">
                             {audit.auditNo}
                           </div>
-                          {canApprovePrograms && program.status === 'UNDER_REVIEW' && (
+                          {!permissionsLoading && canApprovePrograms && program.status === 'UNDER_REVIEW' && (
                             <span className="text-xs text-orange-600">⚠️ Review required</span>
                           )}
                         </div>
@@ -367,7 +368,7 @@ export default function AuditProgramDetails() {
                           onClick={() => router.push(`/audit-management/audits/${audit.id}`)}
                         >
                           <Eye className="h-4 w-4 mr-1" />
-                          {canApprovePrograms ? 'Review Details' : 'View Details'}
+                          {!permissionsLoading && canApprovePrograms ? 'Review Details' : 'View Details'}
                         </Button>
                       </TableCell>
                     </TableRow>
@@ -382,7 +383,7 @@ export default function AuditProgramDetails() {
               <p className="text-gray-600 mb-4">
                 This program doesn't have any audits yet.
               </p>
-              {canUpdatePrograms && program.status === 'DRAFT' && (
+              {!permissionsLoading && canUpdatePrograms && program.status === 'DRAFT' && (
                 <Button onClick={() => router.push(`/audit-management/audit-programs/${programId}/add-audit`)}>
                   <Plus className="h-4 w-4 mr-2" />
                   Add First Audit
@@ -394,7 +395,7 @@ export default function AuditProgramDetails() {
       </Card>
 
       {/* Program Actions */}
-      {canUpdatePrograms && program.status === 'DRAFT' && (
+      {!permissionsLoading && canUpdatePrograms && program.status === 'DRAFT' && (
         <Card className="mt-6">
           <CardHeader>
             <CardTitle>Actions</CardTitle>

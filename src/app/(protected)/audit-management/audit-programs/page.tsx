@@ -22,9 +22,10 @@ import {
   AlertCircle
 } from "lucide-react";
 import { toast } from "sonner";
-import { auditProgramService } from "@/api/auditProgramService";
+import { permissionAwareAuditProgramService } from "@/api/auditProgramService";
 import { useAuthStore } from "@/store/authStore";
-import { usePermissions } from "@/context/permission-context";
+import { usePermissionAction } from "@/hooks/usePermissionAction";
+import { usePermissionCheck } from "@/hooks/usePermissionCheck";
 import Link from "next/link";
 
 interface AuditProgram {
@@ -50,7 +51,7 @@ interface AuditProgram {
 export default function AuditProgramsPage() {
   const router = useRouter();
   const { user } = useAuthStore();
-  const { hasPermission } = usePermissions();
+  const { hasPermission, getCachedPermission, isLoadingPermission } = usePermissionCheck();
   const [programs, setPrograms] = useState<AuditProgram[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
@@ -62,21 +63,39 @@ export default function AuditProgramsPage() {
     approved: 0,
     rejected: 0
   });
-
-  // Permission-based checks
-  const canCreateProgram = hasPermission('auditProgram:create');
-  const canUpdateProgram = hasPermission('auditProgram:update');
-  const canApproveProgram = hasPermission('auditProgram:approve');
+  
+  // Permission states for conditional rendering
+  const [canCreateProgram, setCanCreateProgram] = useState<boolean | null>(null);
+  const [canUpdateProgram, setCanUpdateProgram] = useState<boolean | null>(null);
 
   useEffect(() => {
     fetchPrograms();
     fetchStats();
+    checkPermissions();
   }, []);
+
+  // Check permissions on mount
+  const checkPermissions = async () => {
+    try {
+      const [createPermission, updatePermission] = await Promise.all([
+        hasPermission('auditProgram:create'),
+        hasPermission('auditProgram:update')
+      ]);
+      
+      setCanCreateProgram(createPermission);
+      setCanUpdateProgram(updatePermission);
+    } catch (error) {
+      console.error('Error checking permissions:', error);
+      // Default to false on error
+      setCanCreateProgram(false);
+      setCanUpdateProgram(false);
+    }
+  };
 
   const fetchPrograms = async () => {
     try {
       setLoading(true);
-      const response = await auditProgramService.getAuditPrograms({
+      const response = await permissionAwareAuditProgramService.getAuditPrograms({
         includeAudits: true,
         includeCreator: true
       });
@@ -93,17 +112,17 @@ export default function AuditProgramsPage() {
     try {
       // For now, calculate stats from programs data
       // In a real implementation, you'd call a stats endpoint
-      const response = await auditProgramService.getAuditPrograms({
+      const response = await permissionAwareAuditProgramService.getAuditPrograms({
         includeAudits: true
       });
       
       const allPrograms = response.data;
       setStats({
         total: allPrograms.length,
-        draft: allPrograms.filter(p => p.status === 'DRAFT').length,
-        underReview: allPrograms.filter(p => p.status === 'UNDER_REVIEW').length,
-        approved: allPrograms.filter(p => p.status === 'APPROVED').length,
-        rejected: allPrograms.filter(p => p.status === 'REJECTED').length
+        draft: allPrograms.filter((p: AuditProgram) => p.status === 'DRAFT').length,
+        underReview: allPrograms.filter((p: AuditProgram) => p.status === 'UNDER_REVIEW').length,
+        approved: allPrograms.filter((p: AuditProgram) => p.status === 'APPROVED').length,
+        rejected: allPrograms.filter((p: AuditProgram) => p.status === 'REJECTED').length
       });
     } catch (error) {
       console.error('Error fetching stats:', error);
@@ -175,14 +194,21 @@ export default function AuditProgramsPage() {
               Manage and track all audit programs
             </p>
           </div>
-          {canCreateProgram && (
+          {canCreateProgram === null ? (
+            // Loading state
+            <Button disabled className="flex items-center gap-2">
+              <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+              Checking...
+            </Button>
+          ) : canCreateProgram ? (
+            // Show button if user has permission
             <Link href="/audit-management/audit-programs/create">
               <Button className="flex items-center gap-2">
                 <Plus className="h-4 w-4" />
                 Create Program
               </Button>
             </Link>
-          )}
+          ) : null}
         </div>
 
         {/* Stats Cards */}
@@ -298,7 +324,7 @@ export default function AuditProgramsPage() {
                         <Eye className="h-4 w-4" />
                       </Button>
                     </Link>
-                    {canUpdateProgram && program.status === 'DRAFT' && (
+                    {program.status === 'DRAFT' && canUpdateProgram && (
                       <Link href={`/audit-management/audit-programs/${program.id}/edit`}>
                         <Button variant="ghost" size="sm">
                           <Edit className="h-4 w-4" />
@@ -357,7 +383,7 @@ export default function AuditProgramsPage() {
                 : "Get started by creating your first audit program."
               }
             </p>
-            {canCreateProgram && !searchTerm && statusFilter === "all" && (
+            {!searchTerm && statusFilter === "all" && canCreateProgram && (
               <Link href="/audit-management/audit-programs/create">
                 <Button className="flex items-center gap-2">
                   <Plus className="h-4 w-4" />

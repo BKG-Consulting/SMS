@@ -5,7 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useAuthStore } from '@/store/authStore';
 import { useAuth } from '@/context/auth-context';
 import { auditProgramService } from '@/api/auditProgramService';
-import { usePermissions } from '@/context/permission-context';
+import { usePermissionCheck } from '@/hooks/usePermissionCheck';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -46,13 +46,49 @@ export default function AuditDetailsPage() {
   const [categorizationStatus, setCategorizationStatus] = useState<CategorizationStatus | null>(null);
   const [generatingReport, setGeneratingReport] = useState(false);
 
-  const { hasPermission } = usePermissions();
-  const canManageTeams = hasPermission('audit:assign');
-  const canCreateMeetings = hasPermission('meeting:create');
-  const canCreateAuditPlan = hasPermission('auditPlan:create');
-  const canApproveAuditPlan = hasPermission('auditPlan:approve');
-  const canDeclineAuditPlan = hasPermission('auditPlan:decline');
-  const canSendManagementReviewInvitation = hasPermission('managementReview:create');
+  const { hasPermission } = usePermissionCheck();
+  const [permissionsLoading, setPermissionsLoading] = useState(true);
+  const [canManageTeams, setCanManageTeams] = useState(false);
+  const [canCreateMeetings, setCanCreateMeetings] = useState(false);
+  const [canCreateAuditPlan, setCanCreateAuditPlan] = useState(false);
+  const [canApproveAuditPlan, setCanApproveAuditPlan] = useState(false);
+  const [canDeclineAuditPlan, setCanDeclineAuditPlan] = useState(false);
+  const [canSendManagementReviewInvitation, setCanSendManagementReviewInvitation] = useState(false);
+
+  // Check permissions on mount
+  useEffect(() => {
+    const checkPermissions = async () => {
+      try {
+        const [manageTeams, createMeetings, createAuditPlan, approveAuditPlan, declineAuditPlan, sendManagementReview] = await Promise.all([
+          hasPermission('audit:assign'),
+          hasPermission('meeting:create'),
+          hasPermission('auditPlan:create'),
+          hasPermission('auditPlan:approve'),
+          hasPermission('auditPlan:decline'),
+          hasPermission('managementReview:create')
+        ]);
+        
+        setCanManageTeams(manageTeams);
+        setCanCreateMeetings(createMeetings);
+        setCanCreateAuditPlan(createAuditPlan);
+        setCanApproveAuditPlan(approveAuditPlan);
+        setCanDeclineAuditPlan(declineAuditPlan);
+        setCanSendManagementReviewInvitation(sendManagementReview);
+      } catch (error) {
+        console.error('Error checking permissions:', error);
+        setCanManageTeams(false);
+        setCanCreateMeetings(false);
+        setCanCreateAuditPlan(false);
+        setCanApproveAuditPlan(false);
+        setCanDeclineAuditPlan(false);
+        setCanSendManagementReviewInvitation(false);
+      } finally {
+        setPermissionsLoading(false);
+      }
+    };
+
+    checkPermissions();
+  }, [hasPermission]);
 
   useEffect(() => {
     if (auditId && accessToken) {
@@ -467,7 +503,7 @@ export default function AuditDetailsPage() {
                   Closing Meeting
                 </Button>
               )}
-              {canSendManagementReviewInvitation && (
+              {!permissionsLoading && canSendManagementReviewInvitation && (
                 <>
                   {!invitationStatus?.invitationSent ? (
                     <Button 
@@ -896,7 +932,7 @@ export default function AuditDetailsPage() {
               </CardHeader>
               <CardContent className="space-y-3">
                 {/* Team Management - Only for users with audit:assign permission */}
-                {canManageTeams && (
+                {!permissionsLoading && canManageTeams && (
                   <Button 
                     className="w-full" 
                     variant="outline"
@@ -908,7 +944,7 @@ export default function AuditDetailsPage() {
                 )}
                 
                 {/* Audit Plan Creation - Only for Team Leaders */}
-                {isTeamLeaderForAudit() && canCreateAuditPlan && (
+                {isTeamLeaderForAudit() && !permissionsLoading && canCreateAuditPlan && (
                   <Button 
                     className="w-full" 
                     variant="outline"
@@ -920,7 +956,7 @@ export default function AuditDetailsPage() {
                 )}
                 
                 {/* Meeting Creation - Only for Team Leaders */}
-                {isTeamLeaderForAudit() && canCreateMeetings && (
+                {isTeamLeaderForAudit() && !permissionsLoading && canCreateMeetings && (
                   <div className="space-y-2">
                     <div className="text-sm font-medium text-gray-700 mb-2">Create Meetings</div>
                     <div className="grid grid-cols-1 gap-2">

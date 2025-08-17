@@ -9,12 +9,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Plus, Search, Shield, Edit, Trash2, Crown, FolderOpen, Settings, Filter, X } from 'lucide-react';
 import { toast } from 'sonner';
-import { usePermissions } from '@/context/permission-context';
 import { useAuthStore } from '@/store/authStore';
 import { permissionService } from '@/domains/role-management/services/permissionService';
 import { Permission, PermissionCategory } from '@/domains/role-management/types/role.types';
 import CreateModuleModal from '@/components/Modules/CreateModuleModal';
 import CreatePermissionModal from '@/components/Modules/CreatePermissionModal';
+import { usePermissionAction } from '@/hooks/usePermissionAction';
 
 interface ModuleFormData {
   name: string;
@@ -32,8 +32,8 @@ interface PermissionFormData {
 }
 
 export default function PermissionManagementPage() {
-  const { hasPermission, loading: permissionsLoading, refreshPermissions } = usePermissions();
   const { accessToken } = useAuthStore();
+  const { executeWithPermission } = usePermissionAction();
   const [permissions, setPermissions] = useState<Permission[]>([]);
   const [categories, setCategories] = useState<PermissionCategory[]>([]);
   const [loading, setLoading] = useState(true);
@@ -52,8 +52,6 @@ export default function PermissionManagementPage() {
   // Modal states
   const [showCreatePermissionModal, setShowCreatePermissionModal] = useState(false);
   const [showCreateModuleModal, setShowCreateModuleModal] = useState(false);
-
-  const canManagePermissions = !permissionsLoading && hasPermission('permission:manage');
 
   // Get unique modules and actions for filters
   const uniqueModules = useMemo(() => {
@@ -133,7 +131,7 @@ export default function PermissionManagementPage() {
   }, []);
 
   const handleCreatePermission = useCallback(async (permissionData: PermissionFormData) => {
-    try {
+    await executeWithPermission('permission:manage', async () => {
       const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL || 'https://dualdauth.onrender.com/api'}/permissions`, {
         method: 'POST',
         headers: {
@@ -150,15 +148,15 @@ export default function PermissionManagementPage() {
 
       toast.success('Permission created successfully');
       fetchData(); // Refresh data to update categories
-    } catch (error) {
-      console.error('Error creating permission:', error);
-      toast.error(error instanceof Error ? error.message : 'Failed to create permission');
-      throw error; // Re-throw to let the modal handle it
-    }
-  }, [accessToken, fetchData]);
+    }, {
+      successMessage: 'Permission created successfully',
+      errorMessage: 'Failed to create permission',
+      permissionDeniedMessage: 'You do not have permission to create permissions'
+    });
+  }, [accessToken, fetchData, executeWithPermission]);
 
   const handleCreateModule = useCallback(async (moduleData: ModuleFormData) => {
-    try {
+    await executeWithPermission('permission:manage', async () => {
       // Create all permissions for the module using the correct backend URL
       const permissionPromises = moduleData.permissions.map(async (perm) => {
         const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL || 'https://dualdauth.onrender.com/api'}/permissions`, {
@@ -186,65 +184,17 @@ export default function PermissionManagementPage() {
       
       toast.success(`Module "${moduleData.name}" created with ${moduleData.permissions.length} permissions`);
       fetchData(); // Refresh data to update categories
-    } catch (error) {
-      console.error('Error creating module:', error);
-      toast.error(error instanceof Error ? error.message : 'Failed to create module');
-      throw error; // Re-throw to let the modal handle it
-    }
-  }, [accessToken, fetchData]);
+    }, {
+      successMessage: `Module "${moduleData.name}" created with ${moduleData.permissions.length} permissions`,
+      errorMessage: 'Failed to create module',
+      permissionDeniedMessage: 'You do not have permission to create modules'
+    });
+  }, [accessToken, fetchData, executeWithPermission]);
 
   useEffect(() => {
-    // Wait for permissions to load before checking permissions
-    console.log('[PermissionManagement] permissionsLoading:', permissionsLoading, 'canManagePermissions:', canManagePermissions);
-    if (!permissionsLoading && canManagePermissions) {
-      fetchData();
-    }
-  }, [permissionsLoading, canManagePermissions, fetchData]);
-
-  // Show loading state while permissions are being fetched
-  if (permissionsLoading) {
-    return (
-      <div className="container mx-auto px-4 py-8">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900 mx-auto"></div>
-          <p className="mt-2 text-gray-600">Loading permissions...</p>
-          <Button 
-            onClick={refreshPermissions} 
-            className="mt-4"
-            variant="outline"
-          >
-            Refresh Permissions
-          </Button>
-        </div>
-      </div>
-    );
-  }
-
-  if (!canManagePermissions) {
-    return (
-      <div className="container mx-auto px-4 py-8">
-        <div className="text-center">
-          <Shield className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-          <h2 className="text-2xl font-bold text-gray-900 mb-2">Access Denied</h2>
-          <p className="text-gray-600">You don't have permission to manage permissions.</p>
-          <p className="text-sm text-gray-500 mt-2">
-            Required permission: permission:manage
-          </p>
-          <div className="mt-4 space-y-2">
-            <Button 
-              onClick={refreshPermissions} 
-              variant="outline"
-            >
-              Refresh Permissions
-            </Button>
-            <div className="text-xs text-gray-400">
-              If you believe you should have access, try refreshing the page or contact your administrator.
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
+    // Always fetch data on mount - permission checks will happen on actions
+    fetchData();
+  }, [fetchData]);
 
   return (
     <div className="container mx-auto px-4 py-8">

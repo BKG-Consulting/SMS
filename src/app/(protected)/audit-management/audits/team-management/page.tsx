@@ -20,7 +20,8 @@ import { toast } from "sonner";
 import { auditProgramService } from "@/api/auditProgramService";
 import { sendGeneralAuditNotification, checkNotificationEligibility, getNotificationStatus } from "@/api/auditService";
 import { useAuth } from "@/context/auth-context";
-import { usePermissions } from "@/context/permission-context";
+import { usePermissionCheck } from "@/hooks/usePermissionCheck";
+import { usePermissionAction } from "@/hooks/usePermissionAction";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -28,15 +29,13 @@ import { useRouter } from "next/navigation";
 export default function TeamManagementDashboard() {
   const router = useRouter();
   const { user, token: accessToken } = useAuth();
-  const { hasPermission } = usePermissions();
+  const { hasPermission } = usePermissionCheck();
+  const { executeWithPermission } = usePermissionAction();
   const [programs, setPrograms] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [sendingNotifications, setSendingNotifications] = useState<Set<string>>(new Set());
   const [notificationStatuses, setNotificationStatuses] = useState<Record<string, any>>({});
   const [navigatingAuditId, setNavigatingAuditId] = useState<string | null>(null);
-  
-  const canManageTeams = hasPermission('audit:assign');
-  const canSendNotifications = hasPermission('audit:notify');
 
   // Helper function to format notification time
   const formatNotificationTime = (timestamp: string) => {
@@ -51,10 +50,8 @@ export default function TeamManagementDashboard() {
   };
 
   useEffect(() => {
-    if (canManageTeams) {
-      fetchApprovedPrograms();
-    }
-  }, [canManageTeams]);
+    fetchApprovedPrograms();
+  }, []);
 
   const fetchApprovedPrograms = async () => {
     try {
@@ -106,54 +103,65 @@ export default function TeamManagementDashboard() {
   };
 
   const handleSendNotification = async (auditId: string) => {
-    try {
-      setSendingNotifications(prev => new Set(prev).add(auditId));
-      
-      if (!accessToken) {
-        toast.error('Authentication required');
-        return;
-      }
-
-      // First check eligibility using concrete business logic
-      const eligibilityResponse = await checkNotificationEligibility(auditId, accessToken);
-      const eligibility = eligibilityResponse.eligibility;
-
-      if (!eligibility.canSend) {
-        toast.error(eligibility.reason);
-        return;
-      }
-
-      // Show warning if this is a resend
-      if (eligibility.warning) {
-        const confirmed = window.confirm(`${eligibility.reason}\n\nDo you want to proceed?`);
-        if (!confirmed) {
+    const result = await executeWithPermission(
+      'auditProgram:create',
+      async () => {
+        setSendingNotifications(prev => new Set(prev).add(auditId));
+        
+        if (!accessToken) {
+          toast.error('Authentication required');
           return;
         }
-      }
 
-      await sendGeneralAuditNotification(auditId, accessToken);
-      toast.success('General audit notification sent successfully');
-      
-      // Refresh the programs data to get the latest notification status from the server
-      await fetchApprovedPrograms();
-      
-      // Also refresh the notification status for this specific audit
-      await refreshNotificationStatus(auditId);
-    } catch (error: any) {
-      console.error('Error sending notification:', error);
+        // First check eligibility using concrete business logic
+        const eligibilityResponse = await checkNotificationEligibility(auditId, accessToken);
+        const eligibility = eligibilityResponse.eligibility;
+
+        if (!eligibility.canSend) {
+          toast.error(eligibility.reason);
+          return;
+        }
+
+        // Show warning if this is a resend
+        if (eligibility.warning) {
+          const confirmed = window.confirm(`${eligibility.reason}\n\nDo you want to proceed?`);
+          if (!confirmed) {
+            return;
+          }
+        }
+
+        await sendGeneralAuditNotification(auditId, accessToken);
+        toast.success('General audit notification sent successfully');
+        
+        // Refresh the programs data to get the latest notification status from the server
+        await fetchApprovedPrograms();
+        
+        // Also refresh the notification status for this specific audit
+        await refreshNotificationStatus(auditId);
+      },
+      {
+        successMessage: "Notification sent successfully!",
+        permissionDeniedMessage: "You don't have permission to send notifications."
+      }
+    );
+
+    // Handle any errors that weren't caught by executeWithPermission
+    if (!result.success && !result.error?.includes('permission')) {
+      console.error('Error sending notification:', result.error);
       // Check if it's the idempotency error and show a more specific message
-      if (error.message?.includes('already sent recently')) {
+      if (result.error?.includes('already sent recently')) {
         toast.error('Notification already sent recently. Please wait before sending again.');
       } else {
-        toast.error(error.message || 'Failed to send notification');
+        toast.error(result.error || 'Failed to send notification');
       }
-    } finally {
-      setSendingNotifications(prev => {
-        const newSet = new Set(prev);
-        newSet.delete(auditId);
-        return newSet;
-      });
     }
+
+    // Always clean up the loading state
+    setSendingNotifications(prev => {
+      const newSet = new Set(prev);
+      newSet.delete(auditId);
+      return newSet;
+    });
   };
 
   // Function to refresh notification status for a specific audit
@@ -217,19 +225,7 @@ export default function TeamManagementDashboard() {
     return { totalAudits, auditsNeedingLeader, auditsNeedingMembers, auditsComplete };
   };
 
-  if (!canManageTeams) {
-    return (
-      <div className="min-h-screen bg-gray-50 p-6">
-        <div className="max-w-6xl mx-auto text-center py-12">
-          <h2 className="text-2xl font-bold text-gray-900 mb-4">Access Denied</h2>
-          <p className="text-gray-600 mb-6">You don't have permission to access team management.</p>
-          <Link href="/audit-management">
-            <Button>Back to Audit Management</Button>
-          </Link>
-        </div>
-      </div>
-    );
-  }
+
 
   if (loading) {
     return (
@@ -486,7 +482,7 @@ export default function TeamManagementDashboard() {
                                   )}
                                 </div>
                               )}
-                              {/* Show Send General Notification button - only depends on permission */}
+                              {/* Show Send General Notification button - always show, permission checked on click */}
                               {notificationStatuses[audit.id]?.notificationSent ? (
                                 <Button 
                                   size="sm" 
@@ -497,7 +493,7 @@ export default function TeamManagementDashboard() {
                                   <Bell className="h-4 w-4 mr-2" />
                                   Notified
                                 </Button>
-                              ) : canSendNotifications ? (
+                              ) : (
                                 <Button 
                                   size="sm" 
                                   className="bg-purple-600 hover:bg-purple-700"
@@ -507,7 +503,7 @@ export default function TeamManagementDashboard() {
                                   <Bell className="h-4 w-4 mr-2" />
                                   {sendingNotifications.has(audit.id) ? 'Sending...' : 'Send General Notification'}
                                 </Button>
-                              ) : null}
+                              )}
                             </div>
                           </div>
                         );

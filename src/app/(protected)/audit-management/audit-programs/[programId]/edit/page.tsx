@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { useAuth } from '@/context/auth-context';
-import { usePermissions } from '@/context/permission-context';
+import { usePermissionCheck } from '@/hooks/usePermissionCheck';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -30,7 +30,7 @@ export default function EditAuditProgramPage() {
   const router = useRouter();
   const params = useParams();
   const { token, user } = useAuth();
-  const { hasPermission } = usePermissions();
+  const { hasPermission } = usePermissionCheck();
   const programId = params?.programId as string;
 
   const [loading, setLoading] = useState(true);
@@ -47,6 +47,30 @@ export default function EditAuditProgramPage() {
     title: '',
     objectives: ''
   });
+  const [permissionsLoading, setPermissionsLoading] = useState(true);
+  const [canEdit, setCanEdit] = useState(false);
+
+  // Check permissions on mount
+  useEffect(() => {
+    const checkPermissions = async () => {
+      if (!program) {
+        setPermissionsLoading(false);
+        return;
+      }
+
+      try {
+        const updatePermission = await hasPermission('auditProgram:update');
+        setCanEdit(updatePermission && program.status === 'DRAFT');
+      } catch (error) {
+        console.error('Error checking permissions:', error);
+        setCanEdit(false);
+      } finally {
+        setPermissionsLoading(false);
+      }
+    };
+
+    checkPermissions();
+  }, [hasPermission, program]);
 
   // Fetch program details
   useEffect(() => {
@@ -214,10 +238,7 @@ export default function EditAuditProgramPage() {
     );
   }
 
-  // Check if user can edit (users with auditProgram:update permission can edit DRAFT programs)
-  const canEdit = hasPermission('auditProgram:update') && program.status === 'DRAFT';
-
-  if (!canEdit) {
+  if (!permissionsLoading && !canEdit) {
     return (
       <div className="min-h-screen bg-gray-50 p-6">
         <div className="max-w-3xl mx-auto">

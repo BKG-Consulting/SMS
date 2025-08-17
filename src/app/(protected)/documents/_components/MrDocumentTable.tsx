@@ -22,7 +22,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useDocumentUpload } from "@/hooks/useDocumentUpload";
 import { hasRole } from "@/utils/roleUtils";
-import { uploadDocument, archiveDocument, publishDocument, deleteDocument } from "@/api/document";
+import { permissionAwareDocumentService } from "@/api/documentService";
+import { usePermissionAction } from "@/hooks/usePermissionAction";
 
 pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
 
@@ -30,6 +31,7 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
   const { token, user } = useAuth();
   const router = useRouter();
   const { documents, setDocuments, addDocument, updateDocument, loading, error, fetchDocuments } = useDocumentsStore();
+  const { executeWithPermission } = usePermissionAction();
   const [confirmArchive, setConfirmArchive] = useState<string | null>(null);
   const [form, setForm] = useState({ title: "", description: "", file: undefined as File | undefined });
   const [confirmSubmitId, setConfirmSubmitId] = useState<string | null>(null);
@@ -54,39 +56,49 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
     }
   }, [token, fetchDocuments]);
 
-  // Remove submit for approval and resubmit logic
-  // Add publish logic
+  // Permission-aware publish handler
   const handlePublish = async (id: string) => {
     if (!token) {
       toast.error('Authentication token not available');
       return;
     }
-    try {
-      await publishDocument(id, token);
-      updateDocument(id, { status: 'PUBLISHED' });
-      toast.success('Document published successfully!');
-      fetchDocuments(token, true);
-    } catch (err: any) {
-      toast.error(err.message || 'Failed to publish document');
-    }
+    
+    const result = await executeWithPermission(
+      'document:publish',
+      async () => {
+        const response = await permissionAwareDocumentService.publishDocument(id, token);
+        updateDocument(id, { status: 'PUBLISHED' });
+        fetchDocuments(token, true);
+        return response;
+      },
+      {
+        successMessage: 'Document published successfully!',
+        permissionDeniedMessage: 'You don\'t have permission to publish documents.'
+      }
+    );
   };
 
-  // Update archive and delete to use api/document.ts
+  // Permission-aware archive handler
   const handleArchive = async (id: string) => {
     if (!token) {
       toast.error('Authentication token not available');
       return;
     }
-    try {
-      await archiveDocument(id, token);
-      updateDocument(id, { status: 'OBSOLETE' });
-      toast.success('Document archived successfully!');
-      fetchDocuments(token, true);
-    } catch (err: any) {
-      toast.error(err.message || 'Failed to archive document');
-    } finally {
-      setConfirmArchive(null);
-    }
+    
+    const result = await executeWithPermission(
+      'document:archive',
+      async () => {
+        const response = await permissionAwareDocumentService.archiveDocument(id, token);
+        updateDocument(id, { status: 'OBSOLETE' });
+        fetchDocuments(token, true);
+        return response;
+      },
+      {
+        successMessage: 'Document archived successfully!',
+        permissionDeniedMessage: 'You don\'t have permission to archive documents.'
+      }
+    );
+    setConfirmArchive(null);
   };
 
   const handleDeleteDocument = async (id: string) => {
@@ -94,15 +106,21 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
       toast.error('Authentication token not available');
       return;
     }
+    
     setConfirmDeleteId(null);
-    try {
-      await deleteDocument(id, token);
-      setDocuments(documents.filter(doc => doc.id !== id));
-      toast.success('Document deleted successfully!');
-      fetchDocuments(token, true);
-    } catch (err: any) {
-      toast.error(err.message || 'Failed to delete document');
-    }
+    const result = await executeWithPermission(
+      'document:delete',
+      async () => {
+        const response = await permissionAwareDocumentService.deleteDocument(id, token);
+        setDocuments(documents.filter(doc => doc.id !== id));
+        fetchDocuments(token, true);
+        return response;
+      },
+      {
+        successMessage: 'Document deleted successfully!',
+        permissionDeniedMessage: 'You don\'t have permission to delete documents.'
+      }
+    );
   };
 
   const handleEdit = (id: string) => {
@@ -122,11 +140,18 @@ export function MrDocumentTable({ uploadOpen, setUploadOpen }: { uploadOpen: boo
       return;
     }
     try {
-      const newDoc = await uploadDocument({ ...form, file: form.file! }, token);
-      setUploadOpen(false);
-      setForm({ title: "", description: "", file: undefined });
-      addDocument(newDoc);
-      fetchDocuments(token, true);
+      const formData = new FormData();
+      formData.append("title", form.title);
+      if (form.description) formData.append("description", form.description);
+      formData.append("file", form.file!);
+      
+      const result = await permissionAwareDocumentService.createDocument(formData, token);
+      if (result.success && result.data) {
+        setUploadOpen(false);
+        setForm({ title: "", description: "", file: undefined });
+        addDocument(result.data);
+        fetchDocuments(token, true);
+      }
     } catch (err: any) {
       setFormError(err.message || 'Upload failed');
     }

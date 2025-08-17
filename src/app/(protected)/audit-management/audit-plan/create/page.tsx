@@ -12,13 +12,13 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { ArrowLeft, FileText, AlertCircle } from "lucide-react";
-import { usePermissions } from "@/context/permission-context";
+import { usePermissionCheck } from "@/hooks/usePermissionCheck";
 
 export default function CreateAuditPlanPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { accessToken, isAuthenticated } = useAuthStore();
-  const { hasPermission } = usePermissions();
+  const { hasPermission } = usePermissionCheck();
   const { programs, loading: programsLoading } = useAuditPrograms();
   
   // Get pre-populated values from URL params
@@ -28,9 +28,25 @@ export default function CreateAuditPlanPage() {
   const [selectedProgramId, setSelectedProgramId] = useState<string>(urlProgramId || "");
   const [selectedAuditId, setSelectedAuditId] = useState<string>(urlAuditId || "");
   const [checkingPlan, setCheckingPlan] = useState(false);
+  const [permissionsLoading, setPermissionsLoading] = useState(true);
+  const [canCreateAuditPlan, setCanCreateAuditPlan] = useState(false);
 
-  // Check permissions
-  const canCreateAuditPlan = hasPermission('auditPlan:create');
+  // Check permissions on mount
+  useEffect(() => {
+    const checkPermissions = async () => {
+      try {
+        const createPermission = await hasPermission('auditPlan:create');
+        setCanCreateAuditPlan(createPermission);
+      } catch (error) {
+        console.error('Error checking permissions:', error);
+        setCanCreateAuditPlan(false);
+      } finally {
+        setPermissionsLoading(false);
+      }
+    };
+
+    checkPermissions();
+  }, [hasPermission]);
 
   // Reset audit selection if program changes (only if not pre-populated)
   useEffect(() => {
@@ -81,7 +97,7 @@ export default function CreateAuditPlanPage() {
 
   if (!isAuthenticated) return null;
 
-  if (!canCreateAuditPlan) {
+  if (!permissionsLoading && !canCreateAuditPlan) {
     return (
       <div className="container mx-auto px-4 py-8">
         <Card>

@@ -13,8 +13,8 @@ export function Providers({ children }: { readonly children: React.ReactNode }) 
   return (
     <ThemeProvider defaultTheme="light" attribute="class">
       <AuthProvider>
-        <TenantProvider>
-          <PermissionProvider>
+        <PermissionProvider>
+          <TenantProvider>
             <SessionProvider>
               <SidebarProvider>
                 <TooltipProvider>
@@ -32,8 +32,8 @@ export function Providers({ children }: { readonly children: React.ReactNode }) 
                 </TooltipProvider>
               </SidebarProvider>
             </SessionProvider>
-          </PermissionProvider>
-        </TenantProvider>
+          </TenantProvider>
+        </PermissionProvider>
       </AuthProvider>
     </ThemeProvider>
   );

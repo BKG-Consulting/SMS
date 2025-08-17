@@ -17,11 +17,11 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { usePermissions } from "@/context/permission-context";
+import { usePermissionCheck } from "@/hooks/usePermissionCheck";
 
 export default function AuditManagementPage() {
   const { user, accessToken } = useAuthStore();
-  const { hasPermission } = usePermissions();
+  const { hasPermission } = usePermissionCheck();
   const router = useRouter();
   const [stats, setStats] = useState({
     activePrograms: 0,
@@ -87,10 +87,38 @@ export default function AuditManagementPage() {
     },
   ];
 
-  const filteredActions = quickActions.filter(action => {
-    if (!user) return false;
-    return hasPermission(action.permission);
-  });
+  const [filteredActions, setFilteredActions] = useState<any[]>([]);
+  const [permissionsLoading, setPermissionsLoading] = useState(true);
+
+  // Check permissions on mount
+  useEffect(() => {
+    const checkPermissions = async () => {
+      if (!user) {
+        setFilteredActions([]);
+        setPermissionsLoading(false);
+        return;
+      }
+
+      try {
+        const permissionChecks = await Promise.all(
+          quickActions.map(async (action) => {
+            const hasAccess = await hasPermission(action.permission);
+            return { ...action, hasAccess };
+          })
+        );
+
+        const filtered = permissionChecks.filter(action => action.hasAccess);
+        setFilteredActions(filtered);
+      } catch (error) {
+        console.error('Error checking permissions:', error);
+        setFilteredActions([]);
+      } finally {
+        setPermissionsLoading(false);
+      }
+    };
+
+    checkPermissions();
+  }, [user, hasPermission]);
 
   return (
     <div className="min-h-screen bg-gray-50 p-6">
@@ -108,7 +136,7 @@ export default function AuditManagementPage() {
         {/* Main Navigation Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
           {/* Audit Programs Card */}
-          {hasPermission('auditProgram:read') && (
+          {!permissionsLoading && (
             <Card className="p-6 hover:shadow-lg transition-shadow">
               <div className="flex items-start justify-between mb-4">
                 <div>
@@ -136,7 +164,7 @@ export default function AuditManagementPage() {
           )}
 
           {/* Individual Audits Card */}
-          {hasPermission('audit:read') && (
+          {!permissionsLoading && (
             <Card className="p-6 hover:shadow-lg transition-shadow">
               <div className="flex items-start justify-between mb-4">
                 <div>
@@ -165,7 +193,7 @@ export default function AuditManagementPage() {
         </div>
 
         {/* Quick Actions */}
-        {filteredActions.length > 0 && (
+        {!permissionsLoading && filteredActions.length > 0 && (
           <div className="mb-8">
             <h2 className="text-xl font-semibold text-gray-900 mb-4">
               Quick Actions

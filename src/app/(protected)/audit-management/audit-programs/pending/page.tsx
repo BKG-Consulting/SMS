@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/store/authStore';
 import { auditProgramService } from '@/api/auditProgramService';
-import { usePermissions } from '@/context/permission-context';
+import { usePermissionCheck } from '@/hooks/usePermissionCheck';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Eye, Search, Clock, Users, Target, ArrowLeft } from 'lucide-react';
@@ -17,23 +17,40 @@ import { AuditProgram } from '@/types/audit';
 export default function PendingApprovalPrograms() {
   const router = useRouter();
   const { user, accessToken } = useAuthStore();
-  const { hasPermission } = usePermissions();
+  const { hasPermission } = usePermissionCheck();
   const [programs, setPrograms] = useState<AuditProgram[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
+  const [permissionsLoading, setPermissionsLoading] = useState(true);
+  const [canApprovePrograms, setCanApprovePrograms] = useState(false);
 
-  const canApprovePrograms = hasPermission('auditProgram:approve');
+  // Check permissions on mount
+  useEffect(() => {
+    const checkPermissions = async () => {
+      try {
+        const approvePermission = await hasPermission('auditProgram:approve');
+        setCanApprovePrograms(approvePermission);
+      } catch (error) {
+        console.error('Error checking permissions:', error);
+        setCanApprovePrograms(false);
+      } finally {
+        setPermissionsLoading(false);
+      }
+    };
+
+    checkPermissions();
+  }, [hasPermission]);
 
   useEffect(() => {
-    if (!canApprovePrograms) {
+    if (!permissionsLoading && !canApprovePrograms) {
       router.push('/audit-management/audit-programs');
       return;
     }
 
-    if (accessToken) {
+    if (accessToken && !permissionsLoading && canApprovePrograms) {
       fetchPendingPrograms();
     }
-  }, [accessToken, canApprovePrograms]);
+  }, [accessToken, canApprovePrograms, permissionsLoading]);
 
   const fetchPendingPrograms = async () => {
     try {

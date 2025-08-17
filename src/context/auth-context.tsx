@@ -90,7 +90,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAccessToken, 
     logout: logoutStore, 
     hydrated,
-    setUser: setStoreUser 
+    setUser: setStoreUser,
+    login: loginStore
   } = useAuthStore();
 
   // Helper functions
@@ -214,9 +215,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setLoading(true);
     try {
       const userData = await fetchCurrentUser();
+      
       if (userData) {
+        // Use store's login method to ensure proper state synchronization
+        loginStore(accessToken, userData);
         setUser(userData);
-        setStoreUser(userData); // Also update store
       } else {
         // Invalid token, clear auth state
         logoutStore();
@@ -230,7 +233,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(false);
       setInitialized(true);
     }
-  }, [accessToken, initialized, fetchCurrentUser, logoutStore, setStoreUser]);
+  }, [accessToken, initialized, fetchCurrentUser, logoutStore, loginStore, setUser]);
 
   // Login function
   const login = useCallback(async (email: string, password: string): Promise<void> => {
@@ -238,13 +241,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const response = await loginApi(email, password);
       const { accessToken: newToken, user: userData } = response.data;
       
-      // Set token in store
-      setAccessToken(newToken);
-      
-      // Normalize and set user data
+      // Normalize user data
       const normalizedUser = normalizeUserData(userData);
+      
+      // Use store's login method to set both token and user atomically
+      loginStore(newToken, normalizedUser);
+      
+      // Also set in context state for immediate access
       setUser(normalizedUser);
-      setStoreUser(normalizedUser); // Also update store
       
       // Determine login destination
       const destination = getLoginDestination();
@@ -259,7 +263,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       console.error('Login error:', error);
       throw error;
     }
-  }, [setAccessToken, normalizeUserData, getLoginDestination, router, setStoreUser]);
+  }, [normalizeUserData, loginStore, setUser, getLoginDestination, router]);
 
   // Logout function
   const logout = useCallback(async (): Promise<void> => {
@@ -286,15 +290,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const userData = await fetchCurrentUser();
       if (userData) {
+        // Use store's login method to ensure proper state synchronization
+        loginStore(accessToken, userData);
         setUser(userData);
-        setStoreUser(userData); // Also update store
       }
     } catch (error) {
       console.error('Error refreshing user:', error);
     }
-  }, [accessToken, fetchCurrentUser, setStoreUser]);
+  }, [accessToken, fetchCurrentUser, loginStore, setUser]);
 
-  // Initialize auth on mount - simplified
+  // Initialize auth on mount - improved reliability
   useEffect(() => {
     if (hydrated && !initialized) {
       initializeAuth();

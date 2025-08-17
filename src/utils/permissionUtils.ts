@@ -341,3 +341,85 @@ export async function canReadAuditProgram(user: any, token?: string): Promise<bo
 export async function canApproveAuditProgram(user: any, token?: string): Promise<boolean> {
   return hasPermission(user, { module: 'auditProgram', action: 'approve' }, token);
 } 
+
+/**
+ * Check if a user has a specific permission by making a direct API call to the backend
+ * This bypasses the complex permission context and checks permissions in real-time
+ */
+export async function checkPermission(
+  permission: string, 
+  token?: string
+): Promise<{ hasPermission: boolean; error?: string }> {
+  try {
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+    };
+    
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+    
+    // Make a direct API call to check permission
+    const response = await fetch(`/api/permissions/check`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ permission })
+    });
+
+    if (response.ok) {
+      const data = await response.json();
+      return { hasPermission: data.hasPermission || false };
+    } else if (response.status === 403) {
+      return { hasPermission: false, error: 'Permission denied' };
+    } else {
+      return { hasPermission: false, error: 'Failed to check permission' };
+    }
+  } catch (error) {
+    console.error('Error checking permission:', error);
+    return { hasPermission: false, error: 'Network error' };
+  }
+}
+
+/**
+ * Execute an action with permission validation
+ * If permission check fails, it returns an error object
+ * If permission check passes, it executes the action
+ */
+export async function executeWithPermission<T>(
+  permission: string,
+  action: () => Promise<T>,
+  token?: string
+): Promise<{ success: boolean; data?: T; error?: string }> {
+  const permissionCheck = await checkPermission(permission, token);
+  
+  if (!permissionCheck.hasPermission) {
+    return { 
+      success: false, 
+      error: permissionCheck.error || 'Permission denied' 
+    };
+  }
+  
+  try {
+    const result = await action();
+    return { success: true, data: result };
+  } catch (error) {
+    return { 
+      success: false, 
+      error: error instanceof Error ? error.message : 'Action failed' 
+    };
+  }
+}
+
+/**
+ * Create a permission-aware function wrapper
+ * Returns a function that checks permission before executing
+ */
+export function createPermissionAwareFunction<T extends any[], R>(
+  permission: string,
+  action: (...args: T) => Promise<R>,
+  token?: string
+) {
+  return async (...args: T): Promise<{ success: boolean; data?: R; error?: string }> => {
+    return executeWithPermission(permission, () => action(...args), token);
+  };
+} 

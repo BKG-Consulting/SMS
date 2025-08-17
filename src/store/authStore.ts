@@ -12,6 +12,7 @@ interface AuthState {
   logout: () => void;
   login: (token: string, user: any) => void;
   setHydrated: (hydrated: boolean) => void;
+  reset: () => void;
 }
 
 export const useAuthStore = create<AuthState>()(
@@ -27,32 +28,50 @@ export const useAuthStore = create<AuthState>()(
       }),
       setUser: (user) => set({ user }),
       logout: () => {
-        // Clear permissions when logging out
-        const permissionStore = usePermissionStore.getState();
-        permissionStore.logout();
-        
+        // Clear auth state first
         set({ 
           accessToken: null, 
           user: null, 
           isAuthenticated: false 
         });
+        
+        // Clear permissions separately to avoid loops
+        try {
+          const permissionStore = usePermissionStore.getState();
+          permissionStore.logout();
+        } catch (error) {
+          console.error('Error clearing permissions:', error);
+        }
       },
-      login: (token, user) => set({ 
-        accessToken: token, 
-        user, 
-        isAuthenticated: true 
-      }),
+      login: (token, user) => {
+        set({ 
+          accessToken: token, 
+          user, 
+          isAuthenticated: true 
+        });
+      },
       setHydrated: (hydrated) => set({ hydrated }),
+      reset: () => {
+        const permissionStore = usePermissionStore.getState();
+        permissionStore.reset();
+        
+        set({
+          accessToken: null,
+          user: null,
+          isAuthenticated: false,
+          hydrated: false
+        });
+      }
     }),
     {
       name: "auth-storage",
       storage: createJSONStorage(() => localStorage),
       onRehydrateStorage: () => (state) => {
         if (state) {
+          // Ensure proper hydration
           state.setHydrated(true);
         }
       },
-      // Only persist these fields
       partialize: (state) => ({
         accessToken: state.accessToken,
         user: state.user,
