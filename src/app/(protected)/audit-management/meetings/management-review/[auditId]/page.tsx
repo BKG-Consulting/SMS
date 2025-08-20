@@ -5,12 +5,11 @@ import { useRouter, useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { RichTextEditor } from '@/components/ui/RichTextEditor';
 import { useAuthStore } from '@/store/authStore';
-import { usePermissions } from '@/context/permission-context';
+import { usePermissionCheck } from '@/hooks/usePermissionCheck';
 import { 
   ArrowLeft, 
   Save, 
@@ -26,7 +25,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { auditProgramService } from '@/api/auditProgramService';
-import { managementReviewService, ManagementReviewInvitationStatus } from '@/api/managementReviewService';
+import { managementReviewService, ManagementReviewInvitationStatus, ManagementReviewMinute, ManagementReviewMeeting, Attendance } from '@/api/managementReviewService';
 import { Audit } from '@/types/audit';
 import ManagementReviewInvitationModal from '@/components/meetings/ManagementReviewInvitationModal';
 
@@ -37,373 +36,291 @@ interface TeamMember {
   email: string;
 }
 
-interface ManagementReviewMinute {
-  id: string;
-  title: string;
-  order: number;
-  notes: string;
-}
-
-interface Attendance {
-  userId: string;
-  present: boolean;
-  user: {
-    id: string;
-    firstName: string;
-    lastName: string;
-    email: string;
-  };
-}
-
-interface ManagementReviewMeeting {
-  id: string;
-  auditId: string;
-  notes: string;
-  minutes?: ManagementReviewMinute[];
-  attendances?: Attendance[];
-  createdAt: string;
-  createdBy: {
-    id: string;
-    firstName: string;
-    lastName: string;
-  };
-}
-
 // Predefined management review minutes
-const MANAGEMENT_REVIEW_MINUTES = [
-  { title: 'MIN 1: PRELIMINARIES', order: 1 },
-  { title: 'MIN 2: READING AND CONFIRMATION OF PREVIOUS MINUTES', order: 2 },
-  { title: 'MIN 3: MATTERS ARISING - FOLLOWUP ACTIONS FROM PREVIOUS MANAGEMENT REVIEW MEETING', order: 3 },
-  { title: 'MIN 4: RESULTS OF AUDIT', order: 4 },
-  { title: 'MIN 5: CUSTOMER FEEDBACK', order: 5 },
-  { title: 'MIN 6: PROCESS PERFORMANCE AND PRODUCT CONFORMITY', order: 6 },
-  { title: 'MIN 7: STATUS OF PREVENTIVE AND CORRECTIVE ACTION', order: 7 },
-  { title: 'MIN 8: CHANGES THAT COULD AFFECT THE QUALITY MANAGEMENT SYSTEM', order: 8 },
-  { title: 'MIN 9: RECOMMENDATIONS FOR IMPROVEMENT', order: 9 },
-  { title: 'MIN 10: ANY OTHER BUSINESS (AOB)', order: 10 }
+const MANAGEMENT_REVIEW_AGENDAS = [
+  { key: 'min_1', label: 'MIN 1: PRELIMINARIES', isRequired: true },
+  { key: 'min_2', label: 'MIN 2: READING AND CONFIRMATION OF PREVIOUS MINUTES', isRequired: true },
+  { key: 'min_3', label: 'MIN 3: MATTERS ARISING - FOLLOWUP ACTIONS FROM PREVIOUS MANAGEMENT REVIEW MEETING', isRequired: true },
+  { key: 'min_6', label: 'MIN 6: CUSTOMER FEEDBACK', isRequired: true },
+  { key: 'min_7', label: 'MIN 7: STATUS OF RISK AND CORRECTIVE ACTION', isRequired: true },
+  { key: 'min_8', label: 'MIN 8: CHANGES THAT COULD AFFECT THE MANAGEMENT SYSTEM', isRequired: true },
+  { key: 'min_9', label: 'MIN 9: RECOMMENDATIONS FOR IMPROVEMENT', isRequired: true },
+  { key: 'min_10', label: 'MIN 10: AOB', isRequired: false }
 ];
 
 export default function ManagementReviewMeetingPage() {
   const router = useRouter();
   const params = useParams();
   const { user, accessToken } = useAuthStore();
-  const { hasPermission } = usePermissions();
+  const { hasPermission } = usePermissionCheck();
   const auditId = params?.auditId as string;
 
-  // Check permissions
-  const canViewManagementReview = hasPermission('managementReview:view');
-  const canCreateManagementReview = hasPermission('managementReview:create');
-  const canUpdateManagementReview = hasPermission('managementReview:update');
+  // Permission states
+  const [canViewManagementReview, setCanViewManagementReview] = useState<boolean | null>(null);
+  const [canCreateManagementReview, setCanCreateManagementReview] = useState<boolean | null>(null);
+  const [canUpdateManagementReview, setCanUpdateManagementReview] = useState<boolean | null>(null);
 
-  // Debug permissions
-  console.log('🔐 Management Review Permissions:', {
-    canViewManagementReview,
-    canCreateManagementReview,
-    canUpdateManagementReview,
-    userId: user?.id
-  });
-
-  const [audit, setAudit] = useState<Audit | null>(null);
-  const [existingMeeting, setExistingMeeting] = useState<ManagementReviewMeeting | null>(null);
+  // State
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [minutes, setMinutes] = useState<ManagementReviewMinute[]>([]);
-  const [attendances, setAttendances] = useState<Record<string, boolean>>({});
-  const [notes, setNotes] = useState('');
-  const [invitationStatus, setInvitationStatus] = useState<ManagementReviewInvitationStatus | null>(null);
   const [showInvitationModal, setShowInvitationModal] = useState(false);
-  const [invitedUsers, setInvitedUsers] = useState<any[]>([]);
+  const [audit, setAudit] = useState<Audit | null>(null);
+  const [existingMeeting, setExistingMeeting] = useState<ManagementReviewMeeting | null>(null);
+  const [invitationStatus, setInvitationStatus] = useState<ManagementReviewInvitationStatus | null>(null);
+  const [eligibleAttendees, setEligibleAttendees] = useState<TeamMember[]>([]);
+  const [selectedAttendees, setSelectedAttendees] = useState<Record<string, boolean>>({});
+  const [agendaNotes, setAgendaNotes] = useState<Record<string, string>>(() =>
+    Object.fromEntries(MANAGEMENT_REVIEW_AGENDAS.map(a => [a.key, '']))
+  );
+  const [discussedAgendas, setDiscussedAgendas] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(MANAGEMENT_REVIEW_AGENDAS.map(a => [a.key, false]))
+  );
+  const [notes, setNotes] = useState('');
 
+  // Check permissions on mount
   useEffect(() => {
-    if (auditId) {
-      console.log('🔄 Loading management review page for audit:', auditId);
-      fetchAuditDetails();
-      fetchExistingMeeting();
-      fetchInvitationStatus();
-    }
-  }, [auditId]);
+    checkPermissions();
+  }, []);
 
-  // Fetch invited users after audit details are loaded
-  useEffect(() => {
-    if (audit) {
-      fetchInvitedUsers();
-    }
-  }, [audit]);
-
-  const fetchAuditDetails = async () => {
+  // Check permissions
+  const checkPermissions = async () => {
     try {
-      const result = await auditProgramService.getAuditById(auditId);
-      setAudit(result.audit);
+      const [viewPermission, createPermission, updatePermission] = await Promise.all([
+        hasPermission('managementReview:read'),
+        hasPermission('managementReview:create'),
+        hasPermission('managementReview:update')
+      ]);
+      
+      setCanViewManagementReview(viewPermission);
+      setCanCreateManagementReview(createPermission);
+      setCanUpdateManagementReview(updatePermission);
     } catch (error) {
-      console.error('Error fetching audit details:', error);
-      toast.error('Failed to fetch audit details');
+      console.error('Error checking permissions:', error);
+      setCanViewManagementReview(false);
+      setCanCreateManagementReview(false);
+      setCanUpdateManagementReview(false);
     }
   };
 
-  const fetchInvitedUsers = async () => {
-    try {
-      console.log('🔍 Fetching users with managementReview:view permission');
-      // Use the configured API instance instead of direct fetch
-      const { api } = await import('@/api/authService');
-      const response = await api.get('/management-review/management-review/users-with-permission');
-      
-      if (response.data && response.data.data && response.data.data.users) {
-        setInvitedUsers(response.data.data.users);
-        console.log('✅ Fetched invited users:', response.data.data.users);
-      } else {
-        console.error('❌ Invalid response format:', response.data);
-        setInvitedUsers([]);
-        toast.error('Failed to fetch invited users. Invalid response format.');
-      }
-    } catch (error: any) {
-      console.error('❌ Error fetching invited users:', error);
-      console.error('❌ Error response:', error.response?.data);
-      setInvitedUsers([]);
-      toast.error('Failed to fetch invited users. Please check your connection and try again.');
-    }
-  };
-
-  const fetchExistingMeeting = async () => {
-    try {
-      console.log('🔍 Fetching existing meeting for audit:', auditId);
-      const result = await managementReviewService.getManagementReviewMeetingForAudit(auditId);
-      console.log('📋 Fetch result:', result);
-      
-      if (result.meeting) {
-        setExistingMeeting(result.meeting);
-        setNotes(result.meeting.notes || '');
+  // Load initial data
+  useEffect(() => {
+    if (!auditId || !accessToken) return;
+    
+    const loadData = async () => {
+      try {
+        setLoading(true);
         
-        // Set existing minutes
-        if (result.meeting.minutes && result.meeting.minutes.length > 0) {
-          setMinutes(result.meeting.minutes);
-        } else {
-          // Initialize with predefined minutes
-          const initialMinutes = MANAGEMENT_REVIEW_MINUTES.map(minute => ({
-            id: `temp-${minute.order}`,
-            title: minute.title,
-            order: minute.order,
-            notes: ''
-          }));
-          setMinutes(initialMinutes);
+        // Load audit details
+        const auditResponse = await auditProgramService.getAuditById(auditId, accessToken);
+        setAudit(auditResponse.audit);
+        
+        // Check invitation status
+        await fetchInvitationStatus();
+        
+        // Check for existing meeting
+        const meetingResponse = await managementReviewService.getManagementReviewMeetingForAudit(auditId);
+        console.log('🔍 Meeting response:', meetingResponse);
+        if (meetingResponse.meeting) {
+          console.log('🔍 Existing meeting found:', meetingResponse.meeting);
+          setExistingMeeting(meetingResponse.meeting);
+          setNotes(meetingResponse.meeting.notes || '');
+          
+          // Set attendance from existing meeting
+          const attendanceMap: Record<string, boolean> = {};
+          meetingResponse.meeting.attendances?.forEach(att => {
+            console.log('🔍 Processing attendance:', att.userId, 'present:', att.present);
+            attendanceMap[att.userId] = att.present;
+          });
+          console.log('🔍 Final attendance map:', attendanceMap);
+          setSelectedAttendees(attendanceMap);
+          
+          // Set agenda notes and discussed status from existing meeting
+          if (meetingResponse.meeting.minutes && meetingResponse.meeting.minutes.length > 0) {
+            const notesMap: Record<string, string> = {};
+            const discussedMap: Record<string, boolean> = {};
+            
+            meetingResponse.meeting.minutes.forEach((minute: any, index: number) => {
+              const agendaKey = MANAGEMENT_REVIEW_AGENDAS[index]?.key;
+              console.log('🔍 Processing minute:', minute.title, 'discussed:', minute.discussed, 'agendaKey:', agendaKey);
+              if (agendaKey) {
+                notesMap[agendaKey] = minute.notes || '';
+                discussedMap[agendaKey] = minute.discussed || false;
+              }
+            });
+            
+            console.log('🔍 Final notes map:', notesMap);
+            console.log('🔍 Final discussed map:', discussedMap);
+            setAgendaNotes(notesMap);
+            setDiscussedAgendas(discussedMap);
+          }
         }
-
-        // Set existing attendance
-        const existingAttendance: Record<string, boolean> = {};
-        result.meeting.attendances?.forEach((att) => {
-          existingAttendance[att.userId] = att.present;
-        });
-        setAttendances(existingAttendance);
         
-        console.log('✅ Loaded existing meeting data:', {
-          meetingId: result.meeting.id,
-          minutesCount: result.meeting.minutes?.length || 0,
-          attendanceCount: result.meeting.attendances?.length || 0,
-          attendanceData: result.meeting.attendances
-        });
-      } else {
-        // Initialize with predefined minutes for new meeting
-        const initialMinutes = MANAGEMENT_REVIEW_MINUTES.map(minute => ({
-          id: `temp-${minute.order}`,
-          title: minute.title,
-          order: minute.order,
-          notes: ''
-        }));
-        setMinutes(initialMinutes);
+        // Load eligible attendees
+        const attendeesResponse = await managementReviewService.getUsersWithPermission();
+        console.log('📋 Loaded eligible attendees:', attendeesResponse);
+        setEligibleAttendees(attendeesResponse.users || []);
         
-        // Initialize attendance as empty (not marked as present by default)
-        setAttendances({});
-      }
+        // Initialize selectedAttendees for new attendees if no existing meeting
+        if (!meetingResponse.meeting && attendeesResponse.users && attendeesResponse.users.length > 0) {
+          const initialAttendance: Record<string, boolean> = {};
+          attendeesResponse.users.forEach(user => {
+            initialAttendance[user.id] = false; // Default to absent
+          });
+          setSelectedAttendees(initialAttendance);
+        }
+        
     } catch (error) {
-      console.error('Error fetching existing meeting:', error);
-      // Initialize with predefined minutes even if fetch fails
-      const initialMinutes = MANAGEMENT_REVIEW_MINUTES.map(minute => ({
-        id: `temp-${minute.order}`,
-        title: minute.title,
-        order: minute.order,
-        notes: ''
-      }));
-      setMinutes(initialMinutes);
-      
-      // Initialize attendance as empty
-      setAttendances({});
+        console.error('Failed to load management review data:', error);
+        toast.error('Failed to load management review data');
     } finally {
       setLoading(false);
     }
   };
 
+    loadData();
+  }, [auditId, accessToken]);
+
+  // Handle invitation sent from modal
+  const handleInvitationSent = () => {
+    fetchInvitationStatus();
+  };
+
+  // Fetch invitation status
   const fetchInvitationStatus = async () => {
     try {
       const response = await managementReviewService.checkInvitationStatus(auditId);
       setInvitationStatus(response.data);
     } catch (error) {
       console.error('Error fetching invitation status:', error);
-      // Don't show error toast as this is not critical
     }
   };
 
+  // Create or update meeting
   const handleSaveMeeting = async () => {
-    if (!audit || !accessToken) return;
+    if (!auditId || !accessToken) return;
 
-    // Check permissions before saving
-    if (existingMeeting && !canUpdateManagementReview) {
-      toast.error('You don\'t have permission to update management review meetings');
+    if (existingMeeting && canUpdateManagementReview !== true) {
+      toast.error('You don\'t have permission to update Management Review meetings');
       return;
     }
 
-    if (!existingMeeting && !canCreateManagementReview) {
-      toast.error('You don\'t have permission to create management review meetings');
+    if (!existingMeeting && canCreateManagementReview !== true) {
+      toast.error('You don\'t have permission to create Management Review meetings');
       return;
     }
 
     try {
       setSaving(true);
+      
+      const attendances: Record<string, boolean> = {};
+      Object.keys(selectedAttendees).forEach(userId => {
+        attendances[userId] = selectedAttendees[userId];
+      });
+
+      // Prepare minutes data
+      const minutes = MANAGEMENT_REVIEW_AGENDAS.map((agenda, index) => ({
+        title: agenda.label,
+        order: index + 1,
+        notes: agendaNotes[agenda.key] || '',
+        discussed: discussedAgendas[agenda.key] || false
+      }));
+
+      console.log('🔍 Saving meeting with data:', {
+        attendances,
+        minutes: minutes.map(m => ({ title: m.title, discussed: m.discussed })),
+        agendaNotes,
+        discussedAgendas
+      });
 
       if (existingMeeting) {
         // Update existing meeting
-        await managementReviewService.updateManagementReviewMeeting(existingMeeting.id, { notes });
-        
-        // Update minutes
-        for (const minute of minutes) {
-          if (minute.id.startsWith('temp-')) {
-            // Create new minute
-            await managementReviewService.createMinuteItem(existingMeeting.id, {
-              title: minute.title,
-              order: minute.order,
-              notes: minute.notes
-            });
-          } else {
-            // Update existing minute
-            await managementReviewService.updateMinuteItem(minute.id, {
-              notes: minute.notes
-            });
-          }
-        }
-
-        // Update attendance for all invited users
-        for (const user of invitedUsers) {
-          const present = attendances[user.id] || false;
-          await managementReviewService.updateAttendance(existingMeeting.id, user.id, present);
-        }
-
-        toast.success('Management review meeting updated successfully');
+        await managementReviewService.updateManagementReviewMeeting(existingMeeting.id, {
+          notes,
+          attendances,
+          minutes
+        });
+        toast.success('Management Review meeting updated successfully');
       } else {
-        // Create new meeting with all data
-        const result = await managementReviewService.createManagementReviewMeeting({
+        // Create new meeting
+        await managementReviewService.createManagementReviewMeeting({
           auditId,
           notes,
           attendances,
           minutes
         });
-
-        console.log('✅ Meeting created successfully:', result.meeting.id);
-
-        toast.success('Management review meeting created successfully');
+        toast.success('Management Review meeting created successfully');
+        
+        // Route back to meetings page after creation
+        router.push('/meetings');
+        return;
       }
-
-      // Refresh the page to show updated data
-      window.location.reload();
-    } catch (error: any) {
-      console.error('Error saving meeting:', error);
-      toast.error(error.message || 'Failed to save management review meeting');
+      
+      // Reload meeting data for updates
+      const meetingResponse = await managementReviewService.getManagementReviewMeetingForAudit(auditId);
+      if (meetingResponse.meeting) {
+        setExistingMeeting(meetingResponse.meeting);
+      }
+      
+    } catch (error) {
+      console.error('Failed to save meeting:', error);
+      toast.error('Failed to save meeting');
     } finally {
       setSaving(false);
     }
   };
 
-  const handleMinuteChange = (minuteId: string, notes: string) => {
-    setMinutes(prev => prev.map(minute => 
-      minute.id === minuteId ? { ...minute, notes } : minute
-    ));
-  };
-
-  const handleAttendanceChange = (userId: string, present: boolean) => {
-    console.log('🎯 Attendance change:', { userId, present, canCreateManagementReview, canUpdateManagementReview });
-    setAttendances(prev => ({
+  // Update agenda notes
+  const handleAgendaNoteChange = (agendaKey: string, notes: string) => {
+    setAgendaNotes(prev => ({
       ...prev,
-      [userId]: present
+      [agendaKey]: notes
     }));
   };
 
-  const handleInvitationSent = () => {
-    // Refresh invitation status after sending
-    fetchInvitationStatus();
-    setShowInvitationModal(false);
+  // Update discussed status
+  const handleDiscussedChange = (agendaKey: string, discussed: boolean) => {
+    setDiscussedAgendas(prev => ({
+      ...prev,
+      [agendaKey]: discussed
+    }));
   };
 
-  // Check if user has permission to view management review meetings
-  if (!canViewManagementReview) {
-    return (
-      <div className="min-h-screen bg-gray-50 p-6">
-        <div className="max-w-4xl mx-auto">
-          <Card>
-            <CardContent className="pt-6">
-              <div className="text-center py-8">
-                <h2 className="text-xl font-semibold text-gray-800 mb-2">Access Denied</h2>
-                <p className="text-gray-600 mb-4">
-                  You don't have permission to view management review meetings.
-                </p>
-                <p className="text-sm text-gray-500 mb-4">
-                  Required permission: managementReview:view
-                </p>
-                <Button onClick={() => router.back()} variant="outline">
-                  Go Back
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
-    );
-  }
+  // Toggle attendance
+  const handleAttendanceToggle = (userId: string) => {
+    setSelectedAttendees(prev => ({
+      ...prev,
+      [userId]: !prev[userId]
+    }));
+  };
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-50 p-6">
-        <div className="max-w-4xl mx-auto">
-          <Card>
-            <CardContent className="pt-6">
-              <div className="text-center py-8">
-                <Loader2 className="h-8 w-8 animate-spin mx-auto mb-4" />
-                <p className="text-gray-600">Loading management review meeting...</p>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+      <div className="flex items-center justify-center min-h-screen">
+        <Loader2 className="h-8 w-8 animate-spin" />
+        <span className="ml-2">Loading Management Review...</span>
       </div>
     );
   }
 
-  if (!audit) {
+  if (canViewManagementReview === false) {
     return (
-      <div className="min-h-screen bg-gray-50 p-6">
-        <div className="max-w-4xl mx-auto">
-          <Card>
-            <CardContent className="pt-6">
-              <div className="text-center py-8">
-                <h2 className="text-xl font-semibold text-gray-800 mb-2">Audit Not Found</h2>
-                <p className="text-gray-600 mb-4">
-                  The audit you're looking for doesn't exist or you don't have access to it.
-                </p>
-                <Button onClick={() => router.back()} variant="outline">
-                  Go Back
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-center">
+          <AlertCircle className="h-12 w-12 text-red-500 mx-auto mb-4" />
+          <h2 className="text-xl font-semibold mb-2">Access Denied</h2>
+          <p className="text-gray-600">You don't have permission to view Management Review meetings.</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 p-6">
-      <div className="max-w-6xl mx-auto space-y-6">
+    <div className="container mx-auto py-6 space-y-6">
         {/* Header */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-4">
             <Button
               variant="outline"
-              size="sm"
               onClick={() => router.back()}
               className="flex items-center gap-2"
             >
@@ -411,261 +328,236 @@ export default function ManagementReviewMeetingPage() {
               Back
             </Button>
             <div>
-              <h1 className="text-2xl font-bold text-gray-900">Management Review Meeting</h1>
+            <h1 className="text-2xl font-bold">Management Review Meeting</h1>
+            {audit && (
               <p className="text-gray-600">
-                {audit.auditProgram?.title} - {audit.type.replace(/_/g, ' ')}
+                Audit #{audit.auditNo} - {audit.auditProgram?.title}
               </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            {invitationStatus?.invitationSent && (
-              <Badge variant="outline" className="text-green-700 border-green-700">
-                <CheckCircle className="h-3 w-3 mr-1" />
-                Invitation Sent
-              </Badge>
             )}
-            <Badge variant={existingMeeting ? "default" : "secondary"}>
-              {existingMeeting ? "Meeting Created" : "Draft"}
-            </Badge>
           </div>
         </div>
 
-        {/* Invitation Status Alert */}
-        {!invitationStatus?.invitationSent && canCreateManagementReview && (
-          <Card className="border-orange-200 bg-orange-50">
-            <CardContent className="pt-6">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <AlertCircle className="h-5 w-5 text-orange-600" />
-                  <div>
-                    <h3 className="font-semibold text-orange-800">Invitation Required</h3>
-                    <p className="text-sm text-orange-700">
-                      Management review invitations must be sent before creating the meeting.
-                    </p>
+        <div className="flex items-center gap-2">
+          {invitationStatus && (
+            <Badge variant={invitationStatus?.invitationSent ? "default" : "secondary"}>
+              {invitationStatus?.invitationSent ? "Invitation Sent" : "Not Sent"}
+            </Badge>
+          )}
                   </div>
                 </div>
+
+      {/* Invitation Section - Only show if no existing meeting */}
+      {!existingMeeting && canCreateManagementReview === true && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Send className="h-5 w-5" />
+              Management Review Invitation
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {invitationStatus?.invitationSent ? (
+              <div className="flex items-center gap-2 text-sm text-gray-600">
+                <CheckCircle className="h-4 w-4 text-green-600" />
+                Invitation Sent
+                {invitationStatus.invitationSentAt && (
+                  <span className="text-xs">
+                    ({new Date(invitationStatus.invitationSentAt).toLocaleDateString()})
+                  </span>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <p className="text-gray-600">
+                  Send invitations to eligible participants before creating the meeting.
+                </p>
                 <Button
                   onClick={() => setShowInvitationModal(true)}
-                  className="bg-orange-600 hover:bg-orange-700 text-white"
+                  className="flex items-center gap-2"
                 >
-                  <Send className="h-4 w-4 mr-2" />
+                  <Send className="h-4 w-4" />
                   Send Invitation
                 </Button>
               </div>
+            )}
             </CardContent>
           </Card>
         )}
 
-        {/* Conditional Content - Only show if invitation sent or user has permission */}
-        {(invitationStatus?.invitationSent || canCreateManagementReview) ? (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* Main Content - Minutes */}
-            <div className="lg:col-span-2 space-y-6">
+      {/* Meeting Details */}
               <Card>
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
                     <FileText className="h-5 w-5" />
-                    Meeting Minutes
+            Meeting Details
                   </CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-6">
-                  {minutes.map((minute, index) => (
-                    <div key={minute.id} className="space-y-3">
-                      <div className="flex items-center gap-2">
-                        <h3 className="font-semibold text-gray-900">{minute.title}</h3>
-                      </div>
-                      <RichTextEditor
-                        value={minute.notes}
-                        onChange={(value) => handleMinuteChange(minute.id, value)}
-                        placeholder={`Enter notes for ${minute.title.toLowerCase()}...`}
-                      />
-                      {index < minutes.length - 1 && <Separator />}
+        <CardContent className="space-y-4">
+          <div>
+            <Label htmlFor="notes">Meeting Notes</Label>
+            <textarea
+              id="notes"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              className="w-full mt-1 p-3 border rounded-md min-h-[100px]"
+              placeholder="Enter meeting notes..."
+            />
                     </div>
-                  ))}
                 </CardContent>
               </Card>
-            </div>
 
-          {/* Sidebar - Attendance and Actions */}
-          <div className="space-y-6">
-            {/* Attendance */}
+      {/* Attendance Section */}
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Users className="h-5 w-5" />
-                  Invited Attendees
+            Attendance ({Object.keys(selectedAttendees).filter(id => selectedAttendees[id]).length} present)
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                                 <div className="space-y-3">
-                   {invitedUsers.map((user) => (
-                     <div key={user.id} className="flex items-center justify-between p-3 border rounded-lg">
-                       <div className="flex items-center space-x-3">
-                         <div className="flex-shrink-0">
-                           <div className="w-8 h-8 bg-gray-100 rounded-full flex items-center justify-center">
-                             <span className="text-sm font-medium text-gray-700">
-                               {user.firstName.charAt(0)}{user.lastName.charAt(0)}
-                             </span>
+          {eligibleAttendees.length === 0 ? (
+            <div className="text-center py-8">
+              <Users className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+              <p className="text-gray-600">No eligible attendees found</p>
+              <p className="text-sm text-gray-500 mt-2">
+                Users with Management Review permissions will appear here
+              </p>
                            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {eligibleAttendees.map((attendee) => (
+                <div key={attendee.id} className="flex items-center justify-between p-3 border rounded-md">
+                  <div className="flex-1">
+                    <div className="font-medium">
+                      {attendee.firstName} {attendee.lastName}
                          </div>
-                         <div>
-                           <div className="text-sm font-medium text-gray-900">
-                             {user.firstName} {user.lastName}
+                    <div className="text-sm text-gray-600">{attendee.email}</div>
                            </div>
-                           <div className="text-xs text-gray-500">
-                             {user.email}
-                           </div>
-                         </div>
-                       </div>
-                       
-                       <div className="flex items-center space-x-2">
+                  <div className="flex items-center gap-2">
                          <Button
+                      variant={selectedAttendees[attendee.id] ? "default" : "outline"}
                            size="sm"
-                           variant={attendances[user.id] === true ? "default" : "outline"}
-                           onClick={() => {
-                             console.log('🎯 Present button clicked for user:', user.id);
-                             handleAttendanceChange(user.id, true);
-                           }}
-                           disabled={!canCreateManagementReview && !canUpdateManagementReview}
-                           className="h-8 px-3 text-xs"
-                         >
-                           <CheckCircle className="h-3 w-3 mr-1" />
-                           Present
+                      onClick={() => handleAttendanceToggle(attendee.id)}
+                      className={selectedAttendees[attendee.id] ? "bg-green-600 hover:bg-green-700" : ""}
+                    >
+                      {selectedAttendees[attendee.id] ? "Present" : "Mark Present"}
                          </Button>
                          <Button
+                      variant={!selectedAttendees[attendee.id] ? "destructive" : "outline"}
                            size="sm"
-                           variant={attendances[user.id] === false ? "destructive" : "outline"}
-                           onClick={() => {
-                             console.log('🎯 Absent button clicked for user:', user.id);
-                             handleAttendanceChange(user.id, false);
-                           }}
-                           disabled={!canCreateManagementReview && !canUpdateManagementReview}
-                           className="h-8 px-3 text-xs"
-                         >
-                           <AlertCircle className="h-3 w-3 mr-1" />
-                           Absent
+                      onClick={() => handleAttendanceToggle(attendee.id)}
+                      className={!selectedAttendees[attendee.id] ? "bg-red-600 hover:bg-red-700" : ""}
+                    >
+                      {!selectedAttendees[attendee.id] ? "Absent" : "Mark Absent"}
                          </Button>
                        </div>
                      </div>
                    ))}
-                   {invitedUsers.length === 0 && (
-                     <div className="text-center py-4">
-                       <p className="text-sm text-gray-500 mb-2">No management review attendees found</p>
-                       <p className="text-xs text-gray-400">
-                         Users must have 'managementReview:view' permission to be eligible for management review meetings
-                       </p>
                      </div>
                    )}
-                   
-                   {/* Attendance Summary */}
-                   {invitedUsers.length > 0 && (
-                     <div className="mt-4 pt-4 border-t">
-                       <div className="flex items-center justify-between text-sm">
-                         <span className="text-gray-600">Attendance Summary:</span>
-                         <div className="flex items-center space-x-4">
-                           <div className="flex items-center space-x-1">
-                             <CheckCircle className="h-4 w-4 text-green-600" />
-                             <span className="text-green-600 font-medium">
-                               {Object.values(attendances).filter(present => present === true).length} Present
-                             </span>
-                           </div>
-                           <div className="flex items-center space-x-1">
-                             <AlertCircle className="h-4 w-4 text-red-600" />
-                             <span className="text-red-600 font-medium">
-                               {Object.values(attendances).filter(present => present === false).length} Absent
-                             </span>
-                           </div>
-                           <div className="flex items-center space-x-1">
-                             <span className="text-gray-500">
-                               {invitedUsers.length - Object.keys(attendances).length} Not Marked
-                             </span>
-                           </div>
-                         </div>
-                       </div>
-                     </div>
-                   )}
-                 </div>
               </CardContent>
             </Card>
 
-            {/* Meeting Details */}
+      {/* Minutes Section */}
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
-                  <Calendar className="h-5 w-5" />
-                  Meeting Details
+            <FileText className="h-5 w-5" />
+            Meeting Minutes
                 </CardTitle>
               </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="flex items-center gap-2 text-sm">
-                  <Clock className="h-4 w-4 text-gray-500" />
-                  <span className="text-gray-600">
-                    {audit.managementReviewDateFrom && audit.managementReviewDateTo ? (
-                      <>
-                        {new Date(audit.managementReviewDateFrom).toLocaleDateString()} - 
-                        {new Date(audit.managementReviewDateTo).toLocaleDateString()}
-                      </>
-                    ) : (
-                      'Date not set'
+        <CardContent className="space-y-6">
+          {MANAGEMENT_REVIEW_AGENDAS.map((agenda, index) => {
+            const agendaKey = agenda.key;
+            const discussed = discussedAgendas[agendaKey] || false;
+            return (
+              <div key={agendaKey} className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <div className="flex-shrink-0 w-6 h-6 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-sm font-medium">
+                      {index + 1}
+                    </div>
+                    <h3 className="font-semibold text-gray-900">{agenda.label}</h3>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    {agenda.isRequired && (
+                      <Badge variant="destructive" className="text-xs">
+                        Required
+                      </Badge>
                     )}
-                  </span>
+                    <Badge 
+                      variant={discussed ? "default" : "secondary"}
+                      className={discussed ? "bg-green-600 text-white" : ""}
+                    >
+                      {discussed ? "Discussed" : "Pending"}
+                    </Badge>
                 </div>
-                <div className="flex items-center gap-2 text-sm">
-                  <MapPin className="h-4 w-4 text-gray-500" />
-                  <span className="text-gray-600">Management Review Meeting</span>
                 </div>
-              </CardContent>
-            </Card>
+                
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant={discussed ? "default" : "outline"}
+                      size="sm"
+                      onClick={() => handleDiscussedChange(agendaKey, !discussed)}
+                      className={discussed ? "bg-green-600 hover:bg-green-700" : ""}
+                    >
+                      {discussed ? "✓ Discussed" : "Mark as Discussed"}
+                    </Button>
+                    <Button
+                      variant={!discussed ? "secondary" : "outline"}
+                      size="sm"
+                      onClick={() => handleDiscussedChange(agendaKey, !discussed)}
+                    >
+                      {!discussed ? "Pending" : "Mark as Pending"}
+                    </Button>
+                  </div>
+                  
+                  <div className="mt-4">
+                    <Label className="block text-sm font-medium text-gray-700 mb-2">
+                      Notes & Minutes:
+                    </Label>
+                    <RichTextEditor
+                      value={agendaNotes[agendaKey] || ''}
+                      onChange={(value) => handleAgendaNoteChange(agendaKey, value)}
+                      placeholder={`Enter notes for ${agenda.label.toLowerCase()}...`}
+                    />
+                  </div>
+                </div>
+                
+                {index < MANAGEMENT_REVIEW_AGENDAS.length - 1 && <Separator />}
+              </div>
+            );
+          })}
+        </CardContent>
+      </Card>
 
-            {/* Save Button */}
-            <Card>
-              <CardContent className="pt-6">
-                {existingMeeting && !canUpdateManagementReview ? (
-                  <div className="text-sm text-gray-500">
-                    You don't have permission to update management review meetings.
-                  </div>
-                ) : !existingMeeting && !canCreateManagementReview ? (
-                  <div className="text-sm text-gray-500">
-                    You don't have permission to create management review meetings.
-                  </div>
-                ) : (
+      {/* Action Buttons */}
+      <div className="flex justify-end gap-3">
+        <Button 
+          variant="outline" 
+          onClick={() => router.push('/meetings')}
+        >
+          Back to Meetings
+        </Button>
+        {(existingMeeting ? canUpdateManagementReview === true : canCreateManagementReview === true) && (
                   <Button
                     onClick={handleSaveMeeting}
                     disabled={saving}
-                    className="w-full flex items-center gap-2"
+            className="flex items-center gap-2"
                   >
                     {saving ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
                     ) : (
                       <Save className="h-4 w-4" />
                     )}
-                    {existingMeeting ? 'Update Meeting' : 'Save Meeting'}
+            {existingMeeting ? 'Update Meeting' : 'Create Meeting'}
                   </Button>
-                )}
-              </CardContent>
-            </Card>
-          </div>
-        </div>
-        ) : (
-          // Show message when invitation not sent and user doesn't have permission
-          <Card>
-            <CardContent className="pt-6">
-              <div className="text-center py-8">
-                <AlertCircle className="h-12 w-12 text-orange-500 mx-auto mb-4" />
-                <h3 className="text-lg font-semibold text-gray-800 mb-2">Invitation Required</h3>
-                <p className="text-gray-600 mb-4">
-                  Management review invitations must be sent before accessing the meeting details.
-                </p>
-                <p className="text-sm text-gray-500">
-                  Please contact your administrator to send the invitation.
-                </p>
-              </div>
-            </CardContent>
-          </Card>
         )}
+      </div>
 
         {/* Management Review Invitation Modal */}
-        {showInvitationModal && audit && (
+      {audit && (
           <ManagementReviewInvitationModal
             isOpen={showInvitationModal}
             onClose={() => setShowInvitationModal(false)}
@@ -673,7 +565,6 @@ export default function ManagementReviewMeetingPage() {
             onInvitationSent={handleInvitationSent}
           />
         )}
-      </div>
     </div>
   );
 } 

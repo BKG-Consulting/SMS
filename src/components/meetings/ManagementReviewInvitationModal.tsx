@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Calendar, Clock, MapPin, Send, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { managementReviewService } from '@/api/managementReviewService';
-import { usePermissions } from '@/context/permission-context';
+import { usePermissionCheck } from '@/hooks/usePermissionCheck';
 
 interface ManagementReviewInvitationModalProps {
   isOpen: boolean;
@@ -32,11 +32,24 @@ export default function ManagementReviewInvitationModal({
   audit,
   onInvitationSent
 }: ManagementReviewInvitationModalProps) {
-  const { hasPermission } = usePermissions();
+  const { hasPermission } = usePermissionCheck();
   const [loading, setLoading] = useState(false);
+  const [canCreateManagementReview, setCanCreateManagementReview] = useState<boolean | null>(null);
 
-  // Check if user has permission to create management review invitations
-  const canCreateManagementReview = hasPermission('managementReview:create');
+  // Check permission on mount
+  useEffect(() => {
+    checkPermission();
+  }, []);
+
+  const checkPermission = async () => {
+    try {
+      const permission = await hasPermission('managementReview:create');
+      setCanCreateManagementReview(permission);
+    } catch (error) {
+      console.error('Error checking permission:', error);
+      setCanCreateManagementReview(false);
+    }
+  };
   const [formData, setFormData] = useState({
     meetingDate: audit.managementReviewDateFrom ? new Date(audit.managementReviewDateFrom).toISOString().split('T')[0] : '',
     startTime: '08:00',
@@ -47,7 +60,7 @@ export default function ManagementReviewInvitationModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (!canCreateManagementReview) {
+    if (canCreateManagementReview !== true) {
       toast.error('You don\'t have permission to create management review invitations');
       return;
     }
@@ -60,7 +73,15 @@ export default function ManagementReviewInvitationModal({
     try {
       setLoading(true);
       
-      await managementReviewService.sendInvitation({
+      console.log('🚀 Sending Management Review invitation with data:', {
+        auditId: audit.id,
+        meetingDate: formData.meetingDate,
+        startTime: formData.startTime,
+        endTime: formData.endTime,
+        venue: formData.venue
+      });
+      
+      const result = await managementReviewService.sendInvitation({
         auditId: audit.id,
         meetingDate: formData.meetingDate,
         startTime: formData.startTime,
@@ -68,11 +89,12 @@ export default function ManagementReviewInvitationModal({
         venue: formData.venue
       });
 
+      console.log('✅ Invitation sent successfully:', result);
       toast.success('Management Review invitation sent successfully!');
       onInvitationSent?.();
       onClose();
     } catch (error: any) {
-      console.error('Error sending invitation:', error);
+      console.error('❌ Error sending invitation:', error);
       toast.error(error.message || 'Failed to send invitation');
     } finally {
       setLoading(false);
@@ -193,7 +215,7 @@ export default function ManagementReviewInvitationModal({
             <Button type="button" variant="outline" onClick={onClose} disabled={loading}>
               Cancel
             </Button>
-            <Button type="submit" disabled={loading} className="flex items-center gap-2">
+            <Button type="submit" disabled={loading || canCreateManagementReview !== true} className="flex items-center gap-2">
               {loading ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (

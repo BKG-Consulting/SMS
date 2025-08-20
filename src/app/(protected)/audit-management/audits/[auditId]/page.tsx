@@ -24,7 +24,8 @@ import {
   Send,
   ClipboardList,
   Search,
-  Loader2
+  Loader2,
+  Eye
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Audit } from '@/types/audit';
@@ -49,7 +50,6 @@ export default function AuditDetailsPage() {
   const { hasPermission } = usePermissionCheck();
   const [permissionsLoading, setPermissionsLoading] = useState(true);
   const [canManageTeams, setCanManageTeams] = useState(false);
-  const [canCreateMeetings, setCanCreateMeetings] = useState(false);
   const [canCreateAuditPlan, setCanCreateAuditPlan] = useState(false);
   const [canApproveAuditPlan, setCanApproveAuditPlan] = useState(false);
   const [canDeclineAuditPlan, setCanDeclineAuditPlan] = useState(false);
@@ -59,9 +59,8 @@ export default function AuditDetailsPage() {
   useEffect(() => {
     const checkPermissions = async () => {
       try {
-        const [manageTeams, createMeetings, createAuditPlan, approveAuditPlan, declineAuditPlan, sendManagementReview] = await Promise.all([
+        const [manageTeams, createAuditPlan, approveAuditPlan, declineAuditPlan, sendManagementReview] = await Promise.all([
           hasPermission('audit:assign'),
-          hasPermission('meeting:create'),
           hasPermission('auditPlan:create'),
           hasPermission('auditPlan:approve'),
           hasPermission('auditPlan:decline'),
@@ -69,7 +68,6 @@ export default function AuditDetailsPage() {
         ]);
         
         setCanManageTeams(manageTeams);
-        setCanCreateMeetings(createMeetings);
         setCanCreateAuditPlan(createAuditPlan);
         setCanApproveAuditPlan(approveAuditPlan);
         setCanDeclineAuditPlan(declineAuditPlan);
@@ -77,7 +75,6 @@ export default function AuditDetailsPage() {
       } catch (error) {
         console.error('Error checking permissions:', error);
         setCanManageTeams(false);
-        setCanCreateMeetings(false);
         setCanCreateAuditPlan(false);
         setCanApproveAuditPlan(false);
         setCanDeclineAuditPlan(false);
@@ -264,105 +261,7 @@ export default function AuditDetailsPage() {
     return isMember;
   };
 
-  // Meeting creation functions
-  const createPlanningMeeting = async () => {
-    try {
-      const response = await fetch(`/api/meetings/create/PLANNING/${auditId}`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${accessToken}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          venue: '',
-          notes: '',
-          scheduledAt: new Date().toISOString(),
-          attendance: [],
-          customAgendas: []
-        }),
-      });
 
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'Failed to create planning meeting');
-      }
-
-      const data = await response.json();
-      toast.success('Planning meeting created successfully!');
-      
-      // Navigate to the meetings page
-      router.push('/audit-management/meetings');
-    } catch (error: any) {
-      console.error('Error creating planning meeting:', error);
-      toast.error(error.message || 'Failed to create planning meeting');
-    }
-  };
-
-  const createOpeningMeeting = async () => {
-    try {
-      const response = await fetch(`/api/meetings/create/OPENING/${auditId}`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${accessToken}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          venue: '',
-          notes: '',
-          scheduledAt: new Date().toISOString(),
-          attendance: [],
-          customAgendas: []
-        }),
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'Failed to create opening meeting');
-      }
-
-      const data = await response.json();
-      toast.success('Opening meeting created successfully!');
-      
-      // Navigate to the meetings page
-      router.push('/audit-management/meetings');
-    } catch (error: any) {
-      console.error('Error creating opening meeting:', error);
-      toast.error(error.message || 'Failed to create opening meeting');
-    }
-  };
-
-  const createClosingMeeting = async () => {
-    try {
-      const response = await fetch(`/api/meetings/create/CLOSING/${auditId}`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${accessToken}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          venue: '',
-          notes: '',
-          scheduledAt: new Date().toISOString(),
-          attendance: [],
-          customAgendas: []
-        }),
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'Failed to create closing meeting');
-      }
-
-      const data = await response.json();
-      toast.success('Closing meeting created successfully!');
-      
-      // Navigate to the meetings page
-      router.push('/audit-management/meetings');
-    } catch (error: any) {
-      console.error('Error creating closing meeting:', error);
-      toast.error(error.message || 'Failed to create closing meeting');
-    }
-  };
 
   const getAuditTypeColor = (type: string) => {
     const colors: { [key: string]: string } = {
@@ -471,38 +370,8 @@ export default function AuditDetailsPage() {
       {audit.status === 'OPEN' && (
         <div className="mb-6">
           <div className="flex items-center gap-3 flex-wrap">
-            {/* Meeting Management Buttons */}
+            {/* Management Review Buttons */}
             <div className="flex items-center gap-2">
-              {isTeamLeaderForAudit() && (
-                <Button
-                  variant="default"
-                  onClick={() => router.push(`/audit-management/meetings/planning-meeting/${audit.id}`)}
-                  className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white"
-                >
-                  <Calendar className="h-4 w-4" />
-                  Planning Meeting
-                </Button>
-              )}
-              {isTeamLeaderForAudit() && (
-                <Button 
-                  variant="default"
-                  onClick={() => router.push(`/audit-management/audits/${audit.id}/opening-meeting`)}
-                  className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white"
-                >
-                  <Play className="h-4 w-4" />
-                  Opening Meeting
-                </Button>
-              )}
-              {isTeamLeaderForAudit() && (
-                <Button 
-                  variant="default"
-                  onClick={() => router.push(`/audit-management/audits/${audit.id}/closing-meeting`)}
-                  className="flex items-center gap-2 bg-green-600 hover:bg-green-700 text-white"
-                >
-                  <CheckCircle className="h-4 w-4" />
-                  Closing Meeting
-                </Button>
-              )}
               {!permissionsLoading && canSendManagementReviewInvitation && (
                 <>
                   {!invitationStatus?.invitationSent ? (
@@ -632,6 +501,15 @@ export default function AuditDetailsPage() {
                 View Audit Plan
               </Button>
             )}
+            
+            <Button 
+              variant="outline"
+              onClick={() => router.push(`/audit-management/audits/${audit.id}/report`)}
+              className="flex items-center gap-2"
+            >
+              <Eye className="h-4 w-4" />
+              View Report
+            </Button>
             {canManageTeams && (
               <Button 
                 variant="outline"
@@ -955,38 +833,7 @@ export default function AuditDetailsPage() {
                   </Button>
                 )}
                 
-                {/* Meeting Creation - Only for Team Leaders */}
-                {isTeamLeaderForAudit() && !permissionsLoading && canCreateMeetings && (
-                  <div className="space-y-2">
-                    <div className="text-sm font-medium text-gray-700 mb-2">Create Meetings</div>
-                    <div className="grid grid-cols-1 gap-2">
-                      <Button 
-                        size="sm"
-                        className="bg-blue-600 hover:bg-blue-700"
-                        onClick={createPlanningMeeting}
-                      >
-                        <Calendar className="h-4 w-4 mr-2" />
-                        Planning Meeting
-                      </Button>
-                      <Button 
-                        size="sm"
-                        className="bg-green-600 hover:bg-green-700"
-                        onClick={createOpeningMeeting}
-                      >
-                        <Play className="h-4 w-4 mr-2" />
-                        Opening Meeting
-                      </Button>
-                      <Button 
-                        size="sm"
-                        className="bg-purple-600 hover:bg-purple-700"
-                        onClick={createClosingMeeting}
-                      >
-                        <CheckCircle className="h-4 w-4 mr-2" />
-                        Closing Meeting
-                      </Button>
-                    </div>
-                  </div>
-                )}
+
                 
 
               </CardContent>

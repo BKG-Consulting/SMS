@@ -95,7 +95,7 @@ export default function HODFindingsReviewPage() {
   useEffect(() => {
     if (auditId && accessToken) {
       // Check permissions first
-      if (!hasPermission('finding:hod-approve')) {
+      if (!hasPermission('auditFinding:update')) {
         setAccessDenied(true);
         setLoading(false);
         return;
@@ -119,8 +119,8 @@ export default function HODFindingsReviewPage() {
       // Get user's assigned departments based on their roles and permissions
       const userDepartmentNames = new Set<string>();
       
-      // Check if user has tenant-wide finding:hod-approve permission
-      const hasTenantWidePermission = hasPermission('finding:hod-approve');
+      // Check if user has tenant-wide auditFinding:update permission
+      const hasTenantWidePermission = hasPermission('auditFinding:update');
       
       if (hasTenantWidePermission) {
         // User has tenant-wide permission, get their department assignments
@@ -134,12 +134,12 @@ export default function HODFindingsReviewPage() {
         }
       } else {
         // User only has department-specific permissions
-        // Only include departments where they have the hod-approve permission
+        // Only include departments where they have the auditFinding:update permission
         user.userDepartmentRoles?.forEach((deptRole: DepartmentRole) => {
-          // Check if this role has the hod-approve permission
+          // Check if this role has the auditFinding:update permission
           const roleHasPermission = deptRole.role?.rolePermissions?.some((rp: any) => 
-            rp.permission?.module === 'finding' && 
-            rp.permission?.action === 'hod-approve' && 
+            rp.permission?.module === 'auditFinding' && 
+            rp.permission?.action === 'update' && 
             rp.allowed
           );
           
@@ -192,7 +192,7 @@ export default function HODFindingsReviewPage() {
     if (!accessToken) return;
     
     // Check permission before allowing review
-    if (!hasPermission('finding:hod-approve')) {
+    if (!hasPermission('auditFinding:update')) {
       toast.error("You don't have permission to review findings");
       return;
     }
@@ -298,7 +298,7 @@ export default function HODFindingsReviewPage() {
               <p className="text-red-700 dark:text-red-300 text-center mb-4">
                 You don't have permission to review findings. 
                 <br />
-                Required permission: <code className="bg-red-100 dark:bg-red-900/30 px-2 py-1 rounded text-sm">finding:hod-approve</code>
+                Required permission: <code className="bg-red-100 dark:bg-red-900/30 px-2 py-1 rounded text-sm">auditFinding:update</code>
               </p>
               <Button
                 variant="outline"
@@ -439,8 +439,8 @@ export default function HODFindingsReviewPage() {
                       (() => {
                         const userDepartmentNames = new Set<string>();
                         
-                        // Check if user has tenant-wide finding:hod-approve permission
-                        const hasTenantWidePermission = hasPermission('finding:hod-approve');
+                        // Check if user has tenant-wide auditFinding:update permission
+                        const hasTenantWidePermission = hasPermission('auditFinding:update');
                         
                         if (hasTenantWidePermission) {
                           // User has tenant-wide permission, get their department assignments
@@ -456,8 +456,8 @@ export default function HODFindingsReviewPage() {
                           // User only has department-specific permissions
                           user.userDepartmentRoles?.forEach((deptRole: DepartmentRole) => {
                             const roleHasPermission = deptRole.role?.rolePermissions?.some((rp: any) => 
-                              rp.permission?.module === 'finding' && 
-                              rp.permission?.action === 'hod-approve' && 
+                              rp.permission?.module === 'auditFinding' && 
+                              rp.permission?.action === 'update' && 
                               rp.allowed
                             );
                             

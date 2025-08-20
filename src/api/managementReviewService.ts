@@ -19,10 +19,11 @@ export interface ManagementReviewInvitationStatus {
 }
 
 export interface ManagementReviewMinute {
-  id: string;
+  id?: string;
   title: string;
   order: number;
   notes: string;
+  discussed?: boolean;
 }
 
 export interface Attendance {
@@ -59,6 +60,8 @@ export interface CreateManagementReviewMeetingData {
 
 export interface UpdateManagementReviewMeetingData {
   notes?: string;
+  attendances?: Record<string, boolean>;
+  minutes?: ManagementReviewMinute[];
 }
 
 export interface CreateMinuteData {
@@ -75,15 +78,17 @@ class ManagementReviewService {
   // Send management review invitation
   async sendInvitation(data: ManagementReviewInvitationData): Promise<{ success: boolean; message: string; data: any }> {
     try {
+      console.log('🌐 Sending invitation to endpoint:', `/management-review/${data.auditId}/management-review/invitation`);
       const response = await api.post(`/management-review/${data.auditId}/management-review/invitation`, {
         meetingDate: data.meetingDate,
         startTime: data.startTime,
         endTime: data.endTime,
         venue: data.venue
       });
+      console.log('✅ Invitation response:', response.data);
       return response.data;
     } catch (error: any) {
-      console.error('Error sending management review invitation:', error);
+      console.error('❌ Error sending management review invitation:', error);
       if (error.response?.status === 403) {
         throw new Error('You don\'t have permission to create management review invitations');
       }
@@ -99,7 +104,8 @@ class ManagementReviewService {
       console.log('🌐 Making request to:', url);
       const response = await api.get(url);
       console.log('✅ Invitation status response:', response.data);
-      return response.data;
+      // The API returns { status: "success", data: { ... } }
+      return response.data.data;
     } catch (error: any) {
       console.error('❌ Error checking management review invitation status:', error);
       console.error('❌ Error response:', error.response?.data);
@@ -122,7 +128,9 @@ class ManagementReviewService {
         attendances: data.attendances,
         minutes: data.minutes
       });
-      return response.data;
+      console.log('🔍 Create meeting response:', response.data);
+      // The API returns { status: "success", data: { meeting: ... } }
+      return response.data.data;
     } catch (error: any) {
       console.error('Error creating management review meeting:', error);
       throw new Error(error.response?.data?.message || 'Failed to create management review meeting');
@@ -133,7 +141,9 @@ class ManagementReviewService {
   async getManagementReviewMeetingForAudit(auditId: string): Promise<{ meeting: ManagementReviewMeeting | null }> {
     try {
       const response = await api.get(`/management-review/${auditId}/management-review`);
-      return response.data;
+      console.log('🔍 Raw meeting response:', response.data);
+      // The API returns { status: "success", data: { meeting: ... } }
+      return response.data.data;
     } catch (error: any) {
       console.error('Error fetching management review meeting:', error);
       if (error.response?.status === 404) {
@@ -147,7 +157,9 @@ class ManagementReviewService {
   async updateManagementReviewMeeting(meetingId: string, data: UpdateManagementReviewMeetingData): Promise<{ meeting: ManagementReviewMeeting }> {
     try {
       const response = await api.patch(`/management-review/meetings/${meetingId}`, data);
-      return response.data;
+      console.log('🔍 Update meeting response:', response.data);
+      // The API returns { status: "success", data: { meeting: ... } }
+      return response.data.data;
     } catch (error: any) {
       console.error('Error updating management review meeting:', error);
       throw new Error(error.response?.data?.message || 'Failed to update management review meeting');
@@ -221,6 +233,19 @@ class ManagementReviewService {
     } catch (error: any) {
       console.error('Error deleting management review meeting:', error);
       throw new Error(error.response?.data?.message || 'Failed to delete management review meeting');
+    }
+  }
+
+  // Get users with management review permission
+  async getUsersWithPermission(): Promise<{ users: any[] }> {
+    try {
+      const response = await api.get('/management-review/users-with-permission');
+      console.log('🔍 Raw API response:', response.data);
+      // The API returns { status: "success", data: { users: [...] } }
+      return response.data.data;
+    } catch (error: any) {
+      console.error('Error fetching users with management review permission:', error);
+      throw new Error(error.response?.data?.message || 'Failed to fetch users with permission');
     }
   }
 }

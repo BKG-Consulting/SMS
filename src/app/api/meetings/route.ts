@@ -18,10 +18,9 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // Since we removed the unified approach, we need to fetch from the separate controllers
-    // For now, we'll use the existing meeting controller that handles all types separately
+    // Fetch from the unified meetings endpoint
     const response = await fetch(
-      `${buildApiUrl('')}/audits/meetings?${new URLSearchParams({
+      `${buildApiUrl('')}/audits/all-meetings?${new URLSearchParams({
         ...(type && { type }),
         ...(status && { status }),
         ...(limit && { limit }),

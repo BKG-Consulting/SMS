@@ -93,7 +93,11 @@ export const NAV_DATA: SidebarNavSection[] = [
             url: "/audit-management/audits/checklist",
             permissions: ["audit:read"],
           },
-
+          {
+            title: "Meetings",
+            url: "/meetings",
+            permissions: ["meeting:read"],
+          },
         ],
       },
       {

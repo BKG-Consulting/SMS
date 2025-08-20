@@ -7,12 +7,11 @@ import { auditProgramService } from '@/api/auditProgramService';
 import { usePermissionCheck } from '@/hooks/usePermissionCheck';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-
-import { ThumbsUp, ThumbsDown, Eye, Plus, ArrowLeft, CheckCircle, XCircle, Calendar, Users, Target } from 'lucide-react';
-import { toast } from 'sonner';
-import { ApprovalModal } from '@/components/ui/ApprovalModal';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { ThumbsUp, Eye, Plus, ArrowLeft, CheckCircle, Calendar, Users, Target } from 'lucide-react';
+import { toast } from 'sonner';
+import { ApprovalModal } from '@/components/ui/ApprovalModal';
 import { Audit, AuditProgram } from '@/types/audit';
 
 export default function AuditProgramDetails() {
@@ -24,35 +23,30 @@ export default function AuditProgramDetails() {
   const [committing, setCommitting] = useState(false);
   const [showApprovalModal, setShowApprovalModal] = useState(false);
 
-
   const { hasPermission } = usePermissionCheck();
   const [permissionsLoading, setPermissionsLoading] = useState(true);
   const [canCreateAudits, setCanCreateAudits] = useState(false);
   const [canApprovePrograms, setCanApprovePrograms] = useState(false);
   const [canUpdatePrograms, setCanUpdatePrograms] = useState(false);
-  const [canCreatePrograms, setCanCreatePrograms] = useState(false);
 
   // Check permissions on mount
   useEffect(() => {
     const checkPermissions = async () => {
       try {
-        const [createAudits, approvePrograms, updatePrograms, createPrograms] = await Promise.all([
+        const [createAudits, approvePrograms, updatePrograms] = await Promise.all([
           hasPermission('audit:create'),
           hasPermission('auditProgram:approve'),
-          hasPermission('auditProgram:update'),
-          hasPermission('auditProgram:create')
+          hasPermission('auditProgram:update')
         ]);
         
         setCanCreateAudits(createAudits);
         setCanApprovePrograms(approvePrograms);
         setCanUpdatePrograms(updatePrograms);
-        setCanCreatePrograms(createPrograms);
       } catch (error) {
         console.error('Error checking permissions:', error);
         setCanCreateAudits(false);
         setCanApprovePrograms(false);
         setCanUpdatePrograms(false);
-        setCanCreatePrograms(false);
       } finally {
         setPermissionsLoading(false);
       }
@@ -122,9 +116,7 @@ export default function AuditProgramDetails() {
     if (!dateString) return 'Not set';
     try {
       const date = new Date(dateString);
-      if (isNaN(date.getTime())) {
-        return 'Invalid date';
-      }
+      if (isNaN(date.getTime())) return 'Invalid date';
       return date.toLocaleDateString('en-US', {
         year: 'numeric',
         month: 'short',
@@ -137,13 +129,13 @@ export default function AuditProgramDetails() {
 
   const getStatusBadge = (status: string) => {
     const statusConfig = {
-      DRAFT: { color: 'bg-gray-100 text-gray-800', label: 'Draft' },
-      UNDER_REVIEW: { color: 'bg-orange-100 text-orange-800', label: 'Under Review' },
-      APPROVED: { color: 'bg-green-100 text-green-800', label: 'Approved' },
-      REJECTED: { color: 'bg-red-100 text-red-800', label: 'Rejected' }
+      DRAFT: { variant: "secondary" as const, label: 'Draft' },
+      UNDER_REVIEW: { variant: "default" as const, label: 'Under Review' },
+      APPROVED: { variant: "default" as const, label: 'Approved' },
+      REJECTED: { variant: "destructive" as const, label: 'Rejected' }
     };
     const config = statusConfig[status as keyof typeof statusConfig] || statusConfig.DRAFT;
-    return <Badge className={config.color}>{config.label}</Badge>;
+    return <Badge variant={config.variant}>{config.label}</Badge>;
   };
 
   if (loading) {
@@ -170,24 +162,27 @@ export default function AuditProgramDetails() {
   }
 
   return (
-    <div className="container mx-auto px-4 py-8">
+    <div className="min-h-screen bg-gray-50 p-6">
+      <div className="max-w-7xl mx-auto">
           {/* Header */}
       <div className="flex items-center justify-between mb-8">
-        <div>
+          <div className="flex items-center gap-4">
             <Button
-              variant="ghost"
+              variant="outline"
             onClick={() => router.push('/audit-management/audit-programs')}
-              className="mb-4"
+              className="flex items-center gap-2"
             >
-            <ArrowLeft className="h-4 w-4 mr-2" />
+              <ArrowLeft className="h-4 w-4" />
             Back to Programs
           </Button>
+            <div>
           <h1 className="text-3xl font-bold text-gray-900">{program.title}</h1>
           <div className="flex items-center gap-4 mt-2">
             {getStatusBadge(program.status)}
             <span className="text-gray-600">
               Created on {formatDate(program.createdAt)}
             </span>
+              </div>
           </div>
         </div>
         
@@ -195,30 +190,13 @@ export default function AuditProgramDetails() {
         {canApprovePrograms && program.status === 'UNDER_REVIEW' && (
           <Button 
             onClick={() => setShowApprovalModal(true)}
-            className="bg-orange-600 hover:bg-orange-700"
+              className="flex items-center gap-2"
           >
-            <ThumbsUp className="h-4 w-4 mr-2" />
+              <ThumbsUp className="h-4 w-4" />
             Review & Approve
             </Button>
         )}
       </div>
-
-      {/* Review Banner */}
-      {!permissionsLoading && canApprovePrograms && program.status === 'UNDER_REVIEW' && (
-        <Card className="bg-orange-50 border-orange-200 mb-6">
-          <CardContent className="pt-6">
-            <div className="flex items-center gap-3">
-              <CheckCircle className="h-5 w-5 text-orange-600" />
-              <div>
-                <h3 className="font-semibold text-orange-900">Pending Your Review</h3>
-                <p className="text-orange-700 text-sm">
-                  This audit program is waiting for your approval. Please review the details below.
-                </p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      )}
 
       {/* Program Overview */}
       <Card className="mb-6">
@@ -263,32 +241,17 @@ export default function AuditProgramDetails() {
               <CardTitle className="flex items-center gap-2">
                 <Users className="h-5 w-5" />
                 Audits
-                {!permissionsLoading && canApprovePrograms && program.status === 'UNDER_REVIEW' && (
-                  <Badge className="bg-orange-100 text-orange-800">Review Required</Badge>
-                )}
               </CardTitle>
                   <CardDescription>
-                {!permissionsLoading && canApprovePrograms 
-                  ? "Review each audit's details before approval"
-                  : `${program.audits?.length || 0} audits in this program`
-                }
+                  {program.audits?.length || 0} audits in this program
                   </CardDescription>
                 </div>
             
             <div className="flex items-center gap-2">
-            {!permissionsLoading && canUpdatePrograms && program.status === 'DRAFT' && (
+                {canUpdatePrograms && program.status === 'DRAFT' && (
                 <Button onClick={() => router.push(`/audit-management/audit-programs/${programId}/add-audit`)}>
                   <Plus className="h-4 w-4 mr-2" />
                 Add Audit
-              </Button>
-            )}
-              {!permissionsLoading && canCreatePrograms && program.status === 'APPROVED' && program.audits && program.audits.length > 0 && (
-                <Button 
-                  onClick={() => router.push('/audit-management/audits/team-management')}
-                  className="bg-purple-600 hover:bg-purple-700"
-                >
-                  <Users className="h-4 w-4 mr-2" />
-                  Manage Audit
                 </Button>
               )}
             </div>
@@ -296,86 +259,70 @@ export default function AuditProgramDetails() {
         </CardHeader>
         <CardContent>
           {program.audits && program.audits.length > 0 ? (
-            <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Audit #</TableHead>
                     <TableHead>Type</TableHead>
-                    <TableHead>Audit Dates</TableHead>
-                    <TableHead>Team Appointment Dates</TableHead>
-                    <TableHead>Follow-up Dates</TableHead>
-                    <TableHead>Management Review Dates</TableHead>
-                    <TableHead>Actions</TableHead>
+                    <TableHead>Audit Period</TableHead>
+                    <TableHead>Team Appointment</TableHead>
+                    <TableHead>Follow-up Period</TableHead>
+                    <TableHead>Management Review</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {program.audits.map((audit) => (
-                    <TableRow 
-                      key={audit.id}
-                      className={!permissionsLoading && canApprovePrograms && program.status === 'UNDER_REVIEW' 
-                        ? 'hover:bg-orange-50 border-orange-200 bg-orange-50/50' 
-                        : ''
-                      }
-                    >
-                      <TableCell className="font-medium">
-                        <div className="flex items-center gap-2">
-                          <div className="w-8 h-8 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-sm font-bold">
-                            {audit.auditNo}
-                          </div>
-                          {!permissionsLoading && canApprovePrograms && program.status === 'UNDER_REVIEW' && (
-                            <span className="text-xs text-orange-600">⚠️ Review required</span>
-                          )}
-                        </div>
+                    <TableRow key={audit.id} className="hover:bg-gray-50">
+                      <TableCell>
+                        <div className="font-medium text-gray-900">{audit.auditNo}</div>
                       </TableCell>
                       <TableCell>
                         <Badge variant="outline">{audit.type}</Badge>
                       </TableCell>
                       <TableCell>
-                        <div className="text-sm">
-                          <div className="flex items-center gap-1">
-                            <Calendar className="h-3 w-3" />
-                            <span>From: {formatDate(audit.auditDateFrom || '')}</span>
-                          </div>
-                          <div className="flex items-center gap-1">
-                            <Calendar className="h-3 w-3" />
-                            <span>To: {formatDate(audit.auditDateTo || '')}</span>
-                          </div>
+                        <div className="text-sm text-gray-900">
+                          {formatDate(audit.auditDateFrom || '')} - {formatDate(audit.auditDateTo || '')}
                         </div>
                       </TableCell>
                       <TableCell>
-                        <div className="text-sm">
-                          <div>Team Leader: {formatDate(audit.teamLeaderAppointmentDate || '')}</div>
-                          <div>Team Member: {formatDate(audit.teamMemberAppointmentDate || '')}</div>
+                        <div className="text-sm text-gray-900">
+                          <div>Leader: {formatDate(audit.teamLeaderAppointmentDate || '')}</div>
+                          <div>Member: {formatDate(audit.teamMemberAppointmentDate || '')}</div>
                         </div>
                       </TableCell>
                       <TableCell>
-                        <div className="text-sm">
-                          <div>From: {audit.followUpDateFrom ? formatDate(audit.followUpDateFrom) : 'Not set'}</div>
-                          <div>To: {audit.followUpDateTo ? formatDate(audit.followUpDateTo) : 'Not set'}</div>
+                        <div className="text-sm text-gray-900">
+                          {audit.followUpDateFrom ? (
+                            `${formatDate(audit.followUpDateFrom)} - ${formatDate(audit.followUpDateTo || '')}`
+                          ) : (
+                            'Not set'
+                          )}
                         </div>
                       </TableCell>
                       <TableCell>
-                        <div className="text-sm">
-                          <div>From: {audit.managementReviewDateFrom ? formatDate(audit.managementReviewDateFrom) : 'Not set'}</div>
-                          <div>To: {audit.managementReviewDateTo ? formatDate(audit.managementReviewDateTo) : 'Not set'}</div>
+                        <div className="text-sm text-gray-900">
+                          {audit.managementReviewDateFrom ? (
+                            `${formatDate(audit.managementReviewDateFrom)} - ${formatDate(audit.managementReviewDateTo || '')}`
+                          ) : (
+                            'Not set'
+                          )}
                       </div>
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="text-right">
                         <Button
                           variant="outline"
                           size="sm"
                           onClick={() => router.push(`/audit-management/audits/${audit.id}`)}
                         >
                           <Eye className="h-4 w-4 mr-1" />
-                          {!permissionsLoading && canApprovePrograms ? 'Review Details' : 'View Details'}
+                          View
                         </Button>
                       </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
               </Table>
-            </div>
           ) : (
             <div className="text-center py-8">
               <Users className="h-12 w-12 text-gray-400 mx-auto mb-4" />
@@ -383,7 +330,7 @@ export default function AuditProgramDetails() {
               <p className="text-gray-600 mb-4">
                 This program doesn't have any audits yet.
               </p>
-              {!permissionsLoading && canUpdatePrograms && program.status === 'DRAFT' && (
+                {canUpdatePrograms && program.status === 'DRAFT' && (
                 <Button onClick={() => router.push(`/audit-management/audit-programs/${programId}/add-audit`)}>
                   <Plus className="h-4 w-4 mr-2" />
                   Add First Audit
@@ -395,12 +342,12 @@ export default function AuditProgramDetails() {
       </Card>
 
       {/* Program Actions */}
-      {!permissionsLoading && canUpdatePrograms && program.status === 'DRAFT' && (
+        {canUpdatePrograms && program.status === 'DRAFT' && (
         <Card className="mt-6">
           <CardHeader>
             <CardTitle>Actions</CardTitle>
             <CardDescription>
-              Submit this program for Principal approval when ready
+                Submit this program for approval when ready
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -408,21 +355,24 @@ export default function AuditProgramDetails() {
               <Button 
                 onClick={handleCommitProgram}
                 disabled={!program.audits || program.audits.length === 0 || committing}
-                className="bg-blue-600 hover:bg-blue-700"
+                  className="flex items-center gap-2"
               >
                 {committing ? (
                   <>
-                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
                     Submitting...
                   </>
                 ) : (
                   <>
-                    <CheckCircle className="h-4 w-4 mr-2" />
+                      <CheckCircle className="h-4 w-4" />
                     Submit for Approval
                   </>
                 )}
               </Button>
-              <Button variant="outline" onClick={() => router.push(`/audit-management/audit-programs/${programId}/add-audit`)}>
+                <Button 
+                  variant="outline" 
+                  onClick={() => router.push(`/audit-management/audit-programs/${programId}/add-audit`)}
+                >
                 <Plus className="h-4 w-4 mr-2" />
                 Add Another Audit
               </Button>
@@ -444,6 +394,7 @@ export default function AuditProgramDetails() {
         onReject={handleRejectProgram}
         programTitle={program?.title || 'Audit Program'}
       />
+      </div>
       </div>
   );
 } 

@@ -39,7 +39,7 @@ import { format } from "date-fns";
 // Import finding service
 import { commitFindings, finishCategorization, updateFindingCategory, getFindingsByAudit } from "@/api/findingService";
 import { useAuthStore } from "@/store/authStore";
-import { hasDefaultRole } from "@/utils/roleUtils";
+import { usePermissionCheck } from "@/hooks/usePermissionCheck";
 import AddFindingModal from "./AddFindingModal";
 import { getChecklistsByAudit } from "@/api/auditService";
 import { findingsSecurityService, UserChecklistScope } from "@/services/findingsSecurityService";
@@ -76,6 +76,7 @@ export default function AuditFindingsManagement({
 }: AuditFindingsManagementProps) {
   const router = useRouter();
   const { accessToken } = useAuthStore();
+  const { hasPermission, getCachedPermission, isLoadingPermission } = usePermissionCheck();
   
   // State
   const [searchTerm, setSearchTerm] = useState("");
@@ -94,6 +95,41 @@ export default function AuditFindingsManagement({
   const [checklistsLoading, setChecklistsLoading] = useState(false);
   const [userChecklistScope, setUserChecklistScope] = useState<UserChecklistScope[]>([]);
   const [scopeLoading, setScopeLoading] = useState(false);
+
+  // Permission states for conditional rendering
+  const [canCreateFinding, setCanCreateFinding] = useState<boolean | null>(null);
+  const [canUpdateFinding, setCanUpdateFinding] = useState<boolean | null>(null);
+  const [canDeleteFinding, setCanDeleteFinding] = useState<boolean | null>(null);
+  const [canReadFinding, setCanReadFinding] = useState<boolean | null>(null);
+
+  // Check permissions on mount
+  const checkPermissions = async () => {
+    try {
+      const [createPermission, updatePermission, deletePermission, readPermission] = await Promise.all([
+        hasPermission('auditFinding:create'),
+        hasPermission('auditFinding:update'),
+        hasPermission('auditFinding:delete'),
+        hasPermission('auditFinding:read')
+      ]);
+      
+      setCanCreateFinding(createPermission);
+      setCanUpdateFinding(updatePermission);
+      setCanDeleteFinding(deletePermission);
+      setCanReadFinding(readPermission);
+    } catch (error) {
+      console.error('Error checking permissions:', error);
+      // Default to false on error
+      setCanCreateFinding(false);
+      setCanUpdateFinding(false);
+      setCanDeleteFinding(false);
+      setCanReadFinding(false);
+    }
+  };
+
+  // Load permissions on mount
+  useEffect(() => {
+    checkPermissions();
+  }, []);
 
   // Helper function to check if corrective action is completed
   const isCorrectiveActionCompleted = (finding: any) => {
@@ -225,36 +261,7 @@ export default function AuditFindingsManagement({
     }
   };
 
-  // Helper function to check if user can add findings for a specific department
-  const canAddFindingsForDepartment = (department: string) => {
-    if (!currentUser?.id || !department) return false;
-    
-    // Team leader can always add findings
-    if (isTeamLeader) return true;
-    
-    // All auditors can add findings for any department (as per user request)
-    // This allows auditors to add findings for departments they're auditing
-    const userRoles = currentUser?.roles?.map((r: any) => r.name) || [];
-    const isAuditor = userRoles.includes('AUDITOR') || userRoles.includes('HOD AUDITOR');
-    
-    if (isAuditor) return true;
-    
-    // TODO: When checklist service is available, implement department-specific access:
-    // Check if user is assigned to a checklist for this department
-    // return checklists.some(checklist => {
-    //   const checklistDepartments = checklist.department 
-    //     ? checklist.department.split(',').map((d: string) => d.trim())
-    //     : [];
-    //   
-    //   const isAssignedToChecklist = checklist.assignees?.some(
-    //     (assignee: any) => assignee.user?.id === currentUser.id
-    //   ) || checklist.createdBy?.id === currentUser.id;
-    //   
-    //   return checklistDepartments.includes(department) && isAssignedToChecklist;
-    // });
-    
-    return false;
-  };
+
 
   // Load user's checklist scope (source of truth for access control)
   const loadUserChecklistScope = async () => {
@@ -297,8 +304,7 @@ export default function AuditFindingsManagement({
     return result;
   };
 
-  // TODO: Load checklists for access control - will be implemented when checklist service is available
-  // For now, we'll use a simplified approach where team leaders and all auditors can add findings
+  // Permission-based access control using auditFinding permissions
 
   // Get unique departments from audit scope
   const departments = useMemo(() => {
@@ -612,8 +618,15 @@ export default function AuditFindingsManagement({
             Manage and track findings for {program.title} - Audit #{audit.auditNo}
           </p>
         </div>
-        {/* Allow team leaders and all auditors to add findings */}
-        {(isTeamLeader || canAddFindingsForDepartment('any')) && (
+        {/* Permission-based Add Finding button */}
+        {canCreateFinding === null ? (
+          // Loading state
+          <Button disabled className="flex items-center gap-2">
+            <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+            Checking...
+          </Button>
+        ) : canCreateFinding ? (
+          // Show button if user has permission
           <div className="flex items-center gap-2">
             <Button 
               onClick={handleCreateFinding}
@@ -622,10 +635,8 @@ export default function AuditFindingsManagement({
               <Plus className="h-4 w-4 mr-2" />
               Add Finding
             </Button>
-            
-
           </div>
-        )}
+        ) : null}
       </div>
 
       {/* Audit Context Card */}
@@ -898,8 +909,10 @@ export default function AuditFindingsManagement({
             </Select>
           </div>
 
-          {assignedDepartments.length > 0 && filteredFindings.filter(f => f.status === "PENDING").length > 0 && (
+          {/* Permission-based commit findings buttons */}
+          {assignedDepartments.length > 0 && filteredFindings.filter(f => f.status === "PENDING").length > 0 && canUpdateFinding && (
             <div className="flex flex-wrap gap-2 pt-4 border-t border-slate-200/60 dark:border-slate-800/60">
+              {/* Team leaders can commit all findings */}
               {isTeamLeader && (
                 <Button
                   onClick={() => handleCommitFindings()}
@@ -910,6 +923,7 @@ export default function AuditFindingsManagement({
                   Commit All Pending Findings
                 </Button>
               )}
+              {/* Users with update permission can commit findings for their assigned departments */}
               {assignedDepartments.map((dept: string) => {
                 const deptPendingCount = filteredFindings.filter(f => f.department === dept && f.status === "PENDING").length;
                 if (deptPendingCount === 0) return null;
@@ -929,7 +943,7 @@ export default function AuditFindingsManagement({
           )}
 
           {/* Debug Section */}
-          {(isTeamLeader || hasDefaultRole(currentUser, 'AUDITOR') || hasDefaultRole(currentUser, 'HOD AUDITOR')) && (
+          {(canCreateFinding || canUpdateFinding || canDeleteFinding || canReadFinding) && (
             <div className="pt-4 border-t border-slate-200/60 dark:border-slate-800/60">
               <Button
                 onClick={() => setShowDebug(!showDebug)}
@@ -948,13 +962,16 @@ export default function AuditFindingsManagement({
                     <strong>Is Team Leader:</strong> {isTeamLeader ? "✅ Yes" : "❌ No"}
                   </div>
                   <div>
-                    <strong>Is Auditor:</strong> {hasDefaultRole(currentUser, 'AUDITOR') ? "✅ Yes" : "❌ No"}
+                    <strong>Can Create Finding:</strong> {canCreateFinding ? "✅ Yes" : "❌ No"}
                   </div>
                   <div>
-                    <strong>Is HOD Auditor:</strong> {hasDefaultRole(currentUser, 'HOD AUDITOR') ? "✅ Yes" : "❌ No"}
+                    <strong>Can Update Finding:</strong> {canUpdateFinding ? "✅ Yes" : "❌ No"}
                   </div>
                   <div>
-                    <strong>Can Commit Findings:</strong> {(isTeamLeader || hasDefaultRole(currentUser, 'AUDITOR') || hasDefaultRole(currentUser, 'HOD AUDITOR')) ? "✅ Yes" : "❌ No"}
+                    <strong>Can Delete Finding:</strong> {canDeleteFinding ? "✅ Yes" : "❌ No"}
+                  </div>
+                  <div>
+                    <strong>Can Read Finding:</strong> {canReadFinding ? "✅ Yes" : "❌ No"}
                   </div>
                     <div>
                       <strong>Total Findings:</strong> {findings.length}
@@ -981,7 +998,7 @@ export default function AuditFindingsManagement({
                     </div>
                     <div>
                       <strong>Categorization Condition Met:</strong> {
-                        (isTeamLeader || hasDefaultRole(currentUser, 'AUDITOR') || hasDefaultRole(currentUser, 'HOD AUDITOR')) && findings.filter(f => (f.status === "ACCEPTED" || f.status === "REFUSED")).length > 0 
+                        canUpdateFinding && findings.filter(f => (f.status === "ACCEPTED" || f.status === "REFUSED")).length > 0 
                           ? "✅ Yes - Should show categorization" 
                           : "❌ No - Categorization hidden"
                       }
@@ -1007,7 +1024,7 @@ export default function AuditFindingsManagement({
           )}
 
           {/* Categorization Section */}
-                      {(isTeamLeader || hasDefaultRole(currentUser, 'AUDITOR') || hasDefaultRole(currentUser, 'HOD AUDITOR')) && findings.filter(f => (f.status === "ACCEPTED" || f.status === "REFUSED")).length > 0 && (
+                      {canUpdateFinding && findings.filter(f => (f.status === "ACCEPTED" || f.status === "REFUSED")).length > 0 && (
             <div className="pt-4 border-t border-slate-200/60 dark:border-slate-800/60">
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-2">
@@ -1074,7 +1091,7 @@ export default function AuditFindingsManagement({
           )}
 
           {/* Audit Analysis Section */}
-                      {(isTeamLeader || hasDefaultRole(currentUser, 'AUDITOR') || hasDefaultRole(currentUser, 'HOD AUDITOR')) && findings.filter(f => f.category && (f.category === "COMPLIANCE" || f.category === "IMPROVEMENT" || f.category === "NON_CONFORMITY")).length > 0 && (
+                      {canReadFinding && findings.filter(f => f.category && (f.category === "COMPLIANCE" || f.category === "IMPROVEMENT" || f.category === "NON_CONFORMITY")).length > 0 && (
             <div className="pt-4 border-t border-slate-200/60 dark:border-slate-800/60">
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-2">
@@ -1193,8 +1210,8 @@ export default function AuditFindingsManagement({
                       ? "Try adjusting your filters or search terms."
                       : "Start by creating your first finding for this audit."}
                   </p>
-                  {/* Allow team leaders and all auditors to create findings */}
-                  {(isTeamLeader || canAddFindingsForDepartment('any')) && (
+                  {/* Permission-based Create First Finding button */}
+                  {canCreateFinding && (
                     <Button 
                       onClick={handleCreateFinding}
                       className="bg-[#00A79D] hover:bg-[#00A79D]/90 text-white"
@@ -1336,7 +1353,7 @@ export default function AuditFindingsManagement({
                             )}
                             
                             {/* Categorization dropdown when in categorization mode */}
-                            {categorizationMode && (isTeamLeader || hasDefaultRole(currentUser, 'AUDITOR') || hasDefaultRole(currentUser, 'HOD AUDITOR')) && (finding.status === "ACCEPTED" || finding.status === "REFUSED") && (
+                            {categorizationMode && canUpdateFinding && (finding.status === "ACCEPTED" || finding.status === "REFUSED") && (
                               <div className="flex items-center gap-2">
                                 <Select 
                                   value={finding.category || ""} 
@@ -1366,28 +1383,33 @@ export default function AuditFindingsManagement({
                             >
                               <Eye className="h-3 w-3" />
                             </Button>
-                            {(isTeamLeader || finding.createdById === currentUser?.id) && finding.status === "PENDING" && (
+                            {/* Permission-based edit and delete buttons */}
+                            {finding.status === "PENDING" && (
                               <>
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => handleEditFinding(finding)}
-                                >
-                                  <Edit className="h-3 w-3" />
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  className="text-red-600 hover:text-red-700 hover:bg-red-50"
-                                  onClick={() => {
-                                    // Handle delete finding
-                                    if (window.confirm("Are you sure you want to delete this finding?")) {
-                                      // Add delete logic here
-                                    }
-                                  }}
-                                >
-                                  <Trash2 className="h-3 w-3" />
-                                </Button>
+                                {(canUpdateFinding && (isTeamLeader || finding.createdById === currentUser?.id)) && (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => handleEditFinding(finding)}
+                                  >
+                                    <Edit className="h-3 w-3" />
+                                  </Button>
+                                )}
+                                {(canDeleteFinding && (isTeamLeader || finding.createdById === currentUser?.id)) && (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                                    onClick={() => {
+                                      // Handle delete finding
+                                      if (window.confirm("Are you sure you want to delete this finding?")) {
+                                        // Add delete logic here
+                                      }
+                                    }}
+                                  >
+                                    <Trash2 className="h-3 w-3" />
+                                  </Button>
+                                )}
                               </>
                             )}
                           </div>

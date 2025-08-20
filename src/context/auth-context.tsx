@@ -134,37 +134,43 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return roleNames.every(roleName => hasRole(roleName));
   }, [user, hasRole]);
 
-  // Simplified login destination - just use backend loginDestination or default to /dashboard
+  // Route all users to dashboard except SUPER_ADMIN who retains initial routing
   const getLoginDestination = useCallback((): string => {
     if (!user) return '/dashboard';
     
-    // Use the default role's loginDestination from backend
-    if (user.defaultRole?.loginDestination) {
-      return user.defaultRole.loginDestination;
-    }
+    // Check if user is SUPER_ADMIN
+    const isSuperAdminUser = user.roles.some(role => role.name === 'SUPER_ADMIN');
     
-    // Fallback: Check userRoles for default role with loginDestination
-    if (user.userRoles && Array.isArray(user.userRoles)) {
-      const defaultUserRole = user.userRoles.find(ur => ur.isDefault);
-      if (defaultUserRole?.role?.loginDestination) {
-        return defaultUserRole.role.loginDestination;
+    // If SUPER_ADMIN, use the original login destination logic
+    if (isSuperAdminUser) {
+      // Use the default role's loginDestination from backend
+      if (user.defaultRole?.loginDestination) {
+        return user.defaultRole.loginDestination;
+      }
+      
+      // Fallback: Check userRoles for default role with loginDestination
+      if (user.userRoles && Array.isArray(user.userRoles)) {
+        const defaultUserRole = user.userRoles.find(ur => ur.isDefault);
+        if (defaultUserRole?.role?.loginDestination) {
+          return defaultUserRole.role.loginDestination;
+        }
+      }
+      
+      // Fallback: Check userDepartmentRoles for default role with loginDestination
+      if (user.userDepartmentRoles && Array.isArray(user.userDepartmentRoles)) {
+        const defaultDeptRole = user.userDepartmentRoles.find(udr => udr.isDefault);
+        if (defaultDeptRole?.role?.loginDestination) {
+          return defaultDeptRole.role.loginDestination;
+        }
+      }
+      
+      // Legacy fallback: Check primaryRole
+      if (user.primaryRole?.loginDestination) {
+        return user.primaryRole.loginDestination;
       }
     }
     
-    // Fallback: Check userDepartmentRoles for default role with loginDestination
-    if (user.userDepartmentRoles && Array.isArray(user.userDepartmentRoles)) {
-      const defaultDeptRole = user.userDepartmentRoles.find(udr => udr.isDefault);
-      if (defaultDeptRole?.role?.loginDestination) {
-        return defaultDeptRole.role.loginDestination;
-      }
-    }
-    
-    // Legacy fallback: Check primaryRole
-    if (user.primaryRole?.loginDestination) {
-      return user.primaryRole.loginDestination;
-    }
-    
-    // Final fallback: Default dashboard
+    // For all other users (including SUPER_ADMIN if no loginDestination found), route to dashboard
     return '/dashboard';
   }, [user]);
 

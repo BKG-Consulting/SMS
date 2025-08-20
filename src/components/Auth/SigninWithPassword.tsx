@@ -261,12 +261,6 @@ export default function SigninWithPassword() {
         onClose={() => setShowRateLimitModal(false)}
       />
 
-      {/* Debug info - remove in production */}
-      <div className="text-xs text-gray-500 mt-4 p-2 bg-gray-100 rounded">
-        <div>Permissions Ready: {isReady() ? '✅' : '❌'}</div>
-        <div>Permissions Count: {permissions.length}</div>
-        <div>Sample Permission: {hasPermission('auditProgram:create') ? '✅ auditProgram:create' : '❌ auditProgram:create'}</div>
-      </div>
     </>
   );
 }

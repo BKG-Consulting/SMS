@@ -5,6 +5,7 @@ import { toast } from 'react-hot-toast';
 import { useAuthStore } from '@/store/authStore';
 import { useClosingMeeting } from '@/hooks/useClosingMeeting';
 import { auditProgramService } from '@/api/auditProgramService';
+import { usePermissionAction } from '@/hooks/usePermissionAction';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -51,6 +52,7 @@ export default function ClosingMeetingPage() {
   const [creating, setCreating] = useState(false);
   const [eligibleAttendees, setEligibleAttendees] = useState<any[]>([]);
   const [loadingAttendees, setLoadingAttendees] = useState(false);
+  const [attendeesFetched, setAttendeesFetched] = useState(false);
   const [updatingAttendance, setUpdatingAttendance] = useState<Set<string>>(new Set());
   const [updatingAgenda, setUpdatingAgenda] = useState<Set<string>>(new Set());
   const [completingMeeting, setCompletingMeeting] = useState(false);
@@ -70,6 +72,7 @@ export default function ClosingMeetingPage() {
   }>>([]);
 
   const { accessToken, user } = useAuthStore();
+  const { executeWithPermission } = usePermissionAction();
   const {
     meeting,
     loading,
@@ -168,6 +171,7 @@ export default function ClosingMeetingPage() {
       const result = await getClosingMeetingAttendees(auditId as string);
       console.log('Attendees result:', result);
       setEligibleAttendees(result.attendees || []);
+      setAttendeesFetched(true);
       
       // Initialize local attendance for new attendees
       if (result.attendees && result.attendees.length > 0) {
@@ -181,10 +185,11 @@ export default function ClosingMeetingPage() {
     } catch (error) {
       console.error('Error fetching eligible attendees:', error);
       toast.error('Failed to fetch eligible attendees');
+      setAttendeesFetched(true); // Mark as fetched even on error to prevent infinite retries
     } finally {
       setLoadingAttendees(false);
     }
-  }, [auditId, getClosingMeetingAttendees]);
+  }, [auditId]);
 
   // Sync local state with meeting data and fetch eligible attendees
   useEffect(() => {
@@ -194,19 +199,14 @@ export default function ClosingMeetingPage() {
       console.log('Meeting agendas:', meeting.agendas);
       console.log('Meeting attendances:', meeting.attendances);
     }
-    
-    // Always fetch eligible attendees when meeting data changes or when no meeting exists
-    if (eligibleAttendees.length === 0) {
-      fetchEligibleAttendees();
-    }
-  }, [meeting, auditId, fetchEligibleAttendees, eligibleAttendees.length]);
+  }, [meeting]);
 
-  // Ensure attendees are loaded when component mounts
+  // Fetch eligible attendees once when component mounts or auditId changes
   useEffect(() => {
-    if (auditId && !loading && eligibleAttendees.length === 0) {
+    if (auditId && !loading && !attendeesFetched && !loadingAttendees) {
       fetchEligibleAttendees();
     }
-  }, [auditId, loading, eligibleAttendees.length, fetchEligibleAttendees]);
+  }, [auditId, loading]); // Removed problematic dependencies
 
   // Handle local attendance update (before meeting creation)
   const handleLocalAttendanceUpdate = (userId: string, present: boolean) => {
@@ -239,55 +239,67 @@ export default function ClosingMeetingPage() {
   const handleUpdateAttendance = async (userId: string, present: boolean) => {
     if (!meeting) return;
 
-    // Set individual loading state
-    setUpdatingAttendance(prev => new Set(prev).add(userId));
+    await executeWithPermission('Closing Meeting:update', async () => {
+      // Set individual loading state
+      setUpdatingAttendance(prev => new Set(prev).add(userId));
 
-    try {
-      await updateAttendance(meeting.id, {
-        userId,
-        present,
-        remarks: userId === user?.id ?
-          (present ? "Self-registered as present" : "Self-registered as absent") :
-          undefined
-      });
+      try {
+        await updateAttendance(meeting.id, {
+          userId,
+          present,
+          remarks: userId === user?.id ?
+            (present ? "Self-registered as present" : "Self-registered as absent") :
+            undefined
+        });
 
-      toast.success('Attendance updated successfully');
-    } catch (error: any) {
-      toast.error(error.message || 'Failed to update attendance');
-    } finally {
-      // Clear individual loading state
-      setUpdatingAttendance(prev => {
-        const newSet = new Set(prev);
-        newSet.delete(userId);
-        return newSet;
-      });
-    }
+        toast.success('Attendance updated successfully');
+      } catch (error: any) {
+        toast.error(error.message || 'Failed to update attendance');
+      } finally {
+        // Clear individual loading state
+        setUpdatingAttendance(prev => {
+          const newSet = new Set(prev);
+          newSet.delete(userId);
+          return newSet;
+        });
+      }
+    }, {
+      successMessage: 'Attendance updated successfully',
+      errorMessage: 'Failed to update attendance',
+      permissionDeniedMessage: 'You do not have permission to update attendance'
+    });
   };
 
   // Handle agenda discussion update (for existing meetings)
   const handleUpdateAgendaDiscussed = async (agendaId: string, discussed: boolean) => {
     if (!meeting) return;
 
-    // Set individual loading state
-    setUpdatingAgenda(prev => new Set(prev).add(agendaId));
+    await executeWithPermission('Closing Meeting:update', async () => {
+      // Set individual loading state
+      setUpdatingAgenda(prev => new Set(prev).add(agendaId));
 
-    try {
-      await updateAgendaDiscussed(agendaId, {
-        discussed,
-        notes: discussed ? "Marked as discussed" : "Marked as not discussed"
-      });
+      try {
+        await updateAgendaDiscussed(agendaId, {
+          discussed,
+          notes: discussed ? "Marked as discussed" : "Marked as not discussed"
+        });
 
-      toast.success('Agenda status updated successfully');
-    } catch (error: any) {
-      toast.error(error.message || 'Failed to update agenda status');
-    } finally {
-      // Clear individual loading state
-      setUpdatingAgenda(prev => {
-        const newSet = new Set(prev);
-        newSet.delete(agendaId);
-        return newSet;
-      });
-    }
+        toast.success('Agenda status updated successfully');
+      } catch (error: any) {
+        toast.error(error.message || 'Failed to update agenda status');
+      } finally {
+        // Clear individual loading state
+        setUpdatingAgenda(prev => {
+          const newSet = new Set(prev);
+          newSet.delete(agendaId);
+          return newSet;
+        });
+      }
+    }, {
+      successMessage: 'Agenda status updated successfully',
+      errorMessage: 'Failed to update agenda status',
+      permissionDeniedMessage: 'You do not have permission to update agenda items'
+    });
   };
 
   // Handle create meeting
@@ -327,7 +339,10 @@ export default function ClosingMeetingPage() {
   const handleCompleteMeeting = async () => {
     if (!auditId) return;
 
-    setCompletingMeeting(true);
+    const permission = meeting ? 'Closing Meeting:update' : 'Closing Meeting:create';
+    
+    await executeWithPermission(permission, async () => {
+      setCompletingMeeting(true);
     try {
       let meetingToComplete = meeting;
 
@@ -444,6 +459,11 @@ export default function ClosingMeetingPage() {
     } finally {
       setCompletingMeeting(false);
     }
+    }, {
+      successMessage: meeting ? 'Meeting updated successfully' : 'Meeting created and completed successfully',
+      errorMessage: 'Failed to complete meeting',
+      permissionDeniedMessage: meeting ? 'You do not have permission to update this meeting' : 'You do not have permission to create closing meetings'
+    });
   };
 
   // Handle save notes
@@ -455,15 +475,21 @@ export default function ClosingMeetingPage() {
       return;
     }
 
-    setSaving(true);
-    try {
-      await updateMeetingNotes(meeting.id, localNotes);
-      toast.success('Notes saved successfully');
-    } catch (error: any) {
-      toast.error(error.message || 'Failed to save notes');
-    } finally {
-      setSaving(false);
-    }
+    await executeWithPermission('Closing Meeting:update', async () => {
+      setSaving(true);
+      try {
+        await updateMeetingNotes(meeting.id, localNotes);
+        toast.success('Notes saved successfully');
+      } catch (error: any) {
+        toast.error(error.message || 'Failed to save notes');
+      } finally {
+        setSaving(false);
+      }
+    }, {
+      successMessage: 'Notes saved successfully',
+      errorMessage: 'Failed to save notes',
+      permissionDeniedMessage: 'You do not have permission to update meeting notes'
+    });
   };
 
   // Helper functions

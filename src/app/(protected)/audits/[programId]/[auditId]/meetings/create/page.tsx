@@ -40,12 +40,15 @@ export default function CreateMeetingPage() {
   return (
     <div className="max-w-7xl mx-auto py-8 px-4">
       <CreateMeetingForm
-        auditId={auditId || ''}
-        programId={programId || ''}
-        onSuccess={(meeting) => {
-          // Navigate to the new meeting
-          router.push(`/audits/${programId}/${auditId}/meetings/${meeting.id}`);
+        onSuccess={() => {
+          // Navigate back to the meetings list
+          router.push(`/audits/${programId}/${auditId}/meetings`);
         }}
+        onCancel={() => {
+          // Navigate back to the meetings list
+          router.push(`/audits/${programId}/${auditId}/meetings`);
+        }}
+        initialMeetingType=""
       />
     </div>
   );

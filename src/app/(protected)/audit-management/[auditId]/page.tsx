@@ -316,10 +316,10 @@ export default function AuditDetailsPage({ params }: { params: Promise<{ auditId
                   <Button 
                     variant="outline" 
                     className="w-full justify-start"
-                    onClick={() => router.push(`/audits/${audit.id}/planning`)}
+                    onClick={() => router.push(`/meetings?auditId=${audit.id}`)}
                   >
                     <Calendar className="mr-2 h-4 w-4" />
-                    Planning
+                    View Meetings
                   </Button>
                   <Button 
                     variant="outline" 

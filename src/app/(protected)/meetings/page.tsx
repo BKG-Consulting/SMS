@@ -1,371 +1,264 @@
-'use client';
+"use client";
 
-import { useState, useEffect } from 'react';
-import { useAuth } from '@/context/auth-context';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Calendar, Clock, Users, FileText, Plus, CalendarDays, CheckCircle, AlertCircle } from 'lucide-react';
-import { toast } from 'sonner';
-import Link from 'next/link';
+import React, { useState, useEffect } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Plus, FileText } from "lucide-react";
+import { toast } from "sonner";
+import { useAuth } from "@/context/auth-context";
+import { usePermissionCheck } from "@/hooks/usePermissionCheck";
+import { auditProgramService } from "@/api/auditProgramService";
+import { getMeetings, getMeetingStats, type Meeting, type MeetingStats } from "@/api/meetingsService";
 
-interface Meeting {
+import MeetingsFilters from "@/components/meetings/MeetingsFilters";
+import MeetingsList from "@/components/meetings/MeetingsList";
+import MeetingsPageSkeleton from "@/components/meetings/MeetingsPageSkeleton";
+
+interface AuditProgram {
   id: string;
-  type: 'PLANNING' | 'OPENING' | 'CLOSING' | 'MANAGEMENT_REVIEW';
-  status: 'UPCOMING' | 'ACTIVE' | 'COMPLETED';
-  scheduledAt: string;
-  notes?: string;
-  venue?: string;
-  audit: {
+  title: string;
+  status: string;
+  audits: Array<{
     id: string;
     auditNo: number;
-    type: string;
-    auditProgram: {
-      id: string;
-      title: string;
-    };
-  };
-  createdBy: {
-    id: string;
-    firstName: string;
-    lastName: string;
-  };
-  attendances: Array<{
-    id: string;
-    userId: string;
-    present: boolean;
-    user: {
-      firstName: string;
-      lastName: string;
-    };
+    title: any;
+    status: string;
   }>;
-  agendas: Array<{
-    id: string;
-    agendaText: string;
-    discussed: boolean;
-  }>;
-  userRole: string;
-  isTeamLeader: boolean;
-  isTeamMember: boolean;
-}
-
-interface MeetingStats {
-  total: number;
-  byType: {
-    PLANNING: number;
-    OPENING: number;
-    CLOSING: number;
-    MANAGEMENT_REVIEW: number;
-  };
-  byStatus: {
-    UPCOMING: number;
-    ACTIVE: number;
-    COMPLETED: number;
-  };
-  upcoming: number;
-  today: number;
-  thisWeek: number;
 }
 
 export default function MeetingsPage() {
-  const { user, token: accessToken } = useAuth();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const { user, token } = useAuth();
+  const { hasPermission, getCachedPermission, isLoadingPermission } = usePermissionCheck();
+  
+  // State
   const [meetings, setMeetings] = useState<Meeting[]>([]);
+  const [auditPrograms, setAuditPrograms] = useState<AuditProgram[]>([]);
   const [stats, setStats] = useState<MeetingStats | null>(null);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState('all');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [typeFilter, setTypeFilter] = useState(searchParams.get('type') || 'all');
+  const [auditFilter, setAuditFilter] = useState(searchParams.get('auditId') || 'all');
+
+  // Permission states for conditional rendering
+  const [canCreateMeetings, setCanCreateMeetings] = useState<boolean | null>(null);
+  const [canViewMeetings, setCanViewMeetings] = useState<boolean | null>(null);
+  const [canUpdateMeetings, setCanUpdateMeetings] = useState<boolean | null>(null);
 
   useEffect(() => {
-    if (accessToken) {
+    if (token) {
+      checkPermissions();
+      fetchAuditPrograms();
+    }
+  }, [token]);
+
+  useEffect(() => {
+    if (token && canViewMeetings) {
       fetchMeetings();
       fetchStats();
     }
-  }, [accessToken]);
+  }, [token, canViewMeetings]);
+
+  // Check permissions on mount
+  const checkPermissions = async () => {
+    try {
+      const [createPermission, viewPermission, updatePermission] = await Promise.all([
+        hasPermission('meeting:create'),
+        hasPermission('meeting:read'),
+        hasPermission('meeting:update')
+      ]);
+      
+      setCanCreateMeetings(createPermission);
+      setCanViewMeetings(viewPermission);
+      setCanUpdateMeetings(updatePermission);
+    } catch (error) {
+      console.error('Error checking permissions:', error);
+      // Default to false on error
+      setCanCreateMeetings(false);
+      setCanViewMeetings(false);
+      setCanUpdateMeetings(false);
+    }
+  };
+
+  const fetchAuditPrograms = async () => {
+    if (!token) return;
+    
+    try {
+      const response = await auditProgramService.getAuditPrograms({
+        includeAudits: true,
+        includeCreator: false
+      });
+      // Transform the data to match our interface
+      const transformedPrograms: AuditProgram[] = response.data.map(program => ({
+        id: program.id,
+        title: program.title,
+        status: program.status,
+        audits: program.audits?.map(audit => ({
+          id: audit.id,
+          auditNo: audit.auditNo,
+          title: audit.auditNo?.toString() || 'Unknown',
+          status: audit.status
+        })) || []
+      }));
+      setAuditPrograms(transformedPrograms);
+    } catch (error) {
+      console.error('Failed to fetch audit programs:', error);
+      toast.error('Failed to load audit programs');
+    }
+  };
 
   const fetchMeetings = async () => {
+    if (!token) return;
+    
+    setLoading(true);
     try {
-      const response = await fetch('/api/meetings', {
-        headers: {
-          'Authorization': `Bearer ${accessToken}`,
-          'Content-Type': 'application/json',
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to fetch meetings');
-      }
-
-      const data = await response.json();
-      setMeetings(data.data.meetings || []);
+      const response = await getMeetings({
+        type: typeFilter !== 'all' ? typeFilter.toUpperCase() : undefined,
+        status: statusFilter !== 'all' ? statusFilter.toUpperCase() : undefined
+      }, token);
+      
+      setMeetings(response.data);
     } catch (error) {
       console.error('Error fetching meetings:', error);
-      toast.error('Failed to load meetings');
+      toast.error('Failed to fetch meetings');
+      setMeetings([]);
     } finally {
       setLoading(false);
     }
   };
 
   const fetchStats = async () => {
+    if (!token) return;
+    
     try {
-      const response = await fetch('/api/meetings/stats', {
-        headers: {
-          'Authorization': `Bearer ${accessToken}`,
-          'Content-Type': 'application/json',
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to fetch meeting stats');
-      }
-
-      const data = await response.json();
-      setStats(data.data);
+      const stats = await getMeetingStats(token);
+      setStats(stats);
     } catch (error) {
       console.error('Error fetching meeting stats:', error);
+      toast.error('Failed to fetch meeting statistics');
     }
   };
 
-  const getMeetingTypeIcon = (type: string) => {
-    switch (type) {
-      case 'PLANNING':
-        return <Calendar className="h-4 w-4" />;
+  const handleCreateMeeting = () => {
+    router.push('/meetings/create');
+  };
+
+  const handleViewMeeting = (meeting: Meeting) => {
+    if (!meeting.audit?.id) return;
+    
+    // Route to appropriate meeting page based on type
+    const basePath = `/audits/${meeting.audit.auditProgram?.id}/${meeting.audit.id}`;
+    
+    switch (meeting.type) {
       case 'OPENING':
-        return <Users className="h-4 w-4" />;
+        router.push(`${basePath}/opening-meeting`);
+        break;
       case 'CLOSING':
-        return <CheckCircle className="h-4 w-4" />;
-      case 'MANAGEMENT_REVIEW':
-        return <FileText className="h-4 w-4" />;
-      default:
-        return <Calendar className="h-4 w-4" />;
-    }
-  };
-
-  const getMeetingTypeColor = (type: string) => {
-    switch (type) {
+        router.push(`${basePath}/closing-meeting`);
+        break;
       case 'PLANNING':
-        return 'bg-blue-100 text-blue-800 border-blue-200';
-      case 'OPENING':
-        return 'bg-green-100 text-green-800 border-green-200';
-      case 'CLOSING':
-        return 'bg-purple-100 text-purple-800 border-purple-200';
+        router.push(`${basePath}/planning-meeting`);
+        break;
       case 'MANAGEMENT_REVIEW':
-        return 'bg-orange-100 text-orange-800 border-orange-200';
+        router.push(`${basePath}/management-review`);
+        break;
       default:
-        return 'bg-gray-100 text-gray-800 border-gray-200';
+        router.push(`${basePath}/meetings`);
     }
   };
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'UPCOMING':
-        return 'bg-yellow-100 text-yellow-800 border-yellow-200';
-      case 'ACTIVE':
-        return 'bg-blue-100 text-blue-800 border-blue-200';
-      case 'COMPLETED':
-        return 'bg-green-100 text-green-800 border-green-200';
-      default:
-        return 'bg-gray-100 text-gray-800 border-gray-200';
-    }
-  };
+  // Filter meetings based on search and filters
+  const filteredMeetings = meetings.filter(meeting => {
+    const matchesSearch = searchTerm === '' || 
+      meeting.audit?.auditNo?.toString().toLowerCase().includes(searchTerm.toLowerCase()) ||
+      meeting.audit?.auditProgram?.title?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      meeting.type.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      meeting.notes?.toLowerCase().includes(searchTerm.toLowerCase());
+    
+    const matchesStatus = statusFilter === 'all' || meeting.status === statusFilter.toUpperCase();
+    const matchesType = typeFilter === 'all' || meeting.type === typeFilter.toUpperCase();
+    const matchesAudit = auditFilter === 'all' || meeting.audit?.id === auditFilter;
+    
+    return matchesSearch && matchesStatus && matchesType && matchesAudit;
+  });
 
-  const formatMeetingDate = (dateString: string) => {
-    const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', {
-      weekday: 'short',
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  };
+  // Show skeleton while checking permissions
+  if (canViewMeetings === null || isLoadingPermission('meeting:read')) {
+    return <MeetingsPageSkeleton />;
+  }
 
-  const getFilteredMeetings = () => {
-    if (activeTab === 'all') return meetings;
-    return meetings.filter(meeting => meeting.type === activeTab);
-  };
-
-  const filteredMeetings = getFilteredMeetings();
-
-  if (loading) {
+  // Show access denied if user doesn't have view permission
+  if (!canViewMeetings) {
     return (
-      <div className="container mx-auto p-6">
-        <div className="animate-pulse">
-          <div className="h-8 bg-gray-200 rounded w-1/4 mb-6"></div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-            {[...Array(4)].map((_, i) => (
-              <div key={i} className="h-24 bg-gray-200 rounded"></div>
-            ))}
-          </div>
-          <div className="space-y-4">
-            {[...Array(5)].map((_, i) => (
-              <div key={i} className="h-20 bg-gray-200 rounded"></div>
-            ))}
-          </div>
+      <div className="flex items-center justify-center h-64">
+        <div className="text-center">
+          <FileText className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+          <h3 className="text-lg font-medium text-gray-900 mb-2">Access Denied</h3>
+          <p className="text-gray-600">You don't have permission to view meetings.</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="container mx-auto p-6">
+    <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-8">
+      <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">Meetings</h1>
-          <p className="text-gray-600 mt-2">
-            Manage and participate in audit meetings
+          <h1 className="text-2xl font-bold text-gray-900">Meetings</h1>
+          <p className="text-gray-600">
+            {auditFilter !== 'all' 
+              ? `Showing meetings for Audit #${auditFilter}`
+              : 'Manage and track all audit meetings'
+            }
           </p>
-        </div>
-        <div className="mt-4 md:mt-0">
-          <Link href="/meetings/create">
-            <Button className="flex items-center gap-2">
-              <Plus className="h-4 w-4" />
-              Create Meeting
+          {auditFilter !== 'all' && (
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={() => setAuditFilter('all')}
+              className="mt-2"
+            >
+              Clear Audit Filter
             </Button>
-          </Link>
+          )}
         </div>
+        {canCreateMeetings === null ? (
+          // Loading state - show skeleton button
+          <Skeleton className="h-10 w-32" />
+        ) : canCreateMeetings ? (
+          // Show button if user has permission
+          <Button onClick={handleCreateMeeting} className="bg-green-600 hover:bg-green-700">
+            <Plus className="h-4 w-4 mr-2" />
+            Create Meeting
+          </Button>
+        ) : null}
       </div>
 
-      {/* Stats Cards */}
-      {stats && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total Meetings</CardTitle>
-              <Calendar className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{stats.total}</div>
-            </CardContent>
-          </Card>
 
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Upcoming</CardTitle>
-              <Clock className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{stats.upcoming}</div>
-            </CardContent>
-          </Card>
+      {/* Filters */}
+      <MeetingsFilters
+        searchTerm={searchTerm}
+        statusFilter={statusFilter}
+        typeFilter={typeFilter}
+        auditFilter={auditFilter}
+        auditPrograms={auditPrograms}
+        onSearchChange={setSearchTerm}
+        onStatusChange={setStatusFilter}
+        onTypeChange={setTypeFilter}
+        onAuditChange={setAuditFilter}
+      />
 
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Today</CardTitle>
-              <CalendarDays className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{stats.today}</div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">This Week</CardTitle>
-              <AlertCircle className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{stats.thisWeek}</div>
-            </CardContent>
-          </Card>
-        </div>
-      )}
-
-      {/* Meeting Type Tabs */}
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsList className="grid w-full grid-cols-5">
-          <TabsTrigger value="all">All</TabsTrigger>
-          <TabsTrigger value="PLANNING">Planning</TabsTrigger>
-          <TabsTrigger value="OPENING">Opening</TabsTrigger>
-          <TabsTrigger value="CLOSING">Closing</TabsTrigger>
-          <TabsTrigger value="MANAGEMENT_REVIEW">Management Review</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value={activeTab} className="mt-6">
-          {filteredMeetings.length === 0 ? (
-            <Card>
-              <CardContent className="flex flex-col items-center justify-center py-12">
-                <Calendar className="h-12 w-12 text-gray-400 mb-4" />
-                <h3 className="text-lg font-medium text-gray-900 mb-2">No meetings found</h3>
-                <p className="text-gray-600 text-center mb-4">
-                  {activeTab === 'all' 
-                    ? 'You don\'t have any meetings yet.'
-                    : `You don't have any ${activeTab.toLowerCase()} meetings yet.`
-                  }
-                </p>
-                <Link href="/meetings/create">
-                  <Button>Create Your First Meeting</Button>
-                </Link>
-              </CardContent>
-            </Card>
-          ) : (
-            <div className="space-y-4">
-              {filteredMeetings.map((meeting) => (
-                <Card key={meeting.id} className="hover:shadow-md transition-shadow">
-                  <CardContent className="p-6">
-                    <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-                      <div className="flex items-start gap-4">
-                        <div className={`p-2 rounded-lg ${getMeetingTypeColor(meeting.type)}`}>
-                          {getMeetingTypeIcon(meeting.type)}
-                        </div>
-                        <div className="flex-1">
-                          <div className="flex items-center gap-2 mb-2">
-                            <h3 className="text-lg font-semibold text-gray-900">
-                              {meeting.type.replace('_', ' ')} Meeting
-                            </h3>
-                            <Badge className={getStatusColor(meeting.status)}>
-                              {meeting.status}
-                            </Badge>
-                            {meeting.isTeamLeader && (
-                              <Badge variant="outline" className="text-blue-600 border-blue-200">
-                                Team Leader
-                              </Badge>
-                            )}
-                          </div>
-                          <p className="text-gray-600 mb-2">
-                            Audit #{meeting.audit.auditNo} - {meeting.audit.auditProgram.title}
-                          </p>
-                          <div className="flex items-center gap-4 text-sm text-gray-500">
-                            <span className="flex items-center gap-1">
-                              <Calendar className="h-3 w-3" />
-                              {formatMeetingDate(meeting.scheduledAt)}
-                            </span>
-                            <span className="flex items-center gap-1">
-                              <Users className="h-3 w-3" />
-                              {meeting.attendances.length} attendees
-                            </span>
-                            {meeting.venue && (
-                              <span className="flex items-center gap-1">
-                                <FileText className="h-3 w-3" />
-                                {meeting.venue}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                      <div className="flex flex-col gap-2">
-                        <Link href={`/meetings/${meeting.id}`}>
-                          <Button variant="outline" size="sm">
-                            View Details
-                          </Button>
-                        </Link>
-                        {meeting.isTeamLeader && meeting.status === 'UPCOMING' && (
-                          <Link href={`/meetings/${meeting.id}/edit`}>
-                            <Button size="sm">
-                              Edit Meeting
-                            </Button>
-                          </Link>
-                        )}
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          )}
-        </TabsContent>
-      </Tabs>
+      {/* Meetings List */}
+      <MeetingsList
+        meetings={filteredMeetings}
+        loading={loading}
+        canUpdateMeetings={canUpdateMeetings || false}
+        onViewMeeting={handleViewMeeting}
+      />
     </div>
   );
 } 

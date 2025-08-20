@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { 
   Plus, 
   Search, 
@@ -308,72 +309,84 @@ export default function AuditProgramsPage() {
           </select>
         </div>
 
-        {/* Programs List */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
+        {/* Programs Table */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Audit Programs</CardTitle>
+            <CardDescription>
+              {filteredPrograms.length} program{filteredPrograms.length !== 1 ? 's' : ''} found
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {filteredPrograms.length > 0 ? (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Program Title</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Created By</TableHead>
+                    <TableHead>Audits</TableHead>
+                    <TableHead>Created Date</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
           {filteredPrograms.map((program) => (
-            <Card key={program.id} className="hover:shadow-lg transition-shadow">
-              <CardHeader>
-                <div className="flex items-start justify-between">
-                  <div className="flex-1">
-                    <CardTitle className="text-lg mb-2">{program.title}</CardTitle>
+                    <TableRow key={program.id} className="hover:bg-gray-50">
+                      <TableCell>
+                        <div>
+                          <div className="font-medium text-gray-900">{program.title}</div>
+                          <div className="text-sm text-gray-500 line-clamp-2 mt-1">
+                            <div dangerouslySetInnerHTML={{ __html: program.objectives }} />
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell>
                     {getStatusBadge(program.status)}
+                      </TableCell>
+                      <TableCell>
+                        <div className="text-sm text-gray-900">
+                          {program.createdBy ? `${program.createdBy.firstName} ${program.createdBy.lastName}` : 'Unknown'}
+                        </div>
+                        {program.createdBy && (
+                          <div className="text-xs text-gray-500">{program.createdBy.email}</div>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <div className="text-sm text-gray-900">{program.audits?.length || 0}</div>
+                        <div className="text-xs text-gray-500">audit{program.audits?.length !== 1 ? 's' : ''}</div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="text-sm text-gray-900">
+                          {new Date(program.createdAt).toLocaleDateString()}
+                        </div>
+                        <div className="text-xs text-gray-500">
+                          {new Date(program.createdAt).toLocaleTimeString()}
                   </div>
-                  <div className="flex items-center gap-2">
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex items-center justify-end gap-2">
                     <Link href={`/audit-management/audit-programs/${program.id}`}>
-                      <Button variant="ghost" size="sm">
-                        <Eye className="h-4 w-4" />
+                            <Button variant="outline" size="sm">
+                              <Eye className="h-4 w-4 mr-1" />
+                              View
                       </Button>
                     </Link>
                     {program.status === 'DRAFT' && canUpdateProgram && (
                       <Link href={`/audit-management/audit-programs/${program.id}/edit`}>
-                        <Button variant="ghost" size="sm">
-                          <Edit className="h-4 w-4" />
+                              <Button variant="outline" size="sm">
+                                <Edit className="h-4 w-4 mr-1" />
+                                Edit
                         </Button>
                       </Link>
                     )}
                   </div>
-                </div>
-              </CardHeader>
-              
-              <CardContent>
-                <CardDescription className="mb-4 line-clamp-3">
-                  <div dangerouslySetInnerHTML={{ __html: program.objectives }} />
-                </CardDescription>
-                
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-gray-600">Created by:</span>
-                    <span className="font-medium">
-                      {program.createdBy ? `${program.createdBy.firstName} ${program.createdBy.lastName}` : 'Unknown'}
-                    </span>
-                  </div>
-                  
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-gray-600">Audits:</span>
-                    <span className="font-medium">{program.audits?.length || 0}</span>
-                  </div>
-                  
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-gray-600">Created:</span>
-                    <span className="font-medium">
-                      {new Date(program.createdAt).toLocaleDateString()}
-                    </span>
-                  </div>
-                </div>
-                
-                <div className="mt-4 pt-4 border-t">
-                  <Link href={`/audit-management/audit-programs/${program.id}`}>
-                    <Button className="w-full" variant="outline">
-                      View Details
-                    </Button>
-                  </Link>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-
-        {filteredPrograms.length === 0 && !loading && (
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            ) : (
           <div className="text-center py-12">
             <FileText className="h-12 w-12 text-gray-400 mx-auto mb-4" />
             <h3 className="text-lg font-medium text-gray-900 mb-2">No audit programs found</h3>
@@ -393,6 +406,8 @@ export default function AuditProgramsPage() {
             )}
           </div>
         )}
+          </CardContent>
+        </Card>
       </div>
     </div>
   );
