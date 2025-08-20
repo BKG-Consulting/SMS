@@ -44,7 +44,7 @@ export default function ManagementReviewMinutesSection({
               value={minute.notes}
               onChange={(value) => onMinuteChange(minute.id, value)}
               placeholder={`Enter notes for ${minute.title.toLowerCase()}...`}
-              disabled={disabled}
+              readOnly={disabled}
             />
             {index < minutes.length - 1 && <Separator />}
           </div>
