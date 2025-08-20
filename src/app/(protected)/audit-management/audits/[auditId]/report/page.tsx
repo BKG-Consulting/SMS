@@ -12,7 +12,6 @@ import {
   User, 
   Clock, 
   Users, 
-  CheckCircle,
   AlertTriangle,
   Download,
   Printer,
@@ -28,6 +27,7 @@ import { auditProgramService } from '@/api/auditProgramService';
 import { getAuditPlansByAudit } from '@/api/auditService';
 import { openingMeetingService } from '@/api/openingMeetingService';
 import { closingMeetingService } from '@/api/closingMeetingService';
+import { getFindingsByAudit } from '@/api/findingService';
 import type { Audit } from '@/types/audit';
 import '@/styles/audit-report-print.css';
 
@@ -53,30 +53,26 @@ interface MeetingAttendance {
     lastName: string;
     email: string;
   };
-  role: string;
-  attended: boolean;
+  present: boolean;
+  remarks?: string;
 }
 
 interface MeetingAgenda {
   id: string;
-  title: string;
-  description: string;
+  agendaText: string;
   order: number;
+  discussed: boolean;
+  notes?: string;
 }
 
 interface AuditTimetable {
   id: string;
   activity: string;
-  startTime: string;
-  endTime: string;
-  participants: {
-    id: string;
-    firstName: string;
-    lastName: string;
-    role: string;
-  }[];
-  location: string;
-  notes: string;
+  from: string;
+  to: string;
+  participants: string[];
+  location?: string;
+  notes?: string;
 }
 
 interface AuditPlan {
@@ -167,9 +163,7 @@ export default function AuditReportPage() {
         getAuditPlansByAudit(auditId as string, token || ''),
         openingMeetingService.getOpeningMeetingByAudit(auditId as string, token || ''),
         closingMeetingService.getClosingMeetingByAudit(auditId as string, token || ''),
-        fetch(buildApiUrl(`/findings/audit/${auditId}`), {
-          headers: { 'Authorization': `Bearer ${token}` }
-        }).then(res => res.ok ? res.json() : null).catch(() => null)
+        getFindingsByAudit(auditId as string, token || '')
       ]);
       
       console.log('📋 Audit plans response:', auditPlansResponse);
@@ -210,19 +204,11 @@ export default function AuditReportPage() {
         } : undefined,
         openingMeeting: openingMeeting ? {
           id: openingMeeting.id,
-          date: (openingMeeting as any).scheduledAt || (openingMeeting as any).date,
-          startTime: (openingMeeting as any).startTime || '09:00',
-          endTime: (openingMeeting as any).endTime || '10:00',
-          location: (openingMeeting as any).venue || (openingMeeting as any).location || 'TBD',
           attendances: (openingMeeting as any).attendances || [],
           agendas: (openingMeeting as any).agendas || []
         } : undefined,
         closingMeeting: closingMeeting ? {
           id: closingMeeting.id,
-          date: (closingMeeting as any).scheduledAt || (closingMeeting as any).date,
-          startTime: (closingMeeting as any).startTime || '09:00',
-          endTime: (closingMeeting as any).endTime || '10:00',
-          location: (closingMeeting as any).venue || (closingMeeting as any).location || 'TBD',
           attendances: (closingMeeting as any).attendances || [],
           agendas: (closingMeeting as any).agendas || []
         } : undefined
@@ -285,6 +271,29 @@ export default function AuditReportPage() {
     });
   };
 
+  // Function to resolve participant IDs to names
+  const resolveParticipantNames = (participants: string[]) => {
+    if (!participants || !Array.isArray(participants)) return '';
+    
+    return participants.map(participant => {
+      // If it's a role (like AUDITORS, STAFF, etc.), return as is
+      if (['AUDITORS', 'STAFF', 'AUDITEE_MANAGEMENT', 'PROCESS_OWNER'].includes(participant)) {
+        return participant.replace(/_/g, ' ');
+      }
+      
+      // If it's a user ID, try to find the user in team members
+      if (audit?.teamMembers) {
+        const teamMember = audit.teamMembers.find((member: any) => member.user?.id === participant);
+        if (teamMember) {
+          return `${teamMember.user.firstName} ${teamMember.user.lastName}`;
+        }
+      }
+      
+      // If not found, return the ID as fallback
+      return participant;
+    }).join(', ');
+  };
+
   const getSeverityColor = (severity: string) => {
     switch (severity?.toUpperCase()) {
       case 'CRITICAL': return 'bg-red-100 text-red-800';
@@ -337,7 +346,7 @@ export default function AuditReportPage() {
 
   if (error || !audit) {
     return (
-      <div className="max-w-6xl mx-auto px-6 py-8">
+      <div className="max-w-6xl mx-auto px-8 sm:px-12 lg:px-16 py-8 print:px-8">
         <div className="text-center py-12">
           <AlertTriangle className="h-12 w-12 text-red-500 mx-auto mb-4" />
           <h2 className="text-xl font-semibold text-gray-900 mb-2">
@@ -356,7 +365,7 @@ export default function AuditReportPage() {
   }
 
   return (
-    <div className="max-w-6xl mx-auto px-6 py-8">
+    <div className="max-w-6xl mx-auto px-8 sm:px-12 lg:px-16 py-8 print:px-8">
       {/* Header */}
       <div className="mb-8 print-hidden">
         <Button
@@ -413,14 +422,22 @@ export default function AuditReportPage() {
           </p>
         </div>
 
-        {/* Main Program Objective */}
+        {/* Audit Program Objectives */}
         {audit.objectives && audit.objectives.length > 0 && (
           <div className="mb-8">
-            <h3 className="text-lg font-semibold text-gray-900 mb-3 print:text-base">Main Program Objective</h3>
+            <h3 className="text-lg font-semibold text-gray-900 mb-3 print:text-base">Audit Program Objectives</h3>
             <div className="border-l-4 border-blue-600 pl-4">
-              <p className="text-gray-700 text-sm leading-relaxed">
-                {audit.objectives[0]}
-              </p>
+              <div className="space-y-2 text-gray-700 text-sm">
+                {audit.objectives.map((objective: string, index: number) => (
+                  <div key={index} className="flex items-start gap-2">
+                    <span className="font-medium text-gray-900">{index + 1}.</span>
+                    <div 
+                      className="flex-1"
+                      dangerouslySetInnerHTML={{ __html: objective }}
+                    />
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         )}
@@ -443,16 +460,22 @@ export default function AuditReportPage() {
           <div className="mb-8">
             <h3 className="text-lg font-semibold text-gray-900 mb-4 print:text-base">Audit Plan</h3>
             
-            {/* Objectives */}
+            {/* Specific Audit Objectives */}
             {audit.auditPlan.objectives && audit.auditPlan.objectives.length > 0 && (
               <div className="mb-6">
-                <h4 className="text-base font-semibold text-gray-900 mb-2 print:text-sm">Objectives</h4>
+                <h4 className="text-base font-semibold text-gray-900 mb-2 print:text-sm">Specific Audit Objectives</h4>
                 <div className="border-l-4 border-purple-600 pl-4">
-                  <ol className="list-decimal list-inside space-y-1 text-gray-700 text-sm">
+                  <div className="space-y-1 text-gray-700 text-sm">
                     {audit.auditPlan.objectives.map((objective: string, index: number) => (
-                      <li key={index}>{objective}</li>
+                      <div key={index} className="flex items-start gap-2">
+                        <span className="font-medium text-gray-900">{index + 1}.</span>
+                        <div 
+                          className="flex-1"
+                          dangerouslySetInnerHTML={{ __html: objective }}
+                        />
+                      </div>
                     ))}
-                  </ol>
+                  </div>
                 </div>
               </div>
             )}
@@ -476,11 +499,17 @@ export default function AuditReportPage() {
               <div className="mb-6">
                 <h4 className="text-base font-semibold text-gray-900 mb-2 print:text-sm">Methods</h4>
                 <div className="border-l-4 border-red-600 pl-4">
-                  <ol className="list-decimal list-inside space-y-1 text-gray-700 text-sm">
+                  <div className="space-y-1 text-gray-700 text-sm">
                     {audit.auditPlan.methods.map((item: string, index: number) => (
-                      <li key={index}>{item}</li>
+                      <div key={index} className="flex items-start gap-2">
+                        <span className="font-medium text-gray-900">{index + 1}.</span>
+                        <div 
+                          className="flex-1"
+                          dangerouslySetInnerHTML={{ __html: item }}
+                        />
+                      </div>
                     ))}
-                  </ol>
+                  </div>
                 </div>
               </div>
             )}
@@ -490,11 +519,17 @@ export default function AuditReportPage() {
               <div className="mb-6">
                 <h4 className="text-base font-semibold text-gray-900 mb-2 print:text-sm">Criteria</h4>
                 <div className="border-l-4 border-indigo-600 pl-4">
-                  <ol className="list-decimal list-inside space-y-1 text-gray-700 text-sm">
+                  <div className="space-y-1 text-gray-700 text-sm">
                     {audit.auditPlan.criteria.map((item: string, index: number) => (
-                      <li key={index}>{item}</li>
+                      <div key={index} className="flex items-start gap-2">
+                        <span className="font-medium text-gray-900">{index + 1}.</span>
+                        <div 
+                          className="flex-1"
+                          dangerouslySetInnerHTML={{ __html: item }}
+                        />
+                      </div>
                     ))}
-                  </ol>
+                  </div>
                 </div>
               </div>
             )}
@@ -510,8 +545,6 @@ export default function AuditReportPage() {
                         <th className="border border-gray-200 px-3 py-2 text-left font-medium text-gray-900">Activity</th>
                         <th className="border border-gray-200 px-3 py-2 text-left font-medium text-gray-900">Time</th>
                         <th className="border border-gray-200 px-3 py-2 text-left font-medium text-gray-900">Participants</th>
-                        <th className="border border-gray-200 px-3 py-2 text-left font-medium text-gray-900">Location</th>
-                        <th className="border border-gray-200 px-3 py-2 text-left font-medium text-gray-900">Notes</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -521,22 +554,12 @@ export default function AuditReportPage() {
                             {item.activity}
                           </td>
                           <td className="border border-gray-200 px-3 py-2 text-gray-700">
-                            {formatTime(item.startTime)} - {formatTime(item.endTime)}
+                            {formatTime(item.from)} - {formatTime(item.to)}
                           </td>
                           <td className="border border-gray-200 px-3 py-2 text-gray-700">
-                            <div className="space-y-1">
-                              {item.participants.map((participant, pIndex) => (
-                                <div key={pIndex} className="text-xs">
-                                  {participant.firstName} {participant.lastName} ({participant.role})
-                                </div>
-                              ))}
+                            <div className="text-xs">
+                              {resolveParticipantNames(item.participants)}
                             </div>
-                          </td>
-                          <td className="border border-gray-200 px-3 py-2 text-gray-700">
-                            {item.location}
-                          </td>
-                          <td className="border border-gray-200 px-3 py-2 text-gray-700">
-                            {item.notes}
                           </td>
                         </tr>
                       ))}
@@ -634,43 +657,47 @@ export default function AuditReportPage() {
           <div className="mb-8">
             <h3 className="text-lg font-semibold text-gray-900 mb-4 print:text-base">Opening Meeting</h3>
             <div className="bg-gray-50 border border-gray-200 rounded-lg p-6">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-                <div>
-                  <h4 className="font-medium text-gray-900 mb-2 text-sm">Meeting Details</h4>
-                  <div className="space-y-2 text-sm">
-                    <p><span className="font-medium">Date:</span> {formatDate(audit.openingMeeting.date)}</p>
-                    <p><span className="font-medium">Time:</span> {formatTime(audit.openingMeeting.startTime)} - {formatTime(audit.openingMeeting.endTime)}</p>
-                    <p><span className="font-medium">Location:</span> {audit.openingMeeting.location}</p>
-                  </div>
-                </div>
-                
-                <div>
-                  <h4 className="font-medium text-gray-900 mb-2 text-sm">Attendance</h4>
-                  <div className="space-y-1">
-                    {audit.openingMeeting.attendances.map((attendance, index) => (
-                      <div key={index} className="flex items-center gap-2 text-sm">
-                        <CheckCircle className={`h-4 w-4 ${attendance.attended ? 'text-green-500' : 'text-gray-300'}`} />
-                        <span className={attendance.attended ? 'text-gray-900' : 'text-gray-500'}>
-                          {attendance.user.firstName} {attendance.user.lastName} ({attendance.role})
-                        </span>
-                      </div>
-                    ))}
-                  </div>
+              <div className="mb-6">
+                <h4 className="font-medium text-gray-900 mb-3 text-sm">Attendance</h4>
+                <div className="space-y-2">
+                  {audit.openingMeeting.attendances.map((attendance, index) => (
+                    <div key={index} className="text-sm">
+                      <span className="font-medium text-gray-900">
+                        {attendance.user.firstName} {attendance.user.lastName}
+                      </span>
+                      <span className={`ml-2 ${attendance.present ? 'text-green-600' : 'text-red-600'}`}>
+                        {attendance.present ? 'Present' : 'Absent'}
+                      </span>
+                      {attendance.remarks && (
+                        <span className="ml-2 text-gray-500">({attendance.remarks})</span>
+                      )}
+                    </div>
+                  ))}
                 </div>
               </div>
 
-              {audit.openingMeeting.agendas.length > 0 && (
+              {audit.openingMeeting.agendas && audit.openingMeeting.agendas.length > 0 && (
                 <div>
                   <h4 className="font-medium text-gray-900 mb-3 text-sm">Agenda Items</h4>
-                  <div className="space-y-3">
+                  <div className="space-y-2">
                     {audit.openingMeeting.agendas
                       .sort((a, b) => a.order - b.order)
                       .map((agenda, index) => (
-                        <div key={index} className="bg-white border border-gray-200 rounded-lg p-4">
-                          <h5 className="font-medium text-gray-900 mb-1 text-sm">
-                            {index + 1}. {agenda.title}
-                          </h5>
-                          <p className="text-sm text-gray-600">{agenda.description}</p>
+                        <div key={agenda.id} className="text-sm">
+                          <div className="flex items-start gap-2">
+                            <span className="font-medium text-gray-900">{agenda.order}.</span>
+                            <div className="flex-1">
+                              <span className="text-gray-900">{agenda.agendaText}</span>
+                              <span className={`ml-2 ${agenda.discussed ? 'text-green-600' : 'text-gray-500'}`}>
+                                {agenda.discussed ? 'Discussed' : 'Not Discussed'}
+                              </span>
+                              {agenda.notes && (
+                                <div className="mt-1 text-gray-600 text-xs">
+                                  Notes: {agenda.notes}
+                                </div>
+                              )}
+                            </div>
+                          </div>
                         </div>
                       ))}
                   </div>
@@ -685,43 +712,47 @@ export default function AuditReportPage() {
           <div className="mb-8">
             <h3 className="text-lg font-semibold text-gray-900 mb-4 print:text-base">Closing Meeting</h3>
             <div className="bg-gray-50 border border-gray-200 rounded-lg p-6">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-                <div>
-                  <h4 className="font-medium text-gray-900 mb-2 text-sm">Meeting Details</h4>
-                  <div className="space-y-2 text-sm">
-                    <p><span className="font-medium">Date:</span> {formatDate(audit.closingMeeting.date)}</p>
-                    <p><span className="font-medium">Time:</span> {formatTime(audit.closingMeeting.startTime)} - {formatTime(audit.closingMeeting.endTime)}</p>
-                    <p><span className="font-medium">Location:</span> {audit.closingMeeting.location}</p>
-                  </div>
-                </div>
-                
-                <div>
-                  <h4 className="font-medium text-gray-900 mb-2 text-sm">Attendance</h4>
-                  <div className="space-y-1">
-                    {audit.closingMeeting.attendances.map((attendance, index) => (
-                      <div key={index} className="flex items-center gap-2 text-sm">
-                        <CheckCircle className={`h-4 w-4 ${attendance.attended ? 'text-green-500' : 'text-gray-300'}`} />
-                        <span className={attendance.attended ? 'text-gray-900' : 'text-gray-500'}>
-                          {attendance.user.firstName} {attendance.user.lastName} ({attendance.role})
-                        </span>
-                      </div>
-                    ))}
-                  </div>
+              <div className="mb-6">
+                <h4 className="font-medium text-gray-900 mb-3 text-sm">Attendance</h4>
+                <div className="space-y-2">
+                  {audit.closingMeeting.attendances.map((attendance, index) => (
+                    <div key={index} className="text-sm">
+                      <span className="font-medium text-gray-900">
+                        {attendance.user.firstName} {attendance.user.lastName}
+                      </span>
+                      <span className={`ml-2 ${attendance.present ? 'text-green-600' : 'text-red-600'}`}>
+                        {attendance.present ? 'Present' : 'Absent'}
+                      </span>
+                      {attendance.remarks && (
+                        <span className="ml-2 text-gray-500">({attendance.remarks})</span>
+                      )}
+                    </div>
+                  ))}
                 </div>
               </div>
 
-              {audit.closingMeeting.agendas.length > 0 && (
+              {audit.closingMeeting.agendas && audit.closingMeeting.agendas.length > 0 && (
                 <div>
                   <h4 className="font-medium text-gray-900 mb-3 text-sm">Agenda Items</h4>
-                  <div className="space-y-3">
+                  <div className="space-y-2">
                     {audit.closingMeeting.agendas
                       .sort((a, b) => a.order - b.order)
                       .map((agenda, index) => (
-                        <div key={index} className="bg-white border border-gray-200 rounded-lg p-4">
-                          <h5 className="font-medium text-gray-900 mb-1 text-sm">
-                            {index + 1}. {agenda.title}
-                          </h5>
-                          <p className="text-sm text-gray-600">{agenda.description}</p>
+                        <div key={agenda.id} className="text-sm">
+                          <div className="flex items-start gap-2">
+                            <span className="font-medium text-gray-900">{agenda.order}.</span>
+                            <div className="flex-1">
+                              <span className="text-gray-900">{agenda.agendaText}</span>
+                              <span className={`ml-2 ${agenda.discussed ? 'text-green-600' : 'text-gray-500'}`}>
+                                {agenda.discussed ? 'Discussed' : 'Not Discussed'}
+                              </span>
+                              {agenda.notes && (
+                                <div className="mt-1 text-gray-600 text-xs">
+                                  Notes: {agenda.notes}
+                                </div>
+                              )}
+                            </div>
+                          </div>
                         </div>
                       ))}
                   </div>
