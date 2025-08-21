@@ -29,8 +29,7 @@ import {
   X
 } from "lucide-react";
 import { approveChangeRequest, rejectChangeRequest, verifyChangeRequest, applyChangeRequest } from "@/api/changeRequest";
-import { createRoleManager } from "@/utils/roleUtils";
-import { usePermissions } from "@/context/permission-context";
+import { usePermissionAction } from "@/hooks/usePermissionAction";
 
 interface ChangeRequest {
   id: string;
@@ -70,7 +69,7 @@ interface DocumentChangeRequestsProps {
 
 export function DocumentChangeRequests({ changeRequests, loading, highlightId, onSuccess }: DocumentChangeRequestsProps) {
   const { token, user } = useAuth();
-  const { hasPermission } = usePermissions();
+  const { executeWithPermission } = usePermissionAction();
   const [selectedRequest, setSelectedRequest] = useState<ChangeRequest | null>(null);
   const [actionDialog, setActionDialog] = useState<'approve' | 'reject' | 'verify' | 'apply' | null>(null);
   const [comment, setComment] = useState('');
@@ -84,18 +83,6 @@ export function DocumentChangeRequests({ changeRequests, loading, highlightId, o
       cardRefs.current[highlightId]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
   }, [highlightId, changeRequests]);
-
-  // Get user roles and permissions using the new system
-  const roleManager = createRoleManager(user);
-  const isHOD = roleManager.isHOD() || roleManager.hasRole('HOD AUDITOR');
-  const isPrincipal = roleManager.isPrincipal();
-  const isMR = roleManager.isMR();
-  
-  // Permission-based checks for change request actions
-  const canApproveChangeRequest = hasPermission('documentChangeRequest:approve');
-  const canRejectChangeRequest = hasPermission('documentChangeRequest:reject');
-  const canVerifyChangeRequest = hasPermission('documentChangeRequest:verify');
-  const canApplyChangeRequest = hasPermission('document:publish'); // MRs can apply changes
 
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -164,46 +151,56 @@ export function DocumentChangeRequests({ changeRequests, loading, highlightId, o
     }
   };
 
-  const canApprove = (request: ChangeRequest) => {
-    // Check if user has permission to approve change requests
-    if (!canApproveChangeRequest) return false;
-    if (request.status !== 'UNDER_REVIEW') return false;
-    
-    // HOD can only approve requests from their department (if they have the role)
-    if (isHOD) {
-      const primaryDept = roleManager.getPrimaryDepartment();
-      return primaryDept?.id && primaryDept.id === request.requestedBy?.department?.id;
-    }
-    
-    return false;
+  const handleApprove = async (request: ChangeRequest) => {
+    await executeWithPermission(
+      'documentChangeRequest:approve',
+      async () => {
+        setSelectedRequest(request);
+        setActionDialog('approve');
+      },
+      {
+        permissionDeniedMessage: 'You don\'t have permission to approve change requests.'
+      }
+    );
   };
 
-  const canReject = (request: ChangeRequest) => {
-    // Check if user has permission to reject change requests
-    if (!canRejectChangeRequest) return false;
-    if (request.status !== 'UNDER_REVIEW') return false;
-    
-    // HOD can only reject requests from their department (if they have the role)
-    if (isHOD) {
-      const primaryDept = roleManager.getPrimaryDepartment();
-      return primaryDept?.id && primaryDept.id === request.requestedBy?.department?.id;
-    }
-    
-    return false;
+  const handleReject = async (request: ChangeRequest) => {
+    await executeWithPermission(
+      'documentChangeRequest:reject',
+      async () => {
+        setSelectedRequest(request);
+        setActionDialog('reject');
+      },
+      {
+        permissionDeniedMessage: 'You don\'t have permission to reject change requests.'
+      }
+    );
   };
 
-  const canVerify = (request: ChangeRequest) => {
-    // Check if user has permission to verify change requests
-    if (!canVerifyChangeRequest) return false;
-    // Principal can verify HOD-approved requests
-    return isPrincipal && request.status === 'HOD_APPROVED';
+  const handleVerify = async (request: ChangeRequest) => {
+    await executeWithPermission(
+      'documentChangeRequest:verify',
+      async () => {
+        setSelectedRequest(request);
+        setActionDialog('verify');
+      },
+      {
+        permissionDeniedMessage: 'You don\'t have permission to verify change requests.'
+      }
+    );
   };
 
-  const canApply = (request: ChangeRequest) => {
-    // Check if user has permission to apply change requests (publish documents)
-    if (!canApplyChangeRequest) return false;
-    // MR can apply approved requests
-    return isMR && request.status === 'APPROVED';
+  const handleApply = async (request: ChangeRequest) => {
+    await executeWithPermission(
+      'documentChangeRequest:apply',
+      async () => {
+        setSelectedRequest(request);
+        setActionDialog('apply');
+      },
+      {
+        permissionDeniedMessage: 'You don\'t have permission to apply change requests.'
+      }
+    );
   };
 
   const handleAction = async () => {
@@ -448,53 +445,44 @@ The document is now live and available to all users.`,
                   </div>
                   
                   <div className="flex items-center gap-2">
-                    {canApprove(request) && (
-                      <Button
-                        size="sm"
-                        onClick={() => {
-                          setSelectedRequest(request);
-                          setActionDialog('approve');
-                        }}
-                        className="bg-green-600 hover:bg-green-700 text-white"
-                      >
-                        <Check className="h-4 w-4 mr-1" />
-                        Approve
-                      </Button>
+                    {/* Always render buttons - permissions checked on click */}
+                    {request.status === 'UNDER_REVIEW' && (
+                      <>
+                        <Button
+                          size="sm"
+                          onClick={() => handleApprove(request)}
+                          className="bg-green-600 hover:bg-green-700 text-white"
+                        >
+                          <Check className="h-4 w-4 mr-1" />
+                          Approve
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleReject(request)}
+                          className="border-red-200 text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-900/20"
+                        >
+                          <X className="h-4 w-4 mr-1" />
+                          Reject
+                        </Button>
+                      </>
                     )}
-                    {canReject(request) && (
+                    
+                    {request.status === 'HOD_APPROVED' && (
                       <Button
                         size="sm"
-                        variant="outline"
-                        onClick={() => {
-                          setSelectedRequest(request);
-                          setActionDialog('reject');
-                        }}
-                        className="border-red-200 text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-900/20"
-                      >
-                        <X className="h-4 w-4 mr-1" />
-                        Reject
-                      </Button>
-                    )}
-                    {canVerify(request) && (
-                      <Button
-                        size="sm"
-                        onClick={() => {
-                          setSelectedRequest(request);
-                          setActionDialog('verify');
-                        }}
+                        onClick={() => handleVerify(request)}
                         className="bg-blue-600 hover:bg-blue-700 text-white"
                       >
                         <CheckCircle className="h-4 w-4 mr-1" />
                         Verify
                       </Button>
                     )}
-                    {canApply(request) && (
+                    
+                    {request.status === 'APPROVED' && (
                       <Button
                         size="sm"
-                        onClick={() => {
-                          setSelectedRequest(request);
-                          setActionDialog('apply');
-                        }}
+                        onClick={() => handleApply(request)}
                         className="bg-purple-600 hover:bg-purple-700 text-white"
                       >
                         <Upload className="h-4 w-4 mr-1" />
@@ -623,23 +611,23 @@ The document is now live and available to all users.`,
               {actionDialog === 'verify' && 'Verify Change Request'}
               {actionDialog === 'apply' && 'Apply Change Request'}
             </DialogTitle>
-                      <DialogDescription>
-            {actionDialog === 'approve' && 'Are you sure you want to approve this change request?'}
-            {actionDialog === 'reject' && 'Are you sure you want to reject this change request?'}
-            {actionDialog === 'verify' && 'Are you sure you want to verify this change request?'}
-            {actionDialog === 'apply' && (
-              <div className="space-y-2">
-                <p>Upload the updated document with the approved changes.</p>
-                <div className="text-xs text-gray-500 space-y-1">
-                  <div>✅ This will:</div>
-                  <div>• Create a new document version</div>
-                  <div>• Archive the previous version</div>
-                  <div>• Update the document status to PUBLISHED</div>
-                  <div>• Notify all users about the update</div>
+            <DialogDescription>
+              {actionDialog === 'approve' && 'Are you sure you want to approve this change request?'}
+              {actionDialog === 'reject' && 'Are you sure you want to reject this change request?'}
+              {actionDialog === 'verify' && 'Are you sure you want to verify this change request?'}
+              {actionDialog === 'apply' && (
+                <div className="space-y-2">
+                  <p>Upload the updated document with the approved changes.</p>
+                  <div className="text-xs text-gray-500 space-y-1">
+                    <div>✅ This will:</div>
+                    <div>• Create a new document version</div>
+                    <div>• Archive the previous version</div>
+                    <div>• Update the document status to PUBLISHED</div>
+                    <div>• Notify all users about the update</div>
+                  </div>
                 </div>
-              </div>
-            )}
-          </DialogDescription>
+              )}
+            </DialogDescription>
           </DialogHeader>
           
           <div className="space-y-4">

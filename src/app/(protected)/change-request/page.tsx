@@ -168,9 +168,9 @@ export default function ChangeRequestPage() {
         }
       );
 
-      // Navigate to document page with change requests tab
+      // Navigate to change requests page to view the submitted request
       setTimeout(() => {
-        router.push(`/documents/${documentId}?tab=changeRequests&cr=${result.changeRequest?.id || 'new'}`);
+        router.push(`/change-requests/${result.changeRequest?.id || 'new'}`);
       }, 1000);
 
     } catch (error: any) {

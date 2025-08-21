@@ -23,7 +23,9 @@ import {
   Settings,
   Eye,
   EyeOff,
-  FileText
+  FileText,
+  Shield,
+  AlertTriangle
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -53,6 +55,7 @@ export default function SecurePdfViewerPage() {
   const [showWatermark, setShowWatermark] = useState(true);
   const [loading, setLoading] = useState(true);
   const [documentInfo, setDocumentInfo] = useState<any>(null);
+  const [securityViolation, setSecurityViolation] = useState(false);
   
   // Refs
   const containerRef = useRef<HTMLDivElement>(null);
@@ -60,6 +63,226 @@ export default function SecurePdfViewerPage() {
   const [isPanning, setIsPanning] = useState(false);
   const [panStart, setPanStart] = useState<{x: number, y: number} | null>(null);
   const [panOffset, setPanOffset] = useState<{x: number, y: number}>({x: 0, y: 0});
+
+  // Screenshot prevention measures
+  useEffect(() => {
+    // Add CSS to prevent screenshots
+    const style = document.createElement('style');
+    style.textContent = `
+      * {
+        -webkit-user-select: none !important;
+        -moz-user-select: none !important;
+        -ms-user-select: none !important;
+        user-select: none !important;
+        -webkit-touch-callout: none !important;
+        -webkit-tap-highlight-color: transparent !important;
+      }
+      
+      img {
+        -webkit-user-drag: none !important;
+        -khtml-user-drag: none !important;
+        -moz-user-drag: none !important;
+        -o-user-drag: none !important;
+        user-drag: none !important;
+        pointer-events: none !important;
+      }
+      
+      .screenshot-protected {
+        -webkit-filter: blur(0px) !important;
+        filter: blur(0px) !important;
+        -webkit-transform: translateZ(0) !important;
+        transform: translateZ(0) !important;
+        -webkit-backface-visibility: hidden !important;
+        backface-visibility: hidden !important;
+        -webkit-perspective: 1000 !important;
+        perspective: 1000 !important;
+      }
+      
+      /* Prevent print styles */
+      @media print {
+        * {
+          display: none !important;
+        }
+      }
+    `;
+    document.head.appendChild(style);
+
+    return () => {
+      document.head.removeChild(style);
+    };
+  }, []);
+
+  // Enhanced security event handlers
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Block common keyboard shortcuts
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        ["c", "s", "p", "a", "u", "f", "n", "o", "v", "x", "z", "y"].includes(e.key.toLowerCase())
+      ) {
+        e.preventDefault();
+        e.stopPropagation();
+        toast.error("This action is not allowed for security reasons");
+        return false;
+      }
+      
+      // Block screenshot shortcuts
+      if (
+        (e.key === "PrintScreen") ||
+        (e.ctrlKey && e.shiftKey && e.key === "I") || // Chrome DevTools
+        (e.ctrlKey && e.shiftKey && e.key === "C") || // Chrome DevTools
+        (e.ctrlKey && e.shiftKey && e.key === "J") || // Chrome DevTools
+        (e.key === "F12") || // F12 key
+        (e.ctrlKey && e.shiftKey && e.key === "K") || // Firefox DevTools
+        (e.ctrlKey && e.shiftKey && e.key === "E")    // Firefox DevTools
+      ) {
+        e.preventDefault();
+        e.stopPropagation();
+        setSecurityViolation(true);
+        toast.error("Screenshot/DevTools access is not allowed");
+        return false;
+      }
+      
+      // Custom navigation shortcuts
+      if (e.key === "ArrowLeft" && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        handlePrevPage();
+      }
+      if (e.key === "ArrowRight" && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        handleNextPage();
+      }
+      if (e.key === "Escape") {
+        handleExitFullScreen();
+      }
+    };
+
+    const handleContextMenu = (e: MouseEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      toast.error("Right-click is disabled for security");
+      return false;
+    };
+
+    const handleSelectStart = (e: Event) => {
+      e.preventDefault();
+      e.stopPropagation();
+      return false;
+    };
+
+    const handleDragStart = (e: Event) => {
+      e.preventDefault();
+      e.stopPropagation();
+      return false;
+    };
+
+    const handleCopy = (e: ClipboardEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      toast.error("Copying is not allowed for security reasons");
+      return false;
+    };
+
+    const handleCut = (e: ClipboardEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      toast.error("Cutting is not allowed for security reasons");
+      return false;
+    };
+
+    const handlePaste = (e: ClipboardEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      toast.error("Pasting is not allowed for security reasons");
+      return false;
+    };
+
+    // Detect DevTools opening
+    const detectDevTools = () => {
+      const threshold = 160;
+      const widthThreshold = window.outerWidth - window.innerWidth > threshold;
+      const heightThreshold = window.outerHeight - window.innerHeight > threshold;
+      
+      if (widthThreshold || heightThreshold) {
+        setSecurityViolation(true);
+        toast.error("DevTools detected - access denied");
+        return false;
+      }
+    };
+
+    // Monitor for DevTools
+    let devToolsCheck: NodeJS.Timeout;
+    const startDevToolsCheck = () => {
+      devToolsCheck = setInterval(detectDevTools, 1000);
+    };
+
+    // Prevent print dialog
+    const handleBeforePrint = (e: Event) => {
+      e.preventDefault();
+      toast.error("Printing is not allowed for security reasons");
+      return false;
+    };
+
+    // Prevent fullscreen API abuse
+    const handleFullscreenChange = () => {
+      if (!document.fullscreenElement && isFullScreen) {
+        setIsFullScreen(false);
+      }
+    };
+
+    // Add all event listeners
+    window.addEventListener("keydown", handleKeyDown, true);
+    document.addEventListener("contextmenu", handleContextMenu, true);
+    document.addEventListener("selectstart", handleSelectStart, true);
+    document.addEventListener("dragstart", handleDragStart, true);
+    document.addEventListener("copy", handleCopy, true);
+    document.addEventListener("cut", handleCut, true);
+    document.addEventListener("paste", handlePaste, true);
+    document.addEventListener("beforeprint", handleBeforePrint, true);
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    
+    // Start DevTools detection
+    startDevToolsCheck();
+
+    // Prevent leaving the page
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "Are you sure you want to leave? Your session will be logged.";
+      return "Are you sure you want to leave? Your session will be logged.";
+    };
+
+    window.addEventListener("beforeunload", handleBeforeUnload);
+
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown, true);
+      document.removeEventListener("contextmenu", handleContextMenu, true);
+      document.removeEventListener("selectstart", handleSelectStart, true);
+      document.removeEventListener("dragstart", handleDragStart, true);
+      document.removeEventListener("copy", handleCopy, true);
+      document.removeEventListener("cut", handleCut, true);
+      document.removeEventListener("paste", handlePaste, true);
+      document.removeEventListener("beforeprint", handleBeforePrint, true);
+      document.removeEventListener("fullscreenchange", handleFullscreenChange);
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+      
+      if (devToolsCheck) {
+        clearInterval(devToolsCheck);
+      }
+    };
+  }, [currentPage, totalPages, isFullScreen]);
+
+  // Security violation handler
+  useEffect(() => {
+    if (securityViolation) {
+      // Log security violation
+      console.warn("Security violation detected - screenshot/DevTools attempt");
+      
+      // Optionally redirect or show warning
+      setTimeout(() => {
+        setSecurityViolation(false);
+      }, 3000);
+    }
+  }, [securityViolation]);
 
   // Fetch document info and secure URL
   useEffect(() => {
@@ -127,51 +350,6 @@ export default function SecurePdfViewerPage() {
       currentPage
     });
   }, [fileUrl, pdfLoading, pdfError, images.length, totalPages, currentPage]);
-
-  // Security measures
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      // Block common keyboard shortcuts
-      if (
-        (e.ctrlKey || e.metaKey) &&
-        ["c", "s", "p", "a", "u", "f", "n", "o"].includes(e.key.toLowerCase())
-      ) {
-        e.preventDefault();
-        e.stopPropagation();
-      }
-      
-      // Custom navigation shortcuts
-      if (e.key === "ArrowLeft" && !e.ctrlKey && !e.metaKey) {
-        e.preventDefault();
-        handlePrevPage();
-      }
-      if (e.key === "ArrowRight" && !e.ctrlKey && !e.metaKey) {
-        e.preventDefault();
-        handleNextPage();
-      }
-      if (e.key === "Escape") {
-        handleExitFullScreen();
-      }
-    };
-
-    const handleContextMenu = (e: MouseEvent) => {
-      e.preventDefault();
-    };
-
-    const handleSelectStart = (e: Event) => {
-      e.preventDefault();
-    };
-
-    window.addEventListener("keydown", handleKeyDown, true);
-    document.addEventListener("contextmenu", handleContextMenu);
-    document.addEventListener("selectstart", handleSelectStart);
-
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown, true);
-      document.removeEventListener("contextmenu", handleContextMenu);
-      document.removeEventListener("selectstart", handleSelectStart);
-    };
-  }, [currentPage, totalPages]);
 
   // Pan and zoom handlers
   const handleMouseDown = useCallback((e: React.MouseEvent) => {
@@ -241,9 +419,6 @@ export default function SecurePdfViewerPage() {
     }
   };
 
-
-  
-
   const handleBack = () => {
     router.back();
   };
@@ -284,7 +459,7 @@ export default function SecurePdfViewerPage() {
     <TooltipProvider>
       <div 
         ref={containerRef}
-        className={`bg-gray-50 dark:bg-gray-900 transition-all duration-300 ${
+        className={`bg-gray-50 dark:bg-gray-900 transition-all duration-300 screenshot-protected ${
           isFullScreen ? 'fixed inset-0 z-50' : 'min-h-screen'
         }`}
         style={{
@@ -292,8 +467,18 @@ export default function SecurePdfViewerPage() {
           WebkitUserSelect: 'none',
           MozUserSelect: 'none',
           msUserSelect: 'none',
+          WebkitTouchCallout: 'none',
+          WebkitTapHighlightColor: 'transparent',
         }}
       >
+        {/* Security Warning Banner */}
+        {securityViolation && (
+          <div className="bg-red-500 text-white px-4 py-2 text-center text-sm font-medium">
+            <AlertTriangle className="inline h-4 w-4 mr-2" />
+            Security violation detected. Screenshot/DevTools access is not allowed.
+          </div>
+        )}
+
         {/* Header */}
         <header className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 shadow-sm">
           <div className="flex items-center justify-between px-6 py-4">
@@ -322,6 +507,15 @@ export default function SecurePdfViewerPage() {
                 {documentInfo?.status?.replace(/_/g, " ")}
               </Badge>
               <Separator orientation="vertical" className="h-6" />
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Badge variant="outline" className="text-xs bg-green-50 text-green-700 border-green-200">
+                    <Shield className="h-3 w-3 mr-1" />
+                    Secure View
+                  </Badge>
+                </TooltipTrigger>
+                <TooltipContent>Screenshot protection enabled</TooltipContent>
+              </Tooltip>
               <Button
                 variant="outline"
                 size="sm"
@@ -480,8 +674,15 @@ export default function SecurePdfViewerPage() {
                       <img
                         src={image}
                         alt={`Page ${index + 1} thumbnail`}
-                        className="w-full h-auto rounded-sm"
+                        className="w-full h-auto rounded-sm screenshot-protected"
                         draggable={false}
+                        style={{
+                          userSelect: 'none',
+                          WebkitUserSelect: 'none',
+                          MozUserSelect: 'none',
+                          msUserSelect: 'none',
+                          pointerEvents: 'none',
+                        }}
                       />
                       <div className="p-2 text-center">
                         <span className="text-xs text-gray-600 dark:text-gray-400">
@@ -513,7 +714,7 @@ export default function SecurePdfViewerPage() {
                     <img
                       src={img}
                       alt={`Page ${idx + 1}`}
-                      className="rounded-lg shadow-2xl bg-white"
+                      className="rounded-lg shadow-2xl bg-white screenshot-protected"
                       draggable={false}
                       style={{
                         maxWidth: '90vw',
@@ -523,8 +724,15 @@ export default function SecurePdfViewerPage() {
                         WebkitUserSelect: 'none',
                         MozUserSelect: 'none',
                         msUserSelect: 'none',
-                        transform: `scale(${zoom})`,
+                        pointerEvents: 'none',
+                        transform: `scale(${zoom}) translateZ(0)`,
                         transition: isPanning ? 'none' : 'transform 0.2s ease-out',
+                        WebkitFilter: 'blur(0px)',
+                        filter: 'blur(0px)',
+                        WebkitBackfaceVisibility: 'hidden',
+                        backfaceVisibility: 'hidden',
+                        WebkitPerspective: '1000',
+                        perspective: '1000',
                       }}
                       onContextMenu={e => e.preventDefault()}
                     />
