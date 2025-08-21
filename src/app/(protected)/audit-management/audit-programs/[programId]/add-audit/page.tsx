@@ -19,10 +19,10 @@ import {
   Building2
 } from "lucide-react";
 import { toast } from "sonner";
-import { auditProgramService } from "@/api/auditProgramService";
+import { permissionAwareAuditProgramService } from "@/api/auditProgramService";
 import { departmentService, Department } from "@/api/departmentService";
 import { useAuthStore } from "@/store/authStore";
-import { roleCheck } from "@/utils/roleUtils";
+
 import Link from "next/link";
 
 const AUDIT_TYPES = [
@@ -39,6 +39,7 @@ export default function AddAuditPage() {
   const params = useParams();
   const programId = params.programId as string;
   const { user } = useAuthStore();
+
   
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -63,7 +64,7 @@ export default function AddAuditPage() {
     managementReviewDateTo: '',
   });
 
-  const isMR = roleCheck(user, 'MR');
+  // Remove role-based check - we'll use permission-based checks on actions instead
 
   useEffect(() => {
     if (programId) {
@@ -75,7 +76,7 @@ export default function AddAuditPage() {
   const fetchProgram = async () => {
     try {
       setLoading(true);
-      const response = await auditProgramService.getAuditProgramById(programId);
+      const response = await permissionAwareAuditProgramService.getAuditProgramById(programId);
       setProgram(response.auditProgram);
     } catch (error) {
       console.error('Error fetching audit program:', error);
@@ -131,7 +132,7 @@ export default function AddAuditPage() {
         methods: [formData.methods], // Store as single HTML string in array
       };
       
-      await auditProgramService.createAudit(auditData);
+      await permissionAwareAuditProgramService.createAudit(auditData);
       toast.success('Audit created successfully!');
       router.push(`/audit-management/audit-programs/${programId}`);
     } catch (error: any) {
@@ -155,10 +156,7 @@ export default function AddAuditPage() {
     );
   }
 
-  if (!isMR) {
-    router.push(`/audit-management/audit-programs/${programId}`);
-    return null;
-  }
+  // Remove role-based redirect - we'll use permission-based checks on actions instead
 
   if (!program) {
     return (

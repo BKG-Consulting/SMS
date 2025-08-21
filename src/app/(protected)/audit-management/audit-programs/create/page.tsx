@@ -39,36 +39,31 @@ export default function CreateAuditProgramPage() {
     try {
       setLoading(true);
       
-      const result = await executeWithPermission(
-        'auditProgram:create',
-        async () => {
-          const response = await permissionAwareAuditProgramService.createAuditProgram({
-            title: formData.title.trim(),
-            objectives: formData.objectives.trim()
-          });
-          return response;
-        },
-        {
-          successMessage: "Audit program created successfully! Now add individual audits.",
-          permissionDeniedMessage: "You don't have permission to create audit programs."
-        }
-      );
+      const result = await permissionAwareAuditProgramService.createAuditProgram({
+        title: formData.title.trim(),
+        objectives: formData.objectives.trim()
+      });
 
       if (result.success && result.data) {
         const responseData = result.data as any;
-        console.log('Audit program creation response:', responseData);
+        console.log('🔧 Audit program creation response:', responseData);
+        console.log('🔧 Result structure:', { success: result.success, hasData: !!result.data });
         
         // The backend returns: { message: "...", auditProgram: { id: "...", ... } }
         // But executeWithPermission wraps it as: { success: true, data: { message: "...", auditProgram: { id: "...", ... } } }
         const auditProgramId = responseData.auditProgram?.id || responseData.id || responseData.auditProgramId;
+        console.log('🔧 Extracted audit program ID:', auditProgramId);
         
         if (auditProgramId) {
-          console.log('Routing to add-audit page with ID:', auditProgramId);
-          router.push(`/audit-management/audit-programs/${auditProgramId}/add-audit`);
+          const targetUrl = `/audit-management/audit-programs/${auditProgramId}/add-audit`;
+          console.log('🔧 Routing to add-audit page with URL:', targetUrl);
+          router.push(targetUrl);
         } else {
-          console.error('No audit program ID found in response:', responseData);
+          console.error('❌ No audit program ID found in response:', responseData);
           toast.error('Program created but could not navigate to add audits page');
         }
+      } else {
+        console.log('🔧 Result not successful or no data:', result);
       }
     } catch (error: any) {
       console.error('Error creating audit program:', error);

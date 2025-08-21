@@ -206,7 +206,14 @@ class RequestDeduplicator {
 const requestDeduplicator = new RequestDeduplicator();
 
 // ===== API BASE CONFIGURATION =====
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'https://dualdauth.onrender.com/api';
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'https://dualdauth.onrender.com/api';
+
+// Debug environment variables
+console.log('🔧 API Configuration Debug:');
+console.log('  - NEXT_PUBLIC_API_BASE_URL:', process.env.NEXT_PUBLIC_API_BASE_URL);
+console.log('  - NEXT_PUBLIC_API_URL:', process.env.NEXT_PUBLIC_API_URL);
+console.log('  - Final API_BASE_URL:', API_BASE_URL);
+console.log('  - Environment:', process.env.NODE_ENV);
 
 const createApiClient = (tokenOverride?: string) => {
   const storeToken = useAuthStore.getState().accessToken;
@@ -281,7 +288,11 @@ export const auditProgramService = {
 
   async createAuditProgram(data: { title: string; objectives: string }): Promise<{ auditProgram: AuditProgram }> {
     const { baseURL, headers } = createApiClient();
-    const response = await fetch(`${baseURL}/audit-programs`, {
+    const url = `${baseURL}/audit-programs`;
+    console.log('🔧 Creating audit program with URL:', url);
+    console.log('🔧 Request data:', data);
+    
+    const response = await fetch(url, {
       method: 'POST',
       headers,
       body: JSON.stringify(data),
