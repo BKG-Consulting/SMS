@@ -56,8 +56,18 @@ export default function CreateAuditProgramPage() {
 
       if (result.success && result.data) {
         const responseData = result.data as any;
-        if (responseData.auditProgram) {
-          router.push(`/audit-management/audit-programs/${responseData.auditProgram.id}/add-audit`);
+        console.log('Audit program creation response:', responseData);
+        
+        // The backend returns: { message: "...", auditProgram: { id: "...", ... } }
+        // But executeWithPermission wraps it as: { success: true, data: { message: "...", auditProgram: { id: "...", ... } } }
+        const auditProgramId = responseData.auditProgram?.id || responseData.id || responseData.auditProgramId;
+        
+        if (auditProgramId) {
+          console.log('Routing to add-audit page with ID:', auditProgramId);
+          router.push(`/audit-management/audit-programs/${auditProgramId}/add-audit`);
+        } else {
+          console.error('No audit program ID found in response:', responseData);
+          toast.error('Program created but could not navigate to add audits page');
         }
       }
     } catch (error: any) {
