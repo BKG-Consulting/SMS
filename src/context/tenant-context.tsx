@@ -31,9 +31,14 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
         const currentSubdomain = getSubdomain();
         setSubdomain(currentSubdomain);
         
+        console.log('Loading tenant for subdomain:', currentSubdomain);
+        
         if (currentSubdomain) {
           const tenantData = await getTenantFromSubdomain(currentSubdomain);
+          console.log('Tenant data received:', tenantData);
           setTenant(tenantData);
+        } else {
+          console.log('No subdomain found');
         }
       } catch (err) {
         console.error('Failed to load tenant:', err);

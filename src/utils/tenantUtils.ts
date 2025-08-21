@@ -54,26 +54,40 @@ export function getSubdomain(): string | null {
   const host = window.location.hostname;
   const rootDomain = 'dualdimension.org';
   
+  console.log('Current hostname:', host);
+  console.log('Root domain:', rootDomain);
+  
   if (host.endsWith(rootDomain)) {
     const parts = host.split('.');
+    console.log('Host parts:', parts);
     if (parts.length > 2) {
-      return parts[0];
+      const subdomain = parts[0];
+      console.log('Detected subdomain:', subdomain);
+      return subdomain;
     }
   }
   
+  console.log('No subdomain detected');
   return null;
 }
 
 export function getTenantFromSubdomain(subdomain: string): Promise<TenantInfo | null> {
   if (!subdomain || typeof window === 'undefined') return Promise.resolve(null);
   
+  console.log('Fetching tenant data for subdomain:', subdomain);
+  
   return fetch(`https://dualdauth.onrender.com/api/tenants/by-domain/${subdomain}`)
     .then(res => {
+      console.log('API response status:', res.status);
       if (!res.ok) {
         console.warn(`Failed to fetch tenant for domain ${subdomain}:`, res.status);
         return null;
       }
       return res.json();
+    })
+    .then(data => {
+      console.log('API response data:', data);
+      return data;
     })
     .catch((error) => {
       console.error(`Error fetching tenant for domain ${subdomain}:`, error);

@@ -6,7 +6,8 @@ import { useAuth } from "@/context/auth-context";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { 
   ArrowLeft, 
   FileText, 
@@ -21,7 +22,14 @@ import {
   MessageSquare,
   Info,
   History,
-  Settings
+  Settings,
+  Download,
+  Edit,
+  Trash2,
+  Archive,
+  Send,
+  Check,
+  X
 } from "lucide-react";
 import { useDocumentDetails } from "./useDocumentDetails";
 import { DocumentActions } from "./_components/DocumentActions";
@@ -98,7 +106,9 @@ export default function DocumentDetailsPage({ params }: { params: any }) {
     router.push(`/documents/${documentId}/view`);
   };
 
-
+  const handleRequestChanges = () => {
+    router.push(`/change-request?documentId=${documentId}`);
+  };
 
   const getStatusBadge = (status: string) => {
     const statusConfig = {
@@ -119,18 +129,6 @@ export default function DocumentDetailsPage({ params }: { params: any }) {
         {status.replace('_', ' ')}
       </Badge>
     );
-  };
-
-  const getStatusDescription = (status: string) => {
-    const descriptions = {
-      'DRAFT': 'Document is in draft mode and not yet published',
-      'PUBLISHED': 'Document is published and available to all users',
-      'UNDER_REVIEW': 'Document is currently under review',
-      'APPROVED': 'Document has been approved',
-      'REJECTED': 'Document has been rejected',
-      'OBSOLETE': 'Document is archived and no longer active'
-    };
-    return descriptions[status as keyof typeof descriptions] || 'Unknown status';
   };
 
   if (loading) {
@@ -187,224 +185,231 @@ export default function DocumentDetailsPage({ params }: { params: any }) {
         </Button>
         
         <div className="flex items-start justify-between mb-6">
-          <div className="flex-1">
+          <div>
             <h1 className="text-3xl font-bold text-gray-900 mb-3">
               {document.title}
             </h1>
-            <div className="flex items-center gap-4 text-sm text-gray-600">
-              <span className="flex items-center gap-2">
-                <FileText className="h-4 w-4" />
-                {document.type}
-              </span>
-              <span className="flex items-center gap-2">
-                <User className="h-4 w-4" />
-                {document.owner?.firstName} {document.owner?.lastName}
-              </span>
-              <span className="flex items-center gap-2">
-                <Calendar className="h-4 w-4" />
-                {new Date(document.createdAt).toLocaleDateString()}
-              </span>
-            </div>
+            <p className="text-gray-600">
+              Document details and actions
+            </p>
           </div>
           
           <div className="flex items-center gap-3">
             {getStatusBadge(document.status)}
           </div>
         </div>
-
-        {/* Action Buttons */}
-        <div className="flex flex-wrap gap-3 mb-8">
-          <Button onClick={handleViewDocument} className="flex items-center gap-2">
-            <Eye className="h-4 w-4" />
-            View Document
-          </Button>
-          <Button onClick={refresh} variant="ghost" className="flex items-center gap-2">
-            <RefreshCw className="h-4 w-4" />
-            Refresh
-          </Button>
-        </div>
       </div>
 
+      {/* Main Content */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Main Content */}
-        <div className="lg:col-span-2 space-y-8">
-          {/* Document Information */}
-          <div className="border-b border-gray-200 pb-6">
-            <h2 className="text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
-              <Info className="h-5 w-5" />
-              Document Information
-            </h2>
-            
-            {document.description && (
-              <div className="mb-6">
-                <h3 className="font-medium text-gray-900 mb-2">Description</h3>
-                <p className="text-gray-600 text-sm leading-relaxed">
-                  {document.description}
-                </p>
-              </div>
-            )}
-            
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-sm">
-              <div>
-                <span className="font-medium text-gray-900">Status:</span>
-                <p className="text-gray-600 mt-1">
-                  {getStatusDescription(document.status)}
-                </p>
-              </div>
-              <div>
-                <span className="font-medium text-gray-900">Version:</span>
-                <p className="text-gray-600 mt-1">
-                  {document.currentVersion?.version || '1.0'}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* Tabs */}
-          <div className="border-b border-gray-200">
-            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-              <TabsList className="grid w-full grid-cols-3">
-                <TabsTrigger value="overview" className="flex items-center gap-2">
-                  <Info className="h-4 w-4" />
-                  Overview
-                </TabsTrigger>
-                <TabsTrigger value="changeRequests" className="flex items-center gap-2">
-                  <MessageSquare className="h-4 w-4" />
-                  Change Requests
-                  {changeRequests.length > 0 && (
-                    <Badge variant="secondary" className="ml-1">
-                      {changeRequests.length}
-                    </Badge>
-                  )}
-                </TabsTrigger>
-                <TabsTrigger value="history" className="flex items-center gap-2">
-                  <History className="h-4 w-4" />
-                  History
-                </TabsTrigger>
-              </TabsList>
-              
-              <TabsContent value="overview" className="pt-6">
-                <div className="space-y-8">
-                  {token && (
-                    <DocumentActions 
-                      document={document} 
-                      documentId={documentId} 
-                      token={token} 
-                      onSuccess={handleSuccess} 
-                    />
-                  )}
-                  
-                  {/* Submit Change Request Section */}
-                  {document.status === 'PUBLISHED' && (
-                    <div className="border border-gray-200 rounded-lg p-6">
-                      <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                        <MessageSquare className="h-5 w-5" />
-                        Request Changes
-                      </h3>
-                      <div className="space-y-4">
-                        <p className="text-sm text-gray-600">
-                          Found an issue or need changes to this document? Submit a change request for review by HOD and MR.
-                        </p>
-                        <Button
-                          onClick={() => router.push(`/change-request?documentId=${documentId}`)}
-                          variant="outline"
-                          className="bg-blue-50 hover:bg-blue-100 border-blue-200 text-blue-700"
-                        >
-                          <MessageSquare className="mr-2 h-4 w-4" />
-                          Submit Change Request
-                        </Button>
+        {/* Document Information Table */}
+        <div className="lg:col-span-2">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <FileText className="h-5 w-5" />
+                Document Information
+              </CardTitle>
+              <CardDescription>
+                Essential document details and available actions
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Property</TableHead>
+                    <TableHead>Value</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  <TableRow>
+                    <TableCell className="font-medium">Title</TableCell>
+                    <TableCell>{document.title}</TableCell>
+                    <TableCell className="text-right">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={handleViewDocument}
+                        className="flex items-center gap-1"
+                      >
+                        <Eye className="h-4 w-4" />
+                        View Document
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                  <TableRow>
+                    <TableCell className="font-medium">Owner</TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-2">
+                        <div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center">
+                          <User className="h-4 w-4 text-blue-600" />
+                        </div>
+                        <div>
+                          <p className="font-medium text-sm">
+                            {document.owner?.firstName} {document.owner?.lastName}
+                          </p>
+                          <p className="text-xs text-gray-600">
+                            {document.owner?.email}
+                          </p>
+                        </div>
                       </div>
-                    </div>
-                  )}
-                </div>
-              </TabsContent>
-              
-              <TabsContent value="changeRequests" className="pt-6">
-                <DocumentChangeRequests
-                  changeRequests={changeRequests}
-                  loading={changeRequestsLoading}
-                  highlightId={highlightedChangeRequest}
-                  onSuccess={handleSuccess}
-                />
-              </TabsContent>
-              
-              <TabsContent value="history" className="pt-6">
-                <div className="text-center py-12">
-                  <History className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-                  <h3 className="text-lg font-medium text-gray-900 mb-2">
-                    Document History
-                  </h3>
-                  <p className="text-gray-600">
-                    Version history and audit trail will be displayed here.
-                  </p>
-                </div>
-              </TabsContent>
-            </Tabs>
-          </div>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {document.status === 'PUBLISHED' && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={handleRequestChanges}
+                          className="flex items-center gap-1"
+                        >
+                          <MessageSquare className="h-4 w-4" />
+                          Request Changes
+                        </Button>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                  <TableRow>
+                    <TableCell className="font-medium">Status</TableCell>
+                    <TableCell>
+                      {getStatusBadge(document.status)}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={refresh}
+                        className="flex items-center gap-1"
+                      >
+                        <RefreshCw className="h-4 w-4" />
+                        Refresh
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                  <TableRow>
+                    <TableCell className="font-medium">Version</TableCell>
+                    <TableCell>{document.currentVersion?.version || '1.0'}</TableCell>
+                    <TableCell className="text-right">
+                      {/* Empty for version row */}
+                    </TableCell>
+                  </TableRow>
+                  <TableRow>
+                    <TableCell className="font-medium">Type</TableCell>
+                    <TableCell>
+                      <Badge variant="outline">{document.type}</Badge>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {/* Empty for type row */}
+                    </TableCell>
+                  </TableRow>
+                  <TableRow>
+                    <TableCell className="font-medium">Created</TableCell>
+                    <TableCell>{new Date(document.createdAt).toLocaleDateString()}</TableCell>
+                    <TableCell className="text-right">
+                      {/* Empty for created row */}
+                    </TableCell>
+                  </TableRow>
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
         </div>
 
         {/* Sidebar */}
-        <div className="space-y-8">
+        <div className="space-y-6">
           {/* Document Status */}
-          <div className="border-b border-gray-200 pb-6">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">Status</h3>
-            <div className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Status Information</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
               <div className="flex items-center justify-between">
                 <span className="text-sm text-gray-600">Current Status</span>
                 {getStatusBadge(document.status)}
               </div>
               <div className="text-xs text-gray-500 leading-relaxed">
-                {getStatusDescription(document.status)}
+                {document.status === 'DRAFT' && 'Document is in draft mode and not yet published'}
+                {document.status === 'PUBLISHED' && 'Document is published and available to all users'}
+                {document.status === 'UNDER_REVIEW' && 'Document is currently under review'}
+                {document.status === 'APPROVED' && 'Document has been approved'}
+                {document.status === 'REJECTED' && 'Document has been rejected'}
+                {document.status === 'OBSOLETE' && 'Document is archived and no longer active'}
               </div>
-            </div>
-          </div>
+            </CardContent>
+          </Card>
 
-          {/* Document Owner */}
-          <div className="border-b border-gray-200 pb-6">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">Owner</h3>
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
-                <User className="h-5 w-5 text-blue-600" />
-              </div>
-              <div>
-                <p className="font-medium text-gray-900">
-                  {document.owner?.firstName} {document.owner?.lastName}
-                </p>
-                <p className="text-sm text-gray-600">
-                  {document.owner?.email}
-                </p>
-              </div>
-            </div>
-          </div>
+          {/* Quick Actions */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Quick Actions</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <Button 
+                onClick={handleViewDocument} 
+                className="w-full justify-start"
+                size="sm"
+              >
+                <Eye className="mr-2 h-4 w-4" />
+                View Document
+              </Button>
+              {document.status === 'PUBLISHED' && (
+                <Button 
+                  variant="outline" 
+                  className="w-full justify-start"
+                  size="sm"
+                  onClick={handleRequestChanges}
+                >
+                  <MessageSquare className="mr-2 h-4 w-4" />
+                  Request Changes
+                </Button>
+              )}
+              <Button 
+                variant="outline" 
+                className="w-full justify-start"
+                size="sm"
+                onClick={refresh}
+              >
+                <RefreshCw className="mr-2 h-4 w-4" />
+                Refresh
+              </Button>
+            </CardContent>
+          </Card>
 
           {/* Document Metadata */}
-          <div>
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">Details</h3>
-            <div className="space-y-3 text-sm">
-              <div className="flex justify-between">
-                <span className="text-gray-600">Created</span>
-                <span className="font-medium">
-                  {new Date(document.createdAt).toLocaleDateString()}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-gray-600">Last Updated</span>
-                <span className="font-medium">
-                  {new Date(document.updatedAt).toLocaleDateString()}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-gray-600">Type</span>
-                <span className="font-medium">{document.type}</span>
-              </div>
-              {document.currentVersion && (
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Version</span>
-                  <span className="font-medium">{document.currentVersion.version}</span>
-                </div>
-              )}
-            </div>
-          </div>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Document Details</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableBody>
+                  <TableRow>
+                    <TableCell className="text-xs text-gray-600">Created</TableCell>
+                    <TableCell className="text-xs">
+                      {new Date(document.createdAt).toLocaleDateString()}
+                    </TableCell>
+                  </TableRow>
+                  <TableRow>
+                    <TableCell className="text-xs text-gray-600">Updated</TableCell>
+                    <TableCell className="text-xs">
+                      {new Date(document.updatedAt).toLocaleDateString()}
+                    </TableCell>
+                  </TableRow>
+                  <TableRow>
+                    <TableCell className="text-xs text-gray-600">Type</TableCell>
+                    <TableCell className="text-xs">{document.type}</TableCell>
+                  </TableRow>
+                  {document.currentVersion && (
+                    <TableRow>
+                      <TableCell className="text-xs text-gray-600">Version</TableCell>
+                      <TableCell className="text-xs">{document.currentVersion.version}</TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
         </div>
       </div>
     </div>

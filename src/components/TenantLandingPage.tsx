@@ -22,6 +22,10 @@ import Image from 'next/image';
 export function TenantLandingPage() {
   const { tenant, branding, loading, subdomain } = useTenant();
 
+  console.log('TenantLandingPage - tenant:', tenant);
+  console.log('TenantLandingPage - branding:', branding);
+  console.log('TenantLandingPage - subdomain:', subdomain);
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100">
