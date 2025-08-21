@@ -1,7 +1,7 @@
 "use client";
 import { getChangeRequest, approveChangeRequest, rejectChangeRequest, verifyChangeRequest, applyChangeRequest } from '@/api/changeRequest';
 import { useAuth } from '@/context/auth-context';
-import { usePermissions } from '@/context/permission-context';
+import { usePermissionAction } from '@/hooks/usePermissionAction';
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
@@ -30,7 +30,7 @@ import type { ChangeRequest } from '@/api/changeRequest';
 
 export default function ChangeRequestDetailsPage() {
   const { token, user } = useAuth();
-  const { hasPermission } = usePermissions();
+  const { executeWithPermission } = usePermissionAction();
   const router = useRouter();
   const params = useParams();
   const id = typeof params.id === 'string' ? params.id : Array.isArray(params.id) ? params.id[0] : '';
@@ -45,38 +45,6 @@ export default function ChangeRequestDetailsPage() {
   const [actionLoading, setActionLoading] = useState(false);
   const [updatedFile, setUpdatedFile] = useState<File | null>(null);
 
-  // Permission-based access control
-  const canApproveChangeRequests = hasPermission('documentChangeRequest:approve');
-  const canRejectChangeRequests = hasPermission('documentChangeRequest:reject');
-  // Check for documentChangeRequest:apply permission (this is what the backend expects)
-  const canApplyChangeRequests = hasPermission('documentChangeRequest:apply');
-
-  // Check if user can approve this specific change request
-  // User can approve if they have the permission and the change request is under review
-  const canApprove = canApproveChangeRequests && changeRequest?.status === 'UNDER_REVIEW';
-  // If user can approve, they should also be able to reject (UX improvement)
-  const canReject = (canApproveChangeRequests || canRejectChangeRequests) && changeRequest?.status === 'UNDER_REVIEW';
-  // User can apply changes if they have the permission and the change request is approved
-  const canApply = canApplyChangeRequests && changeRequest?.status === 'APPROVED';
-
-  // Debug: Log current permissions
-  console.log('🔍 Change Request Permissions Debug:', {
-    changeRequestId: id,
-    changeRequestStatus: changeRequest?.status,
-    canApproveChangeRequests,
-    canRejectChangeRequests,
-    canApplyChangeRequests,
-    canApprove,
-    canReject,
-    canApply,
-    userPermissions: {
-      'documentChangeRequest:approve': hasPermission('documentChangeRequest:approve'),
-      'documentChangeRequest:reject': hasPermission('documentChangeRequest:reject'),
-      'documentChangeRequest:apply': hasPermission('documentChangeRequest:apply')
-    }
-  });
-
-
   useEffect(() => {
     if (!id || !token) return;
     setLoading(true);
@@ -90,52 +58,102 @@ export default function ChangeRequestDetailsPage() {
   }, [id, token]);
 
   const handleApprove = async () => {
-    if (!comment.trim()) {
+    await executeWithPermission(
+      'documentChangeRequest:approve',
+      async () => {
+        setShowApprovalDialog(true);
+      },
+      {
+        permissionDeniedMessage: 'You don\'t have permission to approve change requests.'
+      }
+    );
+  };
+
+  const handleReject = async () => {
+    await executeWithPermission(
+      'documentChangeRequest:reject',
+      async () => {
+        setShowRejectionDialog(true);
+      },
+      {
+        permissionDeniedMessage: 'You don\'t have permission to reject change requests.'
+      }
+    );
+  };
+
+  const handleApply = async () => {
+    await executeWithPermission(
+      'documentChangeRequest:apply',
+      async () => {
+        setShowApplyDialog(true);
+      },
+      {
+        permissionDeniedMessage: 'You don\'t have permission to apply change requests.'
+      }
+    );
+  };
+
+  const executeApproval = async () => {
+    if (!changeRequest || !comment.trim() || !id || !token) {
       toast.error('Please provide a comment for approval');
       return;
     }
 
     setActionLoading(true);
     try {
-      // Use approveChangeRequest for all approvals (permission-based)
-      if (!token) {
-        toast.error('Authentication token not available');
-        return;
-      }
-      const updatedRequest = await approveChangeRequest(id, comment, token);
-      toast.success('Change request approved successfully!');
-      
-      setChangeRequest(updatedRequest);
+      await approveChangeRequest(changeRequest.id, comment, token);
+      toast.success('Change request approved successfully');
       setShowApprovalDialog(false);
       setComment('');
-    } catch (err: any) {
-      toast.error(err.message || 'Failed to approve change request');
+      // Refresh the change request data
+      const updatedRequest = await getChangeRequest(id, token);
+      setChangeRequest(updatedRequest);
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to approve change request');
     } finally {
       setActionLoading(false);
     }
   };
 
-  const handleReject = async () => {
-    if (!comment.trim()) {
-      toast.error('Please provide a reason for rejection');
+  const executeRejection = async () => {
+    if (!changeRequest || !comment.trim() || !id || !token) {
+      toast.error('Please provide a comment for rejection');
       return;
     }
 
     setActionLoading(true);
     try {
-      if (!token) {
-        toast.error('Authentication token not available');
-        return;
-      }
-      // Use rejectChangeRequest for all rejections (permission-based)
-      const updatedRequest = await rejectChangeRequest(id, comment, token);
-      toast.success('Change request rejected successfully!');
-      
-      setChangeRequest(updatedRequest);
+      await rejectChangeRequest(changeRequest.id, comment, token);
+      toast.success('Change request rejected successfully');
       setShowRejectionDialog(false);
       setComment('');
-    } catch (err: any) {
-      toast.error(err.message || 'Failed to reject change request');
+      // Refresh the change request data
+      const updatedRequest = await getChangeRequest(id, token);
+      setChangeRequest(updatedRequest);
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to reject change request');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const executeApply = async () => {
+    if (!changeRequest || !updatedFile || !id || !token) {
+      toast.error('Please select a file to upload');
+      return;
+    }
+
+    setActionLoading(true);
+    try {
+      await applyChangeRequest(changeRequest.id, updatedFile, token);
+      toast.success('Change request applied successfully');
+      setShowApplyDialog(false);
+      setUpdatedFile(null);
+      // Refresh the change request data
+      const updatedRequest = await getChangeRequest(id, token);
+      setChangeRequest(updatedRequest);
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to apply change request');
     } finally {
       setActionLoading(false);
     }
@@ -144,60 +162,28 @@ export default function ChangeRequestDetailsPage() {
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      // Validate file type
-      if (!file.type.includes('pdf')) {
-        toast.error('Please upload a PDF file');
-        return;
-      }
-      // Validate file size (10MB limit)
-      if (file.size > 10 * 1024 * 1024) {
-        toast.error('File size must be less than 10MB');
+      if (file.type !== 'application/pdf') {
+        toast.error('Please select a PDF file');
         return;
       }
       setUpdatedFile(file);
     }
   };
 
-  const handleApply = async () => {
-    if (!updatedFile) {
-      toast.error('Please upload the updated document');
-      return;
-    }
-
-    setActionLoading(true);
-    try {
-      if (!token) {
-        toast.error('Authentication token not available');
-        return;
-      }
-      // Use the correct API function that matches the backend
-      const updatedRequest = await applyChangeRequest(id, updatedFile, token);
-      setChangeRequest(updatedRequest);
-      toast.success('Changes applied successfully! Document has been updated with the new version.');
-      
-      setShowApplyDialog(false);
-      setComment('');
-      setUpdatedFile(null);
-    } catch (err: any) {
-      toast.error(err.message || 'Failed to apply changes');
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
   const getStatusBadge = (status: string) => {
     const statusConfig = {
-      UNDER_REVIEW: { color: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200', icon: Clock },
-      APPROVED: { color: 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200', icon: CheckCircle },
-      REJECTED: { color: 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200', icon: XCircle }
+      'UNDER_REVIEW': { variant: 'outline', icon: Clock, color: 'text-yellow-600' },
+      'APPROVED': { variant: 'default', icon: CheckCircle, color: 'text-green-600' },
+      'REJECTED': { variant: 'destructive', icon: AlertTriangle, color: 'text-red-600' },
+      'APPLIED': { variant: 'secondary', icon: CheckCircle, color: 'text-blue-600' }
     };
 
-    const config = statusConfig[status as keyof typeof statusConfig] || statusConfig.UNDER_REVIEW;
+    const config = statusConfig[status as keyof typeof statusConfig] || statusConfig['UNDER_REVIEW'];
     const Icon = config.icon;
 
     return (
-      <Badge className={`${config.color} flex items-center gap-1`}>
-        <Icon className="h-3 w-3" />
+      <Badge variant={config.variant as any} className="flex items-center gap-1">
+        <Icon className={`h-3 w-3 ${config.color}`} />
         {status.replace('_', ' ')}
       </Badge>
     );
@@ -205,331 +191,280 @@ export default function ChangeRequestDetailsPage() {
 
   if (loading) {
     return (
-      <div className="container mx-auto px-4 py-8">
-        <div className="animate-pulse space-y-4">
-          <div className="h-8 bg-gray-200 dark:bg-gray-700 rounded w-32"></div>
-          <div className="h-64 bg-gray-200 dark:bg-gray-700 rounded"></div>
+      <div className="container mx-auto px-4 py-6 max-w-4xl">
+        <div className="animate-pulse space-y-6">
+          <div className="h-8 bg-gray-200 rounded w-1/4"></div>
+          <div className="h-64 bg-gray-200 rounded"></div>
+          <div className="h-32 bg-gray-200 rounded"></div>
         </div>
       </div>
     );
   }
 
-  if (error) {
+  if (error || !changeRequest) {
     return (
-      <div className="container mx-auto px-4 py-8">
-        <Card className="border-red-200 dark:border-red-800">
-          <CardContent className="pt-6">
-            <div className="text-center text-red-500">
-              <AlertTriangle className="h-12 w-12 mx-auto mb-4" />
-              <h3 className="text-lg font-semibold mb-2">Error Loading Change Request</h3>
-              <p>{error}</p>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
-
-  if (!changeRequest) {
-    return (
-      <div className="container mx-auto px-4 py-8">
-        <Card>
-          <CardContent className="pt-6">
-            <div className="text-center text-gray-500">
-              <FileText className="h-12 w-12 mx-auto mb-4" />
-              <h3 className="text-lg font-semibold mb-2">Change Request Not Found</h3>
-              <p>The requested change request could not be found.</p>
-            </div>
-          </CardContent>
-        </Card>
+      <div className="container mx-auto px-4 py-6 max-w-4xl">
+        <div className="text-center py-12">
+          <AlertTriangle className="h-12 w-12 text-red-500 mx-auto mb-4" />
+          <h2 className="text-xl font-semibold text-gray-900 mb-2">
+            Change Request Not Found
+          </h2>
+          <p className="text-gray-600 mb-6">
+            {error || 'The change request you are looking for could not be found.'}
+          </p>
+          <Button onClick={() => router.push('/change-requests')} variant="outline">
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Back to Change Requests
+          </Button>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-4xl">
+    <div className="container mx-auto px-4 py-6 max-w-4xl">
       {/* Header */}
-      <div className="flex items-center justify-between mb-6">
-        <Button variant="ghost" onClick={() => router.push('/change-requests')} className="flex items-center gap-2">
-          <ArrowLeft className="h-4 w-4" />
+      <div className="mb-6">
+        <Button
+          variant="ghost"
+          onClick={() => router.push('/change-requests')}
+          className="mb-4 text-gray-600 hover:text-gray-900"
+        >
+          <ArrowLeft className="mr-2 h-4 w-4" />
           Back to Change Requests
         </Button>
-        <div className="flex items-center gap-2">
-          <Button 
-            variant="outline" 
-            size="sm"
-            onClick={() => window.location.reload()}
-            className="flex items-center gap-2"
-          >
-            <RefreshCw className="h-4 w-4" />
-            Refresh
-          </Button>
-          {getStatusBadge(changeRequest.status)}
+        
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-2xl font-bold text-gray-900 mb-2">
+              Change Request Details
+            </h1>
+            <p className="text-gray-600">
+              Review and manage change request for document
+            </p>
+          </div>
+          
+          <div className="flex items-center gap-3">
+            {getStatusBadge(changeRequest.status)}
+          </div>
         </div>
       </div>
 
-      {/* Debug Info */}
-      <Card className="border-gray-200 dark:border-gray-700">
-        <CardContent className="pt-6">
-          <div className="text-xs text-gray-500">
-            Debug: Status={changeRequest?.status}, CanApprove={canApprove.toString()}, CanReject={canReject.toString()}, CanApply={canApply.toString()},
-            <br />
-            ApprovePermission={canApproveChangeRequests.toString()}, RejectPermission={canRejectChangeRequests.toString()}, ApplyPermission={canApplyChangeRequests.toString()}
-            <br />
-            Note: Reject option shows if user has approve permission (UX improvement). Apply uses documentChangeRequest:apply permission.
-          </div>
-        </CardContent>
-      </Card>
-
-      <div className="grid gap-6">
-        {/* Document Information */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <FileText className="h-5 w-5" />
-              Document Information
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <Label className="text-sm font-medium text-gray-600 dark:text-gray-400">Document Title</Label>
-                <p className="text-lg font-semibold">{changeRequest.document?.title || 'N/A'}</p>
-              </div>
-              <div>
-                <Label className="text-sm font-medium text-gray-600 dark:text-gray-400">Clause Number</Label>
-                <p className="text-lg font-semibold">{changeRequest.clauseNumber}</p>
-              </div>
-            </div>
-            
-            {/* View Document Button */}
-            {changeRequest.documentId && (
-              <div className="pt-4 border-t">
-                <Button
-                  onClick={() => router.push(`/documents/${changeRequest.documentId}`)}
-                  variant="outline"
-                  className="flex items-center gap-2"
-                >
-                  <ExternalLink className="h-4 w-4" />
-                  View Full Document
-                </Button>
-                <p className="text-sm text-gray-600 dark:text-gray-400 mt-2">
-                  Click to view the complete document and see the context around clause {changeRequest.clauseNumber}
-                </p>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
+      {/* Main Content */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Change Request Details */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <MessageSquare className="h-5 w-5" />
-              Change Request Details
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <div className="space-y-4">
-                <div>
-                  <Label className="text-sm font-medium text-gray-600 dark:text-gray-400">Current Clause</Label>
-                  <div className="mt-2 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg border">
-                    <p className="text-sm text-gray-700 dark:text-gray-300">{changeRequest.currentClause}</p>
-                  </div>
-                </div>
-                <div>
-                  <Label className="text-sm font-medium text-gray-600 dark:text-gray-400">Proposed Change</Label>
-                  <div className="mt-2 p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
-                    <p className="text-sm text-blue-800 dark:text-blue-200">{changeRequest.proposedChange}</p>
-                  </div>
-                </div>
-              </div>
-              <div className="space-y-4">
-                <div>
-                  <Label className="text-sm font-medium text-gray-600 dark:text-gray-400">Justification</Label>
-                  <div className="mt-2 p-4 bg-green-50 dark:bg-green-900/20 rounded-lg border border-green-200 dark:border-green-800">
-                    <p className="text-sm text-green-800 dark:text-green-200">{changeRequest.justification}</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Requester Information */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <User className="h-5 w-5" />
-              Requester Information
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div>
-                <Label className="text-sm font-medium text-gray-600 dark:text-gray-400">Name</Label>
-                <p className="font-semibold">
-                  {changeRequest.requestedBy?.firstName} {changeRequest.requestedBy?.lastName}
-                </p>
-              </div>
-              <div>
-                <Label className="text-sm font-medium text-gray-600 dark:text-gray-400">Email</Label>
-                <p className="font-semibold">{changeRequest.requestedBy?.email}</p>
-              </div>
-              <div>
-                <Label className="text-sm font-medium text-gray-600 dark:text-gray-400">Department</Label>
-                <p className="font-semibold flex items-center gap-1">
-                  <Building className="h-4 w-4" />
-                  {changeRequest.requestedBy?.department?.name || 'N/A'}
-                </p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Timeline */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Calendar className="h-5 w-5" />
-              Timeline
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              <div className="flex items-center gap-4">
-                <div className="w-3 h-3 bg-blue-500 rounded-full"></div>
-                <div>
-                  <p className="font-semibold">Change Request Submitted</p>
-                  <p className="text-sm text-gray-600 dark:text-gray-400">
-                    {new Date(changeRequest.createdAt).toLocaleString()}
-                  </p>
-                </div>
-              </div>
-              {changeRequest.updatedAt !== changeRequest.createdAt && (
-                <div className="flex items-center gap-4">
-                  <div className="w-3 h-3 bg-green-500 rounded-full"></div>
-                  <div>
-                    <p className="font-semibold">Last Updated</p>
-                    <p className="text-sm text-gray-600 dark:text-gray-400">
-                      {new Date(changeRequest.updatedAt).toLocaleString()}
-                    </p>
-                  </div>
-                </div>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-
-
-
-        {/* Approval Actions */}
-        {(canApprove || canReject) && (
-          <Card className="border-yellow-200 dark:border-yellow-800 bg-gradient-to-r from-yellow-50 to-orange-50 dark:from-yellow-900/20 dark:to-orange-900/20">
-            <CardHeader>
-              <CardTitle className="text-yellow-800 dark:text-yellow-200 flex items-center gap-2">
-                <AlertTriangle className="h-5 w-5" />
-                Change Request Review Required
-              </CardTitle>
-              <CardDescription className="text-yellow-700 dark:text-yellow-300">
-                You have permission to review and approve or reject this change request.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex gap-3">
-                {canApprove && (
-                  <Button
-                    onClick={() => setShowApprovalDialog(true)}
-                    className="bg-green-600 hover:bg-green-700 text-white"
-                  >
-                    <CheckCircle className="mr-2 h-4 w-4" />
-                    Approve
-                  </Button>
-                )}
-                {canReject && (
-                  <Button
-                    onClick={() => setShowRejectionDialog(true)}
-                    variant="destructive"
-                  >
-                    <XCircle className="mr-2 h-4 w-4" />
-                    Reject
-                  </Button>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Apply Changes Actions */}
-        {canApply && (
-          <Card className="border-green-200 dark:border-green-800 bg-gradient-to-r from-green-50 to-emerald-50 dark:from-green-900/20 dark:to-emerald-900/20">
-            <CardHeader>
-              <CardTitle className="text-green-800 dark:text-green-200 flex items-center gap-2">
-                <CheckCircle className="h-5 w-5" />
-                Apply Changes to Document
-              </CardTitle>
-              <CardDescription className="text-green-700 dark:text-green-300">
-                This change request has been approved. You can now apply the changes to the document.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex gap-3">
-                <Button
-                  onClick={() => setShowApplyDialog(true)}
-                  className="bg-green-600 hover:bg-green-700 text-white"
-                >
-                  <CheckCircle className="mr-2 h-4 w-4" />
-                  Apply Changes
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Approval History */}
-        {changeRequest.approvals && changeRequest.approvals.length > 0 && (
+        <div className="lg:col-span-2 space-y-6">
+          {/* Basic Information */}
           <Card>
             <CardHeader>
-              <CardTitle>Approval History</CardTitle>
+              <CardTitle className="flex items-center gap-2">
+                <MessageSquare className="h-5 w-5" />
+                Change Request Information
+              </CardTitle>
             </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                {changeRequest.approvals.map((approval, index) => (
-                  <div key={approval.id} className="flex items-start gap-4 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg">
-                    <div className={`w-3 h-3 rounded-full mt-2 ${
-                      approval.status === 'APPROVED' ? 'bg-green-500' : 
-                      approval.status === 'REJECTED' ? 'bg-red-500' : 'bg-yellow-500'
-                    }`}></div>
-                    <div className="flex-1">
-                      <div className="flex items-center justify-between mb-2">
-                        <p className="font-semibold">
-                          {approval.approvedBy?.firstName} {approval.approvedBy?.lastName}
-                          <span className="text-sm text-gray-600 dark:text-gray-400 ml-2">
-                            ({approval.approvedBy?.role?.name})
-                          </span>
-                        </p>
-                        <Badge className={
-                          approval.status === 'APPROVED' ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200' :
-                          approval.status === 'REJECTED' ? 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200' :
-                          'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200'
-                        }>
-                          {approval.status}
-                        </Badge>
-                      </div>
-                      {approval.comment && (
-                        <p className="text-sm text-gray-600 dark:text-gray-400">{approval.comment}</p>
-                      )}
-                      <p className="text-xs text-gray-500 mt-2">
-                        {new Date(approval.createdAt).toLocaleString()}
-                      </p>
-                    </div>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <Label className="text-sm font-medium text-gray-600">Clause Number</Label>
+                  <p className="text-lg font-semibold">{changeRequest.clauseNumber}</p>
+                </div>
+                <div>
+                  <Label className="text-sm font-medium text-gray-600">Status</Label>
+                  <div className="mt-1">
+                    {getStatusBadge(changeRequest.status)}
                   </div>
-                ))}
+                </div>
+              </div>
+              
+              <div>
+                <Label className="text-sm font-medium text-gray-600">Current Clause</Label>
+                <div className="mt-2 p-3 bg-gray-50 rounded-lg text-sm">
+                  {changeRequest.currentClause}
+                </div>
+              </div>
+              
+              <div>
+                <Label className="text-sm font-medium text-gray-600">Proposed Change</Label>
+                <div className="mt-2 p-3 bg-blue-50 rounded-lg text-sm border border-blue-200">
+                  {changeRequest.proposedChange}
+                </div>
+              </div>
+              
+              <div>
+                <Label className="text-sm font-medium text-gray-600">Justification</Label>
+                <div className="mt-2 p-3 bg-gray-50 rounded-lg text-sm">
+                  {changeRequest.justification}
+                </div>
               </div>
             </CardContent>
           </Card>
-        )}
+
+          {/* Document Information */}
+          {changeRequest.document && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <FileText className="h-5 w-5" />
+                  Document Information
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="font-semibold text-gray-900">{changeRequest.document.title}</h3>
+                    <p className="text-sm text-gray-600">Document ID: {changeRequest.document.id}</p>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => changeRequest.document && router.push(`/documents/${changeRequest.document.id}`)}
+                  >
+                    <ExternalLink className="h-4 w-4 mr-1" />
+                    View Document
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Approval History */}
+          {changeRequest.approvals && changeRequest.approvals.length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Clock className="h-5 w-5" />
+                  Approval History
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-3">
+                  {changeRequest.approvals.map((approval, index) => (
+                    <div key={index} className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
+                      <div className={`p-1 rounded-full ${
+                        approval.status === 'APPROVED' ? 'bg-green-100' : 'bg-red-100'
+                      }`}>
+                        {approval.status === 'APPROVED' ? (
+                          <CheckCircle className="h-3 w-3 text-green-600" />
+                        ) : (
+                          <XCircle className="h-3 w-3 text-red-600" />
+                        )}
+                      </div>
+                      <div className="flex-1">
+                        <div className="text-sm font-medium">
+                          {approval.approvedBy?.firstName} {approval.approvedBy?.lastName}
+                          {approval.approvedBy?.role && (
+                            <span className="text-gray-500 ml-2">({approval.approvedBy.role.name})</span>
+                          )}
+                        </div>
+                        {approval.comment && (
+                          <div className="text-sm text-gray-600 mt-1">
+                            "{approval.comment}"
+                          </div>
+                        )}
+                      </div>
+                      <div className="text-xs text-gray-500">
+                        {new Date(approval.createdAt).toLocaleDateString()}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+        </div>
+
+        {/* Sidebar */}
+        <div className="space-y-6">
+          {/* Requester Information */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Requester</CardTitle>
+            </CardHeader>
+            <CardContent>
+                              <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
+                    <User className="h-5 w-5 text-blue-600" />
+                  </div>
+                  <div>
+                    <p className="font-medium">
+                      {changeRequest.requestedBy?.firstName} {changeRequest.requestedBy?.lastName}
+                    </p>
+                    <p className="text-sm text-gray-600">{changeRequest.requestedBy?.email}</p>
+                    {changeRequest.requestedBy?.department && (
+                      <p className="text-sm text-gray-500">
+                        {changeRequest.requestedBy.department.name}
+                      </p>
+                    )}
+                  </div>
+                </div>
+            </CardContent>
+          </Card>
+
+          {/* Actions */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Actions</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {/* Always render buttons - permissions checked on click */}
+              {changeRequest.status === 'UNDER_REVIEW' && (
+                <>
+                  <Button
+                    onClick={handleApprove}
+                    className="w-full bg-green-600 hover:bg-green-700"
+                  >
+                    <CheckCircle className="h-4 w-4 mr-2" />
+                    Approve
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={handleReject}
+                    className="w-full border-red-200 text-red-700 hover:bg-red-50"
+                  >
+                    <XCircle className="h-4 w-4 mr-2" />
+                    Reject
+                  </Button>
+                </>
+              )}
+              
+              {changeRequest.status === 'APPROVED' && (
+                <Button
+                  onClick={handleApply}
+                  className="w-full bg-purple-600 hover:bg-purple-700"
+                >
+                  <Upload className="h-4 w-4 mr-2" />
+                  Apply Changes
+                </Button>
+              )}
+              
+              <Button
+                variant="outline"
+                onClick={() => window.location.reload()}
+                className="w-full"
+              >
+                <RefreshCw className="h-4 w-4 mr-2" />
+                Refresh
+              </Button>
+            </CardContent>
+          </Card>
+
+          {/* Metadata */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Details</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="flex justify-between text-sm">
+                <span className="text-gray-600">Created</span>
+                <span>{new Date(changeRequest.createdAt).toLocaleDateString()}</span>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span className="text-gray-600">Updated</span>
+                <span>{new Date(changeRequest.updatedAt).toLocaleDateString()}</span>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
       </div>
 
       {/* Approval Dialog */}
@@ -538,27 +473,26 @@ export default function ChangeRequestDetailsPage() {
           <DialogHeader>
             <DialogTitle>Approve Change Request</DialogTitle>
             <DialogDescription>
-              Please provide a comment explaining your approval decision.
+              Are you sure you want to approve this change request?
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div>
-              <Label htmlFor="approval-comment">Comment</Label>
+              <Label htmlFor="approval-comment">Comment (required)</Label>
               <Textarea
                 id="approval-comment"
                 value={comment}
                 onChange={(e) => setComment(e.target.value)}
-                placeholder="Enter your approval comment..."
+                placeholder="Add a comment for approval..."
                 rows={3}
-                required
               />
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowApprovalDialog(false)} disabled={actionLoading}>
+            <Button variant="outline" onClick={() => setShowApprovalDialog(false)}>
               Cancel
             </Button>
-            <Button onClick={handleApprove} disabled={actionLoading || !comment.trim()}>
+            <Button onClick={executeApproval} disabled={actionLoading || !comment.trim()}>
               {actionLoading ? 'Approving...' : 'Approve'}
             </Button>
           </DialogFooter>
@@ -571,102 +505,65 @@ export default function ChangeRequestDetailsPage() {
           <DialogHeader>
             <DialogTitle>Reject Change Request</DialogTitle>
             <DialogDescription>
-              Please provide a reason for rejecting this change request.
+              Are you sure you want to reject this change request?
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div>
-              <Label htmlFor="rejection-comment">Reason for Rejection</Label>
+              <Label htmlFor="rejection-comment">Comment (required)</Label>
               <Textarea
                 id="rejection-comment"
                 value={comment}
                 onChange={(e) => setComment(e.target.value)}
-                placeholder="Enter the reason for rejection..."
+                placeholder="Add a comment for rejection..."
                 rows={3}
-                required
               />
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowRejectionDialog(false)} disabled={actionLoading}>
+            <Button variant="outline" onClick={() => setShowRejectionDialog(false)}>
               Cancel
             </Button>
-            <Button variant="destructive" onClick={handleReject} disabled={actionLoading || !comment.trim()}>
+            <Button 
+              variant="destructive" 
+              onClick={executeRejection} 
+              disabled={actionLoading || !comment.trim()}
+            >
               {actionLoading ? 'Rejecting...' : 'Reject'}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* Apply Changes Dialog */}
+      {/* Apply Dialog */}
       <Dialog open={showApplyDialog} onOpenChange={setShowApplyDialog}>
-        <DialogContent className="max-w-md">
+        <DialogContent>
           <DialogHeader>
-            <DialogTitle>Apply Changes to Document</DialogTitle>
+            <DialogTitle>Apply Change Request</DialogTitle>
             <DialogDescription>
-              Upload the updated document with the approved changes applied. This will create a new version of the document.
+              Upload the updated document with the approved changes.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
-            {/* File Upload */}
             <div>
-              <Label htmlFor="updated-file">Updated Document (PDF) <span className="text-red-500">*</span></Label>
-              <div className="mt-2 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg p-4 text-center">
-                <input
-                  id="updated-file"
-                  type="file"
-                  accept="application/pdf"
-                  onChange={handleFileChange}
-                  className="hidden"
-                  required
-                />
-                <label htmlFor="updated-file" className="cursor-pointer">
-                  <Upload className="h-8 w-8 text-gray-400 mx-auto mb-2" />
-                  <div className="text-sm text-gray-600 dark:text-gray-400">
-                    {updatedFile ? (
-                      <div>
-                        <p className="font-medium text-green-600">{updatedFile.name}</p>
-                        <p className="text-xs">{(updatedFile.size / 1024 / 1024).toFixed(2)} MB</p>
-                      </div>
-                    ) : (
-                      <div>
-                        <p className="font-medium">Click to select updated PDF file</p>
-                        <p className="text-xs">Maximum size: 10MB</p>
-                      </div>
-                    )}
-                  </div>
-                </label>
-              </div>
-            </div>
-
-            {/* Optional Comment */}
-            <div>
-              <Label htmlFor="apply-comment">Comment (Optional)</Label>
-              <Textarea
-                id="apply-comment"
-                value={comment}
-                onChange={(e) => setComment(e.target.value)}
-                placeholder="Enter a comment explaining the changes applied (optional)..."
-                rows={3}
+              <Label htmlFor="updated-file">Updated Document (PDF)</Label>
+              <input
+                id="updated-file"
+                type="file"
+                accept="application/pdf"
+                onChange={handleFileChange}
+                className="mt-1 block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
               />
+              <p className="text-xs text-gray-500 mt-1">
+                Upload the updated document with the approved changes. This will create a new version and archive the previous one.
+              </p>
             </div>
           </div>
           <DialogFooter>
-            <Button 
-              variant="outline" 
-              onClick={() => {
-                setShowApplyDialog(false);
-                setUpdatedFile(null);
-                setComment('');
-              }} 
-              disabled={actionLoading}
-            >
+            <Button variant="outline" onClick={() => setShowApplyDialog(false)}>
               Cancel
             </Button>
-            <Button 
-              onClick={handleApply} 
-              disabled={actionLoading || !updatedFile}
-            >
+            <Button onClick={executeApply} disabled={actionLoading || !updatedFile}>
               {actionLoading ? 'Applying...' : 'Apply Changes'}
             </Button>
           </DialogFooter>
