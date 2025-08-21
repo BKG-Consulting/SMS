@@ -127,6 +127,18 @@ export default function DocumentsPage() {
     );
   };
 
+  const handleRequestChanges = (documentId: string) => {
+    return executeWithPermission(
+      'document:request-changes',
+      async () => {
+        router.push(`/change-request?documentId=${documentId}`);
+      },
+      {
+        permissionDeniedMessage: 'You don\'t have permission to request document changes.'
+      }
+    );
+  };
+
   const documentTypes = [
     { value: 'all', label: 'All Types' },
     { value: 'POLICY', label: 'Policy' },
@@ -379,7 +391,7 @@ export default function DocumentsPage() {
                               )}
                               {doc.status === 'PUBLISHED' && (
                                   <Button
-                                    onClick={() => router.push(`/change-request?documentId=${doc.id}`)}
+                                    onClick={() => handleRequestChanges(doc.id)}
                                     size="sm"
                                     variant="outline"
                                     className="border-blue-200 text-blue-700 hover:bg-blue-50"

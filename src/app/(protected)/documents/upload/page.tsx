@@ -3,7 +3,6 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/auth-context';
-import { usePermissions } from '@/context/permission-context';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -18,13 +17,14 @@ import { uploadDocument } from '@/api/document';
 import { userService, DepartmentHead } from '@/api/userService';
 import { useDocumentsStore } from '@/store/documentsStore';
 import { useAuthStore } from '@/store/authStore';
+import { usePermissionAction } from '@/hooks/usePermissionAction';
 
 export default function DocumentUploadPage() {
   const router = useRouter();
   const { token, user } = useAuth();
-  const { hasPermission } = usePermissions();
   const { addDocument } = useDocumentsStore();
   const { accessToken } = useAuthStore();
+  const { executeWithPermission } = usePermissionAction();
   
   // Use Zustand store token as fallback if context token is not available
   const authToken = (token || accessToken)?.trim();
@@ -57,16 +57,10 @@ export default function DocumentUploadPage() {
     { value: 'OTHER', label: 'Other Document' }
   ];
 
-  // Check user permissions using permission-based access control
-  const canUpload = hasPermission('document:create');
-  const canPublish = hasPermission('document:publish');
-
   // Load department heads on component mount
   useEffect(() => {
-    if (canUpload) {
-      loadDepartmentHeads();
-    }
-  }, [canUpload]);
+    loadDepartmentHeads();
+  }, []);
 
   const loadDepartmentHeads = async () => {
     try {
@@ -85,13 +79,7 @@ export default function DocumentUploadPage() {
   // Debug logging
   console.log('Upload Page Debug:', {
     user,
-    canUpload,
-    canPublish,
-    departmentHeadsCount: departmentHeads.length,
-    permissions: {
-      'document:create': hasPermission('document:create'),
-      'document:publish': hasPermission('document:publish')
-    }
+    departmentHeadsCount: departmentHeads.length
   });
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -156,63 +144,59 @@ export default function DocumentUploadPage() {
       console.warn('Could not decode token payload:', error);
     }
 
-    setUploading(true);
-    try {
-      console.log('Uploading document with token length:', authToken.length);
-      const document = await uploadDocument({
-        title: form.title,
-        description: form.description,
-        file: form.file,
-        ownerId: form.ownerId, // Include the selected owner
-        autoPublish: form.autoPublish,
-        type: form.type, // Include the selected type
-        customType: form.customType // Include the custom type if applicable
-      }, authToken);
+    // Use permission-aware upload
+    await executeWithPermission(
+      'document:create',
+      async () => {
+        if (!form.file) {
+          throw new Error('No file selected');
+        }
+        
+        const file = form.file; // TypeScript now knows this is not null
+        
+        setUploading(true);
+        try {
+          console.log('Uploading document with token length:', authToken.length);
+          const document = await uploadDocument({
+            title: form.title,
+            description: form.description,
+            file: file,
+            ownerId: form.ownerId, // Include the selected owner
+            autoPublish: form.autoPublish,
+            type: form.type, // Include the selected type
+            customType: form.customType // Include the custom type if applicable
+          }, authToken);
 
-      addDocument(document);
-      toast.success('Document uploaded successfully!');
-      
-      // Reset form
-      setForm({
-        title: '',
-        description: '',
-        type: 'POLICY',
-        file: null,
-        ownerId: '',
-        autoPublish: false,
-        customType: ''
-      });
+          addDocument(document);
+          toast.success('Document uploaded successfully!');
+          
+          // Reset form
+          setForm({
+            title: '',
+            description: '',
+            type: 'POLICY',
+            file: null,
+            ownerId: '',
+            autoPublish: false,
+            customType: ''
+          });
 
-      // Redirect to documents page
-      router.push('/documents');
-    } catch (error: any) {
-      console.error('Upload error:', error);
-      toast.error(error.message || 'Failed to upload document');
-    } finally {
-      setUploading(false);
-    }
-  };
-
-  if (!canUpload) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-50 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900">
-        <div className="max-w-4xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
-          <div className="text-center py-12">
-            <AlertCircle className="h-12 w-12 text-red-500 mx-auto mb-4" />
-            <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
-              Access Denied
-            </h3>
-            <p className="text-gray-500 dark:text-gray-400 mb-4">
-              You don't have permission to upload documents. Contact your administrator for access.
-            </p>
-            <Button onClick={() => router.push('/documents')} variant="outline">
-              Back to Documents
-            </Button>
-          </div>
-        </div>
-      </div>
+          // Redirect to documents page
+          router.push('/documents');
+        } catch (error: any) {
+          console.error('Upload error:', error);
+          throw new Error(error.message || 'Failed to upload document');
+        } finally {
+          setUploading(false);
+        }
+      },
+      {
+        successMessage: 'Document uploaded successfully!',
+        permissionDeniedMessage: 'You don\'t have permission to upload documents. Contact your administrator for access.',
+        errorMessage: 'Failed to upload document'
+      }
     );
-  }
+  };
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-50 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900">
@@ -370,18 +354,16 @@ export default function DocumentUploadPage() {
               </div>
 
               {/* Auto Publish Option - Only show if user has publish permission */}
-              {canPublish && (
-                <div className="flex items-center space-x-2">
-                  <Checkbox
-                    id="autoPublish"
-                    checked={form.autoPublish}
-                    onChange={(e) => setForm(prev => ({ ...prev, autoPublish: e.target.checked }))}
-                  />
-                  <Label htmlFor="autoPublish" className="text-sm">
-                    Publish immediately (skip approval workflow)
-                  </Label>
-                </div>
-              )}
+              <div className="flex items-center space-x-2">
+                <Checkbox
+                  id="autoPublish"
+                  checked={form.autoPublish}
+                  onChange={(e) => setForm(prev => ({ ...prev, autoPublish: e.target.checked }))}
+                />
+                <Label htmlFor="autoPublish" className="text-sm">
+                  Publish immediately (skip approval workflow)
+                </Label>
+              </div>
 
               {/* Upload Button */}
               <div className="flex gap-4">
@@ -441,17 +423,14 @@ export default function DocumentUploadPage() {
                 <div className="w-2 h-2 bg-blue-500 rounded-full mt-2 flex-shrink-0"></div>
                 <p>Document owners must be department heads (HODs or HOD AUDITORs)</p>
               </div>
-              {canPublish ? (
-                <div className="flex items-start gap-2">
-                  <div className="w-2 h-2 bg-green-500 rounded-full mt-2 flex-shrink-0"></div>
-                  <p>Documents will be automatically published if "Publish immediately" is checked</p>
-                </div>
-              ) : (
-                <div className="flex items-start gap-2">
-                  <div className="w-2 h-2 bg-blue-500 rounded-full mt-2 flex-shrink-0"></div>
-                  <p>Documents will go through the approval workflow before publication</p>
-                </div>
-              )}
+              <div className="flex items-start gap-2">
+                <div className="w-2 h-2 bg-green-500 rounded-full mt-2 flex-shrink-0"></div>
+                <p>Documents will be automatically published if "Publish immediately" is checked</p>
+              </div>
+              <div className="flex items-start gap-2">
+                <div className="w-2 h-2 bg-blue-500 rounded-full mt-2 flex-shrink-0"></div>
+                <p>Documents will go through the approval workflow before publication if auto-publish is not selected</p>
+              </div>
               <div className="flex items-start gap-2">
                 <div className="w-2 h-2 bg-green-500 rounded-full mt-2 flex-shrink-0"></div>
                 <p>You can track the status of your uploaded documents in the Documents library</p>

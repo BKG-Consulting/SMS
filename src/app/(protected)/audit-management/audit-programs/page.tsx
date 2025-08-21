@@ -26,7 +26,6 @@ import { toast } from "sonner";
 import { permissionAwareAuditProgramService } from "@/api/auditProgramService";
 import { useAuthStore } from "@/store/authStore";
 import { usePermissionAction } from "@/hooks/usePermissionAction";
-import { usePermissionCheck } from "@/hooks/usePermissionCheck";
 import Link from "next/link";
 
 interface AuditProgram {
@@ -52,7 +51,7 @@ interface AuditProgram {
 export default function AuditProgramsPage() {
   const router = useRouter();
   const { user } = useAuthStore();
-  const { hasPermission, getCachedPermission, isLoadingPermission } = usePermissionCheck();
+  const { executeWithPermission } = usePermissionAction();
   const [programs, setPrograms] = useState<AuditProgram[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
@@ -64,34 +63,11 @@ export default function AuditProgramsPage() {
     approved: 0,
     rejected: 0
   });
-  
-  // Permission states for conditional rendering
-  const [canCreateProgram, setCanCreateProgram] = useState<boolean | null>(null);
-  const [canUpdateProgram, setCanUpdateProgram] = useState<boolean | null>(null);
 
   useEffect(() => {
     fetchPrograms();
     fetchStats();
-    checkPermissions();
   }, []);
-
-  // Check permissions on mount
-  const checkPermissions = async () => {
-    try {
-      const [createPermission, updatePermission] = await Promise.all([
-        hasPermission('auditProgram:create'),
-        hasPermission('auditProgram:update')
-      ]);
-      
-      setCanCreateProgram(createPermission);
-      setCanUpdateProgram(updatePermission);
-    } catch (error) {
-      console.error('Error checking permissions:', error);
-      // Default to false on error
-      setCanCreateProgram(false);
-      setCanUpdateProgram(false);
-    }
-  };
 
   const fetchPrograms = async () => {
     try {
@@ -164,6 +140,42 @@ export default function AuditProgramsPage() {
     }
   };
 
+  const handleCreateProgram = async () => {
+    await executeWithPermission(
+      'auditProgram:create',
+      async () => {
+        router.push('/audit-management/audit-programs/create');
+      },
+      {
+        permissionDeniedMessage: 'You don\'t have permission to create audit programs.'
+      }
+    );
+  };
+
+  const handleEditProgram = async (programId: string) => {
+    await executeWithPermission(
+      'auditProgram:update',
+      async () => {
+        router.push(`/audit-management/audit-programs/${programId}/edit`);
+      },
+      {
+        permissionDeniedMessage: 'You don\'t have permission to edit audit programs.'
+      }
+    );
+  };
+
+  const handleCreateFirstProgram = async () => {
+    await executeWithPermission(
+      'auditProgram:create',
+      async () => {
+        router.push('/audit-management/audit-programs/create');
+      },
+      {
+        permissionDeniedMessage: 'You don\'t have permission to create audit programs.'
+      }
+    );
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen bg-gray-50 p-6">
@@ -195,21 +207,10 @@ export default function AuditProgramsPage() {
               Manage and track all audit programs
             </p>
           </div>
-          {canCreateProgram === null ? (
-            // Loading state
-            <Button disabled className="flex items-center gap-2">
-              <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-              Checking...
-            </Button>
-          ) : canCreateProgram ? (
-            // Show button if user has permission
-            <Link href="/audit-management/audit-programs/create">
-              <Button className="flex items-center gap-2">
-                <Plus className="h-4 w-4" />
-                Create Program
-              </Button>
-            </Link>
-          ) : null}
+          <Button className="flex items-center gap-2" onClick={handleCreateProgram}>
+            <Plus className="h-4 w-4" />
+            Create Program
+          </Button>
         </div>
 
         {/* Stats Cards */}
@@ -372,14 +373,12 @@ export default function AuditProgramsPage() {
                               View
                       </Button>
                     </Link>
-                    {program.status === 'DRAFT' && canUpdateProgram && (
-                      <Link href={`/audit-management/audit-programs/${program.id}/edit`}>
-                              <Button variant="outline" size="sm">
+                                          {program.status === 'DRAFT' && (
+                        <Button variant="outline" size="sm" onClick={() => handleEditProgram(program.id)}>
                                 <Edit className="h-4 w-4 mr-1" />
                                 Edit
                         </Button>
-                      </Link>
-                    )}
+                      )}
                   </div>
                       </TableCell>
                     </TableRow>
@@ -396,13 +395,11 @@ export default function AuditProgramsPage() {
                 : "Get started by creating your first audit program."
               }
             </p>
-            {!searchTerm && statusFilter === "all" && canCreateProgram && (
-              <Link href="/audit-management/audit-programs/create">
-                <Button className="flex items-center gap-2">
-                  <Plus className="h-4 w-4" />
-                  Create First Program
-                </Button>
-              </Link>
+            {!searchTerm && statusFilter === "all" && (
+              <Button className="flex items-center gap-2" onClick={handleCreateFirstProgram}>
+                <Plus className="h-4 w-4" />
+                Create First Program
+              </Button>
             )}
           </div>
         )}
