@@ -24,7 +24,6 @@ import {
   Send,
   ClipboardList,
   Search,
-  Loader2,
   Eye
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -32,7 +31,7 @@ import { Audit } from '@/types/audit';
 import { RichTextEditor } from '@/components/ui/RichTextEditor';
 import ManagementReviewInvitationModal from '@/components/meetings/ManagementReviewInvitationModal';
 import { managementReviewService, ManagementReviewInvitationStatus } from '@/api/managementReviewService';
-import { getCategorizationStatus, generatePartialReport, generateAuditReport, CategorizationStatus } from '@/api/auditReportService';
+
 
 export default function AuditDetailsPage() {
   const { auditId } = useParams();
@@ -44,8 +43,6 @@ export default function AuditDetailsPage() {
   const [loading, setLoading] = useState(true);
   const [showManagementReviewModal, setShowManagementReviewModal] = useState(false);
   const [invitationStatus, setInvitationStatus] = useState<ManagementReviewInvitationStatus | null>(null);
-  const [categorizationStatus, setCategorizationStatus] = useState<CategorizationStatus | null>(null);
-  const [generatingReport, setGeneratingReport] = useState(false);
 
   const { hasPermission } = usePermissionCheck();
   const [permissionsLoading, setPermissionsLoading] = useState(true);
@@ -91,7 +88,6 @@ export default function AuditDetailsPage() {
     if (auditId && accessToken) {
       fetchAuditDetails();
       fetchInvitationStatus();
-      fetchCategorizationStatus();
     }
   }, [auditId, accessToken]);
 
@@ -153,53 +149,7 @@ export default function AuditDetailsPage() {
     }
   };
 
-  const fetchCategorizationStatus = async () => {
-    try {
-      const response = await getCategorizationStatus(auditId as string, accessToken || '');
-      setCategorizationStatus(response);
-    } catch (error) {
-      console.error('Error fetching categorization status:', error);
-      // Don't show error toast as this is not critical
-    }
-  };
 
-  const handleGenerateFullReport = async () => {
-    if (!accessToken) return;
-    
-    setGeneratingReport(true);
-    try {
-      const result = await generateAuditReport(auditId as string, accessToken);
-      toast.success('Full audit report generated successfully!');
-      // Navigate to the document
-      router.push(`/documents/${result.document.id}`);
-    } catch (error: any) {
-      console.error('Error generating full report:', error);
-      toast.error(error.message || 'Failed to generate full audit report');
-    } finally {
-      setGeneratingReport(false);
-    }
-  };
-
-  const handleGeneratePartialReport = async () => {
-    if (!accessToken || !categorizationStatus) return;
-    
-    setGeneratingReport(true);
-    try {
-      const result = await generatePartialReport(
-        auditId as string, 
-        categorizationStatus.categorizationStatus.categorized, 
-        accessToken
-      );
-      toast.success('Partial audit report generated successfully!');
-      // Navigate to the document
-      router.push(`/documents/${result.document.id}`);
-    } catch (error: any) {
-      console.error('Error generating partial report:', error);
-      toast.error(error.message || 'Failed to generate partial audit report');
-    } finally {
-      setGeneratingReport(false);
-    }
-  };
 
   const formatDate = (dateString: string) => {
     if (!dateString) return 'Not set';
@@ -437,54 +387,7 @@ export default function AuditDetailsPage() {
                 ) : null;
               })()}
 
-              {/* Audit Report Generation - Team Leader Only */}
-              {isTeamLeaderForAudit() && categorizationStatus && (
-                <div className="flex items-center gap-2">
-                  {categorizationStatus.canGenerateFull ? (
-                    <Button
-                      variant="default"
-                      onClick={handleGenerateFullReport}
-                      disabled={generatingReport}
-                      className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white"
-                    >
-                      {generatingReport ? (
-                        <>
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                          Generating...
-                        </>
-                      ) : (
-                        <>
-                          <FileText className="h-4 w-4" />
-                          Generate Full Report
-                        </>
-                      )}
-                    </Button>
-                  ) : categorizationStatus.canGeneratePartial ? (
-                    <Button
-                      variant="outline"
-                      onClick={handleGeneratePartialReport}
-                      disabled={generatingReport}
-                      className="flex items-center gap-2 border-amber-600 text-amber-600 hover:bg-amber-50"
-                    >
-                      {generatingReport ? (
-                        <>
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                          Generating...
-                        </>
-                      ) : (
-                        <>
-                          <FileText className="h-4 w-4" />
-                          Generate Partial Report
-                        </>
-                      )}
-                    </Button>
-                  ) : (
-                    <div className="text-sm text-gray-500">
-                      No categorized findings yet
-                    </div>
-                  )}
-                </div>
-              )}
+
             </div>
             
             <div className="h-6 w-px bg-gray-300" />
