@@ -144,7 +144,7 @@ export default function RoleUsersPage() {
     // Filter by department
     if (selectedDepartment && selectedDepartment !== 'all') {
       filtered = filtered.filter((user: UserWithRole) =>
-        user.userDepartmentRoles?.some(udr => udr.department.name === selectedDepartment)
+        user.userDepartmentRoles?.some(udr => udr.department.name?.trim() === selectedDepartment.trim())
       );
     }
 

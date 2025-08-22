@@ -56,7 +56,7 @@ export default function FindingDetailPage() {
   const canHodReview = finding && finding.status === "UNDER_REVIEW" && 
     currentAudit?.scope?.includes(finding.department) &&
     user?.userDepartmentRoles?.some((role: any) => 
-      role.department?.name === finding.department && 
+      role.department?.name?.trim() === finding.department?.trim() && 
       role.role?.name === "HOD"
     );
 
