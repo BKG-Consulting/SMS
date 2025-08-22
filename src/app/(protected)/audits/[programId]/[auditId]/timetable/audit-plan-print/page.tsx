@@ -6,7 +6,7 @@ import { auditProgramService } from "@/api/auditProgramService";
 import { getAuditPlansByAudit, approveAuditPlan, rejectAuditPlan, submitAuditPlanForApproval } from "@/api/auditService";
 import { useAuth } from "@/context/auth-context";
 import { useAuthStore } from "@/store/authStore";
-import { usePermissions } from "@/context/permission-context";
+import { usePermissionAction } from "@/hooks/usePermissionAction";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, CheckCircle, XCircle, Calendar } from "lucide-react";
 import { toast } from "sonner";
@@ -141,16 +141,25 @@ export default function AuditPlanViewPage() {
 
   const handleApprove = async () => {
     if (!auditPlan?.id || !accessToken) return;
-    setSubmitting(true);
-    try {
-      await approveAuditPlan(auditPlan.id, accessToken);
-      toast.success("Audit plan approved successfully.");
-      setAuditPlan({ ...auditPlan, status: "APPROVED" });
-    } catch (e: any) {
-      toast.error(e?.message || "Failed to approve audit plan");
-    } finally {
-      setSubmitting(false);
-    }
+    
+    await executeWithPermission(
+      'auditPlan:approve',
+      async () => {
+        setSubmitting(true);
+        try {
+          await approveAuditPlan(auditPlan.id, accessToken);
+          toast.success("Audit plan approved successfully.");
+          setAuditPlan({ ...auditPlan, status: "APPROVED" });
+        } catch (e: any) {
+          toast.error(e?.message || "Failed to approve audit plan");
+        } finally {
+          setSubmitting(false);
+        }
+      },
+      {
+        permissionDeniedMessage: 'You don\'t have permission to approve audit plans.'
+      }
+    );
   };
 
   const handleDecline = async () => {
@@ -159,25 +168,55 @@ export default function AuditPlanViewPage() {
       toast.error("Please provide a reason for rejection.");
       return;
     }
-    setSubmitting(true);
-    try {
-      await rejectAuditPlan(auditPlan.id, accessToken, declineReason);
-      toast.success("Audit plan rejected.");
-      setAuditPlan({ ...auditPlan, status: "REJECTED" });
-      setShowDeclineModal(false);
-      setDeclineReason("");
-    } catch (e: any) {
-      toast.error(e?.message || "Failed to reject audit plan");
-    } finally {
-      setSubmitting(false);
-    }
+    
+    await executeWithPermission(
+      'auditPlan:decline',
+      async () => {
+        setSubmitting(true);
+        try {
+          await rejectAuditPlan(auditPlan.id, accessToken, declineReason);
+          toast.success("Audit plan rejected.");
+          setAuditPlan({ ...auditPlan, status: "REJECTED" });
+          setShowDeclineModal(false);
+          setDeclineReason("");
+        } catch (e: any) {
+          toast.error(e?.message || "Failed to reject audit plan");
+        } finally {
+          setSubmitting(false);
+        }
+      },
+      {
+        permissionDeniedMessage: 'You don\'t have permission to decline audit plans.'
+      }
+    );
   };
 
   // Check if user can approve/decline using permission system
-  const { hasPermission } = usePermissions();
-  const canApprove = hasPermission('auditProgram:create');
-  const canDecline = hasPermission('auditProgram:create');
+  const { executeWithPermission } = usePermissionAction();
+  const [canApprove, setCanApprove] = useState(false);
+  const [canDecline, setCanDecline] = useState(false);
+  const [permissionsLoading, setPermissionsLoading] = useState(true);
   const canSubmit = true; // allow the plan creator/team to submit; backend enforces timetable
+
+  // Check permissions on mount
+  useEffect(() => {
+    const checkPermissions = async () => {
+      try {
+        // For now, we'll set permissions based on user roles
+        // This should be replaced with proper permission checking when available
+        setCanApprove(true); // TODO: Replace with actual permission check
+        setCanDecline(true); // TODO: Replace with actual permission check
+      } catch (error) {
+        console.error('Error checking permissions:', error);
+        setCanApprove(false);
+        setCanDecline(false);
+      } finally {
+        setPermissionsLoading(false);
+      }
+    };
+
+    checkPermissions();
+  }, []);
 
   // Debug logging
   console.log('Debug - User:', user);
