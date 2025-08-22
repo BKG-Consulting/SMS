@@ -13,8 +13,6 @@ import {
   Clock, 
   Users, 
   AlertTriangle,
-  Download,
-  Printer,
   Eye,
   Target,
   MapPin,
@@ -22,7 +20,6 @@ import {
   MessageSquare
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { buildApiUrl } from '@/config/api';
 import { auditProgramService } from '@/api/auditProgramService';
 import { getAuditPlansByAudit } from '@/api/auditService';
 import { openingMeetingService } from '@/api/openingMeetingService';
@@ -304,34 +301,6 @@ export default function AuditReportPage() {
     }
   };
 
-  const handlePrint = () => {
-    window.print();
-  };
-
-  const handleGeneratePDF = async () => {
-    try {
-      const response = await fetch(buildApiUrl(`/audit-reports/${auditId}/partial`), {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        }
-      });
-
-      if (response.ok) {
-        toast.success('PDF report generated successfully');
-        const data = await response.json();
-        if (data.document?.id) {
-          router.push(`/documents/${data.document.id}`);
-        }
-      } else {
-        throw new Error('Failed to generate PDF');
-      }
-    } catch (error) {
-      toast.error('Failed to generate PDF report');
-    }
-  };
-
   if (loading) {
     return (
       <div className="max-w-6xl mx-auto px-6 py-8">
@@ -387,16 +356,7 @@ export default function AuditReportPage() {
             </p>
           </div>
           
-          <div className="flex gap-3">
-            <Button onClick={handlePrint} variant="outline" className="flex items-center gap-2">
-              <Printer className="h-4 w-4" />
-              Print Report
-            </Button>
-            <Button onClick={handleGeneratePDF} className="flex items-center gap-2">
-              <Download className="h-4 w-4" />
-              Generate PDF
-            </Button>
-          </div>
+
         </div>
       </div>
 
