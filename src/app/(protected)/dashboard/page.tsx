@@ -30,7 +30,8 @@ import {
   Upload,
   Edit,
   Archive,
-  Send
+  Send,
+  Settings
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/context/auth-context";
@@ -264,6 +265,18 @@ export default function DashboardPage() {
     router.push('/documents');
   };
 
+  const handleManageAudits = async () => {
+    await executeWithPermission(
+      'auditProgram:create',
+      async () => {
+        router.push('/audit-management/audits/team-management');
+      },
+      {
+        permissionDeniedMessage: 'You don\'t have permission to manage audits.'
+      }
+    );
+  };
+
   const getStatusBadge = (status: string, type: 'program' | 'document') => {
     if (type === 'program') {
       const variants = {
@@ -347,7 +360,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Quick Actions */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
           <Card className="hover:shadow-md transition-shadow cursor-pointer" onClick={handleCreateProgram}>
             <CardContent className="p-6">
               <div className="flex items-center space-x-3">
@@ -371,6 +384,20 @@ export default function DashboardPage() {
                 <div>
                   <p className="text-sm font-medium text-gray-900">Upload Document</p>
                   <p className="text-xs text-gray-600">Add new document</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+          
+          <Card className="hover:shadow-md transition-shadow cursor-pointer" onClick={handleManageAudits}>
+            <CardContent className="p-6">
+              <div className="flex items-center space-x-3">
+                <div className="p-3 bg-indigo-100 rounded-lg">
+                  <Settings className="h-6 w-6 text-indigo-600" />
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-gray-900">Manage Audits</p>
+                  <p className="text-xs text-gray-600">Team management & notifications</p>
                 </div>
               </div>
             </CardContent>

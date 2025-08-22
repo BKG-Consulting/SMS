@@ -19,7 +19,7 @@ import {
 import { toast } from "sonner";
 import { auditProgramService } from "@/api/auditProgramService";
 import { useAuthStore } from "@/store/authStore";
-import { roleCheck } from "@/utils/roleUtils";
+import { usePermissionAction } from "@/hooks/usePermissionAction";
 import Link from "next/link";
 
 export default function TeamManagementPage() {
@@ -27,12 +27,12 @@ export default function TeamManagementPage() {
   const router = useRouter();
   const auditId = params.auditId as string;
   const { user } = useAuthStore();
+  const { executeWithPermission } = usePermissionAction();
   
   const [audit, setAudit] = useState<any>(null);
   const [program, setProgram] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   
-  const isMR = roleCheck(user, 'MR');
   const isTeamMember = audit?.teamMembers?.some((tm: any) => tm.userId === user?.id);
 
   useEffect(() => {
@@ -82,14 +82,12 @@ export default function TeamManagementPage() {
   };
 
   const canAppointLeader = () => {
-    if (!isMR) return false;
     if (program?.status !== 'APPROVED') return false;
     if (!audit?.teamLeaderAppointmentDate) return false;
     return new Date() >= new Date(audit.teamLeaderAppointmentDate);
   };
 
   const canAppointMembers = () => {
-    if (!isMR) return false;
     if (program?.status !== 'APPROVED') return false;
     if (!audit?.teamMemberAppointmentDate) return false;
     return new Date() >= new Date(audit.teamMemberAppointmentDate);
@@ -252,96 +250,122 @@ export default function TeamManagementPage() {
 
         {/* Action Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {/* MR Actions */}
-          {isMR && (
-            <>
-              <Card className="border-2 border-dashed border-blue-200 hover:border-blue-300 transition-colors">
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2 text-blue-700">
-                    <Crown className="h-5 w-5" />
-                    Appoint Team Leader
-                  </CardTitle>
-                  <CardDescription>
-                    Select a team leader for this audit
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-4">
-                    <p className="text-sm text-gray-600">
-                      {canAppointLeader() 
-                        ? "You can now appoint a team leader for this audit."
-                        : `Appointment available from ${formatDate(audit.teamLeaderAppointmentDate)}`
+          {/* MR Actions - Always render, check permissions on click */}
+          <Card className="border-2 border-dashed border-blue-200 hover:border-blue-300 transition-colors">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-blue-700">
+                <Crown className="h-5 w-5" />
+                Appoint Team Leader
+              </CardTitle>
+              <CardDescription>
+                Select a team leader for this audit
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-4">
+                <p className="text-sm text-gray-600">
+                  {canAppointLeader() 
+                    ? "You can now appoint a team leader for this audit."
+                    : `Appointment available from ${formatDate(audit.teamLeaderAppointmentDate)}`
+                  }
+                </p>
+                <Button 
+                  onClick={async () => {
+                    await executeWithPermission(
+                      'auditProgram:create',
+                      async () => {
+                        router.push(`/audit-management/audits/${auditId}/team/appoint-leader`);
+                      },
+                      {
+                        permissionDeniedMessage: 'You don\'t have permission to appoint team leaders.'
                       }
-                    </p>
-                    <Button 
-                      onClick={() => router.push(`/audit-management/audits/${auditId}/team/appoint-leader`)}
-                      disabled={!canAppointLeader()}
-                      className="w-full"
-                    >
-                      <UserPlus className="h-4 w-4 mr-2" />
-                      Appoint Leader
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
+                    );
+                  }}
+                  disabled={!canAppointLeader()}
+                  className="w-full"
+                >
+                  <UserPlus className="h-4 w-4 mr-2" />
+                  Appoint Leader
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
 
-              <Card className="border-2 border-dashed border-green-200 hover:border-green-300 transition-colors">
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2 text-green-700">
-                    <Users className="h-5 w-5" />
-                    Appoint Team Members
-                  </CardTitle>
-                  <CardDescription>
-                    Select team members for this audit
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-4">
-                    <p className="text-sm text-gray-600">
-                      {canAppointMembers() 
-                        ? "You can now appoint team members for this audit."
-                        : `Appointment available from ${formatDate(audit.teamMemberAppointmentDate)}`
+          <Card className="border-2 border-dashed border-green-200 hover:border-green-300 transition-colors">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-green-700">
+                <Users className="h-5 w-5" />
+                Appoint Team Members
+              </CardTitle>
+              <CardDescription>
+                Select team members for this audit
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-4">
+                <p className="text-sm text-gray-600">
+                  {canAppointMembers() 
+                    ? "You can now appoint team members for this audit."
+                    : `Appointment available from ${formatDate(audit.teamMemberAppointmentDate)}`
+                  }
+                </p>
+                <Button 
+                  onClick={async () => {
+                    await executeWithPermission(
+                      'auditProgram:create',
+                      async () => {
+                        router.push(`/audit-management/audits/${auditId}/team/appoint-members`);
+                      },
+                      {
+                        permissionDeniedMessage: 'You don\'t have permission to appoint team members.'
                       }
-                    </p>
-                    <Button 
-                      onClick={() => router.push(`/audit-management/audits/${auditId}/team/appoint-members`)}
-                      disabled={!canAppointMembers()}
-                      className="w-full"
-                    >
-                      <UserPlus className="h-4 w-4 mr-2" />
-                      Appoint Members
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
+                    );
+                  }}
+                  disabled={!canAppointMembers()}
+                  className="w-full"
+                >
+                  <UserPlus className="h-4 w-4 mr-2" />
+                  Appoint Members
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
 
-              <Card className="border-2 border-dashed border-purple-200 hover:border-purple-300 transition-colors">
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2 text-purple-700">
-                    <Eye className="h-5 w-5" />
-                    Manage Current Team
-                  </CardTitle>
-                  <CardDescription>
-                    View and manage the current team
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-4">
-                    <p className="text-sm text-gray-600">
-                      View team details, responses, and manage team composition
-                    </p>
-                    <Button 
-                      onClick={() => router.push(`/audit-management/audits/${auditId}/team/manage`)}
-                      className="w-full"
-                    >
-                      <Eye className="h-4 w-4 mr-2" />
-                      Manage Team
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            </>
-          )}
+          <Card className="border-2 border-dashed border-purple-200 hover:border-purple-300 transition-colors">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-purple-700">
+                <Eye className="h-5 w-5" />
+                Manage Current Team
+              </CardTitle>
+              <CardDescription>
+                View and manage the current team
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-4">
+                <p className="text-sm text-gray-600">
+                  View team details, responses, and manage team composition
+                </p>
+                <Button 
+                  onClick={async () => {
+                    await executeWithPermission(
+                      'audit:read',
+                      async () => {
+                        router.push(`/audit-management/audits/${auditId}/team/manage`);
+                      },
+                      {
+                        permissionDeniedMessage: 'You don\'t have permission to manage audit teams.'
+                      }
+                    );
+                  }}
+                  className="w-full"
+                >
+                  <Eye className="h-4 w-4 mr-2" />
+                  Manage Team
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
 
           {/* Team Member Actions */}
           {isTeamMember && (

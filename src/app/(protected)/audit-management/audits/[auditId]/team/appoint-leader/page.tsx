@@ -16,8 +16,6 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { auditProgramService } from "@/api/auditProgramService";
-import { useAuthStore } from "@/store/authStore";
-import { roleCheck } from "@/utils/roleUtils";
 import Link from "next/link";
 
 interface User {
@@ -37,7 +35,6 @@ export default function AppointTeamLeaderPage() {
   const params = useParams();
   const router = useRouter();
   const auditId = params.auditId as string;
-  const { user } = useAuthStore();
   
   const [audit, setAudit] = useState<any>(null);
   const [program, setProgram] = useState<any>(null);
@@ -46,8 +43,6 @@ export default function AppointTeamLeaderPage() {
   const [loadingUsers, setLoadingUsers] = useState(false);
   const [updating, setUpdating] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
-  
-  const isMR = roleCheck(user, 'MR');
 
   useEffect(() => {
     if (auditId) {
@@ -134,20 +129,6 @@ export default function AppointTeamLeaderPage() {
         <div className="max-w-4xl mx-auto text-center py-12">
           <h2 className="text-2xl font-bold text-gray-900 mb-4">Audit Not Found</h2>
           <p className="text-gray-600 mb-6">The audit you're looking for doesn't exist.</p>
-          <Link href="/audit-management/audits/team-management">
-            <Button>Back to Team Management</Button>
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
-  if (!isMR) {
-    return (
-      <div className="min-h-screen bg-gray-50 p-6">
-        <div className="max-w-4xl mx-auto text-center py-12">
-          <h2 className="text-2xl font-bold text-gray-900 mb-4">Access Denied</h2>
-          <p className="text-gray-600 mb-6">You don't have permission to appoint team leaders.</p>
           <Link href="/audit-management/audits/team-management">
             <Button>Back to Team Management</Button>
           </Link>

@@ -20,7 +20,8 @@ import {
   Send,
   Clock,
   CheckCircle,
-  AlertCircle
+  AlertCircle,
+  Settings
 } from "lucide-react";
 import { toast } from "sonner";
 import { permissionAwareAuditProgramService } from "@/api/auditProgramService";
@@ -176,6 +177,18 @@ export default function AuditProgramsPage() {
     );
   };
 
+  const handleManageAudits = async () => {
+    await executeWithPermission(
+      'auditProgram:create',
+      async () => {
+        router.push('/audit-management/audits/team-management');
+      },
+      {
+        permissionDeniedMessage: 'You don\'t have permission to manage audits.'
+      }
+    );
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen bg-gray-50 p-6">
@@ -207,10 +220,20 @@ export default function AuditProgramsPage() {
               Manage and track all audit programs
             </p>
           </div>
-          <Button className="flex items-center gap-2" onClick={handleCreateProgram}>
-            <Plus className="h-4 w-4" />
-            Create Program
-          </Button>
+          <div className="flex items-center gap-3">
+            <Button 
+              variant="outline" 
+              className="flex items-center gap-2" 
+              onClick={handleManageAudits}
+            >
+              <Settings className="h-4 w-4" />
+              Manage Audits
+            </Button>
+            <Button className="flex items-center gap-2" onClick={handleCreateProgram}>
+              <Plus className="h-4 w-4" />
+              Create Program
+            </Button>
+          </div>
         </div>
 
         {/* Stats Cards */}

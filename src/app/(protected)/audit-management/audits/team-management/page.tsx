@@ -20,7 +20,7 @@ import { toast } from "sonner";
 import { auditProgramService } from "@/api/auditProgramService";
 import { sendGeneralAuditNotification, checkNotificationEligibility, getNotificationStatus } from "@/api/auditService";
 import { useAuth } from "@/context/auth-context";
-import { usePermissionCheck } from "@/hooks/usePermissionCheck";
+
 import { usePermissionAction } from "@/hooks/usePermissionAction";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import Link from "next/link";
@@ -29,7 +29,6 @@ import { useRouter } from "next/navigation";
 export default function TeamManagementDashboard() {
   const router = useRouter();
   const { user, token: accessToken } = useAuth();
-  const { hasPermission } = usePermissionCheck();
   const { executeWithPermission } = usePermissionAction();
   const [programs, setPrograms] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -52,6 +51,8 @@ export default function TeamManagementDashboard() {
   useEffect(() => {
     fetchApprovedPrograms();
   }, []);
+
+
 
   const fetchApprovedPrograms = async () => {
     try {
@@ -181,12 +182,16 @@ export default function TeamManagementDashboard() {
 
   const getTeamStats = (audit: any) => {
     const teamMembers = audit.teamMembers || [];
-    return {
+    const stats = {
       leader: teamMembers.filter((tm: any) => tm.role === 'TEAM_LEADER').length,
       members: teamMembers.filter((tm: any) => tm.role === 'TEAM_MEMBER').length,
       accepted: teamMembers.filter((tm: any) => tm.status === 'ACCEPTED').length,
       pending: teamMembers.filter((tm: any) => tm.status === 'PENDING').length,
     };
+    
+
+    
+    return stats;
   };
 
   const canAppointLeader = (audit: any) => {
@@ -368,6 +373,8 @@ export default function TeamManagementDashboard() {
                         const needsLeader = auditStats.leader === 0 && canAppointLeader(audit);
                         const needsMembers = auditStats.members === 0 && canAppointMembers(audit);
                         
+
+                        
                         return (
                           <div key={audit.id} className="flex items-center justify-between p-4 border rounded-lg bg-gray-50">
                             <div className="flex items-center gap-4">
@@ -422,12 +429,23 @@ export default function TeamManagementDashboard() {
                               </div>
                             </div>
                             <div className="flex items-center gap-2">
-                              {/* Show specific actions based on current team status */}
+                              {/* Show specific actions based on current team status - Always render, check permissions on click */}
                               {auditStats.leader === 0 && auditStats.members === 0 && (
                                 <Button
                                   size="sm"
                                   className="bg-blue-600 hover:bg-blue-700"
-                                  onClick={() => { setNavigatingAuditId(audit.id); router.push(`/audit-management/audits/${audit.id}/team`); }}
+                                  onClick={async () => {
+                                    await executeWithPermission(
+                                      'auditProgram:create',
+                                      async () => {
+                                        setNavigatingAuditId(audit.id);
+                                        router.push(`/audit-management/audits/${audit.id}/team`);
+                                      },
+                                      {
+                                        permissionDeniedMessage: 'You don\'t have permission to appoint team leaders.'
+                                      }
+                                    );
+                                  }}
                                   disabled={navigatingAuditId === audit.id}
                                 >
                                   <Crown className="h-4 w-4 mr-2" />
@@ -438,7 +456,18 @@ export default function TeamManagementDashboard() {
                                 <Button
                                   size="sm"
                                   className="bg-blue-600 hover:bg-blue-700"
-                                  onClick={() => { setNavigatingAuditId(audit.id); router.push(`/audit-management/audits/${audit.id}/team`); }}
+                                  onClick={async () => {
+                                    await executeWithPermission(
+                                      'auditProgram:create',
+                                      async () => {
+                                        setNavigatingAuditId(audit.id);
+                                        router.push(`/audit-management/audits/${audit.id}/team`);
+                                      },
+                                      {
+                                        permissionDeniedMessage: 'You don\'t have permission to appoint team leaders.'
+                                      }
+                                    );
+                                  }}
                                   disabled={navigatingAuditId === audit.id}
                                 >
                                   <Crown className="h-4 w-4 mr-2" />
@@ -450,35 +479,63 @@ export default function TeamManagementDashboard() {
                                 <Button
                                   size="sm"
                                   className="bg-green-600 hover:bg-green-700"
-                                  onClick={() => { setNavigatingAuditId(audit.id); router.push(`/audit-management/audits/${audit.id}/team`); }}
+                                  onClick={async () => {
+                                    await executeWithPermission(
+                                      'auditProgram:create',
+                                      async () => {
+                                        setNavigatingAuditId(audit.id);
+                                        router.push(`/audit-management/audits/${audit.id}/team`);
+                                      },
+                                      {
+                                        permissionDeniedMessage: 'You don\'t have permission to appoint team members.'
+                                      }
+                                    );
+                                  }}
                                   disabled={navigatingAuditId === audit.id}
                                 >
                                   <Users className="h-4 w-4 mr-2" />
                                   {navigatingAuditId === audit.id ? 'Opening…' : 'Appoint Members'}
                                 </Button>
                               )}
-                              {/* Show View Team and Meeting Creation for audits with complete teams */}
+                              {/* Show View Team and Meeting Creation for audits with complete teams - Always render, check permissions on click */}
                               {auditStats.leader > 0 && auditStats.members > 0 && !needsLeader && !needsMembers && (
                                 <div className="flex items-center gap-2">
-                                  <Link href={`/audit-management/audits/${audit.id}/team`}>
-                                    <Button variant="outline" size="sm">
-                                      <Eye className="h-4 w-4 mr-2" />
-                                      View Team
-                                    </Button>
-                                  </Link>
+                                  <Button 
+                                    variant="outline" 
+                                    size="sm"
+                                    onClick={async () => {
+                                      await executeWithPermission(
+                                        'audit:read',
+                                        async () => router.push(`/audit-management/audits/${audit.id}/team`),
+                                        {
+                                          permissionDeniedMessage: 'You don\'t have permission to view audit teams.'
+                                        }
+                                      );
+                                    }}
+                                  >
+                                    <Eye className="h-4 w-4 mr-2" />
+                                    View Team
+                                  </Button>
                                   
-                                  {/* Meeting Creation Link - Only for Team Leaders */}
+                                  {/* Meeting Creation - Only for Team Leaders, check permission on click */}
                                   {isTeamLeaderForAudit(audit.id) && (
-                                    <Link href={`/audit-management/audits/${audit.id}`}>
-                                      <Button 
-                                        size="sm" 
-                                        variant="outline"
-                                        className="border-blue-200 text-blue-700 hover:bg-blue-50"
-                                      >
-                                        <Calendar className="h-4 w-4 mr-1" />
-                                        Create Meetings
-                                      </Button>
-                                    </Link>
+                                    <Button 
+                                      size="sm" 
+                                      variant="outline"
+                                      className="border-blue-200 text-blue-700 hover:bg-blue-50"
+                                      onClick={async () => {
+                                        await executeWithPermission(
+                                          'auditPlan:create',
+                                          async () => router.push(`/audit-management/audits/${audit.id}`),
+                                          {
+                                            permissionDeniedMessage: 'You don\'t have permission to create audit plans.'
+                                          }
+                                        );
+                                      }}
+                                    >
+                                      <Calendar className="h-4 w-4 mr-1" />
+                                      Create Meetings
+                                    </Button>
                                   )}
                                 </div>
                               )}

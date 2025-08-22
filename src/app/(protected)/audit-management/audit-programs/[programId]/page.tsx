@@ -3,13 +3,13 @@
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useAuthStore } from '@/store/authStore';
-import { auditProgramService } from '@/api/auditProgramService';
-import { usePermissionCheck } from '@/hooks/usePermissionCheck';
+import { permissionAwareAuditProgramService } from '@/api/auditProgramService';
+import { usePermissionAction } from '@/hooks/usePermissionAction';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { ThumbsUp, Eye, Plus, ArrowLeft, CheckCircle, Calendar, Users, Target } from 'lucide-react';
+import { ThumbsUp, Eye, Plus, ArrowLeft, CheckCircle, Calendar, Users, Target, Settings } from 'lucide-react';
 import { toast } from 'sonner';
 import { ApprovalModal } from '@/components/ui/ApprovalModal';
 import { Audit, AuditProgram } from '@/types/audit';
@@ -23,37 +23,7 @@ export default function AuditProgramDetails() {
   const [committing, setCommitting] = useState(false);
   const [showApprovalModal, setShowApprovalModal] = useState(false);
 
-  const { hasPermission } = usePermissionCheck();
-  const [permissionsLoading, setPermissionsLoading] = useState(true);
-  const [canCreateAudits, setCanCreateAudits] = useState(false);
-  const [canApprovePrograms, setCanApprovePrograms] = useState(false);
-  const [canUpdatePrograms, setCanUpdatePrograms] = useState(false);
-
-  // Check permissions on mount
-  useEffect(() => {
-    const checkPermissions = async () => {
-      try {
-        const [createAudits, approvePrograms, updatePrograms] = await Promise.all([
-          hasPermission('audit:create'),
-          hasPermission('auditProgram:approve'),
-          hasPermission('auditProgram:update')
-        ]);
-        
-        setCanCreateAudits(createAudits);
-        setCanApprovePrograms(approvePrograms);
-        setCanUpdatePrograms(updatePrograms);
-      } catch (error) {
-        console.error('Error checking permissions:', error);
-        setCanCreateAudits(false);
-        setCanApprovePrograms(false);
-        setCanUpdatePrograms(false);
-      } finally {
-        setPermissionsLoading(false);
-      }
-    };
-
-    checkPermissions();
-  }, [hasPermission]);
+  const { executeWithPermission } = usePermissionAction();
 
   useEffect(() => {
     if (programId && accessToken) {
@@ -64,7 +34,7 @@ export default function AuditProgramDetails() {
   const fetchProgramDetails = async () => {
     try {
       setLoading(true);
-      const response = await auditProgramService.getAuditProgramById(programId as string);
+      const response = await permissionAwareAuditProgramService.getAuditProgramById(programId as string);
       setProgram(response.auditProgram || response);
     } catch (error) {
       console.error('Error fetching program details:', error);
@@ -76,7 +46,7 @@ export default function AuditProgramDetails() {
 
   const handleApproveProgram = async (approvalComment: string) => {
     try {
-      await auditProgramService.approveAuditProgram(programId as string, approvalComment);
+      await permissionAwareAuditProgramService.approveAuditProgram(programId as string, approvalComment);
       toast.success('Audit program approved successfully');
       fetchProgramDetails();
       setShowApprovalModal(false);
@@ -88,7 +58,7 @@ export default function AuditProgramDetails() {
 
   const handleRejectProgram = async (rejectionComment: string) => {
     try {
-      await auditProgramService.rejectAuditProgram(programId as string, rejectionComment);
+      await permissionAwareAuditProgramService.rejectAuditProgram(programId as string, rejectionComment);
       toast.success('Audit program rejected');
       fetchProgramDetails();
       setShowApprovalModal(false);
@@ -99,17 +69,20 @@ export default function AuditProgramDetails() {
   };
 
   const handleCommitProgram = async () => {
-    try {
-      setCommitting(true);
-      await auditProgramService.commitAuditProgram(programId as string);
-      toast.success('Audit program submitted for approval');
-      fetchProgramDetails();
-    } catch (error) {
-      console.error('Error committing program:', error);
-      toast.error('Failed to submit program for approval');
-    } finally {
+    await executeWithPermission(
+      'auditProgram:submit',
+      async () => {
+        setCommitting(true);
+        await permissionAwareAuditProgramService.commitAuditProgram(programId as string);
+        toast.success('Audit program submitted for approval');
+        fetchProgramDetails();
+      },
+      {
+        permissionDeniedMessage: 'You don\'t have permission to submit audit programs for approval.'
+      }
+    ).finally(() => {
       setCommitting(false);
-    }
+    });
   };
 
   const formatDate = (dateString: string) => {
@@ -186,16 +159,44 @@ export default function AuditProgramDetails() {
           </div>
         </div>
         
-        {/* Approval Button */}
-        {canApprovePrograms && program.status === 'UNDER_REVIEW' && (
+        <div className="flex items-center gap-3">
+          {/* Manage Audits Button - Always render, check permission on click */}
           <Button 
-            onClick={() => setShowApprovalModal(true)}
-              className="flex items-center gap-2"
+            variant="outline"
+            onClick={async () => {
+              await executeWithPermission(
+                'auditProgram:create',
+                async () => router.push('/audit-management/audits/team-management'),
+                {
+                  permissionDeniedMessage: 'You don\'t have permission to manage audits.'
+                }
+              );
+            }}
+            className="flex items-center gap-2"
           >
+            <Settings className="h-4 w-4" />
+            Manage Audits
+          </Button>
+          
+          {/* Approval Button - Always render, check permission on click */}
+          {program.status === 'UNDER_REVIEW' && (
+            <Button 
+              onClick={async () => {
+                await executeWithPermission(
+                  'auditProgram:approve',
+                  async () => setShowApprovalModal(true),
+                  {
+                    permissionDeniedMessage: 'You don\'t have permission to approve audit programs.'
+                  }
+                );
+              }}
+              className="flex items-center gap-2"
+            >
               <ThumbsUp className="h-4 w-4" />
-            Review & Approve
+              Review & Approve
             </Button>
-        )}
+          )}
+        </div>
       </div>
 
       {/* Program Overview */}
@@ -248,8 +249,17 @@ export default function AuditProgramDetails() {
                 </div>
             
             <div className="flex items-center gap-2">
-                {canUpdatePrograms && program.status === 'DRAFT' && (
-                <Button onClick={() => router.push(`/audit-management/audit-programs/${programId}/add-audit`)}>
+                {/* Add Audit Button - Always render, check permission on click */}
+                {program.status === 'DRAFT' && (
+                <Button onClick={async () => {
+                  await executeWithPermission(
+                    'audit:create',
+                    async () => router.push(`/audit-management/audit-programs/${programId}/add-audit`),
+                    {
+                      permissionDeniedMessage: 'You don\'t have permission to create audits.'
+                    }
+                  );
+                }}>
                   <Plus className="h-4 w-4 mr-2" />
                 Add Audit
                 </Button>
@@ -330,8 +340,17 @@ export default function AuditProgramDetails() {
               <p className="text-gray-600 mb-4">
                 This program doesn't have any audits yet.
               </p>
-                {canUpdatePrograms && program.status === 'DRAFT' && (
-                <Button onClick={() => router.push(`/audit-management/audit-programs/${programId}/add-audit`)}>
+                {/* Add First Audit Button - Always render, check permission on click */}
+                {program.status === 'DRAFT' && (
+                <Button onClick={async () => {
+                  await executeWithPermission(
+                    'audit:create',
+                    async () => router.push(`/audit-management/audit-programs/${programId}/add-audit`),
+                    {
+                      permissionDeniedMessage: 'You don\'t have permission to create audits.'
+                    }
+                  );
+                }}>
                   <Plus className="h-4 w-4 mr-2" />
                   Add First Audit
                 </Button>
@@ -341,8 +360,8 @@ export default function AuditProgramDetails() {
         </CardContent>
       </Card>
 
-      {/* Program Actions */}
-        {canUpdatePrograms && program.status === 'DRAFT' && (
+      {/* Program Actions - Always render, check permissions on click */}
+        {program.status === 'DRAFT' && (
         <Card className="mt-6">
           <CardHeader>
             <CardTitle>Actions</CardTitle>
@@ -371,7 +390,15 @@ export default function AuditProgramDetails() {
               </Button>
                 <Button 
                   variant="outline" 
-                  onClick={() => router.push(`/audit-management/audit-programs/${programId}/add-audit`)}
+                  onClick={async () => {
+                    await executeWithPermission(
+                      'audit:create',
+                      async () => router.push(`/audit-management/audit-programs/${programId}/add-audit`),
+                      {
+                        permissionDeniedMessage: 'You don\'t have permission to create audits.'
+                      }
+                    );
+                  }}
                 >
                 <Plus className="h-4 w-4 mr-2" />
                 Add Another Audit
