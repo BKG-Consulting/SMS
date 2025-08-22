@@ -76,6 +76,7 @@ interface AuditReport extends Audit {
     id: string;
     title: string;
     status: string;
+    objectives?: string;
     tenant: {
       name: string;
       logoUrl?: string;
@@ -143,12 +144,14 @@ export default function AuditReportPage() {
         auditPlansResponse,
         openingMeetingResponse,
         closingMeetingResponse,
-        findingsResponse
+        findingsResponse,
+        auditProgramResponse
       ] = await Promise.allSettled([
         getAuditPlansByAudit(auditId as string, token || ''),
         openingMeetingService.getOpeningMeetingByAudit(auditId as string, token || ''),
         closingMeetingService.getClosingMeetingByAudit(auditId as string, token || ''),
-        getFindingsByAudit(auditId as string, token || '')
+        getFindingsByAudit(auditId as string, token || ''),
+        auditProgramService.getAuditProgramById(foundAudit.auditProgramId, token || undefined)
       ]);
       
       console.log('📋 Audit plans response:', auditPlansResponse);
@@ -169,11 +172,15 @@ export default function AuditReportPage() {
       // Get findings data
       const allFindings = findingsResponse.status === 'fulfilled' ? (findingsResponse.value?.findings || []) : [];
       
+      // Get audit program data with objectives
+      const auditProgramData = auditProgramResponse.status === 'fulfilled' ? auditProgramResponse.value?.auditProgram : null;
+      
       // Cast to AuditReport type and add all the fetched data
       const auditReport: AuditReport = {
         ...foundAudit,
         auditProgram: {
           ...foundAudit.auditProgram!,
+          objectives: auditProgramData?.objectives,
           tenant: {
             name: 'Organization Name', // This should come from the program or tenant data
             logoUrl: undefined
@@ -338,21 +345,14 @@ export default function AuditReportPage() {
         </div>
 
         {/* Audit Program Objectives */}
-        {audit.objectives && audit.objectives.length > 0 && (
+        {audit.auditProgram?.objectives && (
           <div className="mb-8">
             <h3 className="text-lg font-semibold text-gray-900 mb-3 print:text-base">Audit Program Objectives</h3>
             <div className="border-l-4 border-blue-600 pl-4">
-              <div className="space-y-2 text-gray-700 text-sm text-justify">
-                {audit.objectives.map((objective: string, index: number) => (
-                  <div key={index} className="flex items-start gap-2">
-                    <span className="font-medium text-gray-900">{index + 1}.</span>
-                    <div 
-                      className="flex-1"
-                      dangerouslySetInnerHTML={{ __html: objective }}
-                    />
-                  </div>
-                ))}
-              </div>
+              <div 
+                className="text-gray-700 text-sm text-justify pr-4"
+                dangerouslySetInnerHTML={{ __html: audit.auditProgram.objectives }}
+              />
             </div>
           </div>
         )}
@@ -361,12 +361,14 @@ export default function AuditReportPage() {
         <div className="mb-8">
           <h3 className="text-lg font-semibold text-gray-900 mb-3 print:text-base">Audit Period</h3>
           <div className="border-l-4 border-green-600 pl-4">
-            <p className="text-gray-700 text-sm text-justify">
-              <span className="font-medium">From:</span> {audit.auditDateFrom ? formatDate(audit.auditDateFrom) : 'Not specified'}
-            </p>
-            <p className="text-gray-700 text-sm text-justify">
-              <span className="font-medium">To:</span> {audit.auditDateTo ? formatDate(audit.auditDateTo) : 'Not specified'}
-            </p>
+            <div className="pr-4">
+              <p className="text-gray-700 text-sm text-justify">
+                <span className="font-medium">From:</span> {audit.auditDateFrom ? formatDate(audit.auditDateFrom) : 'Not specified'}
+              </p>
+              <p className="text-gray-700 text-sm text-justify">
+                <span className="font-medium">To:</span> {audit.auditDateTo ? formatDate(audit.auditDateTo) : 'Not specified'}
+              </p>
+            </div>
           </div>
         </div>
 
@@ -380,16 +382,20 @@ export default function AuditReportPage() {
               <div className="mb-6">
                 <h4 className="text-base font-semibold text-gray-900 mb-2 print:text-sm">Specific Audit Objectives</h4>
                 <div className="border-l-4 border-purple-600 pl-4">
-                  <div className="space-y-1 text-gray-700 text-sm text-justify">
-                    {audit.auditPlan.objectives.map((objective: string, index: number) => (
-                      <div key={index} className="flex items-start gap-2">
-                        <span className="font-medium text-gray-900">{index + 1}.</span>
-                        <div 
-                          className="flex-1"
-                          dangerouslySetInnerHTML={{ __html: objective }}
-                        />
-                      </div>
-                    ))}
+                  <div className="space-y-2 text-gray-700 text-sm text-justify pr-4">
+                    {audit.auditPlan.objectives.map((objective: string, index: number) => {
+                      // Split the objective by periods and filter out empty strings
+                      const sentences = objective.split('.').filter(sentence => sentence.trim().length > 0);
+                      
+                      return sentences.map((sentence, sentenceIndex) => (
+                        <div key={`${index}-${sentenceIndex}`} className="flex items-start gap-2">
+                          <span className="font-medium text-gray-900">{index + sentenceIndex + 1}.</span>
+                          <div className="flex-1">
+                            {sentence.trim()}.
+                          </div>
+                        </div>
+                      ));
+                    })}
                   </div>
                 </div>
               </div>
@@ -400,11 +406,16 @@ export default function AuditReportPage() {
               <div className="mb-6">
                 <h4 className="text-base font-semibold text-gray-900 mb-2 print:text-sm">Scope</h4>
                 <div className="border-l-4 border-orange-600 pl-4">
-                  <ol className="list-decimal list-inside space-y-1 text-gray-700 text-sm text-justify">
+                  <div className="space-y-2 text-gray-700 text-sm text-justify pr-4">
                     {audit.auditPlan.scope.map((item: string, index: number) => (
-                      <li key={index}>{item}</li>
+                      <div key={index} className="flex items-start gap-2">
+                        <span className="font-medium text-gray-900">{index + 1}.</span>
+                        <div className="flex-1">
+                          {item}
+                        </div>
+                      </div>
                     ))}
-                  </ol>
+                  </div>
                 </div>
               </div>
             )}
@@ -414,16 +425,20 @@ export default function AuditReportPage() {
               <div className="mb-6">
                 <h4 className="text-base font-semibold text-gray-900 mb-2 print:text-sm">Methods</h4>
                 <div className="border-l-4 border-red-600 pl-4">
-                  <div className="space-y-1 text-gray-700 text-sm text-justify">
-                    {audit.auditPlan.methods.map((item: string, index: number) => (
-                      <div key={index} className="flex items-start gap-2">
-                        <span className="font-medium text-gray-900">{index + 1}.</span>
-                        <div 
-                          className="flex-1"
-                          dangerouslySetInnerHTML={{ __html: item }}
-                        />
-                      </div>
-                    ))}
+                  <div className="space-y-2 text-gray-700 text-sm text-justify pr-4">
+                    {audit.auditPlan.methods.map((item: string, index: number) => {
+                      // Split the method by periods and filter out empty strings
+                      const sentences = item.split('.').filter(sentence => sentence.trim().length > 0);
+                      
+                      return sentences.map((sentence, sentenceIndex) => (
+                        <div key={`${index}-${sentenceIndex}`} className="flex items-start gap-2">
+                          <span className="font-medium text-gray-900">{index + sentenceIndex + 1}.</span>
+                          <div className="flex-1">
+                            {sentence.trim()}.
+                          </div>
+                        </div>
+                      ));
+                    })}
                   </div>
                 </div>
               </div>
@@ -434,16 +449,20 @@ export default function AuditReportPage() {
               <div className="mb-6">
                 <h4 className="text-base font-semibold text-gray-900 mb-2 print:text-sm">Criteria</h4>
                 <div className="border-l-4 border-indigo-600 pl-4">
-                  <div className="space-y-1 text-gray-700 text-sm text-justify">
-                    {audit.auditPlan.criteria.map((item: string, index: number) => (
-                      <div key={index} className="flex items-start gap-2">
-                        <span className="font-medium text-gray-900">{index + 1}.</span>
-                        <div 
-                          className="flex-1"
-                          dangerouslySetInnerHTML={{ __html: item }}
-                        />
-                      </div>
-                    ))}
+                  <div className="space-y-2 text-gray-700 text-sm text-justify pr-4">
+                    {audit.auditPlan.criteria.map((item: string, index: number) => {
+                      // Split the criteria by periods and filter out empty strings
+                      const sentences = item.split('.').filter(sentence => sentence.trim().length > 0);
+                      
+                      return sentences.map((sentence, sentenceIndex) => (
+                        <div key={`${index}-${sentenceIndex}`} className="flex items-start gap-2">
+                          <span className="font-medium text-gray-900">{index + sentenceIndex + 1}.</span>
+                          <div className="flex-1">
+                            {sentence.trim()}.
+                          </div>
+                        </div>
+                      ));
+                    })}
                   </div>
                 </div>
               </div>
@@ -490,30 +509,32 @@ export default function AuditReportPage() {
         <div className="mb-8">
           <h3 className="text-lg font-semibold text-gray-900 mb-4 print:text-base">Audit Team</h3>
           <div className="border-l-4 border-blue-600 pl-4">
-            {audit.teamMembers && audit.teamMembers.length > 0 ? (
-              <div className="space-y-2">
-                {audit.teamMembers.map((member, index) => (
-                  <div key={index} className="text-sm text-gray-700">
-                    <span className="font-medium">
-                      {member.user.firstName} {member.user.lastName}
-                    </span>
-                    <span className="text-gray-500 ml-2">({member.role.replace('_', ' ')})</span>
-                    <div className="text-xs text-gray-500 ml-4">{member.user.email}</div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-gray-500 text-sm italic">No team members have been assigned to this audit yet.</p>
-            )}
+            <div className="pr-4">
+              {audit.teamMembers && audit.teamMembers.length > 0 ? (
+                <div className="space-y-2">
+                  {audit.teamMembers.map((member, index) => (
+                    <div key={index} className="text-sm text-gray-700">
+                      <span className="font-medium">
+                        {member.user.firstName} {member.user.lastName}
+                      </span>
+                      <span className="text-gray-500 ml-2">({member.role.replace('_', ' ')})</span>
+                      <div className="text-xs text-gray-500 ml-4">{member.user.email}</div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-gray-500 text-sm italic">No team members have been assigned to this audit yet.</p>
+              )}
+            </div>
           </div>
         </div>
 
         {/* Audit Findings */}
         <div className="mb-8">
           <h3 className="text-lg font-semibold text-gray-900 mb-4 print:text-base">Audit Findings</h3>
-          <div className="space-y-6">
+          <div className="space-y-8">
             {departmentFindings.map((deptData, index) => (
-              <div key={index} className="border border-gray-200 rounded-lg p-6">
+              <div key={index}>
                 <div className="flex items-center justify-between mb-4">
                   <h4 className="text-base font-semibold text-gray-900">
                     {deptData.department}
@@ -526,42 +547,46 @@ export default function AuditReportPage() {
                 {deptData.findings.length === 0 ? (
                   <p className="text-gray-500 text-sm italic">No findings recorded for this department.</p>
                 ) : (
-                  <div className="space-y-4">
-                    {deptData.findings.map((finding, fIndex) => (
-                      <div key={finding.id} className="border-l-4 border-gray-300 pl-4">
-                        <div className="flex items-start justify-between mb-2">
-                          <h5 className="font-medium text-gray-900 text-sm">
-                            Finding #{fIndex + 1}
-                          </h5>
-                          <div className="flex items-center gap-2">
-                            <Badge className={getSeverityColor(finding.severity)}>
-                              {finding.severity}
-                            </Badge>
-                            <span className="text-xs text-gray-500">{finding.category}</span>
-                          </div>
-                        </div>
-                        
-                        <div className="space-y-2 text-sm">
-                          <div>
-                            <span className="font-medium text-gray-700">Description:</span>
-                            <p className="text-gray-600 mt-1">{finding.description}</p>
-                          </div>
-                          
-                          {finding.recommendations && (
-                            <div>
-                              <span className="font-medium text-gray-700">Recommendations:</span>
-                              <p className="text-gray-600 mt-1">{finding.recommendations}</p>
-                            </div>
-                          )}
-                        </div>
-                        
-                        <div className="mt-3 pt-2 border-t border-gray-200 text-xs text-gray-500">
-                          <span>Reported by: {finding.createdBy.firstName} {finding.createdBy.lastName}</span>
-                          <span className="mx-2">•</span>
-                          <span>{formatDate(finding.createdAt)}</span>
-                        </div>
-                      </div>
-                    ))}
+                  <div className="overflow-x-auto">
+                    <table className="w-full border border-gray-200 text-sm">
+                      <thead>
+                        <tr className="bg-gray-50">
+                          <th className="border border-gray-200 px-4 py-3 text-left font-medium text-gray-900">Finding</th>
+                          <th className="border border-gray-200 px-4 py-3 text-left font-medium text-gray-900">Description</th>
+                          <th className="border border-gray-200 px-4 py-3 text-left font-medium text-gray-900">Category</th>
+                          <th className="border border-gray-200 px-4 py-3 text-left font-medium text-gray-900">Reported By</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {deptData.findings.map((finding, fIndex) => (
+                          <tr key={finding.id} className={fIndex % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
+                            <td className="border border-gray-200 px-4 py-3 text-gray-900 font-medium">
+                              Finding #{fIndex + 1}
+                            </td>
+                            <td className="border border-gray-200 px-4 py-3 text-gray-700">
+                              <div className="space-y-2">
+                                <p className="text-sm">{finding.description}</p>
+                                {finding.recommendations && (
+                                  <div className="mt-2 pt-2 border-t border-gray-100">
+                                    <p className="text-xs font-medium text-gray-600">Recommendations:</p>
+                                    <p className="text-xs text-gray-600">{finding.recommendations}</p>
+                                  </div>
+                                )}
+                              </div>
+                            </td>
+                            <td className="border border-gray-200 px-4 py-3 text-gray-700">
+                              {finding.category}
+                            </td>
+                            <td className="border border-gray-200 px-4 py-3 text-gray-700">
+                              <div className="text-sm">
+                                <p>{finding.createdBy.firstName} {finding.createdBy.lastName}</p>
+                                <p className="text-xs text-gray-500">{formatDate(finding.createdAt)}</p>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
                 )}
               </div>
@@ -715,7 +740,7 @@ export default function AuditReportPage() {
         <div className="mb-8">
           <h3 className="text-lg font-semibold text-gray-900 mb-4 print:text-base">Conclusions and Recommendations</h3>
           <div className="border-l-4 border-indigo-600 pl-4">
-            <div className="space-y-4 text-sm">
+            <div className="space-y-4 text-sm pr-4">
               <div>
                 <h4 className="font-medium text-gray-900 mb-2">Overall Assessment</h4>
                 <p className="text-gray-700 leading-relaxed">
