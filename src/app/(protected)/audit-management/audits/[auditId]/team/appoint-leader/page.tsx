@@ -41,7 +41,7 @@ export default function AppointTeamLeaderPage() {
   const [eligibleUsers, setEligibleUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingUsers, setLoadingUsers] = useState(false);
-  const [updating, setUpdating] = useState(false);
+  const [updatingUserId, setUpdatingUserId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
 
   useEffect(() => {
@@ -87,7 +87,7 @@ export default function AppointTeamLeaderPage() {
 
   const handleAssignTeamLeader = async (userId: string) => {
     try {
-      setUpdating(true);
+      setUpdatingUserId(userId);
       await auditProgramService.assignTeamLeader(auditId, userId);
       toast.success("Team leader assigned successfully.");
       router.push('/audit-management/audits/team-management');
@@ -95,7 +95,7 @@ export default function AppointTeamLeaderPage() {
       console.error('Error assigning team leader:', error);
       toast.error(error.message || 'Failed to assign team leader');
     } finally {
-      setUpdating(false);
+      setUpdatingUserId(null);
     }
   };
 
@@ -298,10 +298,10 @@ export default function AppointTeamLeaderPage() {
                     </div>
                     <Button 
                       onClick={() => handleAssignTeamLeader(user.id)}
-                      disabled={updating}
+                      disabled={updatingUserId === user.id}
                       className="bg-blue-600 hover:bg-blue-700"
                     >
-                      {updating ? (
+                      {updatingUserId === user.id ? (
                         <Loader2 className="h-4 w-4 animate-spin mr-2" />
                       ) : (
                         <Crown className="h-4 w-4 mr-2" />

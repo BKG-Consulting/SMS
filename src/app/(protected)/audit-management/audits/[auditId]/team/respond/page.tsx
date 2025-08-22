@@ -2,7 +2,6 @@
 
 import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
@@ -14,12 +13,13 @@ import {
   Calendar,
   AlertCircle,
   UserCheck,
-  UserX
+  UserX,
+  ArrowLeft
 } from "lucide-react";
 import { toast } from "sonner";
 import { auditProgramService } from "@/api/auditProgramService";
 import { useAuthStore } from "@/store/authStore";
-import { roleCheck } from "@/utils/roleUtils";
+import Link from "next/link";
 
 export default function TeamResponsePage() {
   const params = useParams();
@@ -28,7 +28,8 @@ export default function TeamResponsePage() {
   const [audit, setAudit] = useState<any>(null);
   const [program, setProgram] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [responding, setResponding] = useState(false);
+  const [accepting, setAccepting] = useState(false);
+  const [declining, setDeclining] = useState(false);
   const [declineReason, setDeclineReason] = useState("");
   const [userAppointment, setUserAppointment] = useState<any>(null);
   const [hasResponded, setHasResponded] = useState(false);
@@ -77,34 +78,59 @@ export default function TeamResponsePage() {
     }
   };
 
-  const handleResponse = async (status: 'ACCEPTED' | 'DECLINED') => {
-    if (status === 'DECLINED' && !declineReason.trim()) {
-      toast.error('Please provide a reason for declining');
-      return;
-    }
-
+  const handleAccept = async () => {
     try {
-      setResponding(true);
+      setAccepting(true);
       await auditProgramService.respondToTeamAppointment(
         auditId,
         user!.id,
-        status,
-        status === 'DECLINED' ? declineReason : undefined
+        'ACCEPTED'
       );
 
       setHasResponded(true);
-      setResponseStatus(status);
-      toast.success(`Appointment ${status.toLowerCase()} successfully`);
+      setResponseStatus('ACCEPTED');
+      toast.success("Appointment accepted successfully");
       
       // Redirect to audit management dashboard
       setTimeout(() => {
         router.push("/audit-management");
       }, 1500);
     } catch (error) {
-      console.error('Error responding to appointment:', error);
-      toast.error('Failed to respond to appointment');
+      console.error('Error accepting appointment:', error);
+      toast.error('Failed to accept appointment');
     } finally {
-      setResponding(false);
+      setAccepting(false);
+    }
+  };
+
+  const handleDecline = async () => {
+    if (!declineReason.trim()) {
+      toast.error('Please provide a reason for declining');
+      return;
+    }
+
+    try {
+      setDeclining(true);
+      await auditProgramService.respondToTeamAppointment(
+        auditId,
+        user!.id,
+        'DECLINED',
+        declineReason
+      );
+
+      setHasResponded(true);
+      setResponseStatus('DECLINED');
+      toast.success("Appointment declined successfully");
+      
+      // Redirect to audit management dashboard
+      setTimeout(() => {
+        router.push("/audit-management");
+      }, 1500);
+    } catch (error) {
+      console.error('Error declining appointment:', error);
+      toast.error('Failed to decline appointment');
+    } finally {
+      setDeclining(false);
     }
   };
 
@@ -148,187 +174,189 @@ export default function TeamResponsePage() {
     <div className="min-h-screen bg-gray-50 p-6">
       <div className="max-w-4xl mx-auto">
         {/* Header */}
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Team Appointment Response</h1>
+        <div className="mb-6">
+          <Link 
+            href="/audit-management"
+            className="inline-flex items-center text-gray-600 hover:text-gray-900 mb-4"
+          >
+            <ArrowLeft className="h-4 w-4 mr-2" />
+            Back to Audit Management
+          </Link>
+          
+          <h1 className="text-2xl font-bold text-gray-900 mb-2">Team Appointment Response</h1>
           <p className="text-gray-600">
-            Respond to your audit team appointment invitation
+            Audit #{audit.auditNo} - {audit.type.replace(/_/g, ' ')} | {program.title}
           </p>
         </div>
 
-        {/* Audit Program Info */}
-        <Card className="mb-6">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Calendar className="h-5 w-5" />
-              {program.title}
-            </CardTitle>
-            <CardDescription>
-              Audit Program • {program.status}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="prose max-w-none">
-              <div dangerouslySetInnerHTML={{ __html: program.objectives }} />
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Audit Details */}
-        <Card className="mb-6">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Users className="h-5 w-5" />
-              Audit #{audit.auditNo} - {audit.type.replace(/_/g, ' ')}
-            </CardTitle>
-            <CardDescription>
-              You have been appointed as: <Badge variant="outline">{userAppointment.role.replace(/_/g, ' ')}</Badge>
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {/* Action Buttons - Prominent Position at Top */}
+        {!hasResponded && (
+          <div className="bg-white border border-gray-200 rounded-lg p-6 mb-6">
+            <div className="flex items-center justify-between mb-4">
               <div>
-                <h4 className="font-medium text-gray-900 mb-2">Audit Dates</h4>
-                <div className="space-y-1 text-sm text-gray-600">
-                  <div>From: {formatDate(audit.auditDateFrom)}</div>
-                  <div>To: {formatDate(audit.auditDateTo)}</div>
-                </div>
+                <h2 className="text-lg font-semibold text-gray-900">Your Response Required</h2>
+                <p className="text-sm text-gray-600">
+                  You have been appointed as: <Badge variant="outline">{userAppointment.role.replace(/_/g, ' ')}</Badge>
+                </p>
               </div>
-              <div>
-                <h4 className="font-medium text-gray-900 mb-2">Scope</h4>
-                <div className="space-y-1">
-                  {audit.scope.map((dept: string, index: number) => (
-                    <Badge key={index} variant="secondary" className="mr-1 mb-1">
-                      {dept}
+              <div className="flex items-center gap-3">
+                <Button
+                  size="lg"
+                  className="bg-green-600 hover:bg-green-700"
+                  onClick={handleAccept}
+                  disabled={accepting || declining}
+                >
+                  <UserCheck className="h-5 w-5 mr-2" />
+                  {accepting ? 'Accepting...' : 'Accept'}
+                </Button>
+                
+                <Button
+                  size="lg"
+                  variant="destructive"
+                  onClick={handleDecline}
+                  disabled={accepting || declining}
+                >
+                  <UserX className="h-5 w-5 mr-2" />
+                  {declining ? 'Declining...' : 'Decline'}
+                </Button>
+              </div>
+            </div>
+
+            {/* Decline Reason Input */}
+            <div className="border-t pt-4">
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Reason for Declining (required if declining)
+              </label>
+              <Textarea
+                placeholder="Please provide a reason for declining the appointment..."
+                value={declineReason}
+                onChange={(e) => setDeclineReason(e.target.value)}
+                rows={3}
+                className="w-full"
+              />
+            </div>
+          </div>
+        )}
+
+        {/* Response Status - If already responded */}
+        {hasResponded && (
+          <div className="bg-white border border-gray-200 rounded-lg p-6 mb-6">
+            <div className="text-center">
+              <div className={`inline-flex items-center justify-center w-12 h-12 rounded-full mb-3 ${
+                responseStatus === 'ACCEPTED' ? 'bg-green-100' : 'bg-red-100'
+              }`}>
+                {responseStatus === 'ACCEPTED' ? (
+                  <UserCheck className="h-6 w-6 text-green-600" />
+                ) : (
+                  <UserX className="h-6 w-6 text-red-600" />
+                )}
+              </div>
+              <h3 className={`text-lg font-semibold mb-1 ${
+                responseStatus === 'ACCEPTED' ? 'text-green-800' : 'text-red-800'
+              }`}>
+                Appointment {responseStatus === 'ACCEPTED' ? 'Accepted' : 'Declined'}
+              </h3>
+              <p className="text-sm text-gray-600">
+                {responseStatus === 'ACCEPTED' 
+                  ? 'You have successfully accepted this team appointment.'
+                  : 'You have declined this team appointment.'
+                }
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* Audit Information Table */}
+        <div className="bg-white border border-gray-200 rounded-lg overflow-hidden">
+          <div className="px-6 py-4 border-b border-gray-200">
+            <h2 className="text-lg font-semibold text-gray-900">Audit Information</h2>
+          </div>
+          
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <tbody className="divide-y divide-gray-200">
+                <tr>
+                  <td className="px-6 py-4 text-sm font-medium text-gray-900 w-1/3">Audit Program</td>
+                  <td className="px-6 py-4 text-sm text-gray-600">{program.title}</td>
+                </tr>
+                <tr>
+                  <td className="px-6 py-4 text-sm font-medium text-gray-900">Audit Number</td>
+                  <td className="px-6 py-4 text-sm text-gray-600">#{audit.auditNo}</td>
+                </tr>
+                <tr>
+                  <td className="px-6 py-4 text-sm font-medium text-gray-900">Audit Type</td>
+                  <td className="px-6 py-4 text-sm text-gray-600">{audit.type.replace(/_/g, ' ')}</td>
+                </tr>
+                <tr>
+                  <td className="px-6 py-4 text-sm font-medium text-gray-900">Your Role</td>
+                  <td className="px-6 py-4 text-sm text-gray-600">
+                    <Badge variant="outline">{userAppointment.role.replace(/_/g, ' ')}</Badge>
+                  </td>
+                </tr>
+                <tr>
+                  <td className="px-6 py-4 text-sm font-medium text-gray-900">Audit Dates</td>
+                  <td className="px-6 py-4 text-sm text-gray-600">
+                    {formatDate(audit.auditDateFrom)} - {formatDate(audit.auditDateTo)}
+                  </td>
+                </tr>
+                <tr>
+                  <td className="px-6 py-4 text-sm font-medium text-gray-900">Scope</td>
+                  <td className="px-6 py-4 text-sm text-gray-600">
+                    {audit.scope.map((dept: string, index: number) => (
+                      <Badge key={index} variant="secondary" className="mr-1 mb-1">
+                        {dept}
+                      </Badge>
+                    ))}
+                  </td>
+                </tr>
+                <tr>
+                  <td className="px-6 py-4 text-sm font-medium text-gray-900">Status</td>
+                  <td className="px-6 py-4 text-sm text-gray-600">
+                    <Badge variant={program.status === 'APPROVED' ? 'default' : 'secondary'}>
+                      {program.status}
                     </Badge>
-                  ))}
-                </div>
-              </div>
-            </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
 
-            <div className="mt-6">
-              <h4 className="font-medium text-gray-900 mb-2">Objectives</h4>
-              <div className="prose max-w-none text-sm">
+        {/* Objectives */}
+        {audit.objectives && audit.objectives.length > 0 && (
+          <div className="bg-white border border-gray-200 rounded-lg mt-6">
+            <div className="px-6 py-4 border-b border-gray-200">
+              <h2 className="text-lg font-semibold text-gray-900">Audit Objectives</h2>
+            </div>
+            <div className="p-6">
+              <div className="space-y-3">
                 {audit.objectives.map((objective: string, index: number) => (
-                  <div key={index} dangerouslySetInnerHTML={{ __html: objective }} />
+                  <div key={index} className="text-sm text-gray-700">
+                    <div dangerouslySetInnerHTML={{ __html: objective }} />
+                  </div>
                 ))}
               </div>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        )}
 
-        {/* Response Section - Show different content based on response status */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              {hasResponded ? (
-                responseStatus === 'ACCEPTED' ? (
-                  <UserCheck className="h-5 w-5 text-green-600" />
-                ) : (
-                  <UserX className="h-5 w-5 text-red-600" />
-                )
-              ) : (
-                <Clock className="h-5 w-5" />
-              )}
-              {hasResponded 
-                ? `Appointment ${responseStatus === 'ACCEPTED' ? 'Accepted' : 'Declined'}`
-                : 'Respond to Appointment'
-              }
-            </CardTitle>
-            <CardDescription>
-              {hasResponded 
-                ? `You have ${responseStatus === 'ACCEPTED' ? 'accepted' : 'declined'} this team appointment invitation`
-                : 'Please accept or decline this team appointment invitation'
-              }
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {!hasResponded ? (
-              <div className="space-y-6">
-                {/* Action Buttons - Prominent Position */}
-                <div className="flex items-center gap-4 mb-6">
-                  <Button
-                    size="lg"
-                    className="bg-green-600 hover:bg-green-700 flex-1"
-                    onClick={() => handleResponse('ACCEPTED')}
-                    disabled={responding}
-                  >
-                    <UserCheck className="h-5 w-5 mr-2" />
-                    {responding ? 'Accepting...' : 'Accept Appointment'}
-                  </Button>
-                  
-                  <Button
-                    size="lg"
-                    variant="destructive"
-                    className="flex-1"
-                    onClick={() => handleResponse('DECLINED')}
-                    disabled={responding}
-                  >
-                    <UserX className="h-5 w-5 mr-2" />
-                    {responding ? 'Declining...' : 'Decline Appointment'}
-                  </Button>
-                </div>
-
-                {/* Decline Reason Input - Only show when declining */}
-                {declineReason || (
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Reason for Declining (required if declining)
-                    </label>
-                    <Textarea
-                      placeholder="Please provide a reason for declining the appointment..."
-                      value={declineReason}
-                      onChange={(e) => setDeclineReason(e.target.value)}
-                      rows={3}
-                      className="w-full"
-                    />
-                  </div>
-                )}
-
-                {/* Status Info */}
-                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                  <div className="flex items-start gap-3">
-                    <AlertCircle className="h-5 w-5 text-blue-600 mt-0.5" />
-                    <div className="text-sm text-blue-800">
-                      <p className="font-medium mb-1">Important Information:</p>
-                      <ul className="space-y-1">
-                        <li>• Your response will be immediately sent to the Management Representative</li>
-                        <li>• If you accept, you'll be notified about the next steps</li>
-                        <li>• If you decline, please provide a clear reason</li>
-                        <li>• You can only respond once to this appointment</li>
-                      </ul>
-                    </div>
-                  </div>
-                </div>
+        {/* Important Information */}
+        {!hasResponded && (
+          <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mt-6">
+            <div className="flex items-start gap-3">
+              <AlertCircle className="h-5 w-5 text-blue-600 mt-0.5" />
+              <div className="text-sm text-blue-800">
+                <p className="font-medium mb-2">Important Information:</p>
+                <ul className="space-y-1">
+                  <li>• Your response will be immediately sent to the Management Representative</li>
+                  <li>• If you accept, you'll be notified about the next steps</li>
+                  <li>• If you decline, please provide a clear reason</li>
+                  <li>• You can only respond once to this appointment</li>
+                </ul>
               </div>
-            ) : (
-              <div className="text-center py-8">
-                <div className={`inline-flex items-center justify-center w-16 h-16 rounded-full mb-4 ${
-                  responseStatus === 'ACCEPTED' ? 'bg-green-100' : 'bg-red-100'
-                }`}>
-                  {responseStatus === 'ACCEPTED' ? (
-                    <UserCheck className="h-8 w-8 text-green-600" />
-                  ) : (
-                    <UserX className="h-8 w-8 text-red-600" />
-                  )}
-                </div>
-                <h3 className={`text-lg font-semibold mb-2 ${
-                  responseStatus === 'ACCEPTED' ? 'text-green-800' : 'text-red-800'
-                }`}>
-                  Appointment {responseStatus === 'ACCEPTED' ? 'Accepted' : 'Declined'}
-                </h3>
-                <p className="text-gray-600 mb-4">
-                  {responseStatus === 'ACCEPTED' 
-                    ? 'You have successfully accepted this team appointment. You will be notified about the next steps.'
-                    : 'You have declined this team appointment. The Management Representative has been notified.'
-                  }
-                </p>
-                <Button onClick={() => router.push("/audit-management")}>
-                  Back to Audit Management
-                </Button>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
