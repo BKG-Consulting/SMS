@@ -1,23 +1,12 @@
 'use client';
 import React, { useEffect, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import { useAuth } from '@/context/auth-context';
-import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { 
-  ArrowLeft, 
   FileText, 
-  Calendar, 
-  User, 
-  Clock, 
-  Users, 
-  AlertTriangle,
-  Eye,
-  Target,
-  MapPin,
-  Settings,
-  MessageSquare
+  AlertTriangle
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { auditProgramService } from '@/api/auditProgramService';
@@ -122,7 +111,6 @@ interface DepartmentFindings {
 export default function AuditReportPage() {
   const { token } = useAuth();
   const params = useParams();
-  const router = useRouter();
   const { auditId } = params;
 
   const [audit, setAudit] = useState<AuditReport | null>(null);
@@ -315,7 +303,7 @@ export default function AuditReportPage() {
 
   if (error || !audit) {
     return (
-      <div className="max-w-6xl mx-auto px-8 sm:px-12 lg:px-16 py-8 print:px-8">
+      <div className="max-w-7xl mx-auto px-8 py-6">
         <div className="text-center py-12">
           <AlertTriangle className="h-12 w-12 text-red-500 mx-auto mb-4" />
           <h2 className="text-xl font-semibold text-gray-900 mb-2">
@@ -324,50 +312,17 @@ export default function AuditReportPage() {
           <p className="text-gray-600 mb-6">
             {error || 'The audit report you are looking for could not be found.'}
           </p>
-          <Button onClick={() => router.push('/audit-management/audits')} variant="outline">
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Back to Audits
-          </Button>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="max-w-6xl mx-auto px-8 sm:px-12 lg:px-16 py-8 print:px-8">
-      {/* Header */}
-      <div className="mb-8 print-hidden">
-        <Button
-          variant="ghost"
-          onClick={() => router.push(`/audit-management/audits/${auditId}`)}
-          className="mb-6 text-gray-600 hover:text-gray-900"
-        >
-          <ArrowLeft className="mr-2 h-4 w-4" />
-          Back to Audit
-        </Button>
-        
-        <div className="flex items-center justify-between mb-6">
-          <div>
-            <h1 className="text-3xl font-bold text-gray-900 mb-2">
-              Audit Report
-            </h1>
-            <p className="text-gray-600">
-              {audit.auditProgram.tenant.name} - {audit.auditProgram.title}
-            </p>
-          </div>
-          
-
-        </div>
-      </div>
-
+    <div className="max-w-7xl mx-auto px-8 py-6">
       {/* Report Content */}
-      <div className="bg-white print:bg-white">
+      <div className="bg-white max-w-6xl mx-auto">
         {/* Organization Header */}
-        <div className="text-center mb-8">
-          <h1 className="text-2xl font-bold text-gray-900 mb-2 print:text-xl">
-            {audit.auditProgram.tenant.name}
-          </h1>
-        </div>
+       
 
         {/* Report Title */}
         <div className="text-center mb-8">
@@ -387,7 +342,7 @@ export default function AuditReportPage() {
           <div className="mb-8">
             <h3 className="text-lg font-semibold text-gray-900 mb-3 print:text-base">Audit Program Objectives</h3>
             <div className="border-l-4 border-blue-600 pl-4">
-              <div className="space-y-2 text-gray-700 text-sm">
+              <div className="space-y-2 text-gray-700 text-sm text-justify">
                 {audit.objectives.map((objective: string, index: number) => (
                   <div key={index} className="flex items-start gap-2">
                     <span className="font-medium text-gray-900">{index + 1}.</span>
@@ -406,12 +361,12 @@ export default function AuditReportPage() {
         <div className="mb-8">
           <h3 className="text-lg font-semibold text-gray-900 mb-3 print:text-base">Audit Period</h3>
           <div className="border-l-4 border-green-600 pl-4">
-                                 <p className="text-gray-700 text-sm">
-                       <span className="font-medium">From:</span> {audit.auditDateFrom ? formatDate(audit.auditDateFrom) : 'Not specified'}
-                     </p>
-                     <p className="text-gray-700 text-sm">
-                       <span className="font-medium">To:</span> {audit.auditDateTo ? formatDate(audit.auditDateTo) : 'Not specified'}
-                     </p>
+            <p className="text-gray-700 text-sm text-justify">
+              <span className="font-medium">From:</span> {audit.auditDateFrom ? formatDate(audit.auditDateFrom) : 'Not specified'}
+            </p>
+            <p className="text-gray-700 text-sm text-justify">
+              <span className="font-medium">To:</span> {audit.auditDateTo ? formatDate(audit.auditDateTo) : 'Not specified'}
+            </p>
           </div>
         </div>
 
@@ -425,7 +380,7 @@ export default function AuditReportPage() {
               <div className="mb-6">
                 <h4 className="text-base font-semibold text-gray-900 mb-2 print:text-sm">Specific Audit Objectives</h4>
                 <div className="border-l-4 border-purple-600 pl-4">
-                  <div className="space-y-1 text-gray-700 text-sm">
+                  <div className="space-y-1 text-gray-700 text-sm text-justify">
                     {audit.auditPlan.objectives.map((objective: string, index: number) => (
                       <div key={index} className="flex items-start gap-2">
                         <span className="font-medium text-gray-900">{index + 1}.</span>
@@ -445,7 +400,7 @@ export default function AuditReportPage() {
               <div className="mb-6">
                 <h4 className="text-base font-semibold text-gray-900 mb-2 print:text-sm">Scope</h4>
                 <div className="border-l-4 border-orange-600 pl-4">
-                  <ol className="list-decimal list-inside space-y-1 text-gray-700 text-sm">
+                  <ol className="list-decimal list-inside space-y-1 text-gray-700 text-sm text-justify">
                     {audit.auditPlan.scope.map((item: string, index: number) => (
                       <li key={index}>{item}</li>
                     ))}
@@ -459,7 +414,7 @@ export default function AuditReportPage() {
               <div className="mb-6">
                 <h4 className="text-base font-semibold text-gray-900 mb-2 print:text-sm">Methods</h4>
                 <div className="border-l-4 border-red-600 pl-4">
-                  <div className="space-y-1 text-gray-700 text-sm">
+                  <div className="space-y-1 text-gray-700 text-sm text-justify">
                     {audit.auditPlan.methods.map((item: string, index: number) => (
                       <div key={index} className="flex items-start gap-2">
                         <span className="font-medium text-gray-900">{index + 1}.</span>
@@ -479,7 +434,7 @@ export default function AuditReportPage() {
               <div className="mb-6">
                 <h4 className="text-base font-semibold text-gray-900 mb-2 print:text-sm">Criteria</h4>
                 <div className="border-l-4 border-indigo-600 pl-4">
-                  <div className="space-y-1 text-gray-700 text-sm">
+                  <div className="space-y-1 text-gray-700 text-sm text-justify">
                     {audit.auditPlan.criteria.map((item: string, index: number) => (
                       <div key={index} className="flex items-start gap-2">
                         <span className="font-medium text-gray-900">{index + 1}.</span>
@@ -532,10 +487,10 @@ export default function AuditReportPage() {
         )}
 
         {/* Audit Team */}
-        {audit.teamMembers && audit.teamMembers.length > 0 && (
-          <div className="mb-8">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4 print:text-base">Audit Team</h3>
-            <div className="border-l-4 border-blue-600 pl-4">
+        <div className="mb-8">
+          <h3 className="text-lg font-semibold text-gray-900 mb-4 print:text-base">Audit Team</h3>
+          <div className="border-l-4 border-blue-600 pl-4">
+            {audit.teamMembers && audit.teamMembers.length > 0 ? (
               <div className="space-y-2">
                 {audit.teamMembers.map((member, index) => (
                   <div key={index} className="text-sm text-gray-700">
@@ -547,9 +502,11 @@ export default function AuditReportPage() {
                   </div>
                 ))}
               </div>
-            </div>
+            ) : (
+              <p className="text-gray-500 text-sm italic">No team members have been assigned to this audit yet.</p>
+            )}
           </div>
-        )}
+        </div>
 
         {/* Audit Findings */}
         <div className="mb-8">
@@ -613,114 +570,146 @@ export default function AuditReportPage() {
         </div>
 
         {/* Opening Meeting */}
-        {audit.openingMeeting && (
-          <div className="mb-8">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4 print:text-base">Opening Meeting</h3>
-            <div className="bg-gray-50 border border-gray-200 rounded-lg p-6">
-              <div className="mb-6">
-                <h4 className="font-medium text-gray-900 mb-3 text-sm">Attendance</h4>
-                <div className="space-y-2">
-                  {audit.openingMeeting.attendances.map((attendance, index) => (
-                    <div key={index} className="text-sm">
-                      <span className="font-medium text-gray-900">
-                        {attendance.user.firstName} {attendance.user.lastName}
-                      </span>
-                      <span className={`ml-2 ${attendance.present ? 'text-green-600' : 'text-red-600'}`}>
-                        {attendance.present ? 'Present' : 'Absent'}
-                      </span>
-                      {attendance.remarks && (
-                        <span className="ml-2 text-gray-500">({attendance.remarks})</span>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {audit.openingMeeting.agendas && audit.openingMeeting.agendas.length > 0 && (
-                <div>
-                  <h4 className="font-medium text-gray-900 mb-3 text-sm">Agenda Items</h4>
+        <div className="mb-8">
+          <h3 className="text-lg font-semibold text-gray-900 mb-4 print:text-base">Opening Meeting</h3>
+          <div className="bg-gray-50 border border-gray-200 rounded-lg p-6">
+            {audit.openingMeeting ? (
+              <>
+                <div className="mb-6">
+                  <h4 className="font-medium text-gray-900 mb-3 text-sm">Attendance</h4>
                   <div className="space-y-2">
-                    {audit.openingMeeting.agendas
-                      .sort((a, b) => a.order - b.order)
-                      .map((agenda, index) => (
-                        <div key={agenda.id} className="text-sm">
-                          <div className="flex items-start gap-2">
-                            <span className="font-medium text-gray-900">{agenda.order}.</span>
-                            <div className="flex-1">
-                              <span className="text-gray-900">{agenda.agendaText}</span>
-                              <span className={`ml-2 ${agenda.discussed ? 'text-green-600' : 'text-gray-500'}`}>
-                                {agenda.discussed ? 'Discussed' : 'Not Discussed'}
-                              </span>
-                              {agenda.notes && (
-                                <div className="mt-1 text-gray-600 text-xs">
-                                  Notes: {agenda.notes}
-                                </div>
-                              )}
-                            </div>
-                          </div>
+                    {audit.openingMeeting.attendances && audit.openingMeeting.attendances.length > 0 ? (
+                      audit.openingMeeting.attendances.map((attendance, index) => (
+                        <div key={index} className="text-sm">
+                          <span className="font-medium text-gray-900">
+                            {attendance.user.firstName} {attendance.user.lastName}
+                          </span>
+                          <span className={`ml-2 ${attendance.present ? 'text-green-600' : 'text-red-600'}`}>
+                            {attendance.present ? 'Present' : 'Absent'}
+                          </span>
+                          {attendance.remarks && (
+                            <span className="ml-2 text-gray-500">({attendance.remarks})</span>
+                          )}
                         </div>
-                      ))}
+                      ))
+                    ) : (
+                      <p className="text-gray-500 text-sm italic">No attendance records available.</p>
+                    )}
                   </div>
                 </div>
-              )}
-            </div>
+
+                {audit.openingMeeting.agendas && audit.openingMeeting.agendas.length > 0 ? (
+                  <div>
+                    <h4 className="font-medium text-gray-900 mb-3 text-sm">Agenda Items</h4>
+                    <div className="space-y-2">
+                      {audit.openingMeeting.agendas
+                        .sort((a, b) => a.order - b.order)
+                        .map((agenda, index) => (
+                          <div key={agenda.id} className="text-sm">
+                            <div className="flex items-start gap-2">
+                              <span className="font-medium text-gray-900">{agenda.order}.</span>
+                              <div className="flex-1">
+                                <span className="text-gray-900">{agenda.agendaText}</span>
+                                <span className={`ml-2 ${agenda.discussed ? 'text-green-600' : 'text-gray-500'}`}>
+                                  {agenda.discussed ? 'Discussed' : 'Not Discussed'}
+                                </span>
+                                {agenda.notes && (
+                                  <div className="mt-1 text-gray-600 text-xs">
+                                    Notes: {agenda.notes}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                    </div>
+                  </div>
+                ) : (
+                  <div>
+                    <h4 className="font-medium text-gray-900 mb-3 text-sm">Agenda Items</h4>
+                    <p className="text-gray-500 text-sm italic">No agenda items recorded.</p>
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="text-center py-8">
+                <p className="text-gray-500 text-sm italic">Opening meeting has not been scheduled or recorded yet.</p>
+                <p className="text-gray-400 text-xs mt-2">This section will be populated once the opening meeting is conducted.</p>
+              </div>
+            )}
           </div>
-        )}
+        </div>
 
         {/* Closing Meeting */}
-        {audit.closingMeeting && (
-          <div className="mb-8">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4 print:text-base">Closing Meeting</h3>
-            <div className="bg-gray-50 border border-gray-200 rounded-lg p-6">
-              <div className="mb-6">
-                <h4 className="font-medium text-gray-900 mb-3 text-sm">Attendance</h4>
-                <div className="space-y-2">
-                  {audit.closingMeeting.attendances.map((attendance, index) => (
-                    <div key={index} className="text-sm">
-                      <span className="font-medium text-gray-900">
-                        {attendance.user.firstName} {attendance.user.lastName}
-                      </span>
-                      <span className={`ml-2 ${attendance.present ? 'text-green-600' : 'text-red-600'}`}>
-                        {attendance.present ? 'Present' : 'Absent'}
-                      </span>
-                      {attendance.remarks && (
-                        <span className="ml-2 text-gray-500">({attendance.remarks})</span>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {audit.closingMeeting.agendas && audit.closingMeeting.agendas.length > 0 && (
-                <div>
-                  <h4 className="font-medium text-gray-900 mb-3 text-sm">Agenda Items</h4>
+        <div className="mb-8">
+          <h3 className="text-lg font-semibold text-gray-900 mb-4 print:text-base">Closing Meeting</h3>
+          <div className="bg-gray-50 border border-gray-200 rounded-lg p-6">
+            {audit.closingMeeting ? (
+              <>
+                <div className="mb-6">
+                  <h4 className="font-medium text-gray-900 mb-3 text-sm">Attendance</h4>
                   <div className="space-y-2">
-                    {audit.closingMeeting.agendas
-                      .sort((a, b) => a.order - b.order)
-                      .map((agenda, index) => (
-                        <div key={agenda.id} className="text-sm">
-                          <div className="flex items-start gap-2">
-                            <span className="font-medium text-gray-900">{agenda.order}.</span>
-                            <div className="flex-1">
-                              <span className="text-gray-900">{agenda.agendaText}</span>
-                              <span className={`ml-2 ${agenda.discussed ? 'text-green-600' : 'text-gray-500'}`}>
-                                {agenda.discussed ? 'Discussed' : 'Not Discussed'}
-                              </span>
-                              {agenda.notes && (
-                                <div className="mt-1 text-gray-600 text-xs">
-                                  Notes: {agenda.notes}
-                                </div>
-                              )}
-                            </div>
-                          </div>
+                    {audit.closingMeeting.attendances && audit.closingMeeting.attendances.length > 0 ? (
+                      audit.closingMeeting.attendances.map((attendance, index) => (
+                        <div key={index} className="text-sm">
+                          <span className="font-medium text-gray-900">
+                            {attendance.user.firstName} {attendance.user.lastName}
+                          </span>
+                          <span className={`ml-2 ${attendance.present ? 'text-green-600' : 'text-red-600'}`}>
+                            {attendance.present ? 'Present' : 'Absent'}
+                          </span>
+                          {attendance.remarks && (
+                            <span className="ml-2 text-gray-500">({attendance.remarks})</span>
+                          )}
                         </div>
-                      ))}
+                      ))
+                    ) : (
+                      <p className="text-gray-500 text-sm italic">No attendance records available.</p>
+                    )}
                   </div>
                 </div>
-              )}
-            </div>
+
+                {audit.closingMeeting.agendas && audit.closingMeeting.agendas.length > 0 ? (
+                  <div>
+                    <h4 className="font-medium text-gray-900 mb-3 text-sm">Agenda Items</h4>
+                    <div className="space-y-2">
+                      {audit.closingMeeting.agendas
+                        .sort((a, b) => a.order - b.order)
+                        .map((agenda, index) => (
+                          <div key={agenda.id} className="text-sm">
+                            <div className="flex items-start gap-2">
+                              <span className="font-medium text-gray-900">{agenda.order}.</span>
+                              <div className="flex-1">
+                                <span className="text-gray-900">{agenda.agendaText}</span>
+                                <span className={`ml-2 ${agenda.discussed ? 'text-green-600' : 'text-gray-500'}`}>
+                                  {agenda.discussed ? 'Discussed' : 'Not Discussed'}
+                                </span>
+                                {agenda.notes && (
+                                  <div className="mt-1 text-gray-600 text-xs">
+                                    Notes: {agenda.notes}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                    </div>
+                  </div>
+                ) : (
+                  <div>
+                    <h4 className="font-medium text-gray-900 mb-3 text-sm">Agenda Items</h4>
+                    <p className="text-gray-500 text-sm italic">No agenda items recorded.</p>
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="text-center py-8">
+                <p className="text-gray-500 text-sm italic">Closing meeting has not been scheduled or recorded yet.</p>
+                <p className="text-gray-400 text-xs mt-2">This section will be populated once the closing meeting is conducted.</p>
+              </div>
+            )}
           </div>
-        )}
+        </div>
 
         {/* Conclusions and Recommendations */}
         <div className="mb-8">
