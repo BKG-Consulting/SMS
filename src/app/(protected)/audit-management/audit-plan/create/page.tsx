@@ -12,13 +12,13 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { ArrowLeft, FileText, AlertCircle } from "lucide-react";
-import { usePermissionCheck } from "@/hooks/usePermissionCheck";
+import { usePermissionAction } from "@/hooks/usePermissionAction";
 
-export default function CreateAuditPlanPage() {
+function CreateAuditPlanContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { accessToken, isAuthenticated } = useAuthStore();
-  const { hasPermission } = usePermissionCheck();
+  const { executeWithPermission } = usePermissionAction();
   const { programs, loading: programsLoading } = useAuditPrograms();
   
   // Get pre-populated values from URL params
@@ -28,25 +28,6 @@ export default function CreateAuditPlanPage() {
   const [selectedProgramId, setSelectedProgramId] = useState<string>(urlProgramId || "");
   const [selectedAuditId, setSelectedAuditId] = useState<string>(urlAuditId || "");
   const [checkingPlan, setCheckingPlan] = useState(false);
-  const [permissionsLoading, setPermissionsLoading] = useState(true);
-  const [canCreateAuditPlan, setCanCreateAuditPlan] = useState(false);
-
-  // Check permissions on mount
-  useEffect(() => {
-    const checkPermissions = async () => {
-      try {
-        const createPermission = await hasPermission('auditPlan:create');
-        setCanCreateAuditPlan(createPermission);
-      } catch (error) {
-        console.error('Error checking permissions:', error);
-        setCanCreateAuditPlan(false);
-      } finally {
-        setPermissionsLoading(false);
-      }
-    };
-
-    checkPermissions();
-  }, [hasPermission]);
 
   // Reset audit selection if program changes (only if not pre-populated)
   useEffect(() => {
@@ -80,15 +61,23 @@ export default function CreateAuditPlanPage() {
     checkExistingPlan();
   }, [isAuthenticated, selectedAuditId, router, accessToken]);
 
-  const handleComplete = (plan: any) => {
-    toast.success('Audit plan created successfully!');
-    const planId = plan?.id || plan?.auditPlan?.id;
-    if (planId && selectedProgramId) {
-      // Redirect to timetable page to create the timetable
-      router.push(`/audits/${selectedProgramId}/${selectedAuditId}/timetable?planId=${planId}`);
-    } else {
-      router.push('/audit-management');
-    }
+  const handleComplete = async (plan: any) => {
+    await executeWithPermission(
+      'auditPlan:create',
+      async () => {
+        toast.success('Audit plan created successfully!');
+        const planId = plan?.id || plan?.auditPlan?.id;
+        if (planId && selectedProgramId) {
+          // Redirect to timetable page to create the timetable
+          router.push(`/audits/${selectedProgramId}/${selectedAuditId}/timetable?planId=${planId}`);
+        } else {
+          router.push('/audit-management');
+        }
+      },
+      {
+        permissionDeniedMessage: 'You don\'t have permission to create audit plans.'
+      }
+    );
   };
 
   const handleCancel = () => {
@@ -96,24 +85,6 @@ export default function CreateAuditPlanPage() {
   };
 
   if (!isAuthenticated) return null;
-
-  if (!permissionsLoading && !canCreateAuditPlan) {
-    return (
-      <div className="container mx-auto px-4 py-8">
-        <Card>
-          <CardContent className="p-8 text-center">
-            <AlertCircle className="h-12 w-12 text-red-500 mx-auto mb-4" />
-            <h2 className="text-xl font-semibold text-gray-900 mb-2">Access Denied</h2>
-            <p className="text-gray-600 mb-4">You don't have permission to create audit plans.</p>
-            <Button onClick={() => router.back()}>
-              <ArrowLeft className="h-4 w-4 mr-2" />
-              Go Back
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
 
   // Professional selection UI
   if (!selectedProgramId || !selectedAuditId) {
@@ -224,4 +195,8 @@ export default function CreateAuditPlanPage() {
       />
     </div>
   );
+}
+
+export default function CreateAuditPlanPage() {
+  return <CreateAuditPlanContent />;
 } 

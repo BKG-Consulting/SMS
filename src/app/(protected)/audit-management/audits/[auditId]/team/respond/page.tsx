@@ -200,41 +200,41 @@ export default function TeamResponsePage() {
                 </p>
               </div>
               <div className="flex items-center gap-3">
-                <Button
-                  size="lg"
+                  <Button
+                    size="lg"
                   className="bg-green-600 hover:bg-green-700"
                   onClick={handleAccept}
                   disabled={accepting || declining}
-                >
-                  <UserCheck className="h-5 w-5 mr-2" />
+                  >
+                    <UserCheck className="h-5 w-5 mr-2" />
                   {accepting ? 'Accepting...' : 'Accept'}
-                </Button>
-                
-                <Button
-                  size="lg"
-                  variant="destructive"
+                  </Button>
+                  
+                  <Button
+                    size="lg"
+                    variant="destructive"
                   onClick={handleDecline}
                   disabled={accepting || declining}
-                >
-                  <UserX className="h-5 w-5 mr-2" />
+                  >
+                    <UserX className="h-5 w-5 mr-2" />
                   {declining ? 'Declining...' : 'Decline'}
-                </Button>
+                  </Button>
               </div>
-            </div>
+                </div>
 
             {/* Decline Reason Input */}
             <div className="border-t pt-4">
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Reason for Declining (required if declining)
-              </label>
-              <Textarea
-                placeholder="Please provide a reason for declining the appointment..."
-                value={declineReason}
-                onChange={(e) => setDeclineReason(e.target.value)}
-                rows={3}
-                className="w-full"
-              />
-            </div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Reason for Declining (required if declining)
+                    </label>
+                    <Textarea
+                      placeholder="Please provide a reason for declining the appointment..."
+                      value={declineReason}
+                      onChange={(e) => setDeclineReason(e.target.value)}
+                      rows={3}
+                      className="w-full"
+                    />
+                  </div>
           </div>
         )}
 
@@ -343,20 +343,20 @@ export default function TeamResponsePage() {
         {/* Important Information */}
         {!hasResponded && (
           <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mt-6">
-            <div className="flex items-start gap-3">
-              <AlertCircle className="h-5 w-5 text-blue-600 mt-0.5" />
-              <div className="text-sm text-blue-800">
+                  <div className="flex items-start gap-3">
+                    <AlertCircle className="h-5 w-5 text-blue-600 mt-0.5" />
+                    <div className="text-sm text-blue-800">
                 <p className="font-medium mb-2">Important Information:</p>
-                <ul className="space-y-1">
-                  <li>• Your response will be immediately sent to the Management Representative</li>
-                  <li>• If you accept, you'll be notified about the next steps</li>
-                  <li>• If you decline, please provide a clear reason</li>
-                  <li>• You can only respond once to this appointment</li>
-                </ul>
+                      <ul className="space-y-1">
+                        <li>• Your response will be immediately sent to the Management Representative</li>
+                        <li>• If you accept, you'll be notified about the next steps</li>
+                        <li>• If you decline, please provide a clear reason</li>
+                        <li>• You can only respond once to this appointment</li>
+                      </ul>
+                    </div>
+                  </div>
               </div>
-            </div>
-          </div>
-        )}
+            )}
       </div>
     </div>
   );
