@@ -29,11 +29,12 @@ import { useAuditReports } from "@/hooks/useAuditReports";
 import { toast } from "sonner";
 import { AuditReportStats, AuditReportDocument, AuditReport } from "@/api/auditReportService";
 import { usePermissionCheck } from "@/hooks/usePermissionCheck";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 
 export default function AuditReportsPage() {
   const { user } = useAuthStore();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { programs, loading: programsLoading } = useAuditPrograms();
   const { reports, loading, error, generateReport, refresh } = useAuditReports();
   
@@ -82,6 +83,19 @@ export default function AuditReportsPage() {
     })) || []
   );
 
+  // Handle auditId from URL query parameter
+  useEffect(() => {
+    const auditIdFromUrl = searchParams.get('auditId');
+    if (auditIdFromUrl && allAudits.length > 0) {
+      const audit = allAudits.find((a: any) => a.id === auditIdFromUrl);
+      if (audit) {
+        setSelectedAudit(auditIdFromUrl);
+        // Auto-open the generate modal if audit is found
+        setIsGenerateModalOpen(true);
+      }
+    }
+  }, [searchParams, allAudits]);
+
   // Filter audits by selected program
   const filteredAudits = selectedProgram === "all" 
     ? allAudits 
@@ -90,25 +104,23 @@ export default function AuditReportsPage() {
   const handleGenerateReport = async () => {
     if (!selectedAudit) return;
     
-    setGeneratingReport(true);
-    try {
-      const audit = allAudits.find((a: any) => a.id === selectedAudit);
-      if (!audit) throw new Error('Audit not found');
-      
-      const document = await generateReport(selectedAudit);
-      if (document) {
-        setIsGenerateModalOpen(false);
-        setSelectedAudit("");
-        // Navigate to the document details page for proper workflow management
-        router.push(`/documents/${document.id}`);
-      }
-    } catch (error: any) {
-      console.error('Error generating report:', error);
-      // Error is already handled in the hook
-    } finally {
-      setGeneratingReport(false);
+    const audit = allAudits.find((a: any) => a.id === selectedAudit);
+    if (!audit) {
+      toast.error('Audit not found');
+      return;
     }
+    
+    console.log('🔍 Selected audit data:', audit);
+    
+    // Close the generate modal
+    setIsGenerateModalOpen(false);
+    setSelectedAudit("");
+
+    // Redirect to the full-page PDF viewer
+    router.push(`/audit-management/audits/reports/pdf-viewer?auditId=${audit.id}`);
   };
+
+
 
   const handleViewReport = (report: AuditReport) => {
     if (report.document?.id) {
@@ -521,7 +533,7 @@ export default function AuditReportsPage() {
                   <SelectContent>
                     {filteredAudits.map((audit: any) => (
                       <SelectItem key={audit.id} value={audit.id}>
-                        {audit.title} ({audit.auditNo})
+                        {audit.type.replace(/_/g, ' ')} - {audit.title} ({audit.auditNo})
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -535,7 +547,7 @@ export default function AuditReportsPage() {
               </div>
               <div className="bg-green-50 dark:bg-green-900/20 p-3 rounded-lg">
                 <p className="text-sm text-green-800 dark:text-green-200">
-                  <strong>Note:</strong> After generating the report, you'll be redirected to the document management page where you can submit it for approval and manage the workflow.
+                  <strong>Note:</strong> After generating the report, you'll be redirected to a full-page PDF viewer where you can preview and download the generated PDF.
                 </p>
               </div>
             </div>
@@ -559,8 +571,8 @@ export default function AuditReportsPage() {
                   </>
                 ) : (
                   <>
-                    <Plus className="mr-2 h-4 w-4" />
-                    Generate Report
+                    <FileText className="mr-2 h-4 w-4" />
+                    Generate PDF Report
                   </>
                 )}
               </Button>
@@ -568,6 +580,8 @@ export default function AuditReportsPage() {
           </DialogContent>
         </Dialog>
       </div>
+
+
     </div>
   );
 } 

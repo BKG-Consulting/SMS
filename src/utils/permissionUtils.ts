@@ -122,6 +122,7 @@ export function hasRolePermission(user: any, permission: PermissionCheck): boole
       'feedback:assign',
       'feedback:submit',
       'feedback:review',
+      'feedback:respond',
       'user:read',
       'user:assign'
     ],
@@ -140,7 +141,9 @@ export function hasRolePermission(user: any, permission: PermissionCheck): boole
       'document:read',
       'document:create',
       'document:update',
-      'dashboard:read'
+      'dashboard:read',
+      'feedback:read',
+      'feedback:respond'
     ],
     'PRINCIPAL': [
       'auditProgram:read',
@@ -169,7 +172,8 @@ export function hasRolePermission(user: any, permission: PermissionCheck): boole
       'dashboard:export',
       'feedback:read',
       'feedback:approve',
-      'feedback:review'
+      'feedback:review',
+      'feedback:respond'
     ],
     'AUDITOR': [
       'audit:read',

@@ -33,7 +33,7 @@ class FeedbackService {
 
   async getFeedbacks(token: string): Promise<Feedback[]> {
     try {
-      const res = await fetch(`${API_CONFIG.BASE_URL}/api/feedback`, {
+      const res = await fetch(`${API_CONFIG.BASE_URL}/feedback`, {
         headers: this.getHeaders(token),
       });
       if (!res.ok) {
@@ -50,7 +50,7 @@ class FeedbackService {
 
   async createFeedback(token: string, payload: FeedbackCreatePayload): Promise<Feedback> {
     try {
-      const res = await fetch(`${API_CONFIG.BASE_URL}/api/feedback`, {
+      const res = await fetch(`${API_CONFIG.BASE_URL}/feedback`, {
         method: "POST",
         headers: this.getHeaders(token),
         body: JSON.stringify(payload),
@@ -69,7 +69,7 @@ class FeedbackService {
 
   async getDepartments(token: string): Promise<Department[]> {
     try {
-      const res = await fetch(`${API_CONFIG.BASE_URL}/api/departments`, {
+      const res = await fetch(`${API_CONFIG.BASE_URL}/departments`, {
         headers: this.getHeaders(token),
       });
       if (!res.ok) {
@@ -80,6 +80,23 @@ class FeedbackService {
       return data.departments || [];
     } catch (error: any) {
       console.error("Error fetching departments:", error);
+      throw error;
+    }
+  }
+
+  async getFeedbackById(token: string, id: string): Promise<Feedback> {
+    try {
+      const res = await fetch(`${API_CONFIG.BASE_URL}/feedback/${id}`, {
+        headers: this.getHeaders(token),
+      });
+      if (!res.ok) {
+        const error = await res.json().catch(() => ({}));
+        throw new Error(error?.error?.message || "Failed to fetch feedback");
+      }
+      const data = await res.json();
+      return data.feedback;
+    } catch (error: any) {
+      console.error("Error fetching feedback:", error);
       throw error;
     }
   }

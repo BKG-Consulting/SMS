@@ -413,6 +413,15 @@ export default function AuditDetailsPage() {
               <Eye className="h-4 w-4" />
               View Report
             </Button>
+            
+            <Button 
+              variant="default"
+              onClick={() => router.push(`/audit-management/audits/reports?auditId=${audit.id}`)}
+              className="flex items-center gap-2"
+            >
+              <FileText className="h-4 w-4" />
+              Generate PDF Report
+            </Button>
             {canManageTeams && (
               <Button 
                 variant="outline"

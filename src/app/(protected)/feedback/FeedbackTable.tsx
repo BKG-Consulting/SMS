@@ -70,13 +70,22 @@ export const FeedbackTable: React.FC<FeedbackTableProps> = ({ feedbacks, loading
                 <td className="px-4 py-2 text-sm text-gray-900 dark:text-gray-100">{fb.department?.name || "-"}</td>
                 <td className="px-4 py-2 text-sm text-gray-500">{new Date(fb.createdAt).toLocaleDateString()}</td>
                 <td className="px-4 py-2 text-right">
-                  <button
-                    className="text-cyan-600 hover:underline text-sm font-medium"
-                    onClick={() => openModal(fb)}
-                    aria-label="View feedback details"
-                  >
-                    View
-                  </button>
+                  <div className="flex items-center space-x-2">
+                    <button
+                      className="text-cyan-600 hover:underline text-sm font-medium"
+                      onClick={() => openModal(fb)}
+                      aria-label="View feedback details"
+                    >
+                      View
+                    </button>
+                    <a
+                      href={`/feedback/${fb.id}`}
+                      className="text-blue-600 hover:underline text-sm font-medium"
+                      aria-label="Open feedback detail page"
+                    >
+                      Details
+                    </a>
+                  </div>
                 </td>
               </tr>
             ))}

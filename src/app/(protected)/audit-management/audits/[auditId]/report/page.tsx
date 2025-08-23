@@ -14,6 +14,8 @@ import { getAuditPlansByAudit } from '@/api/auditService';
 import { openingMeetingService } from '@/api/openingMeetingService';
 import { closingMeetingService } from '@/api/closingMeetingService';
 import { getFindingsByAudit } from '@/api/findingService';
+import { Button } from '@/components/ui/button';
+import { useRouter } from 'next/navigation';
 import type { Audit } from '@/types/audit';
 import '@/styles/audit-report-print.css';
 
@@ -111,6 +113,7 @@ interface DepartmentFindings {
 
 export default function AuditReportPage() {
   const { token } = useAuth();
+  const router = useRouter();
   const params = useParams();
   const { auditId } = params;
 
@@ -342,6 +345,25 @@ export default function AuditReportPage() {
           <p className="text-base text-gray-600 print:text-sm">
             {audit.type.replace('_', ' ')} Audit
           </p>
+        </div>
+
+        {/* Action Buttons - Hidden in Print */}
+        <div className="flex justify-center gap-4 mb-8 print:hidden">
+          <Button 
+            variant="outline"
+            onClick={() => router.push(`/audit-management/audits/${auditId}`)}
+            className="flex items-center gap-2"
+          >
+            ← Back to Audit
+          </Button>
+          
+          <Button 
+            variant="default"
+            onClick={() => router.push(`/audit-management/audits/reports?auditId=${auditId}`)}
+            className="flex items-center gap-2"
+          >
+            📄 Generate PDF Report
+          </Button>
         </div>
 
         {/* Audit Program Objectives */}
