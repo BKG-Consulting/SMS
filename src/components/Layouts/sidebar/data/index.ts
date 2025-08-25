@@ -184,9 +184,8 @@ export const NAV_DATA: SidebarNavSection[] = [
           {
             title: "Institution Management",
             url: "/manage-institutions",
-            roles: ["SYSTEM_ADMIN", "Principal", "HOD"],
+            roles: ["SYSTEM_ADMIN"],
           },
-
           {
             title: "Permission Management",
             url: "/admin/permission-management",

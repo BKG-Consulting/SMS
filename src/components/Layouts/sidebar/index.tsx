@@ -38,9 +38,6 @@ export function Sidebar() {
     // If no roles or permissions specified, allow access
     if ((!roles || roles.length === 0) && (!permissions || permissions.length === 0)) return true;
     
-    // Super admin bypass - if user is super admin, allow access regardless of permissions
-    if (isSuperAdmin) return true;
-    
     // Check roles first (backward compatibility)
     if (roles && roles.length > 0) {
       if (hasAnyRole(roles)) return true;

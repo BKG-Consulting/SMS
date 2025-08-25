@@ -128,15 +128,7 @@ export default function DocumentsPage() {
   };
 
   const handleRequestChanges = (documentId: string) => {
-    return executeWithPermission(
-      'document:request-changes',
-      async () => {
-        router.push(`/change-request?documentId=${documentId}`);
-      },
-      {
-        permissionDeniedMessage: 'You don\'t have permission to request document changes.'
-      }
-    );
+    router.push(`/change-request?documentId=${documentId}`);
   };
 
   const documentTypes = [
