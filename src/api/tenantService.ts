@@ -19,8 +19,15 @@ export async function createInstitution(data: any, token: string) {
   return res.json();
 }
 
-export async function getInstitutions(token: string) {
-  const res = await fetch(`${API_BASE_URL}/tenants`, {
+export async function getInstitutions(token: string, page: number = 1, search?: string) {
+  const params = new URLSearchParams();
+  params.append('page', page.toString());
+  params.append('limit', '10');
+  if (search) {
+    params.append('search', search);
+  }
+
+  const res = await fetch(`${API_BASE_URL}/tenants?${params}`, {
     method: "GET",
     headers: {
       Authorization: `Bearer ${token}`,

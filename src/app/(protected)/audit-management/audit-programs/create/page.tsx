@@ -22,6 +22,7 @@ export default function CreateAuditProgramPage() {
     title: "",
     objectives: ""
   });
+  const isValid = formData.title.trim().length > 0 && formData.objectives.trim().length > 0;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -98,7 +99,7 @@ export default function CreateAuditProgramPage() {
               placeholder="Enter program title"
               value={formData.title}
               onChange={(e) => handleInputChange("title", e.target.value)}
-              required
+              aria-required
             />
           </div>
 
@@ -112,7 +113,7 @@ export default function CreateAuditProgramPage() {
           </div>
 
           <div className="flex items-center gap-3 pt-2">
-            <Button type="submit" disabled={loading} className="flex items-center gap-2">
+            <Button type="submit" disabled={loading || !isValid} className="flex items-center gap-2">
               {loading ? (
                 <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
               ) : (

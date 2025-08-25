@@ -70,7 +70,7 @@ export default function AuditProgramDetails() {
 
   const handleCommitProgram = async () => {
     await executeWithPermission(
-      'auditProgram:submit',
+      'auditProgram:create',
       async () => {
         setCommitting(true);
         await permissionAwareAuditProgramService.commitAuditProgram(programId as string);

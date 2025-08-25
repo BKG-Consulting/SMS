@@ -74,11 +74,22 @@ export const useTenantsStore = create<TenantsStore>((set, get) => ({
   fetchTenants: async (token, page = 1, search = "") => {
     set({ loading: true, error: null });
     try {
-      // TODO: Update tenantService.getInstitutions to support pagination/search if backend supports
-      const res = await tenantService.getInstitutions(token); // Should return { tenants: Institution[] }
-      set({ tenants: res.tenants || res.data || [], loading: false, error: null });
-      // Optionally set pagination if returned
-      if (res.pagination) set((state) => ({ pagination: { ...state.pagination, ...res.pagination } }));
+      const res = await tenantService.getInstitutions(token, page, search);
+      set({ 
+        tenants: res.tenants || [], 
+        loading: false, 
+        error: null 
+      });
+      
+      // Set pagination data if available
+      if (res.pagination) {
+        set((state) => ({ 
+          pagination: { 
+            ...state.pagination, 
+            ...res.pagination 
+          } 
+        }));
+      }
     } catch (err: any) {
       set({ loading: false, error: err.message || "Failed to fetch tenants" });
     }
