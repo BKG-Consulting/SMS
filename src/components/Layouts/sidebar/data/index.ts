@@ -125,7 +125,6 @@ export const NAV_DATA: SidebarNavSection[] = [
           {
             title: "Submit Change Request",
             url: "/change-request",
-            permissions: ["documentChangeRequest:create"],
           },
           {
             title: "My Change Requests",

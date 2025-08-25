@@ -42,13 +42,13 @@ export function useUserManagement() {
         verified: newUser.verified || false
       };
       
-      setUsers(prev => [...prev, normalizedUser]);
+      setUsers(prev => [normalizedUser, ...prev]);
       toast.success('User created successfully');
       
-      // Refresh the users list after a short delay to ensure we have the latest data
+      // Refresh the users list immediately to ensure we have the latest data
       setTimeout(() => {
         fetchUsers();
-      }, 1000);
+      }, 300);
       
       return normalizedUser;
     } catch (error: any) {
@@ -81,10 +81,10 @@ export function useUserManagement() {
       ));
       toast.success('User updated successfully');
       
-      // Refresh the users list after a short delay to ensure we have the latest data
+      // Refresh the users list immediately to ensure we have the latest data
       setTimeout(() => {
         fetchUsers();
-      }, 1000);
+      }, 300);
       
       return normalizedUser;
     } catch (error: any) {
@@ -129,10 +129,10 @@ export function useUserManagement() {
       ));
       toast.success('User updated successfully');
       
-      // Refresh the users list after a short delay to ensure we have the latest data
+      // Refresh the users list immediately to ensure we have the latest data
       setTimeout(() => {
         fetchUsers();
-      }, 1000);
+      }, 300);
       
       return normalizedUser;
     } catch (error: any) {

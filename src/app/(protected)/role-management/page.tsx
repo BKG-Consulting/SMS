@@ -13,7 +13,7 @@ import { Role, CreateRoleData, RoleFilters } from '@/domains/role-management/typ
 
 export default function RoleManagementPage() {
   const router = useRouter();
-  const { roles, loading, createRole, deleteRole } = useRoleManagement();
+  const { roles, loading, creating, createRole, deleteRole } = useRoleManagement();
   
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [filters, setFilters] = useState<RoleFilters>({});
@@ -188,7 +188,7 @@ export default function RoleManagementPage() {
         isOpen={showCreateModal}
         onClose={() => setShowCreateModal(false)}
         onSubmit={handleCreateRole}
-        loading={loading}
+        loading={creating}
       />
     </div>
   );

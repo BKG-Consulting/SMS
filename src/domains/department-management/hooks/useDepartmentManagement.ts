@@ -27,7 +27,13 @@ export const useDepartmentManagement = () => {
       const departmentsData = await departmentService.getDepartments(filters);
       console.log('Departments fetched successfully:', departmentsData);
       
-      setDepartments(departmentsData);
+      // Ensure userCount is properly mapped from the backend response
+      const normalizedDepartments = departmentsData.map((dept: any) => ({
+        ...dept,
+        userCount: dept.userCount || dept._count?.userDepartmentRoles || 0
+      }));
+      
+      setDepartments(normalizedDepartments);
     } catch (err) {
       console.error('Error fetching departments:', err);
       const errorMessage = err instanceof Error ? err.message : 'Failed to fetch departments';
@@ -56,9 +62,21 @@ export const useDepartmentManagement = () => {
       
       console.log('Department created successfully:', newDepartment);
       
-      setDepartments(prev => [...prev, newDepartment]);
+      // Add the new department to the state immediately with proper userCount
+      const normalizedDepartment = {
+        ...newDepartment,
+        userCount: newDepartment.userCount || 0
+      };
+      
+      setDepartments(prev => [normalizedDepartment, ...prev]);
       toast.success('Department created successfully');
-      return newDepartment;
+      
+      // Refresh the list after a short delay to ensure we have the latest data
+      setTimeout(() => {
+        fetchDepartments();
+      }, 500);
+      
+      return normalizedDepartment;
     } catch (err) {
       console.error('Error creating department:', err);
       const errorMessage = err instanceof Error ? err.message : 'Failed to create department';
@@ -68,7 +86,7 @@ export const useDepartmentManagement = () => {
     } finally {
       setCreating(false);
     }
-  }, [user?.tenantId]);
+  }, [user?.tenantId, fetchDepartments]);
 
   const updateDepartment = useCallback(async (id: string, updates: Partial<UpdateDepartmentData>): Promise<Department | null> => {
     setUpdating(true);
@@ -77,11 +95,23 @@ export const useDepartmentManagement = () => {
     try {
       const updatedDepartment = await departmentService.updateDepartment({ id, ...updates });
       
+      // Update the department in state immediately
+      const normalizedDepartment = {
+        ...updatedDepartment,
+        userCount: updatedDepartment.userCount || 0
+      };
+      
       setDepartments(prev => prev.map(dept => 
-        dept.id === id ? updatedDepartment : dept
+        dept.id === id ? normalizedDepartment : dept
       ));
       toast.success('Department updated successfully');
-      return updatedDepartment;
+      
+      // Refresh the list after a short delay to ensure we have the latest data
+      setTimeout(() => {
+        fetchDepartments();
+      }, 500);
+      
+      return normalizedDepartment;
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Failed to update department';
       setError(errorMessage);
@@ -90,7 +120,7 @@ export const useDepartmentManagement = () => {
     } finally {
       setUpdating(false);
     }
-  }, []);
+  }, [fetchDepartments]);
 
   const deleteDepartment = useCallback(async (id: string): Promise<void> => {
     setDeleting(true);
@@ -113,7 +143,10 @@ export const useDepartmentManagement = () => {
   const getDepartment = useCallback(async (id: string): Promise<Department | null> => {
     try {
       const department = await departmentService.getDepartment(id);
-      return department;
+      return {
+        ...department,
+        userCount: department.userCount || 0
+      };
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Failed to fetch department';
       console.error('Error fetching department:', err);
@@ -148,6 +181,11 @@ export const useDepartmentManagement = () => {
     }
   }, [fetchDepartments]);
 
+  // Function to refresh departments (useful for external updates)
+  const refreshDepartments = useCallback(() => {
+    fetchDepartments();
+  }, [fetchDepartments]);
+
   // Load departments on mount
   useEffect(() => {
     fetchDepartments();
@@ -166,6 +204,7 @@ export const useDepartmentManagement = () => {
     deleteDepartment,
     getDepartment,
     assignHOD,
-    removeHOD
+    removeHOD,
+    refreshDepartments
   };
 }; 

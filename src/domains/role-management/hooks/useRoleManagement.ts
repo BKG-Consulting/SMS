@@ -8,6 +8,9 @@ export const useRoleManagement = () => {
   const { user } = useAuth();
   const [roles, setRoles] = useState<Role[]>([]);
   const [loading, setLoading] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [updating, setUpdating] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const fetchRoles = useCallback(async (filters?: RoleFilters) => {
@@ -41,6 +44,10 @@ export const useRoleManagement = () => {
       return null;
     }
 
+    console.log('Setting creating state to true');
+    setCreating(true);
+    setError(null);
+
     try {
       // Remove tenantId from roleData as it's extracted from JWT token on backend
       const { tenantId, ...roleDataWithoutTenantId } = roleData;
@@ -55,12 +62,19 @@ export const useRoleManagement = () => {
     } catch (err) {
       console.error('Error creating role:', err);
       const errorMessage = err instanceof Error ? err.message : 'Failed to create role';
+      setError(errorMessage);
       toast.error(errorMessage);
       throw err;
+    } finally {
+      console.log('Setting creating state to false');
+      setCreating(false);
     }
   }, [user?.tenantId]);
 
   const updateRole = useCallback(async (id: string, updates: Partial<UpdateRoleData>): Promise<Role | null> => {
+    setUpdating(true);
+    setError(null);
+
     try {
       const updatedRole = await roleService.updateRole(id, updates);
       setRoles(prev => prev.map(role => 
@@ -70,20 +84,29 @@ export const useRoleManagement = () => {
       return updatedRole;
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Failed to update role';
+      setError(errorMessage);
       toast.error(errorMessage);
       throw err;
+    } finally {
+      setUpdating(false);
     }
   }, []);
 
   const deleteRole = useCallback(async (id: string): Promise<void> => {
+    setDeleting(true);
+    setError(null);
+
     try {
       await roleService.deleteRole(id);
       setRoles(prev => prev.filter(role => role.id !== id));
       toast.success('Role deleted successfully');
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Failed to delete role';
+      setError(errorMessage);
       toast.error(errorMessage);
       throw err;
+    } finally {
+      setDeleting(false);
     }
   }, []);
 
@@ -116,6 +139,9 @@ export const useRoleManagement = () => {
   return {
     roles,
     loading,
+    creating,
+    updating,
+    deleting,
     error,
     fetchRoles,
     createRole,

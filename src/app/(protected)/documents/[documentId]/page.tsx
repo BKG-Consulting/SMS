@@ -118,15 +118,7 @@ export default function DocumentDetailsPage({ params }: { params: any }) {
   };
 
   const handleRequestChanges = async () => {
-    await executeWithPermission(
-      'documentChangeRequest:create',
-      async () => {
-        router.push(`/change-request?documentId=${documentId}`);
-      },
-      {
-        permissionDeniedMessage: 'You don\'t have permission to request changes for this document.'
-      }
-    );
+    router.push(`/change-request?documentId=${documentId}`);
   };
 
   const getStatusBadge = (status: string) => {

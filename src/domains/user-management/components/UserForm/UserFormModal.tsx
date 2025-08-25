@@ -65,8 +65,40 @@ export function UserFormModal({
   // Find STAFF role
   const staffRole = roles.find(role => role.name === 'STAFF');
 
+  // Debug logging for departments and roles
+  useEffect(() => {
+    console.log('UserFormModal - Departments updated:', {
+      departmentsCount: departments.length,
+      departments: departments.map(d => ({ id: d.id, name: d.name, code: d.code }))
+    });
+  }, [departments]);
+
+  useEffect(() => {
+    console.log('UserFormModal - Roles updated:', {
+      rolesCount: roles.length,
+      roles: roles.map(r => ({ id: r.id, name: r.name, description: r.description }))
+    });
+  }, [roles]);
+
+  // Log when modal opens/closes
+  useEffect(() => {
+    console.log('UserFormModal - Modal state changed:', {
+      isOpen,
+      departmentsCount: departments.length,
+      rolesCount: roles.length,
+      user: user ? { id: user.id, name: `${user.firstName} ${user.lastName}` } : null
+    });
+  }, [isOpen, departments.length, roles.length, user]);
+
   // Initialize form when user prop changes
   useEffect(() => {
+    console.log('UserFormModal - User prop changed:', {
+      user: user ? { id: user.id, name: `${user.firstName} ${user.lastName}`, email: user.email } : null,
+      isEditMode: !!user,
+      departmentsCount: departments.length,
+      rolesCount: roles.length
+    });
+
     if (user) {
       setIsEditMode(true);
       setValue('firstName', user.firstName || '');
@@ -99,7 +131,7 @@ export function UserFormModal({
       setDefaultRoleId('');
       setSelectedDepartment('');
     }
-  }, [user, setValue, reset]);
+  }, [user, setValue, reset, departments.length, roles.length]);
 
   // Handle department selection
   const handleDepartmentChange = (departmentId: string) => {
@@ -227,6 +259,22 @@ export function UserFormModal({
             <X className="h-4 w-4" />
           </button>
         </DialogHeader>
+
+        {/* Show loading state if departments or roles are not loaded */}
+        {departments.length === 0 || roles.length === 0 ? (
+          <div className="flex items-center justify-center py-12">
+            <div className="text-center">
+              <Loader2 className="h-8 w-8 animate-spin text-blue-600 mx-auto mb-2" />
+              <p className="text-gray-600">
+                Loading departments and roles...
+                <br />
+                <span className="text-sm text-gray-500">
+                  Departments: {departments.length} | Roles: {roles.length}
+                </span>
+              </p>
+            </div>
+          </div>
+        ) : (
 
         <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-6">
           {/* Basic Information */}
@@ -504,6 +552,7 @@ export function UserFormModal({
             </Button>
           </div>
         </form>
+        )}
       </DialogContent>
     </Dialog>
   );

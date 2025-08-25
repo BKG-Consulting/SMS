@@ -84,6 +84,14 @@ export default function InstitutionManagementDashboard() {
     setShowUserModal(true);
   };
 
+  const handleCreateUser = () => {
+    setSelectedUser(null);
+    // Refresh departments and roles before opening modal to ensure we have latest data
+    departmentManagement.refreshDepartments();
+    roleManagement.fetchRoles();
+    setShowUserModal(true);
+  };
+
   const handleManageRoles = (user: User) => {
     setSelectedUser(user);
     setShowManageRolesModal(true);
@@ -121,7 +129,12 @@ export default function InstitutionManagementDashboard() {
       
       // Close modal and refresh data
       handleCloseModals();
-      userManagement.fetchUsers();
+      
+      // Refresh both users and departments to ensure state is synchronized
+      setTimeout(() => {
+        userManagement.fetchUsers();
+        departmentManagement.refreshDepartments();
+      }, 500);
     } catch (error) {
       // Error is already handled in the hook, just don't close modal
       console.error('User operation failed:', error);
@@ -147,12 +160,18 @@ export default function InstitutionManagementDashboard() {
 
   const handleDepartmentSubmit = async (departmentData: any) => {
     try {
-    if (selectedDepartment) {
-      await departmentManagement.updateDepartment(selectedDepartment.id, departmentData);
-    } else {
-      await departmentManagement.createDepartment(departmentData);
-    }
+      if (selectedDepartment) {
+        await departmentManagement.updateDepartment(selectedDepartment.id, departmentData);
+      } else {
+        await departmentManagement.createDepartment(departmentData);
+      }
       // Modal will close automatically after success
+      
+      // Refresh both departments and users to ensure state is synchronized
+      setTimeout(() => {
+        departmentManagement.refreshDepartments();
+        userManagement.fetchUsers();
+      }, 500);
     } catch (error) {
       // Error is already handled in the hook, just don't close modal
       console.error('Department operation failed:', error);
@@ -461,7 +480,7 @@ export default function InstitutionManagementDashboard() {
             </div>
             <Button 
               className="bg-blue-600 hover:bg-blue-700"
-              onClick={() => setShowUserModal(true)}
+              onClick={handleCreateUser}
             >
               <Plus className="h-4 w-4 mr-2" />
               Add User
@@ -519,6 +538,15 @@ export default function InstitutionManagementDashboard() {
         loading={userManagement.creating || userManagement.updating}
         user={selectedUser}
       />
+      
+      {/* Debug info */}
+      {showUserModal && (
+        <div className="fixed bottom-4 right-4 bg-blue-100 p-4 rounded-lg text-xs">
+          <div>Departments: {departmentManagement.departments.length}</div>
+          <div>Roles: {roleManagement.roles.length}</div>
+          <div>Loading: {departmentManagement.loading ? 'Yes' : 'No'}</div>
+        </div>
+      )}
 
       {/* Department Form Modal */}
       <DepartmentFormModal
@@ -534,7 +562,7 @@ export default function InstitutionManagementDashboard() {
         isOpen={showCreateRoleModal}
         onClose={handleCloseModals}
         onSubmit={handleCreateRole}
-        loading={roleManagement.loading}
+        loading={roleManagement.creating}
       />
 
       {/* View User Modal */}

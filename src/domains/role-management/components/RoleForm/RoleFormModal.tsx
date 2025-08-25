@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'react-hot-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -25,6 +25,11 @@ const ROLE_SCOPES = [
 
 export function RoleFormModal({ isOpen, onClose, onSubmit, loading = false }: RoleFormModalProps) {
   const [duplicateError, setDuplicateError] = useState<string | null>(null);
+
+  // Debug logging for loading state
+  useEffect(() => {
+    console.log('RoleFormModal - Loading state changed:', { loading, isOpen });
+  }, [loading, isOpen]);
 
   const { register, handleSubmit, formState: { errors }, reset, setValue, watch } = useForm<CreateRoleData>({
     defaultValues: {
